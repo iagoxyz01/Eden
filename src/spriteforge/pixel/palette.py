@@ -31,8 +31,8 @@ def extract_palette(images: list[NDArray[np.uint8]], max_colors: int) -> list[st
     _, inverse = np.unique(keys, return_inverse=True)
     weight = np.bincount(inverse, counts).astype(np.float64)
     lab = rgb_to_oklab(colors)
-    points = np.stack([np.bincount(inverse, counts * lab[:, i]) for i in range(3)], 1)
-    points = points.astype(np.float64) / weight[:, None]
+    sums = np.stack([np.bincount(inverse, counts * lab[:, i]) for i in range(3)], 1)
+    points = sums.astype(np.float64) / weight[:, None]
     centers = [points[int(weight.argmax())]]
     dist = ((points - centers[0]) ** 2).sum(1)
     for _ in range(min(max_colors, len(points)) - 1):
