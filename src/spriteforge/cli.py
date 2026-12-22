@@ -1,0 +1,412 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+import json
+import logging
+import platform
+import shutil
+import sys
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+
+from spriteforge import __version__
+from spriteforge.animation.poses import BUILTIN
+from spriteforge.backends.base import BackendUnavailable
+from spriteforge.backends.registry import choose_backend, download_models, list_backends
+from spriteforge.config import Settings
+from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
+from spriteforge.domain.view_spec import Direction
+from spriteforge.engine import SpriteForge
+from spriteforge.licenses import LicenseError
+from spriteforge.storage.artifacts import NotFound
+from spriteforge.storage.images import read_image
+
+app = typer.Typer(no_args_is_help=True, help="SpriteForge AI: sprites 2D consistentes.",
+                  pretty_exceptions_enable=False)
+models_app = typer.Typer(no_args_is_help=True, help="Modelos neurais opcionais.")
+character_app = typer.Typer(no_args_is_help=True, help="Identidade dos personagens.")
+generate_app = typer.Typer(no_args_is_help=True, help="Gerar imagens e animações.")
+dataset_app = typer.Typer(no_args_is_help=True, help="Regras de licença dos dados de treino.")
+app.add_typer(models_app, name="models")
+app.add_typer(character_app, name="character")
+app.add_typer(generate_app, name="generate")
+app.add_typer(dataset_app, name="dataset")
+
+_settings = Settings()
+Size = Annotated[int, typer.Option(help="Lado da imagem em pixels.")]
+Backend = Annotated[str, typer.Option(help="auto, procedural, sdxl, sd15, flux, qwen ou mock.")]
+Seed = Annotated[int | None, typer.Option(help="Semente; vazia = derivada do personagem.")]
+Style = Annotated[str, typer.Option(help="pixel_art, flat, anime ou painted.")]
+View = Annotated[str, typer.Option(help="topdown, side ou isometric.")]
+Dirs = Annotated[str | None, typer.Option(help="Direções, ex.: S,E,N,W ou all.")]
+Profile = Annotated[str, typer.Option(help="fast, balanced ou deterministic.")]
+
+
+@app.callback()
+def main(
+    home: Annotated[Path | None, typer.Option(help="Pasta de trabalho.")] = None,
+    strict_license: Annotated[bool | None, typer.Option(
+        "--strict-license/--no-strict-license", help="Recusar modelos sem licença aprovada.",
+    )] = None,
+    verbose: Annotated[bool, typer.Option(help="Mostrar detalhes.")] = False,
+) -> None:
+    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING)
+    if home:
+        _settings.home = home.expanduser().resolve()
+    if strict_license is not None:
+        _settings.strict_license_mode = strict_license
+
+
+def _forge() -> SpriteForge:
+    return SpriteForge(_settings)
+
+
+def _directions(value: str | None) -> list[Direction] | None:
+    if not value:
+        return None
+    if value.lower() == "all":
+        return list(Direction)
+    return [Direction(v.strip().upper()) for v in value.split(",")]
+
+
+def _show(result: GenerationResult) -> None:
+    meta = result.metadata
+    typer.secho(f"OK  {result.asset_id}", fg="green")
+    typer.echo(f"    pasta: {result.directory}")
+    typer.echo(f"    quadros: {len(meta.frames)}  backend: {meta.backend}")
+    if meta.validation:
+        typer.echo(f"    validação: {'aprovada' if meta.validation.passed else 'REPROVADA'}")
+    for warning in meta.warnings:
+        typer.secho(f"    aviso: {warning}", fg="yellow")
+
+
+def _run(request: GenerationRequest) -> None:
+    _show(_forge().generate(request))
+
+
+def _print_report(report: ValidationReport) -> None:
+    for m in report.metrics:
+        state = {True: "ok", False: "FALHOU", None: "info"}[m.passed]
+        limit = "-" if m.threshold is None else f"{m.threshold:g}"
+        typer.echo(f"{state:7} {m.name:30} {m.value:<10g} limite {limit:6} {m.detail}")
+
+
+@app.command()
+def doctor() -> None:
+    """Mostrar o que funciona neste computador."""
+    typer.echo(f"SpriteForge {__version__}  Python {sys.version.split()[0]}  "
+               f"{platform.system()} {platform.machine()}")
+    typer.echo(f"Pasta de trabalho: {_settings.home}")
+    root = next(p for p in (_settings.home, *_settings.home.parents) if p.exists())
+    typer.echo(f"Disco livre: {shutil.disk_usage(root).free / 2**30:.1f} GB")
+    for package in ("torch", "diffusers", "transformers", "accelerate"):
+        try:
+            module = __import__(package)
+            typer.echo(f"{package}: {module.__version__}")
+        except ImportError:
+            typer.echo(f"{package}: não instalado (opcional)")
+    torch = sys.modules.get("torch")
+    vram = 0.0
+    if torch is not None and torch.cuda.is_available():
+        vram = torch.cuda.mem_get_info()[1] / 2**30
+        typer.echo(f"GPU: {torch.cuda.get_device_name(0)} ({vram:.1f} GB)")
+    else:
+        typer.echo("GPU CUDA: nenhuma")
+    advice = "procedural (sem GPU)"
+    for least, text in ((40, "qwen, flux ou sdxl"), (24, "flux ou sdxl"), (7, "sdxl"), (3.5, "sd15")):
+        if vram >= least:
+            advice = text
+            break
+    typer.echo(f"Recomendado para esta máquina: {advice}")
+    typer.echo(f"Backend automático agora: {choose_backend(_settings)}")
+    for row in list_backends(_settings):
+        mark = "pronto " if row["ready"] else "ausente"
+        typer.echo(f"  {mark} {row['name']:11} {row['license']:26} {row['status']}")
+
+
+@models_app.command("list")
+def models_list() -> None:
+    """Listar backends, licenças e disponibilidade."""
+    typer.echo(json.dumps(list_backends(_settings), indent=2, ensure_ascii=False))
+
+
+@models_app.command("download")
+def models_download(
+    name: Annotated[str, typer.Argument(help="sdxl, sd15, flux ou qwen.")],
+    extras: Annotated[bool, typer.Option(help="Incluir ControlNet e IP-Adapter.")] = True,
+) -> None:
+    """Baixar os pesos de um modelo (vários gigabytes) para o cache do Hugging Face."""
+    for path in download_models(name, _settings, extras):
+        typer.echo(path)
+
+
+@character_app.command("create")
+def character_create(
+    prompt: Annotated[str, typer.Argument(help="Descrição, em português ou inglês.")],
+    ident: Annotated[str | None, typer.Option("--id", help="Identificador, ex.: heroi.")] = None,
+    size: Size = 64, style: Style = "pixel_art", view: View = "topdown", directions: Dirs = None,
+    seed: Seed = None, backend: Backend = "auto",
+    mirror: Annotated[bool, typer.Option(help="Permitir espelhar direções.")] = False,
+    overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
+) -> None:
+    """Criar e salvar a identidade de um personagem."""
+    spec, warnings = _forge().create_character(
+        prompt, character_id=ident, seed=seed, width=size, height=size,
+        style=style, view=view, directions=_directions(directions),  # type: ignore[arg-type]
+        backend=backend, allow_mirroring=mirror, overwrite=overwrite)
+    typer.secho(f"OK  personagem {spec.id} (versão {spec.version})", fg="green")
+    e = spec.equipment
+    typer.echo(f"    corpo: {spec.appearance.rig}  arma: {e.weapon}  mão livre: {e.off_hand}  "
+               f"cabeça: {e.headgear}  capa: {'sim' if e.cape else 'não'}")
+    for warning in warnings:
+        typer.secho(f"    aviso: {warning}", fg="yellow")
+
+
+@character_app.command("list")
+def character_list() -> None:
+    """Listar os personagens salvos."""
+    for spec in _forge().workspace.list_characters():
+        typer.echo(f"{spec.id:32} v{spec.version}  {spec.prompt}")
+
+
+@character_app.command("inspect")
+def character_inspect(ident: str) -> None:
+    """Mostrar a especificação completa."""
+    typer.echo(_forge().workspace.load_character(ident).model_dump_json(indent=2))
+
+
+@character_app.command("equip")
+def character_equip(
+    ident: str, weapon: Annotated[str | None, typer.Option()] = None,
+    off_hand: Annotated[str | None, typer.Option()] = None,
+    headgear: Annotated[str | None, typer.Option()] = None,
+    cape: Annotated[bool | None, typer.Option("--cape/--no-cape")] = None,
+    backpack: Annotated[bool | None, typer.Option("--backpack/--no-backpack")] = None,
+) -> None:
+    """Trocar equipamento sem mudar o resto do personagem."""
+    options: dict[str, Any] = {
+        "weapon": weapon, "off_hand": off_hand, "headgear": headgear, "cape": cape,
+        "backpack": backpack}
+    changes = {k: v for k, v in options.items() if v is not None}
+    spec = _forge().edit_equipment(ident, **changes)
+    typer.echo(f"OK  {spec.id} agora é a versão {spec.version}: {spec.equipment}")
+
+
+@character_app.command("approve")
+def character_approve(
+    asset_id: str,
+    relock_palette: Annotated[bool, typer.Option(help="Extrair a paleta deste sheet.")] = False,
+) -> None:
+    """Usar um model sheet como referência oficial do personagem."""
+    spec = _forge().approve_references(asset_id, relock_palette)
+    typer.echo(f"OK  {spec.id}: {len(spec.reference_hashes)} referências")
+
+
+@generate_app.command("sprite")
+def generate_sprite(
+    prompt: Annotated[str | None, typer.Argument(help="Texto do objeto, efeito, UI ou cenário.")] = None,
+    character: Annotated[str | None, typer.Option(help="Id de um personagem salvo.")] = None,
+    kind: Annotated[str, typer.Option(help="object, vfx, ui ou background.")] = "object",
+    sheet: Annotated[bool, typer.Option(help="Model sheet com todas as direções.")] = False,
+    size: Size = 64, width: Annotated[int | None, typer.Option()] = None,
+    height: Annotated[int | None, typer.Option()] = None, style: Style = "pixel_art",
+    view: View = "topdown", directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
+    profile: Profile = "balanced",
+) -> None:
+    """Gerar um sprite de personagem, objeto, efeito, interface ou cenário."""
+    task = ("model_sheet" if sheet else "character_sprite") if character else kind
+    _run(GenerationRequest(
+        task=task, character_id=character, prompt=prompt or "",  # type: ignore[arg-type]
+        directions=_directions(directions), width=width or size, height=height or size,
+        style=style, view=view, seed=seed, backend=backend,  # type: ignore[arg-type]
+        profile=profile))  # type: ignore[arg-type]
+
+
+@generate_app.command("animation")
+def generate_animation(
+    character: str,
+    animations: Annotated[str, typer.Option("--animation", "-a", help=(
+        f"Separadas por vírgula, ou all: {', '.join(BUILTIN)}."))] = "idle,walk,attack",
+    custom: Annotated[Path | None, typer.Option(help="JSON com um AnimationSpec próprio.")] = None,
+    frames: Annotated[int | None, typer.Option(help="Número de quadros.")] = None,
+    directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
+    profile: Profile = "balanced",
+    strength: Annotated[float, typer.Option(help="Liberdade do modelo neural, 0.05 a 1.")] = 0.55,
+) -> None:
+    """Gerar animações de um personagem salvo."""
+    names = list(BUILTIN) if animations == "all" else [a.strip() for a in animations.split(",")]
+    clip = AnimationSpec.model_validate_json(custom.read_text("utf-8")) if custom else None
+    if clip:
+        names = [clip.name]
+    _run(GenerationRequest(
+        task="character_animation", character_id=character, animations=names, custom_animation=clip,
+        frames=frames, directions=_directions(directions), seed=seed, backend=backend,
+        profile=profile, refine_strength=strength))  # type: ignore[arg-type]
+
+
+@generate_app.command("tileset")
+def generate_tileset(
+    prompt: Annotated[str, typer.Argument(help="Ex.: 'grama sobre terra'.")],
+    layout: Annotated[str, typer.Option(help="blob47, wang16 ou seamless.")] = "blob47",
+    size: Size = 32, seed: Seed = None, backend: Backend = "auto", style: Style = "pixel_art",
+) -> None:
+    """Gerar um tileset com encaixe automático."""
+    from spriteforge.standalone import tileset_from_prompt
+
+    spec = tileset_from_prompt(prompt, seed or 0, size)
+    spec.layout = layout  # type: ignore[assignment]
+    _run(GenerationRequest(task="tileset", prompt=prompt, tileset=spec, width=size, height=size,
+                           seed=seed, backend=backend, style=style))  # type: ignore[arg-type]
+
+
+@app.command()
+def validate(asset_id: str) -> None:
+    """Conferir a consistência de um asset gerado."""
+    report = _forge().validate_asset(asset_id)
+    _print_report(report)
+    if not report.passed:
+        raise typer.Exit(1)
+
+
+@app.command()
+def regenerate(
+    asset_id: str,
+    frames: Annotated[str, typer.Option(help="Nomes separados por vírgula, ou all.")],
+    layer: Annotated[str | None, typer.Option(help="Só uma camada: weapon, cape, headgear...")] = None,
+    bbox: Annotated[str | None, typer.Option(help="Só um retângulo: x0,y0,x1,y1.")] = None,
+    mask: Annotated[Path | None, typer.Option(help="PNG: branco = refazer.")] = None,
+    seed: Seed = None, backend: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Refazer só alguns quadros, ou só uma parte deles."""
+    if sum(x is not None for x in (layer, bbox, mask)) > 1:
+        raise typer.BadParameter("use só um entre --layer, --bbox e --mask")
+    area, box, region = None, None, "frame"
+    if layer:
+        region = "layer"
+    elif bbox:
+        region = "bbox"
+        a, b, c, d = (int(v) for v in bbox.split(","))
+        box = (a, b, c, d)
+    elif mask:
+        region = "mask"
+        image = read_image(mask)
+        area = (image[..., :3].max(-1) >= 128) & (image[..., 3] >= 128)
+    _show(_forge().regenerate(
+        asset_id, [f.strip() for f in frames.split(",")], region=region,  # type: ignore[arg-type]
+        bbox=box, mask=area, layer=layer, seed=seed, backend=backend))
+
+
+@app.command()
+def pack(
+    folder: Annotated[Path, typer.Argument(help="Pasta com PNGs, na ordem do nome.")],
+    out: Annotated[Path, typer.Option(help="PNG de saída; o JSON fica ao lado.")] = Path("atlas.png"),
+    columns: Annotated[int, typer.Option()] = 8, padding: Annotated[int, typer.Option()] = 0,
+    pivot: Annotated[str | None, typer.Option(help="x,y em pixels; padrão: base, centro.")] = None,
+    frame_ms: Annotated[int, typer.Option()] = 100,
+) -> None:
+    """Juntar PNGs próprios em um atlas PNG + JSON."""
+    from spriteforge.packing.atlas import SpriteFrame
+    from spriteforge.packing.atlas import pack as pack_frames
+    from spriteforge.storage.artifacts import write_json
+    from spriteforge.storage.images import write_png
+
+    files = sorted(p for p in folder.glob("*.png") if p.resolve() != out.resolve())
+    if not files:
+        raise ValueError(f"no PNG files in {folder}")
+    items = []
+    for i, path in enumerate(files):
+        image = read_image(path)
+        h, w = image.shape[:2]
+        x, y = (float(v) for v in pivot.split(",")) if pivot else (w / 2, float(h))
+        items.append(SpriteFrame(path.stem, image, (x, y), index=i, duration_ms=frame_ms))
+    sheet, meta = pack_frames(items, columns, padding)
+    write_png(out, sheet)
+    write_json(out.with_suffix(".json"), {
+        "schema": "spriteforge.atlas.v1", "image": out.name,
+        "size": {"w": sheet.shape[1], "h": sheet.shape[0]},
+        "frames": [{"name": m.name, "x": m.x, "y": m.y, "w": m.w, "h": m.h, "rotated": False,
+                    "pivot": {"x": m.pivot[0], "y": m.pivot[1]}, "duration": m.duration_ms,
+                    "animation": m.animation, "direction": None, "index": m.index, "anchors": {}}
+                   for m in meta]})
+    typer.echo(f"OK  {out} ({len(items)} quadros)")
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option()] = "127.0.0.1", port: Annotated[int, typer.Option()] = 8000,
+    open_browser: Annotated[bool, typer.Option("--open", help="Abrir o navegador.")] = False,
+) -> None:
+    """Abrir a API e o estúdio no navegador."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from spriteforge.api.app import create_app
+
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        typer.secho("Aviso: a API não tem senha. Qualquer pessoa na rede poderá usá-la.", fg="yellow")
+    if open_browser:
+        threading.Timer(1.5, webbrowser.open, [f"http://127.0.0.1:{port}"]).start()
+    typer.echo(f"Estúdio: http://{host}:{port}    (Ctrl+C para sair)")
+    uvicorn.run(create_app(_settings), host=host, port=port, log_level="warning")
+
+
+@app.command()
+def benchmark(
+    backend: Backend = "procedural", out: Annotated[Path, typer.Option()] = Path("benchmark_results"),
+    identities: Annotated[int, typer.Option(min=1, max=20)] = 20,
+    seeds: Annotated[int, typer.Option(min=1, max=3)] = 1, size: Size = 64, directions: Dirs = None,
+    calibrate: Annotated[bool, typer.Option(help="Propor limites a partir das medidas.")] = False,
+) -> None:
+    """Medir tempo e consistência nos casos fixos; grava JSON e CSV."""
+    from spriteforge.benchmark import calibrate as propose
+    from spriteforge.benchmark import run_benchmark
+
+    rows, samples = run_benchmark(
+        _forge(), backend, out, identities=identities, seeds=seeds, size=size,
+        directions=_directions(directions))
+    total = sum(r["wall_seconds"] for r in rows)
+    frames = sum(r["frames"] for r in rows)
+    typer.echo(f"OK  {len(rows)} casos, {frames} quadros, {total:.1f}s. Resultados em {out}")
+    if calibrate:
+        typer.echo(f"Limites propostos: {propose(samples, out)}")
+
+
+@dataset_app.command("check")
+def dataset_check(
+    manifest: Path, strict: Annotated[bool, typer.Option("--strict/--no-strict")] = True
+) -> None:
+    """Conferir hashes e licenças de um dataset_manifest.jsonl."""
+    from spriteforge.datasets import check_manifest
+
+    entries, problems = check_manifest(manifest, strict)
+    for problem in problems:
+        typer.secho(problem, fg="red")
+    typer.echo(f"{len(entries)} itens, {len(problems)} problemas")
+    if problems:
+        raise typer.Exit(1)
+
+
+def run() -> None:
+    """Console entry point: expected errors become one line instead of a traceback."""
+    for stream in (sys.stdout, sys.stderr):  # old Windows consoles are not UTF-8
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    try:
+        app()
+    except (ValueError, KeyError, NotFound, FileExistsError, FileNotFoundError, LicenseError,
+            BackendUnavailable) as error:
+        text = str(error.args[0]) if error.args and not isinstance(error, OSError) else str(error)
+        if isinstance(error, FileExistsError) and error.args:
+            text = str(error.args[-1])
+        typer.secho(f"Erro: {text}", fg="red", err=True)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    run()

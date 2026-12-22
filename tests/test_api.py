@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import base64
+import io
+import threading
+import time
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from spriteforge.api.app import create_app
+from spriteforge.config import Settings
+from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.jobs.queue import Job, JobCancelled, JobStatus, LocalJobQueue
+from spriteforge.storage.images import png_bytes
+
+V1 = "/api/v1"
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    with TestClient(create_app(Settings(home=tmp_path))) as c:
+        yield c
+
+
+def finish(client: TestClient, body: dict[str, object]) -> dict[str, object]:
+    response = client.post(f"{V1}/jobs", json=body)
+    assert response.status_code == 202, response.text
+    for _ in range(600):
+        job = client.get(f"{V1}/jobs/{response.json()['id']}").json()
+        if job["status"] not in ("queued", "running"):
+            return dict(job)
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def test_information_routes(client: TestClient) -> None:
+    assert client.get(f"{V1}/health").json()["status"] == "ok"
+    caps = client.get(f"{V1}/capabilities").json()
+    assert "walk" in caps["animations"] and len(caps["directions"]) == 8
+    assert any(m["backend"] == "sdxl" for m in client.get(f"{V1}/models").json()["licenses"])
+    assert "SpriteForge" in client.get("/").text
+
+
+def test_character_job_and_files(client: TestClient) -> None:
+    made = client.post(f"{V1}/characters", json={"prompt": "mago", "id": "m", "width": 32, "height": 32})
+    assert made.status_code == 201
+    assert client.post(f"{V1}/characters", json={"prompt": "x", "id": "m"}).status_code == 409
+    assert client.get(f"{V1}/characters/m").json()["equipment"]["weapon"] == "staff"
+    job = finish(client, {"task": "character_animation", "character_id": "m", "directions": ["S"]})
+    assert job["status"] == "succeeded", job
+    asset = job["asset_id"]
+    assert client.post(f"{V1}/validate", json={"asset_id": asset}).json()["passed"]
+    archive = zipfile.ZipFile(io.BytesIO(client.get(f"{V1}/assets/{asset}/zip").content))
+    assert any(n.endswith(".tres") for n in archive.namelist())
+    assert client.get(f"{V1}/assets/{asset}/files/frames/idle_S_00.png").status_code == 200
+    assert client.get(f"{V1}/assets").json()[0]["asset_id"] == asset
+    mask = np.full((32, 32, 4), 255, np.uint8)
+    redo = client.post(f"{V1}/regenerate", json={
+        "asset_id": asset, "frames": ["idle_S_00"], "region": "mask",
+        "mask_png_base64": base64.b64encode(png_bytes(mask)).decode()})
+    assert redo.status_code == 200, redo.text
+
+
+@pytest.mark.parametrize(("path", "code"), [
+    ("/characters/nobody", 404), ("/jobs/nothing", 404), ("/assets/none", 404),
+    ("/characters/..%2f..%2fetc", 404), ("/assets/x/files/..%2f..%2fsecret", 422)])
+def test_bad_paths(client: TestClient, path: str, code: int) -> None:
+    assert client.get(V1 + path).status_code == code
+
+
+def test_bad_requests(client: TestClient) -> None:
+    assert client.post(f"{V1}/jobs", json={"task": "object"}).status_code == 422
+    assert client.post(f"{V1}/jobs", json={
+        "task": "object", "prompt": "x", "surprise": 1}).status_code == 422
+    assert client.post(f"{V1}/jobs", json={
+        "task": "character_sprite", "character_id": "ghost"}).status_code == 404
+    job = finish(client, {"task": "object", "prompt": "x", "backend": "nope"})
+    assert job["status"] == "failed" and "nope" in str(job["error"])
+
+
+def test_uploads_are_limited(client: TestClient) -> None:
+    client.post(f"{V1}/characters", json={"prompt": "mago", "id": "m"})
+    url = f"{V1}/characters/m/references"
+    good = png_bytes(np.zeros((8, 8, 4), np.uint8))
+    assert len(client.post(url, files={"file": ("../../x.png", good)}).json()["reference_hashes"]) == 1
+    assert client.post(url, files={"file": ("x.png", b"not an image")}).status_code == 422
+    big = b"0" * (Settings.max_upload_bytes + 1)
+    assert client.post(url, files={"file": ("x.png", big)}).status_code == 422
+
+
+def test_other_websites_cannot_write(client: TestClient) -> None:
+    body = {"prompt": "mago"}
+    evil = client.post(f"{V1}/characters", json=body, headers={"Origin": "https://evil.example"})
+    assert evil.status_code == 403
+    same = client.post(f"{V1}/characters", json=body, headers={"Origin": "http://testserver"})
+    assert same.status_code == 201
+
+
+REQUEST = GenerationRequest(task="object", prompt="x")
+
+
+def wait(queue: LocalJobQueue, job: Job, status: JobStatus) -> Job:
+    for _ in range(200):
+        if queue.get(job.id).status is status:
+            return queue.get(job.id)
+        time.sleep(0.01)
+    raise AssertionError(f"{queue.get(job.id).status} instead of {status}")
+
+
+def test_job_lifecycle(tmp_path: Path) -> None:
+    release = threading.Event()
+
+    def handler(job: Job, progress: object, cancelled: object) -> str:
+        while not release.is_set():
+            if cancelled():  # type: ignore[operator]
+                raise JobCancelled
+            time.sleep(0.005)
+        return "asset"
+
+    queue = LocalJobQueue(tmp_path, handler)
+    running, waiting = queue.submit(REQUEST), queue.submit(REQUEST)
+    wait(queue, running, JobStatus.RUNNING)
+    assert queue.get(waiting.id).status is JobStatus.QUEUED
+    assert queue.cancel(waiting.id).status is JobStatus.CANCELLED
+    queue.cancel(running.id)
+    wait(queue, running, JobStatus.CANCELLED)
+    release.set()
+    done = wait(queue, queue.submit(REQUEST), JobStatus.SUCCEEDED)
+    assert done.asset_id == "asset" and done.finished_at
+    queue.close()
+    assert LocalJobQueue(tmp_path, handler).get(done.id).status is JobStatus.SUCCEEDED
+
+
+def test_failed_and_interrupted_jobs(tmp_path: Path) -> None:
+    def handler(job: Job, progress: object, cancelled: object) -> str:
+        raise RuntimeError("boom")
+
+    queue = LocalJobQueue(tmp_path, handler)
+    failed = wait(queue, queue.submit(REQUEST), JobStatus.FAILED)
+    assert failed.error == "RuntimeError: boom"
+    queue.close()
+    stale = Job(id="abc", request=REQUEST, status=JobStatus.RUNNING)
+    (tmp_path / "abc.json").write_text(stale.model_dump_json(), "utf-8")
+    assert LocalJobQueue(tmp_path, handler).get("abc").status is JobStatus.FAILED

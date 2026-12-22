@@ -1,0 +1,16 @@
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+spriteforge_data/
+benchmark_results/
+*.safetensors
+*.ckpt
+*.bin
+datasets/*
+!datasets/README.md
+!datasets/dataset_manifest.example.jsonl

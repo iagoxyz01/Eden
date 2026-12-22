@@ -1,0 +1,127 @@
+"""Characters, assets, validation and selective regeneration."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+import zipfile
+from typing import Any
+
+from fastapi import APIRouter, Response, UploadFile, status
+from fastapi.responses import FileResponse
+
+from spriteforge.api.deps import Forge
+from spriteforge.api.v1.schemas import (
+    CharacterCreate,
+    CharacterCreated,
+    EquipmentEdit,
+    RegenerateRequest,
+    ValidateRequest,
+)
+from spriteforge.domain.character_spec import CharacterSpec
+from spriteforge.domain.metadata import AssetMetadata, GenerationResult, ValidationReport
+from spriteforge.storage.artifacts import NotFound
+from spriteforge.storage.images import ImageRejected, read_image
+from spriteforge.storage.paths import safe_join
+
+router = APIRouter()
+
+
+@router.post("/characters", status_code=status.HTTP_201_CREATED, tags=["characters"])
+def create_character(body: CharacterCreate, forge: Forge) -> CharacterCreated:
+    values = body.model_dump()
+    ident = values.pop("id")
+    spec, warnings = forge.create_character(values.pop("prompt"), character_id=ident, **values)
+    return CharacterCreated(character=spec, warnings=warnings)
+
+
+@router.get("/characters", tags=["characters"])
+def list_characters(forge: Forge) -> list[CharacterSpec]:
+    return forge.workspace.list_characters()
+
+
+@router.get("/characters/{character_id}", tags=["characters"])
+def read_character(character_id: str, forge: Forge) -> CharacterSpec:
+    return forge.workspace.load_character(character_id)
+
+
+@router.put("/characters/{character_id}/equipment", tags=["characters"])
+def edit_equipment(character_id: str, body: EquipmentEdit, forge: Forge) -> CharacterSpec:
+    return forge.edit_equipment(character_id, **body.equipment.model_dump())
+
+
+@router.post("/characters/{character_id}/references", tags=["characters"])
+def upload_reference(character_id: str, file: UploadFile, forge: Forge) -> CharacterSpec:
+    """Add an approved reference image. It is re-encoded and stored under its hash."""
+    limit = forge.settings.max_upload_bytes
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        raise ImageRejected(f"file is larger than {limit} bytes")
+    spec = forge.workspace.load_character(character_id)
+    digest = forge.workspace.add_reference(
+        spec.id, read_image(data, forge.settings.max_image_pixels))
+    if digest not in spec.reference_hashes:
+        spec.reference_hashes = [*spec.reference_hashes, digest]
+        spec.version += 1
+        forge.workspace.save_character(spec)
+    return spec
+
+
+@router.get("/assets", tags=["assets"])
+def list_assets(forge: Forge, limit: int = 50) -> list[dict[str, Any]]:
+    assets = forge.workspace.list_assets()[: max(1, min(limit, 500))]
+    return [forge.summary(a.asset_id) for a in assets]
+
+
+@router.get("/assets/{asset_id}", tags=["assets"])
+def read_asset(asset_id: str, forge: Forge) -> AssetMetadata:
+    return forge.workspace.load_metadata(asset_id)
+
+
+@router.get("/assets/{asset_id}/files/{path:path}", tags=["assets"])
+def read_file(asset_id: str, path: str, forge: Forge) -> FileResponse:
+    target = safe_join(forge.workspace.asset_dir(asset_id), path)
+    if not target.is_file():
+        raise NotFound("file does not exist")
+    return FileResponse(target, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/assets/{asset_id}/zip", tags=["assets"])
+def download_zip(asset_id: str, forge: Forge) -> Response:
+    meta = forge.workspace.load_metadata(asset_id)
+    folder = forge.workspace.asset_dir(asset_id)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                archive.write(path, f"{meta.name}/{path.relative_to(folder).as_posix()}")
+    return Response(buffer.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="{asset_id}.zip"'})
+
+
+@router.post("/assets/{asset_id}/approve", tags=["assets"])
+def approve(asset_id: str, forge: Forge, relock_palette: bool = False) -> CharacterSpec:
+    return forge.approve_references(asset_id, relock_palette)
+
+
+@router.post("/validate", tags=["validation"])
+def validate(body: ValidateRequest, forge: Forge) -> ValidationReport:
+    return forge.validate_asset(body.asset_id)
+
+
+@router.post("/regenerate", tags=["assets"])
+def regenerate(body: RegenerateRequest, forge: Forge) -> GenerationResult:
+    mask = None
+    if body.mask_png_base64:
+        if len(body.mask_png_base64) > forge.settings.max_upload_bytes * 4 // 3:
+            raise ImageRejected("mask is too large")
+        try:
+            data = base64.b64decode(body.mask_png_base64, validate=True)
+        except binascii.Error as error:
+            raise ImageRejected("mask is not valid base64") from error
+        image = read_image(data, forge.settings.max_image_pixels)
+        mask = (image[..., :3].max(-1) >= 128) & (image[..., 3] >= 128)
+    return forge.regenerate(
+        body.asset_id, body.frames, region=body.region, bbox=body.bbox, mask=mask,
+        layer=body.layer, seed=body.seed, backend=body.backend)

@@ -1,0 +1,101 @@
+"""Weapons and off-hand items. Local -y points from the grip towards the business end."""
+
+from __future__ import annotations
+
+import itertools
+
+import numpy as np
+
+from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
+
+
+def add_weapon(
+    s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None
+) -> None:
+    layer = "weapon"
+
+    def at(x: float, y: float, z: float = 0.0) -> Vec:
+        return hand + f @ vec(x, -y, z)
+
+    def shaft(a: float, b: float, r: float = 0.019, mat: str = "wood") -> None:
+        s.tube(at(0, a), at(0, b), r, r, mat, layer, "shaft")
+
+    if kind in ("sword", "dagger"):
+        length = 0.42 if kind == "sword" else 0.22
+        width = 0.034 if kind == "sword" else 0.027
+        shaft(-0.06, 0.05, 0.020, "leather")
+        s.ellipsoid(at(0, -0.075), (0.026,) * 3, "gold", layer, f, "pommel")
+        s.box(at(0, 0.05), (0.085 if kind == "sword" else 0.055, 0.018, 0.026), "gold", layer, f,
+              "guard")
+        # Two mirrored bevels give the blade a lit and a shaded edge from any angle.
+        for sign in (-1, 1):
+            s.box(at(sign * width * 0.45, 0.06 + length * 0.45), (width * 0.55, length * 0.45, 0.012),
+                  "metal", layer, f @ rot_y(sign * 38), "blade")
+        s.tube(at(0, 0.06 + length * 0.86), at(0, 0.06 + length), width * 0.85, 0.006, "metal", layer,
+               "blade", flat=0.5, rot=f)
+    elif kind == "axe":
+        shaft(-0.12, 0.34)
+        for t in np.linspace(0, 1, 6):
+            s.ellipsoid(at(0.02 + 0.13 * t, 0.27), (0.024, 0.045 + 0.075 * t, 0.018), "metal", layer,
+                        f, "blade", (0, 0.4, 0.6))
+        s.ellipsoid(at(-0.04, 0.27), (0.045, 0.035, 0.022), "metal", layer, f, "blade")
+    elif kind == "hammer":
+        shaft(-0.10, 0.30)
+        s.box(at(0, 0.32), (0.115, 0.062, 0.062), "metal", layer, f, "blade")
+        s.box(at(0, 0.32), (0.035, 0.066, 0.066), "gold", layer, f, "band")
+    elif kind == "pickaxe":
+        shaft(-0.12, 0.32)
+        for sign in (-1, 1):
+            s.tube(at(0, 0.33), at(sign * 0.12, 0.30), 0.034, 0.028, "metal", layer, "blade")
+            s.tube(at(sign * 0.12, 0.30), at(sign * 0.20, 0.23), 0.028, 0.007, "metal", layer,
+                   "blade")
+    elif kind == "spear":
+        shaft(-0.28, 0.42, 0.017)
+        s.tube(at(0, 0.42), at(0, 0.58), 0.045, 0.005, "metal", layer, "blade", flat=0.45, rot=f)
+        s.ellipsoid(at(0, 0.41), (0.03, 0.022, 0.03), "cape", layer, f, "band")
+    elif kind == "staff":
+        shaft(-0.30, 0.34, 0.021)
+        s.ellipsoid(at(0, 0.42), (0.065,) * 3, "glow", layer, f, "orb")
+        for sign in (-1, 1):
+            s.tube(at(0, 0.32), at(sign * 0.075, 0.40), 0.022, 0.018, "wood", layer, "claw")
+            s.tube(at(sign * 0.075, 0.40), at(sign * 0.055, 0.48), 0.018, 0.008, "wood", layer,
+                   "claw")
+    elif kind == "bow":
+        points = [at(0, u * 0.27 * (1 - 0.06 * draw), -0.12 * u * u * (1 + 0.5 * draw))
+                  for u in np.linspace(-1, 1, 13)]
+        for start, stop in itertools.pairwise(points):
+            s.tube(start, stop, 0.020, 0.020, "wood", layer, "bow", steps=3)
+        nock = (points[0] + points[-1]) / 2
+        if draw > 0.5 and string_hand is not None:
+            nock = string_hand
+            s.tube(nock, hand + (hand - nock) * 0.25, 0.010, 0.010, "wood", layer, "arrow")
+            s.ellipsoid(hand + (hand - nock) * 0.3, (0.022,) * 3, "metal", layer, f, "arrow")
+        for end in (points[0], points[-1]):
+            s.tube(end, nock, 0.005, 0.005, "eye_white", layer, "string")
+
+
+def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
+    layer = "off_hand"
+    if kind == "shield":
+        frame = chest @ rot_y(32)
+        c = hand + frame @ vec(0.015, 0.035, 0.055)
+        s.ellipsoid(c, (0.140, 0.165, 0.030), "metal", layer, frame, "rim")
+        s.ellipsoid(c + frame @ vec(0, 0, 0.012), (0.112, 0.137, 0.034), "shield", layer, frame,
+                    "face")
+        s.box(c + frame @ vec(0, 0.0, 0.034), (0.019, 0.098, 0.012), "gold", layer, frame, "emblem")
+        s.box(c + frame @ vec(0, 0.025, 0.034), (0.070, 0.019, 0.012), "gold", layer, frame,
+              "emblem")
+    elif kind == "torch":
+        up = chest @ rot_z(-14) @ rot_x(16)
+        s.tube(hand - up @ vec(0, 0.08, 0), hand + up @ vec(0, 0.16, 0), 0.018, 0.024, "wood", layer)
+        top = hand + up @ vec(0, 0.20, 0)
+        s.tube(top, top + vec(0, 0.10, 0), 0.055, 0.012, "flame", layer, "flame")
+        s.tube(top - vec(0, 0.01, -0.03), top + vec(0, 0.05, 0.03), 0.032, 0.01, "flame_core", layer,
+               "flame")
+    elif kind == "book":
+        frame = chest @ rot_x(-28)
+        c = hand + frame @ vec(-0.01, 0.03, 0.05)
+        s.box(c, (0.085, 0.105, 0.028), "cape", layer, frame, "cover")
+        s.box(c + frame @ vec(0.012, 0, 0), (0.085, 0.092, 0.018), "eye_white", layer, frame,
+              "pages")
+        s.box(c + frame @ vec(0, 0, 0.03), (0.026, 0.032, 0.006), "gold", layer, frame, "emblem")

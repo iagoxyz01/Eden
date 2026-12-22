@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpriteForge AI</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+<header>
+  <h1>SpriteForge</h1>
+  <p id="engine" role="status">Conectando…</p>
+</header>
+<main>
+  <section class="panel" aria-label="Criar">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="character" aria-selected="true">Personagem</button>
+      <button role="tab" data-tab="item" aria-selected="false">Objeto e cena</button>
+      <button role="tab" data-tab="tiles" aria-selected="false">Tiles</button>
+    </div>
+
+    <form id="character">
+      <label>Descreva o personagem
+        <textarea name="prompt" rows="3" required maxlength="2000"
+          placeholder="cavaleiro com capa vermelha e machado"></textarea></label>
+      <div class="row">
+        <label>Vista <select name="view">
+          <option value="topdown">De cima (RPG)</option><option value="side">De lado (plataforma)</option>
+          <option value="isometric">Isométrica</option></select></label>
+        <label>Tamanho <select name="size"><option>32</option><option>48</option>
+          <option selected>64</option><option>96</option><option>128</option></select></label>
+        <label>Estilo <select name="style"><option value="pixel_art">Pixel art</option>
+          <option value="flat">Flat</option><option value="anime">Anime</option>
+          <option value="painted">Pintura</option></select></label>
+      </div>
+      <fieldset id="animations"><legend>Animações</legend></fieldset>
+      <label class="check"><input type="checkbox" name="eight"> 8 direções</label>
+      <button class="primary">Criar personagem</button>
+    </form>
+
+    <form id="item" hidden>
+      <label>O que gerar <select name="task">
+        <option value="object">Objeto ou arma</option><option value="vfx">Efeito animado</option>
+        <option value="ui">Interface</option><option value="background">Cenário em camadas</option>
+      </select></label>
+      <label>Descreva <textarea name="prompt" rows="2" required maxlength="2000"
+        placeholder="baú de madeira"></textarea></label>
+      <div class="row">
+        <label>Largura <input name="width" type="number" value="64" min="8" max="1024"></label>
+        <label>Altura <input name="height" type="number" value="64" min="8" max="1024"></label>
+        <label>Variação <input name="seed" type="number" value="1" min="0" max="4294967295"></label>
+      </div>
+      <button class="primary">Gerar</button>
+    </form>
+
+    <form id="tiles" hidden>
+      <div class="row">
+        <label>Terreno <select name="material"></select></label>
+        <label>Sobre <select name="base"></select></label>
+      </div>
+      <div class="row">
+        <label>Encaixe <select name="layout"><option value="blob47">47 peças (autotile)</option>
+          <option value="wang16">16 peças (cantos)</option>
+          <option value="seamless">Só a textura</option></select></label>
+        <label>Tile <select name="tile_size"><option>16</option><option selected>32</option>
+          <option>48</option><option>64</option></select></label>
+        <label>Variação <input name="seed" type="number" value="1" min="0" max="4294967295"></label>
+      </div>
+      <button class="primary">Gerar tileset</button>
+    </form>
+
+    <label>Motor <select id="backend"></select></label>
+    <div id="job" role="status" hidden><progress max="1" value="0"></progress><span></span></div>
+    <p id="error" role="alert" hidden></p>
+  </section>
+
+  <section class="stage" aria-label="Resultado">
+    <div id="empty"><p>O resultado aparece aqui.</p></div>
+    <div id="viewer" hidden>
+      <div id="screen"><canvas id="canvas"></canvas><img id="sheet" alt="Folha completa" hidden></div>
+      <div class="controls">
+        <label>Clipe <select id="clip"></select></label>
+        <button id="play" type="button">Pausar</button>
+        <button id="toggle" type="button">Ver folha</button>
+        <a id="zip" class="button" download>Baixar tudo (.zip)</a>
+      </div>
+      <h2 id="title"></h2>
+      <ul id="notes"></ul>
+      <details id="equipment" hidden>
+        <summary>Trocar equipamento</summary>
+        <div class="row">
+          <label>Arma <select name="weapon"></select></label>
+          <label>Mão livre <select name="off_hand"></select></label>
+          <label>Cabeça <select name="headgear"></select></label>
+        </div>
+        <label class="check"><input type="checkbox" name="cape"> Capa</label>
+        <label class="check"><input type="checkbox" name="backpack"> Mochila</label>
+        <button id="equip" type="button">Aplicar em todos os quadros</button>
+      </details>
+      <details><summary>Consistência</summary><table id="metrics"><tbody></tbody></table></details>
+    </div>
+    <h2>Já criados</h2>
+    <div id="gallery"></div>
+  </section>
+</main>
+<script src="/static/studio.js"></script>
+</body>
+</html>

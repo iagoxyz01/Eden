@@ -1,0 +1,547 @@
+"""The generation pipeline: spec -> guide -> optional neural refinement -> pixels -> checks."""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+from numpy.typing import NDArray
+
+from spriteforge.animation.poses import BUILTIN, get_animation
+from spriteforge.backends.base import BackendUnavailable, GenerationBackend
+from spriteforge.backends.registry import create_backend
+from spriteforge.config import Settings
+from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
+from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
+from spriteforge.domain.metadata import (
+    AssetMetadata,
+    GenerationRequest,
+    GenerationResult,
+    ValidationReport,
+)
+from spriteforge.domain.palette_spec import PaletteSpec
+from spriteforge.domain.prompt import design_from_prompt
+from spriteforge.domain.seeds import derive_seed
+from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
+from spriteforge.licenses import check_license
+from spriteforge.packing.atlas import SpriteFrame, pack
+from spriteforge.packing.exporters import godot, unity
+from spriteforge.packing.exporters.generic import atlas_json, write_previews
+from spriteforge.pixel.cleanup import dilate
+from spriteforge.pixel.palette import extract_palette, violation_rate
+from spriteforge.pixel.quantize import quantize
+from spriteforge.refine import Refiner
+from spriteforge.render.character import fit_body_scale, palette_for, render_character
+from spriteforge.reproducibility import apply_profile, environment
+from spriteforge.standalone import StandaloneResult, render_standalone
+from spriteforge.storage.artifacts import Workspace, write_json
+from spriteforge.storage.images import Rgba, read_image, write_png
+from spriteforge.storage.paths import safe_join
+from spriteforge.validation.metrics import clipped_pixels
+from spriteforge.validation.report import validate_frames, validate_tiles
+
+log = logging.getLogger("spriteforge")
+Progress = Callable[[float, str], None]
+Region = Literal["frame", "bbox", "mask", "layer"]
+
+
+class Cancelled(Exception):
+    pass
+
+
+def _silent(fraction: float, message: str) -> None:
+    pass
+
+
+@dataclass
+class Draft:
+    """Everything a task produced before packing."""
+
+    frames: list[SpriteFrame]
+    name: str
+    style: Style
+    width: int
+    height: int
+    seed: int
+    palette: list[str] = field(default_factory=list)
+    locked: bool = False
+    binary: bool = True
+    columns: int | None = None
+    prompt: str = ""
+    warnings: list[str] = field(default_factory=list)
+    tileset: dict[str, Any] | None = None
+    seamless: set[str] = field(default_factory=set)
+    experimental: bool = False
+    spec: CharacterSpec | None = None
+    references: list[Rgba] = field(default_factory=list)
+    reference_hd: Rgba | None = None
+
+
+class SpriteForge:
+    """Entry point shared by the CLI, the API and Python scripts."""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or Settings()
+        self.workspace = Workspace(self.settings.home)
+
+    # --- characters -------------------------------------------------------------------
+    def create_character(
+        self, prompt: str, *, character_id: str | None = None, seed: int | None = None,
+        width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
+        directions: list[Direction] | None = None, backend: str = "auto",
+        allow_mirroring: bool = False, overwrite: bool = False,
+    ) -> tuple[CharacterSpec, list[str]]:
+        """Turn a description into a saved spec. Returns it with any warnings."""
+        ident = character_id or slugify(prompt, "character")
+        if self.workspace.character_exists(ident) and not overwrite:
+            raise FileExistsError(f"character {ident!r} already exists")
+        root = derive_seed(0, ident, prompt) if seed is None else seed
+        design = design_from_prompt(prompt, root)
+        view_spec = ViewSpec.preset(view)
+        if directions:
+            view_spec.directions = directions
+        if allow_mirroring:
+            view_spec.allow_mirroring = True
+            view_spec.light = (0.0, view_spec.light[1], view_spec.light[2])
+        chosen = create_backend(backend, self.settings)
+        version = self.workspace.load_character(ident).version + 1 if (
+            self.workspace.character_exists(ident)) else 1
+        spec = CharacterSpec(
+            id=ident, version=version, prompt=prompt, seed=root, backend=chosen.name,
+            model_id=chosen.model_id, model_revision=chosen.revision, style=style, width=width,
+            height=height, appearance=design.appearance, equipment=design.equipment,
+            body=design.body, view=view_spec,
+            alpha_policy="binary" if style == "pixel_art" else "continuous")
+        spec.body_scale = fit_body_scale(spec)
+        spec.palette = PaletteSpec(
+            palette_id=f"{ident}_locked", locked=style == "pixel_art",
+            max_colors=spec.palette.max_colors)
+        spec.palette.colors = palette_for(spec)
+        idle = render_character(spec, BUILTIN["idle"], 0, view_spec.directions[0])
+        spec.anchors = idle.anchors
+        self.workspace.save_character(spec)
+        warnings = []
+        if design.unmatched:
+            warnings.append(
+                "O texto não cita um tipo de personagem conhecido; usei um humanoide comum.")
+        return spec, warnings
+
+    def edit_equipment(self, character_id: str, **changes: Any) -> CharacterSpec:
+        """Swap items as a new spec version. Body, seed and existing colours are kept."""
+        spec = self.workspace.load_character(character_id)
+        spec.equipment = Equipment(**{**spec.equipment.model_dump(), **changes})
+        extra = [c for c in palette_for(spec) if c not in spec.palette.colors]
+        room = max(0, 256 - len(spec.palette.colors))
+        spec.palette.colors = spec.palette.colors + extra[:room]
+        spec.palette.max_colors = max(spec.palette.max_colors, len(spec.palette.colors), 2)
+        spec.version += 1
+        self.workspace.save_character(spec)
+        return spec
+
+    def approve_references(self, asset_id: str, relock_palette: bool = False) -> CharacterSpec:
+        """Make the frames of a model sheet the character's approved references."""
+        meta = self.workspace.load_metadata(asset_id)
+        if meta.task != "model_sheet" or not meta.character_id:
+            raise ValueError("only a model_sheet asset can be approved")
+        spec = self.workspace.load_character(meta.character_id)
+        folder = self.workspace.asset_dir(asset_id)
+        images = [read_image(folder / "frames" / f"{f.name}.png") for f in meta.frames]
+        hashes = [self.workspace.add_reference(spec.id, im) for im in images]
+        large = folder / "reference_hd.png"
+        if large.is_file():
+            hashes.insert(0, self.workspace.add_reference(spec.id, read_image(large)))
+        spec.reference_hashes = list(dict.fromkeys(hashes))
+        if relock_palette:
+            spec.palette.colors = extract_palette(images, spec.palette.max_colors)
+        spec.version += 1
+        self.workspace.save_character(spec)
+        return spec
+
+    # --- generation -------------------------------------------------------------------
+    def generate(
+        self, request: GenerationRequest, progress: Progress = _silent,
+        cancelled: Callable[[], bool] = lambda: False,
+    ) -> GenerationResult:
+        started = time.perf_counter()
+
+        def step(fraction: float, message: str) -> None:
+            if cancelled():
+                raise Cancelled
+            progress(fraction, message)
+
+        step(0.0, "Preparando")
+        spec = None
+        name = request.backend
+        model_id = revision = None
+        if request.character_id:
+            spec = self.workspace.load_character(request.character_id)
+            if name == "auto":
+                name, model_id, revision = spec.backend, spec.model_id, spec.model_revision
+        backend = create_backend(name, self.settings, model_id, revision)
+        for extra in backend.auxiliary_models():
+            check_license(extra, self.settings.strict_license_mode)
+        ready, reason = backend.availability()
+        if not ready:
+            raise BackendUnavailable(f"{backend.name}: {reason}")
+        seed = request.seed if request.seed is not None else (spec.seed if spec else 0)
+        torch_based = backend.neural and backend.name != "mock"
+        apply_profile(request.profile, seed, torch_based)
+        refiner = Refiner(backend, self.workspace.cache, request) if backend.neural else None
+        if spec:
+            draft = self._character_task(spec, request, seed, refiner, step)
+        else:
+            step(0.2, "Desenhando")
+            draft = self._draft_from(render_standalone(request, seed, refiner))
+        step(0.8, "Montando o atlas")
+        result = self._save(draft, request, backend, torch_based)
+        log.info("%s in %.2fs", result.asset_id, time.perf_counter() - started)
+        progress(1.0, "Pronto")
+        return result
+
+    @staticmethod
+    def _draft_from(r: StandaloneResult) -> Draft:
+        return Draft(**vars(r))
+
+    def _animations(self, spec: CharacterSpec, request: GenerationRequest) -> list[AnimationSpec]:
+        if request.task != "character_animation":
+            return [get_animation("idle", 1)]
+        names = list(dict.fromkeys(request.animations))
+        clips = [get_animation(n, request.frames) for n in names if not (
+            request.custom_animation and n == request.custom_animation.name)]
+        if request.custom_animation:
+            clips.append(request.custom_animation)
+        return clips
+
+    def _character_task(
+        self, spec: CharacterSpec, request: GenerationRequest, seed: int,
+        refiner: Refiner | None, step: Progress,
+    ) -> Draft:
+        directions = request.directions or spec.view.directions
+        directions = list(dict.fromkeys(directions))
+        if request.task == "character_sprite" and not request.directions:
+            directions = directions[:1]
+        clips = self._animations(spec, request)
+        generative = any(c.mode == "generative_motion" for c in clips)
+        if generative and (refiner is None or "motion" not in refiner.backend.capabilities):
+            raise BackendUnavailable(
+                "generative_motion is experimental and needs a backend with 'motion' (sd15)")
+        references = self.workspace.load_references(spec)
+        total = sum(c.frames for c in clips) * len(directions)
+        frames: list[SpriteFrame] = []
+        done = 0
+        reference_hd = None
+        for clip in clips:
+            made: dict[Direction, list[SpriteFrame]] = {}
+            for direction in directions:
+                source = direction.mirrored
+                if source is not direction and source in made and self.can_mirror(spec):
+                    made[direction] = [self._mirror(f, spec, direction) for f in made[source]]
+                else:
+                    made[direction] = [
+                        self._guide(spec, clip, i, direction, seed) for i in range(clip.frames)]
+                done += clip.frames
+                step(0.05 + 0.3 * done / total, f"{clip.name} {direction.value}")
+            frames += [f for d in directions for f in made[d]]
+        if refiner:
+            own = [f for f in frames if f.mirrored_from is None]
+            images, reference_hd = refiner.refine_character(
+                spec, own, {c.name: c for c in clips}, references, seed, step)
+            for f, image in zip(own, images, strict=True):
+                f.image = image
+            by_name = {f.name: f for f in own}
+            for f in frames:
+                if f.mirrored_from:
+                    f.image = by_name[f.mirrored_from].image[:, ::-1].copy()
+        warnings = [] if not generative else [
+            "Movimento generativo é experimental: confira cada quadro."]
+        cut = [f.name for f in frames if clipped_pixels(f.image)]
+        if cut:
+            warnings.append(f"Sprite encosta na borda da tela em: {', '.join(cut[:6])}")
+        suffix = {"model_sheet": "sheet", "character_sprite": "sprite"}.get(
+            request.task, "_".join(c.name for c in clips))
+        # The first pose of each direction is the yardstick when nothing was approved yet.
+        base = references or [
+            render_character(spec, BUILTIN["idle"], 0, d).rendered.rgba for d in directions]
+        return Draft(
+            frames=frames, name=slugify(f"{spec.id}_{suffix}"), style=spec.style, width=spec.width,
+            height=spec.height, seed=seed, palette=spec.palette.colors, locked=spec.palette.locked,
+            binary=spec.alpha_policy == "binary", prompt=spec.prompt, warnings=warnings,
+            experimental=generative, spec=spec,
+            references=[r for r in base if r.shape[:2] == (spec.height, spec.width)],
+            reference_hd=reference_hd if request.task == "model_sheet" else None)
+
+    @staticmethod
+    def can_mirror(spec: CharacterSpec) -> bool:
+        """Mirroring needs permission, a symmetric character and light from the middle."""
+        return spec.view.allow_mirroring and not spec.is_asymmetric and spec.view.light[0] == 0
+
+    @staticmethod
+    def _guide(
+        spec: CharacterSpec, clip: AnimationSpec, index: int, direction: Direction, seed: int
+    ) -> SpriteFrame:
+        drawn = render_character(spec, clip, index, direction)
+        image = drawn.rendered.rgba
+        if spec.palette.locked and violation_rate(image, spec.palette.colors):
+            image = quantize(image, spec.palette.colors)
+        px, py = spec.pivot_point
+        return SpriteFrame(
+            name=f"{clip.name}_{direction.value}_{index:02d}", image=image,
+            pivot=(float(px), float(py)), animation=clip.name, direction=direction.value,
+            index=index, duration_ms=clip.duration(index), loop=clip.loop, anchors=drawn.anchors,
+            seed=derive_seed(seed, spec.id, clip.name, direction.value, index))
+
+    @staticmethod
+    def _mirror(frame: SpriteFrame, spec: CharacterSpec, direction: Direction) -> SpriteFrame:
+        w = frame.image.shape[1]
+        swap = {"hand_r": "hand_l", "hand_l": "hand_r"}
+        anchors = {
+            swap.get(k, k): a.model_copy(update={"x": round(w - a.x, 2)})
+            for k, a in frame.anchors.items()}
+        return SpriteFrame(
+            name=f"{frame.animation}_{direction.value}_{frame.index:02d}",
+            image=frame.image[:, ::-1].copy(), pivot=(w - frame.pivot[0], frame.pivot[1]),
+            animation=frame.animation, direction=direction.value, index=frame.index,
+            duration_ms=frame.duration_ms, loop=frame.loop, anchors=anchors, seed=frame.seed,
+            mirrored_from=frame.name)
+
+    # --- saving -----------------------------------------------------------------------
+    def _validate(self, draft: Draft) -> tuple[ValidationReport, dict[str, dict[str, float]]]:
+        if draft.tileset is not None:
+            return validate_tiles([(f.name, f.image) for f in draft.frames], draft.seamless), {}
+        clips: dict[str, list[tuple[str, Rgba, tuple[float, float]]]] = {}
+        looping = {}
+        for f in draft.frames:
+            clips.setdefault(f.clip, []).append((f.name, f.image, f.pivot))
+            looping[f.clip] = f.loop
+        limits = None
+        if draft.spec:
+            s = draft.spec.silhouette
+            limits = (s.min_area_ratio, s.max_area_ratio)
+        return validate_frames(
+            clips, palette=draft.palette if draft.locked else None, binary=draft.binary,
+            references=draft.references, looping=looping, check_clipping=draft.spec is not None,
+            area_limits=limits)
+
+    def _save(
+        self, draft: Draft, request: GenerationRequest, backend: GenerationBackend,
+        torch_based: bool, parent: str | None = None,
+    ) -> GenerationResult:
+        sheet, frame_meta = pack(draft.frames, draft.columns)
+        report, scores = self._validate(draft)
+        for m in frame_meta:
+            m.metrics = scores.get(m.name, {})
+        content = sha256_bytes(b"".join(
+            f.name.encode() + f.image.tobytes() for f in draft.frames))
+        env = environment(torch_based)
+        facts = backend.describe()
+        ident = sha256_json({
+            "request": request.model_dump(mode="json"), "backend": facts, "content": content,
+            "spec": draft.spec.model_dump(mode="json") if draft.spec else None, "parent": parent,
+        })[:12]
+        asset_id = f"{draft.name}_{ident}"
+        meta = AssetMetadata(
+            asset_id=asset_id, content_sha256=content, parent_asset=parent, name=draft.name,
+            task=request.task, character_id=draft.spec.id if draft.spec else None,
+            character_hash=draft.spec.identity_hash() if draft.spec else None,
+            backend=backend.name, model=backend.model_id, model_revision=facts["revision"],
+            model_license=check_license(backend.model_id, strict=False)["license"],
+            scheduler=facts["scheduler"], seed=draft.seed, prompt=draft.prompt,
+            prompt_hash=sha256_bytes(draft.prompt.encode()),
+            reference_hashes=draft.spec.reference_hashes if draft.spec else [], style=draft.style,
+            width=draft.width, height=draft.height, palette=draft.palette,
+            palette_locked=draft.locked, alpha_policy="binary" if draft.binary else "continuous",
+            experimental=draft.experimental, frames=frame_meta, tileset=draft.tileset,
+            validation=report, environment={**env, **facts, "profile": request.profile},
+            warnings=draft.warnings, request=request.model_dump(mode="json"))
+        folder = self.workspace.asset_dir(asset_id)
+        if folder.exists():
+            shutil.rmtree(folder)  # same id = same inputs and same pixels
+        folder.mkdir(parents=True)
+        self._write_files(folder, draft, meta, sheet, request)
+        files = sorted(str(p.relative_to(folder)).replace("\\", "/")
+                       for p in folder.rglob("*") if p.is_file())
+        return GenerationResult(
+            asset_id=asset_id, directory=str(folder), files=files, metadata=meta)
+
+    @staticmethod
+    def _write_files(
+        folder: Path, draft: Draft, meta: AssetMetadata, sheet: Rgba, request: GenerationRequest
+    ) -> None:
+        image_name = f"{draft.name}.png"
+        out = request.output
+        # Frames are always kept: validation and selective regeneration read them back.
+        for f in draft.frames:
+            write_png(folder / "frames" / f"{f.name}.png", f.image)
+        if out.spritesheet:
+            write_png(folder / image_name, sheet)
+            h, w = sheet.shape[:2]
+            if out.atlas_json:
+                write_json(folder / f"{draft.name}.json", atlas_json(meta, image_name, (w, h)))
+            if out.godot:
+                godot.export(folder, draft.name, meta, image_name)
+            if out.unity:
+                write_json(folder / f"{draft.name}.unity.json", unity.unity_json(
+                    meta, image_name, h))
+        if out.gif_preview and any(f.animation != "static" for f in draft.frames):
+            write_previews(folder, draft.frames)
+        if draft.reference_hd is not None:
+            write_png(folder / "reference_hd.png", draft.reference_hd)
+        if draft.spec:
+            write_json(folder / "character.json", draft.spec.model_dump(mode="json"))
+        write_json(folder / "metadata.json", meta.model_dump(mode="json"))
+
+    # --- validation and selective regeneration ------------------------------------------
+    def _reload(self, asset_id: str) -> tuple[AssetMetadata, Draft]:
+        meta = self.workspace.load_metadata(asset_id)
+        folder = self.workspace.asset_dir(asset_id)
+        frames = [SpriteFrame(
+            name=m.name, image=read_image(safe_join(folder, "frames", f"{m.name}.png")),
+            pivot=m.pivot, animation=m.animation, direction=m.direction, index=m.index,
+            duration_ms=m.duration_ms, loop=m.loop, anchors=m.anchors, seed=m.seed,
+            mirrored_from=m.mirrored_from) for m in meta.frames]
+        spec = None
+        references: list[Rgba] = []
+        if meta.character_id:
+            spec = CharacterSpec.model_validate_json(
+                (folder / "character.json").read_text("utf-8"))
+            directions = {Direction(m.direction) for m in meta.frames if m.direction}
+            references = [render_character(spec, BUILTIN["idle"], 0, d).rendered.rgba
+                          for d in sorted(directions)]
+        info = meta.tileset
+        seamless = set()
+        if info:
+            seamless = {f.name for f in frames if f.name.endswith("_center")} | (
+                {"blob_255"} if info["layout"] == "blob47" else {"wang_15"})
+        return meta, Draft(
+            frames=frames, name=meta.name, style=meta.style, width=meta.width, height=meta.height,
+            seed=meta.seed, palette=meta.palette, locked=meta.palette_locked,
+            binary=meta.alpha_policy == "binary", prompt=meta.prompt, tileset=info,
+            seamless=seamless, columns=info["columns"] if info else None,
+            experimental=meta.experimental, spec=spec, references=references)
+
+    def validate_asset(self, asset_id: str) -> ValidationReport:
+        """Check the files on disk, so later manual edits are judged too."""
+        meta, draft = self._reload(asset_id)
+        report, scores = self._validate(draft)
+        meta.validation = report
+        for m in meta.frames:
+            m.metrics = scores.get(m.name, m.metrics)
+        write_json(self.workspace.asset_dir(asset_id) / "metadata.json",
+                   meta.model_dump(mode="json"))
+        return report
+
+    def regenerate(
+        self, asset_id: str, frames: list[str], *, region: Region = "frame",
+        bbox: tuple[int, int, int, int] | None = None, mask: NDArray[np.bool_] | None = None,
+        layer: str | None = None, seed: int | None = None, backend: str | None = None,
+        progress: Progress = _silent,
+    ) -> GenerationResult:
+        """Redo chosen frames, or one region of them, as a new asset.
+
+        The latest character spec is used, so this is also how an equipment swap reaches an
+        existing sheet. Pixels outside the region are copied bit by bit.
+        """
+        meta, draft = self._reload(asset_id)
+        if draft.spec is None:
+            raise ValueError("selective regeneration works on character assets")
+        old_spec = draft.spec
+        spec = self.workspace.load_character(old_spec.id)
+        if (spec.width, spec.height) != (old_spec.width, old_spec.height):
+            raise ValueError("the character's canvas size changed; generate a new asset")
+        if (spec.view, spec.pivot_point) != (old_spec.view, old_spec.pivot_point):
+            raise ValueError("the character's view changed; generate a new asset")
+        spec.body_scale = old_spec.body_scale
+        known = {f.name: f for f in draft.frames}
+        targets = list(known) if frames == ["all"] else frames
+        missing = [n for n in targets if n not in known]
+        if missing or not targets:
+            raise ValueError(f"unknown frames: {', '.join(missing) or 'none given'}")
+        request = GenerationRequest.model_validate(meta.request)
+        chosen = create_backend(backend or meta.backend, self.settings)
+        for extra in chosen.auxiliary_models():
+            check_license(extra, self.settings.strict_license_mode)
+        ready, reason = chosen.availability()
+        if not ready:
+            raise BackendUnavailable(f"{chosen.name}: {reason}")
+        refiner = Refiner(chosen, self.workspace.cache, request) if chosen.neural else None
+        clips = {a: self._clip_for(a, request) for a in {known[n].animation for n in targets}}
+        root = meta.seed if seed is None else seed
+        for k, name in enumerate(targets):
+            old = known[name]
+            clip, direction = clips[old.animation], Direction(old.direction or "S")
+            fresh = self._guide(spec, clip, old.index, direction, root)
+            area = self._region(
+                region, (old_spec, spec), clip, old, direction, bbox, mask, layer)
+            if refiner:
+                around = [f.image for f in draft.frames
+                          if f.clip == old.clip and abs(f.index - old.index) == 1]
+                fresh.image = refiner.repair(
+                    spec, clip, fresh, old.image, area, around, fresh.seed)
+            merged = old.image.copy()
+            merged[area] = fresh.image[area]
+            old.image, old.seed, old.mirrored_from = merged, fresh.seed, None
+            if region in ("frame", "layer"):
+                old.anchors = fresh.anchors
+            progress((k + 1) / len(targets), name)
+        if spec.palette.locked:  # keep every old colour legal and allow the new ones
+            draft.palette = list(dict.fromkeys(draft.palette + spec.palette.colors))
+        draft.spec = spec
+        uses_torch = chosen.neural and chosen.name != "mock"
+        return self._save(draft, request, chosen, uses_torch, parent=asset_id)
+
+    @staticmethod
+    def _clip_for(name: str, request: GenerationRequest) -> AnimationSpec:
+        if request.custom_animation and request.custom_animation.name == name:
+            return request.custom_animation
+        if request.task != "character_animation":
+            return get_animation("idle", 1)
+        return get_animation(name, request.frames)
+
+    @staticmethod
+    def _region(
+        region: Region, specs: tuple[CharacterSpec, CharacterSpec], clip: AnimationSpec,
+        frame: SpriteFrame, direction: Direction, bbox: tuple[int, int, int, int] | None,
+        mask: NDArray[np.bool_] | None, layer: str | None,
+    ) -> NDArray[np.bool_]:
+        h, w = frame.image.shape[:2]
+        area = np.zeros((h, w), dtype=bool)
+        if region == "frame":
+            area[:] = True
+        elif region == "bbox":
+            if bbox is None or not (0 <= bbox[0] < bbox[2] <= w and 0 <= bbox[1] < bbox[3] <= h):
+                raise ValueError(f"bbox must be x0,y0,x1,y1 inside {w}x{h}")
+            area[bbox[1]: bbox[3], bbox[0]: bbox[2]] = True
+        elif region == "mask":
+            if mask is None or mask.shape != (h, w):
+                raise ValueError(f"mask must be {w}x{h}")
+            area |= mask
+        else:
+            # The old item must be erased and the new one drawn, so both shapes are redone.
+            found = set()
+            for spec in specs:
+                masks = render_character(spec, clip, frame.index, direction).rendered.masks
+                found |= set(masks)
+                if layer in masks:
+                    area |= masks[layer]
+            if not layer or layer not in found:
+                raise ValueError(f"layer must be one of: {', '.join(sorted(found))}")
+            area = dilate(area)  # the outline belongs to the item
+        return area
+
+    def summary(self, asset_id: str) -> dict[str, Any]:
+        meta = self.workspace.load_metadata(asset_id)
+        folder = self.workspace.asset_dir(asset_id)
+        files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+        return {
+            "asset_id": asset_id, "name": meta.name, "task": meta.task, "files": files,
+            "character_id": meta.character_id, "warnings": meta.warnings,
+            "passed": meta.validation.passed if meta.validation else None}
+
+

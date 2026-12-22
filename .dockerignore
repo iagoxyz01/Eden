@@ -1,0 +1,4 @@
+.git
+.venv
+spriteforge_data
+**/__pycache__

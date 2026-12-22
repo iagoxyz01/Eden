@@ -1,0 +1,9 @@
+{
+  "name": "wave",
+  "frames": 6,
+  "frame_ms": 110,
+  "keyframes": [
+    {"t": 0.0, "pose": {"arm_l": 160, "arm_l_out": 20, "elbow_l": 10}},
+    {"t": 0.5, "pose": {"arm_l": 160, "arm_l_out": 50, "elbow_l": 10}}
+  ]
+}

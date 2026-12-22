@@ -1,0 +1,131 @@
+"""Frame sequences for VFX. Position, size and direction are normalised on purpose."""
+
+from __future__ import annotations
+
+import re
+
+import numpy as np
+from numpy.typing import NDArray
+
+from spriteforge.domain.prompt import normalise, read_colors
+from spriteforge.pixel.color import parse_hex, ramp
+from spriteforge.render.noise import fractal
+
+EFFECTS: list[tuple[str, str, str, bool]] = [
+    ("explosion", r"explos|explod|\bboom", "#e8702a", False),
+    ("smoke", r"fumaca|poeira|smoke|dust", "#9b9dab", False),
+    ("lightning", r"\braio|relampago|eletric|lightning|electric|thunder", "#6fb8ff", True),
+    ("slash", r"\bcorte|golpe|slash", "#bfe6ff", False),
+    ("heal", r"\bcura|\bheal|bencao|buff", "#5fd67a", True),
+    ("impact", r"impacto|\bhit\b|impact|faisca|spark", "#ffd75a", False),
+    ("fire", r"\bfogo|chama|\bfire|flame|labareda", "#e8702a", True),
+    ("magic", r"magi[ac]|magico|magic|portal|arcan|feitico|spell|energia|energy", "#9a5ce0", True),
+]
+
+
+def find_effect(prompt: str) -> tuple[str, str, bool, bool]:
+    """Return kind, colour, loop and whether the prompt named a known effect."""
+    text = normalise(prompt)
+    bound, free = read_colors(prompt)
+    for name, pattern, colour, loop in EFFECTS:
+        if re.search(pattern, text):
+            return name, free or next(iter(bound.values()), colour), loop, True
+    return "magic", free or "#9a5ce0", True, False
+
+
+def _polar(size: tuple[int, int]) -> tuple[NDArray[np.float64], ...]:
+    h, w = size
+    x = (np.arange(w) + 0.5 - w / 2) / (min(w, h) / 2)
+    y = (np.arange(h) + 0.5 - h / 2) / (min(w, h) / 2)
+    gx, gy = np.meshgrid(x, y)
+    return gx, gy, np.hypot(gx, gy), np.arctan2(gy, gx)
+
+
+def effect_frames(
+    kind: str, colour: str, width: int, height: int, count: int, seed: int, binary: bool
+) -> list[NDArray[np.uint8]]:
+    rng = np.random.default_rng(seed)
+    x, y, r, a = _polar((height, width))
+    noise = fractal(width, height, 4, 3, rng)
+    noise2 = fractal(width, height, 5, 2, rng)
+    if kind in ("fire", "explosion") and colour == "#e8702a":
+        tones = ["#7c2424", "#c9402a", "#f08a2c", "#ffd75a", "#fff6cf"]
+    else:
+        tones = [*ramp(colour, 4, 1.1), "#ffffff" if kind != "smoke" else ramp(colour, 4)[3]]
+    table = np.array([parse_hex(c) for c in tones])
+    parts = rng.random((26, 4))
+    frames = []
+    for i in range(count):
+        u = i / count
+        v = (i + 0.5) / count
+        heat = np.zeros((height, width))
+        if kind == "fire":
+            flow = np.roll(noise, -round(u * height), 0) * 0.6
+            flow += np.roll(noise2, -round(u * height) * 2, 0) * 0.4
+            yy = (y + 0.95) / 1.85  # 0 at the tip, 1 at the base
+            wide = 0.62 * np.clip(yy, 0, 1) ** 0.62 * np.clip((1.06 - yy) * 5, 0, 1) ** 0.5
+            wobble = 0.16 * np.sin(2 * np.pi * (u + yy * 0.9)) * (1 - yy)
+            heat = (1 - np.abs(x + wobble) / np.maximum(wide, 0.02)) * 1.25 + (flow - 0.62) * 1.1
+            heat[(yy <= 0.03) | (yy >= 1.05)] = 0
+        elif kind == "explosion":
+            radius = 0.92 * (1 - (1 - v) ** 2.6)
+            shell = (radius * (0.72 + 0.5 * noise) - r) / max(radius, 0.1)
+            hole = np.clip((v - 0.45) * 2.1, 0, 1.3)
+            heat = shell * (2.5 - 1.7 * v) - hole * (1.15 - r / max(radius, 0.1)) * noise2 * 2.4
+            heat = heat * np.clip((1.05 - v) * 4, 0, 1)
+        elif kind == "smoke":
+            for p in parts[:9]:
+                cx, cy = (p[0] - 0.5) * (0.5 + 0.7 * v), 0.55 - v * (0.5 + 0.9 * p[1])
+                size = (0.16 + 0.26 * p[2]) * (0.6 + 0.9 * v)
+                blob = 1 - np.hypot(x - cx, y - cy) / size
+                heat = np.maximum(heat, blob * 1.1 + (noise - 0.5) * 0.6 - v * 0.55)
+        elif kind == "magic":
+            ring = 1 - np.abs(r - 0.66 - 0.03 * np.sin(6 * a + 2 * np.pi * u)) / 0.085
+            runes = (np.sin(8 * a + 2 * np.pi * u) > 0.55) & (np.abs(r - 0.47) < 0.055)
+            star = 1 - np.abs(np.cos(1.5 * (a - 2 * np.pi * u / 3)) ** 2 * 0.33 + 0.1 - r) / 0.07
+            heat = np.maximum(ring, np.maximum(runes * 0.75, star * 0.8))
+            for p in parts[:12]:
+                t = (u + p[0]) % 1
+                ang = 2 * np.pi * p[1] + t * 2
+                cx, cy = (0.25 + 0.62 * t) * np.cos(ang), (0.25 + 0.62 * t) * np.sin(ang)
+                size = 0.075 * np.sin(np.pi * t) + 0.01
+                heat = np.maximum(heat, 1.5 - np.hypot(x - cx, y - cy) / size)
+        elif kind == "heal":
+            for p in parts[:9]:
+                t = (u + p[0]) % 1
+                cx, cy = (p[1] - 0.5) * 1.35, 0.8 - 1.6 * t
+                size = (0.12 + 0.08 * p[2]) * np.sin(np.pi * t) ** 0.5
+                dx, dy = np.abs(x - cx), np.abs(y - cy)
+                cross = ((dx < size) & (dy < size * 0.36)) | ((dy < size) & (dx < size * 0.36))
+                heat = np.maximum(heat, cross * (0.95 - 0.55 * np.hypot(dx, dy) / max(size, 0.01)))
+            base = 1 - np.abs(np.hypot(x, (y - 0.78) * 3) - 0.6 - 0.08 * np.sin(2 * np.pi * u)) / 0.1
+            heat = np.maximum(heat, base * 0.8)
+        elif kind == "lightning":
+            frame_rng = np.random.default_rng([seed, i])
+            rows = np.linspace(0, 1, 8)
+            knots = frame_rng.uniform(-0.34, 0.34, 8) * np.array([0.3, 1, 1, 1, 1, 1, 0.8, 0.1])
+            path = np.interp((y + 1) / 2, rows, knots)
+            power = (1.0, 0.65, 0.95, 0.45)[i % 4]
+            heat = 1.35 * power - np.abs(x - path) / 0.10
+            fork = np.interp((y + 1) / 2, rows, knots * -1.4 + knots[3] * 2)
+            heat = np.maximum(heat, (0.9 * power - np.abs(x - fork) / 0.06) * (np.abs(y) < 0.5))
+        elif kind == "slash":
+            head = -2.5 + 3.6 * min(v * 1.5, 1)
+            tail = -2.5 + 3.6 * np.clip(v * 1.7 - 0.62, 0, 1)
+            span = np.clip((a - tail) / max(head - tail, 0.05), 0, 1)
+            width_at = 0.30 * np.sin(np.pi * np.clip(span, 0, 1) ** 1.7) * (1.1 - 0.5 * v)
+            inside = (a > tail) & (a < head)
+            heat = np.where(inside, 1.15 - np.abs(r - 0.86 + width_at) / np.maximum(width_at, 0.012), 0)
+        else:  # impact
+            rays = np.abs(np.cos(4 * a + parts[0, 0] * 6)) ** 5
+            reach = (0.32 + 0.63 * rays) * (1 - (1 - v) ** 2.2)
+            heat = (reach - r) / 0.24 * (1.2 - v) + 0.1
+            heat = np.where(r < (v - 0.35) * 1.1, 0, heat) * np.clip((1.1 - v) * 3, 0, 1)
+        level = np.digitize(heat, [0.12, 0.32, 0.55, 0.8, 1.02]) - 1
+        rgba = np.zeros((height, width, 4), dtype=np.uint8)
+        on = level >= 0
+        rgba[on, :3] = table[np.minimum(level[on], 4)]
+        fade = 255.0 if binary else 255 * np.clip(heat * 2.2, 0.15, 1)
+        rgba[..., 3] = np.where(on, fade, 0).astype(np.uint8)
+        frames.append(rgba)
+    return frames

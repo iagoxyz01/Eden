@@ -1,0 +1,21 @@
+{
+  "schema": "spriteforge.calibration.v1",
+  "note": "kind 'contract' = a rule of the output format. kind 'calibrated' = needs measured data; null means the metric is reported but never fails. Fill these with `spriteforge benchmark --calibrate` and review the result by eye.",
+  "metrics": {
+    "alpha_leakage": {"threshold": 0.0, "kind": "contract"},
+    "palette_violation_rate": {"threshold": 0.0, "kind": "contract"},
+    "pivot_jitter": {"threshold": 0.0, "kind": "contract"},
+    "identity_similarity": {"threshold": null, "kind": "calibrated"},
+    "palette_coverage": {"threshold": null, "kind": "calibrated"},
+    "clipped_pixels": {"threshold": null, "kind": "calibrated"},
+    "silhouette_iou": {"threshold": null, "kind": "calibrated"},
+    "edge_churn": {"threshold": null, "kind": "calibrated"},
+    "bbox_jitter": {"threshold": null, "kind": "calibrated"},
+    "foot_contact_jitter": {"threshold": null, "kind": "calibrated"},
+    "frame_area_variance": {"threshold": null, "kind": "calibrated"},
+    "loop_closure_error": {"threshold": null, "kind": "calibrated"},
+    "tile_seam_error_horizontal": {"threshold": null, "kind": "calibrated"},
+    "tile_seam_error_vertical": {"threshold": null, "kind": "calibrated"},
+    "tile_corner_error": {"threshold": null, "kind": "calibrated"}
+  }
+}

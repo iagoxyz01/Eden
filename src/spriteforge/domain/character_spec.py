@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field, field_validator
+
+from spriteforge.domain.base import SAFE_ID, SpecModel, sha256_json
+from spriteforge.domain.palette_spec import PaletteSpec
+from spriteforge.domain.view_spec import ViewSpec
+
+Style = Literal["pixel_art", "flat", "anime", "painted"]
+RigKind = Literal["humanoid", "slime", "ghost", "bat", "quadruped"]
+Hair = Literal["none", "short", "long", "spiky", "ponytail"]
+Outfit = Literal["tunic", "armor", "robe", "bare"]
+Headgear = Literal["none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat"]
+Weapon = Literal["none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe"]
+OffHand = Literal["none", "shield", "torch", "book"]
+
+
+class BodyProportions(SpecModel):
+    """Fractions of total height, fixed for the lifetime of a character."""
+
+    head: float = Field(default=0.40, ge=0.12, le=0.6)
+    legs: float = Field(default=0.26, ge=0.1, le=0.55)
+    shoulder_width: float = Field(default=0.30, ge=0.1, le=0.6)
+    arm_length: float = Field(default=0.27, ge=0.1, le=0.6)
+    limb_radius: float = Field(default=0.050, ge=0.015, le=0.12)
+    bulk: float = Field(default=1.0, ge=0.5, le=1.8)
+    height: float = Field(default=1.0, ge=0.3, le=1.4)
+
+
+class Equipment(SpecModel):
+    """Each item is rendered as its own layer, so it can be swapped or masked alone."""
+
+    weapon: Weapon = "none"
+    off_hand: OffHand = "none"
+    headgear: Headgear = "none"
+    cape: bool = False
+    backpack: bool = False
+
+
+class Appearance(SpecModel):
+    rig: RigKind = "humanoid"
+    hair: Hair = "short"
+    beard: bool = False
+    pointy_ears: bool = False
+    tail: bool = False
+    skeletal: bool = False
+    outfit: Outfit = "tunic"
+    materials: dict[str, str] = Field(default_factory=dict, description="material -> base hex")
+
+
+class SilhouetteConstraints(SpecModel):
+    """Limits checked by the validators. ``None`` means measured but not enforced."""
+
+    min_area_ratio: float = Field(default=0.02, ge=0, le=1)
+    max_area_ratio: float = Field(default=0.85, ge=0, le=1)
+
+
+class Anchor(SpecModel):
+    x: float
+    y: float
+
+
+class CharacterSpec(SpecModel):
+    """The persistent identity of a character; every asset is derived from it."""
+
+    schema_version: Literal["spriteforge.character.v1"] = "spriteforge.character.v1"
+    id: str = Field(pattern=SAFE_ID)
+    version: int = Field(default=1, ge=1)
+    prompt: str = Field(default="", max_length=2000)
+    negative_prompt: str = Field(
+        default="blurry, text, watermark, extra limbs, cropped, photo", max_length=2000
+    )
+    seed: int = Field(default=0, ge=0, le=2**32 - 1)
+    backend: str = "procedural"
+    model_id: str | None = None
+    model_revision: str | None = None
+    style: Style = "pixel_art"
+    width: int = Field(default=64, ge=16, le=1024)
+    height: int = Field(default=64, ge=16, le=1024)
+    palette: PaletteSpec = Field(default_factory=PaletteSpec)
+    body: BodyProportions = Field(default_factory=BodyProportions)
+    appearance: Appearance = Field(default_factory=Appearance)
+    equipment: Equipment = Field(default_factory=Equipment)
+    silhouette: SilhouetteConstraints = Field(default_factory=SilhouetteConstraints)
+    view: ViewSpec = Field(default_factory=ViewSpec)
+    pivot: tuple[int, int] | None = Field(default=None, description="Ground point, in pixels")
+    anchors: dict[str, Anchor] = Field(
+        default_factory=dict, description="Idle pose anchors for the first direction"
+    )
+    body_scale: float = Field(default=0.66, gt=0.1, le=0.95, description="Height / canvas")
+    bbox_policy: Literal["fixed_canvas"] = "fixed_canvas"
+    alpha_policy: Literal["binary", "continuous"] = "binary"
+    lora_paths: list[str] = Field(default_factory=list, max_length=4)
+    reference_hashes: list[str] = Field(default_factory=list)
+
+    @field_validator("lora_paths")
+    @classmethod
+    def _safetensors_only(cls, value: list[str]) -> list[str]:
+        if any(not v.endswith(".safetensors") for v in value):
+            raise ValueError("LoRA files must be .safetensors (pickle formats are refused)")
+        return value
+
+    @property
+    def pivot_point(self) -> tuple[int, int]:
+        if self.pivot:
+            return self.pivot
+        # A tilted camera shows swings and falls below the feet, so it needs room there.
+        return self.width // 2, round(self.height * (0.90 if self.view.kind == "side" else 0.78))
+
+    @property
+    def is_asymmetric(self) -> bool:
+        """True when mirroring a direction would swap hands or flip an item."""
+        e = self.equipment
+        return self.appearance.rig == "humanoid" and (
+            e.weapon != "none" or e.off_hand != "none"
+        )
+
+    def identity_hash(self) -> str:
+        return sha256_json(self)

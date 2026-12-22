@@ -1,0 +1,197 @@
+# SpriteForge AI
+
+Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
+português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
+
+![Personagens gerados sem GPU](docs/showcase.gif)
+
+*Tudo nesta imagem saiu do modo sem GPU.*
+
+> **In English:** SpriteForge turns a short description into consistent 2D sprites, animations and
+> tilesets. It runs without a GPU; SDXL, SD 1.5, FLUX.1 Schnell and Qwen-Image are optional. Prompts work
+> in English and Portuguese. Apache-2.0.
+
+## Começar no Windows
+
+1. Instale o [Python](https://www.python.org/downloads/) 3.11, 3.12 ou 3.13.
+2. Baixe este repositório (botão **Code > Download ZIP**) e extraia.
+3. Abra `instalar.bat`. Só precisa uma vez.
+4. Abra `iniciar.bat`. O estúdio aparece no navegador.
+
+<details><summary>Pelo terminal: PowerShell, cmd ou Linux</summary>
+
+```powershell
+# PowerShell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+spriteforge serve --open
+```
+
+```bat
+:: cmd.exe
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -e .
+spriteforge serve --open
+```
+
+```bash
+# Linux
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+spriteforge serve --open
+```
+
+</details>
+
+## Como a consistência funciona
+
+Pedir cada quadro separado a um modelo de imagem faz o personagem mudar a cada quadro. Aqui, o texto vira
+um `CharacterSpec`: corpo, proporções, equipamentos, paleta, câmera e semente, salvos em um arquivo. Um
+esqueleto 3D simples desenha todos os quadros a partir dele.
+
+```text
+texto → CharacterSpec → esqueleto e pose → [modelo neural opcional] → pixels e paleta → validação → atlas
+```
+
+- A paleta é travada: no pixel art nenhuma cor de fora entra.
+- O pivô é o mesmo em todos os quadros, então o personagem não treme.
+- Cada equipamento é uma camada. Trocar a espada por um machado não redesenha o resto.
+- O modelo neural, quando usado, só pinta dentro da silhueta do esqueleto.
+
+## O que funciona em cada máquina
+
+| | Sem GPU | Com GPU NVIDIA |
+|---|---|---|
+| Personagens, 8 direções, 6 animações | sim | sim, com mais detalhe |
+| Objetos e armas | os [conhecidos](#o-que-o-modo-sem-gpu-entende) | qualquer objeto |
+| Efeitos, interface, cenários | sim | sim (sempre por código) |
+| Tilesets | 9 materiais | textura livre |
+| Movimento generativo (experimental) | não | `sd15` |
+
+Sem GPU no computador, dá para usar o modelo neural de graça no Google Colab com
+[`notebooks/spriteforge_colab.ipynb`](notebooks/spriteforge_colab.ipynb).
+
+### O que o modo sem GPU entende
+
+Este modo não é uma rede neural: ele reconhece palavras e monta o desenho. Quando não reconhece algo, ele
+avisa.
+
+- **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
+  fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, slime, fantasma,
+  morcego, lobo.
+- **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas, escudo, tocha,
+  elmo, capuz, coroa, chifres, "sem escudo".
+- **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
+  arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo.
+- **Efeitos:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia.
+- **Cenários:** floresta, noite, deserto, caverna, neve, pôr do sol.
+
+## Linha de comando
+
+```bash
+spriteforge doctor                                             # o que funciona nesta máquina
+spriteforge character create "cavaleiro com capa vermelha" --id heroi
+spriteforge generate animation heroi -a idle,walk,attack       # ou -a all --directions all
+spriteforge generate animation heroi --custom examples/wave.json
+spriteforge generate sprite "baú de madeira"
+spriteforge generate sprite "explosão" --kind vfx
+spriteforge generate sprite "floresta" --kind background --width 320 --height 180
+spriteforge generate tileset "grama sobre terra" --layout blob47
+spriteforge validate ID_DO_ASSET
+spriteforge pack pasta/com/pngs --out atlas.png
+spriteforge serve --open
+spriteforge benchmark --identities 5
+```
+
+Trocar um equipamento em uma folha que já existe:
+
+```bash
+spriteforge character equip heroi --weapon axe
+spriteforge regenerate ID_DO_ASSET --frames all --layer weapon
+```
+
+`regenerate` também aceita `--frames walk_S_03`, `--bbox x0,y0,x1,y1` e `--mask mascara.png`. Fora da
+região escolhida, os pixels são copiados sem mudança. O resultado é um asset novo; o antigo fica guardado.
+
+## Modelos neurais
+
+```bash
+python -m pip install -e ".[ml]"
+spriteforge models list
+spriteforge models download sdxl      # vários gigabytes
+spriteforge generate animation heroi --backend sdxl
+```
+
+No Windows, instale antes o PyTorch com CUDA seguindo <https://pytorch.org/get-started/locally/>; a versão
+padrão do PyPI para Windows usa só o processador. Nada é baixado sem o comando `models download`.
+
+| Backend | Meta de VRAM | Licença |
+|---|---|---|
+| `sd15` | 4 GB | CreativeML Open RAIL-M |
+| `sdxl` | 8 GB | CreativeML Open RAIL++-M |
+| `flux` | 24 GB | Apache-2.0 |
+| `qwen` | 40 GB | Apache-2.0 |
+
+Os valores de VRAM são metas de projeto, não medições. Fluxo recomendado: gere um `--sheet`, aprove com
+`spriteforge character approve ID` e só depois gere as animações; assim o modelo usa o sheet como
+referência. Licenças: [`THIRD_PARTY_MODELS.md`](THIRD_PARTY_MODELS.md).
+
+## API
+
+Com `spriteforge serve` rodando, a documentação interativa fica em <http://127.0.0.1:8000/docs>.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/characters -H "Content-Type: application/json" \
+  -d '{"id": "heroi", "prompt": "cavaleiro com capa vermelha"}'
+curl -X POST http://127.0.0.1:8000/api/v1/jobs -H "Content-Type: application/json" \
+  -d '{"task": "character_animation", "character_id": "heroi", "animations": ["walk"]}'
+curl http://127.0.0.1:8000/api/v1/jobs/ID_DO_JOB
+```
+
+A API não tem senha e atende só o próprio computador. Não a exponha na internet.
+
+## Arquivos gerados
+
+Cada asset é uma pasta em `spriteforge_data/artifacts/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `NOME.png`, `NOME.json` | folha e atlas: posição, pivô, duração, animação, direção e âncoras (mãos, cabeça, ponta da arma) |
+| `frames/` | um PNG por quadro |
+| `preview_*.gif` | prévia animada |
+| `NOME.tscn`, `NOME_frames.tres`, `NOME_tileset.tres` | [Godot 4](examples/godot/README.md) |
+| `NOME.unity.json` | [Unity 6](examples/unity/README.md) |
+| `metadata.json` | modelo, licença, semente, paleta, versões, métricas e avisos |
+
+## Validação
+
+Toda geração é medida: paleta, transparência, pivô, silhueta, tremor da caixa e dos pés, bordas, fechamento
+do ciclo, semelhança com a referência e emendas dos tiles. Paleta, alpha e pivô reprovam por regra. As
+outras métricas só informam até você calibrar com dados seus:
+
+```bash
+spriteforge benchmark --calibrate
+```
+
+## Limites conhecidos
+
+- O projeto é experimental. Consistência perfeita não é garantida, principalmente com modelos neurais.
+- Os backends neurais foram testados com modelos minúsculos de pesos aleatórios. A qualidade com os pesos
+  reais ainda não foi avaliada, e IP-Adapter e Qwen-Image não foram executados.
+- O importador da Unity e as imagens Docker ainda não foram executados.
+- Não há treino de LoRA; arquivos `.safetensors` prontos podem ser listados em `lora_paths`.
+- A mesma semente repete o resultado na mesma máquina e versão, não necessariamente em outra.
+
+## Desenvolvimento
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m ruff check .
+python -m mypy
+```
+
+Código sob [Apache-2.0](LICENSE). Dados de treino: [`DATASET_POLICY.md`](DATASET_POLICY.md).

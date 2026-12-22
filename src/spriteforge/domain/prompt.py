@@ -1,0 +1,285 @@
+"""Rule-based reading of Portuguese and English prompts.
+
+The structured result makes the text usable without any neural model, and it also gives
+neural backends a body, an outfit and a palette to follow instead of a loose sentence.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from spriteforge.domain.base import strip_accents
+from spriteforge.domain.character_spec import Appearance, BodyProportions, Equipment
+
+# colour word -> hex. Portuguese adjectives follow the noun, English ones precede it.
+COLORS_PT = {
+    "vermelh": "#c23b3b", "azul": "#3a68c4", "azuis": "#3a68c4", "verde": "#3f9a4a",
+    "amarel": "#e3bd3a", "roxo": "#7d48b5", "roxa": "#7d48b5", "lilas": "#a583d6",
+    "rosa": "#e07aa8", "laranja": "#e0802f", "pret": "#34323f", "negr": "#34323f",
+    "branc": "#e4e4ea", "cinza": "#868a96", "marrom": "#80532f", "marrons": "#80532f",
+    "castanh": "#6d4527", "dourad": "#e0ac35", "pratead": "#b3bcca", "ciano": "#3fb9c6",
+    "turquesa": "#35b0a4", "bege": "#cfb48a", "loir": "#e8c65a", "ruiv": "#c2562a",
+}
+COLORS_EN = {
+    "red": "#c23b3b", "blue": "#3a68c4", "green": "#3f9a4a", "yellow": "#e3bd3a",
+    "purple": "#7d48b5", "pink": "#e07aa8", "orange": "#e0802f", "black": "#34323f",
+    "white": "#e4e4ea", "gray": "#868a96", "grey": "#868a96", "brown": "#80532f",
+    "golden": "#e0ac35", "silver": "#b3bcca", "cyan": "#3fb9c6", "teal": "#35b0a4",
+    "beige": "#cfb48a", "blond": "#e8c65a", "ginger": "#c2562a",
+}
+
+# noun stem -> material slot that a neighbouring colour applies to
+SLOTS = {
+    "cabelo": "hair", "hair": "hair", "barba": "hair", "beard": "hair",
+    "capa": "cape", "cape": "cape", "cloak": "cape", "manto": "cape",
+    "tunica": "cloth", "tunic": "cloth", "roupa": "cloth", "clothes": "cloth",
+    "camisa": "cloth", "shirt": "cloth", "vestido": "cloth", "dress": "cloth",
+    "robe": "cloth", "outfit": "cloth", "armadura": "armor", "armor": "armor",
+    "armour": "armor", "calca": "pants", "pants": "pants", "trousers": "pants",
+    "bota": "boots", "boots": "boots", "pele": "skin", "skin": "skin",
+    "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
+    "elmo": "hat", "capacete": "hat", "helmet": "hat", "escudo": "shield", "shield": "shield",
+    "mochila": "leather", "backpack": "leather",
+}
+
+DEFAULT_MATERIALS = {
+    "outline": "#1b1526", "skin": "#e2a67e", "hair": "#6b4226", "cloth": "#3f74bd",
+    "cape": "#b23a3a", "pants": "#4b4660", "boots": "#5e3f2c", "leather": "#8a5a34",
+    "metal": "#a9b4c4", "armor": "#97a3b6", "gold": "#dba93a", "wood": "#7f5230",
+    "hat": "#5a4a9c", "shield": "#3a68c4", "eye": "#241c33", "eye_white": "#f4f1ea",
+    "glow": "#7fe3ff", "bone": "#e2ddc8",
+}
+
+Preset = dict[str, Any]
+ARCHETYPES: list[tuple[str, Preset]] = [
+    (r"cavaleir|knight|paladin", {
+        "outfit": "armor", "headgear": "helmet", "weapon": "sword", "off_hand": "shield",
+        "bulk": 1.1}),
+    (r"guerreir|warrior|soldad|soldier|guard|heroi|hero\b|heroin", {
+        "outfit": "tunic", "weapon": "sword"}),
+    (r"barbar|viking", {
+        "outfit": "bare", "weapon": "axe", "beard": True, "hair": "long", "bulk": 1.25}),
+    (r"\bmag[oa]\b|\bmage|wizard|feiticeir|sorcer|brux|witch|necromant|necromancer", {
+        "outfit": "robe", "headgear": "wizard_hat", "weapon": "staff", "cloth": "#5a4a9c"}),
+    (r"arqueir|archer|ranger|cacador|hunter", {
+        "outfit": "tunic", "headgear": "hood", "weapon": "bow", "cloth": "#4c7d3f",
+        "hat": "#3c6634", "hair": "long"}),
+    (r"ladr[ao]|ladino|thief|rogue|assassin|ninja", {
+        "outfit": "tunic", "headgear": "hood", "weapon": "dagger", "cloth": "#3c3a4c",
+        "hat": "#2f2d3d", "bulk": 0.92}),
+    (r"ferreir|blacksmith", {"weapon": "hammer", "beard": True, "cloth": "#8a5a34"}),
+    (r"miner|minerador|anao|dwarf", {
+        "weapon": "pickaxe", "beard": True, "height": 0.82, "bulk": 1.25,
+        "hair": "short", "headgear": "helmet"}),
+    (r"fazendeir|farmer|agricultor|campones|peasant", {
+        "headgear": "straw_hat", "hat": "#d9b45c", "cloth": "#b8743a", "pants": "#3f5e94"}),
+    (r"\brei\b|\bking|rainha|queen|princesa|princess|principe|prince\b", {
+        "outfit": "robe", "headgear": "crown", "cape": True, "cloth": "#8c2f4a"}),
+    (r"mercador|merchant|comerciant|viajante|traveler", {
+        "backpack": True, "headgear": "straw_hat", "hat": "#a9824c", "cloth": "#5d7d52"}),
+    (r"alde[ao]|villager|\bnpc\b|cidad[ao]", {"outfit": "tunic", "cloth": "#8b9a4a"}),
+    (r"esqueleto|skeleton|\blich\b", {
+        "skeletal": True, "outfit": "bare", "hair": "none", "weapon": "sword",
+        "skin": "#e2ddc8", "eye": "#d8412f", "bulk": 0.8}),
+    (r"zumbi|zombie|morto.vivo|undead", {
+        "skin": "#7f9c6b", "cloth": "#5d5868", "hair": "short", "eye": "#d9d24a"}),
+    (r"goblin|duende", {
+        "skin": "#6ea543", "pointy_ears": True, "hair": "none", "height": 0.76,
+        "weapon": "dagger", "cloth": "#7a5533", "eye": "#c33025"}),
+    (r"\borc|\bogro|\bogre|troll", {
+        "skin": "#5d8a45", "pointy_ears": True, "hair": "none", "bulk": 1.45, "height": 1.08,
+        "weapon": "axe", "outfit": "bare", "eye": "#c33025"}),
+    (r"demoni|demon|diabo|devil|\bimp\b", {
+        "skin": "#b8382f", "headgear": "horns", "tail": True, "hair": "none",
+        "outfit": "bare", "eye": "#f5d14b"}),
+    (r"\belf|\belfa|\belfo", {
+        "pointy_ears": True, "hair": "long", "hair_color": "#e8d27a", "cloth": "#3f8a5e"}),
+    (r"slime|gosma|geleca|gelatina", {"rig": "slime", "skin": "#58bb57"}),
+    (r"fantasma|ghost|espirito|spirit|espectro", {"rig": "ghost", "skin": "#dbe6f4"}),
+    (r"morcego|\bbat\b", {"rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
+    (r"\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|quadruped|javali", {
+        "rig": "quadruped", "skin": "#7d8291"}),
+]
+
+HAIR_WORDS = [
+    (r"careca|bald|sem cabelo", "none"),
+    (r"rabo de cavalo|ponytail", "ponytail"),
+    (r"cabelos? (?:\w+ )?(?:espetad|arrepiad)|spiky", "spiky"),
+    (r"cabelos? (?:\w+ )?(?:longo|comprid)|long (?:\w+ )?hair", "long"),
+    (r"cabelos? (?:\w+ )?curto|short (?:\w+ )?hair", "short"),
+]
+WEAPON_WORDS = [
+    (r"espada|sword|katana", "sword"), (r"machado|\baxe\b", "axe"),
+    (r"martelo|hammer", "hammer"), (r"adaga|\bfaca|dagger|knife", "dagger"),
+    (r"lanca\b|spear|tridente", "spear"), (r"cajado|varinha|\bstaff|\bwand", "staff"),
+    (r"\barco\b|\bbow\b", "bow"), (r"picareta|pickaxe", "pickaxe"),
+]
+OFF_WORDS = [(r"escudo|shield", "shield"), (r"tocha|torch", "torch"), (r"\blivro|\bbook", "book")]
+HEAD_WORDS = [
+    (r"\belmo|capacete|helmet", "helmet"), (r"chapeu de mago|wizard hat", "wizard_hat"),
+    (r"chapeu de palha|straw hat", "straw_hat"), (r"capuz|\bhood", "hood"),
+    (r"\bcoroa|\bcrown", "crown"), (r"chifre|\bhorns?\b", "horns"),
+    (r"\bchapeu|\bhat\b", "straw_hat"),
+]
+
+
+@dataclass
+class Design:
+    appearance: Appearance
+    equipment: Equipment
+    body: BodyProportions
+    unmatched: bool = False
+    notes: list[str] = field(default_factory=list)
+
+
+def normalise(text: str) -> str:
+    return re.sub(r"\s+", " ", strip_accents(text).lower()).strip()
+
+
+def _color_at(word: str) -> tuple[str, bool] | None:
+    for stem, value in COLORS_PT.items():
+        if word.startswith(stem):
+            return value, True
+    for name, value in COLORS_EN.items():
+        if word in (name, name + "s"):
+            return value, False
+    return None
+
+
+def _slot_at(word: str) -> str | None:
+    return next((slot for stem, slot in SLOTS.items() if word.startswith(stem)), None)
+
+
+def read_colors(text: str) -> tuple[dict[str, str], str | None]:
+    """Return colours bound to a slot, and the first colour not bound to anything."""
+    words = re.findall(r"[a-z]+", normalise(text))
+    bound: dict[str, str] = {}
+    free: str | None = None
+    for i, word in enumerate(words):
+        found = _color_at(word)
+        if not found:
+            continue
+        value, portuguese = found
+        if word.startswith(("loir", "ruiv", "blond", "ginger")):
+            bound.setdefault("hair", value)
+            continue
+        window = words[max(i - 3, 0): i][::-1] if portuguese else words[i + 1: i + 4]
+        slot = None
+        for near in window:
+            if _color_at(near) and near not in ("e", "and"):
+                break
+            slot = _slot_at(near)
+            if slot:
+                break
+        if slot:
+            bound.setdefault(slot, value)
+        elif free is None:
+            free = value
+    return bound, free
+
+
+def _pick(rules: list[tuple[str, str]], text: str) -> str | None:
+    for pattern, value in rules:
+        match = re.search(pattern, text)
+        if match and not re.search(r"\b(sem|without|no) (?:\w+ )?$", text[: match.start()]):
+            return value
+    return None
+
+
+def _denied(pattern: str, text: str) -> bool:
+    return bool(re.search(rf"\b(sem|without|no) (?:\w+ )?(?:{pattern})", text))
+
+
+def design_from_prompt(prompt: str, seed: int = 0) -> Design:
+    """Turn a sentence into a concrete, serialisable character design."""
+    text = normalise(prompt)
+    rng = random.Random(seed)
+    preset: Preset = {}
+    matched = False
+    for pattern, values in ARCHETYPES:
+        if re.search(pattern, text):
+            matched = True
+            for key, value in values.items():
+                preset.setdefault(key, value)
+
+    materials = dict(DEFAULT_MATERIALS)
+    # The seed varies only what the text leaves open.
+    materials["skin"] = rng.choice(["#f0c09a", "#e2a67e", "#c98a5e", "#9a6440", "#6e452d"])
+    materials["hair"] = rng.choice(["#3a2a2a", "#6b4226", "#a8662f", "#d9a94a", "#8d3b25"])
+    if not matched:
+        materials["cloth"] = rng.choice(["#3f74bd", "#4f8f4d", "#a8473f", "#7b539e", "#c28a35"])
+    for key in ("skin", "cloth", "hat", "pants", "eye"):
+        if key in preset:
+            materials[key] = preset[key]
+    if "hair_color" in preset:
+        materials["hair"] = preset["hair_color"]
+    if re.search(r"pele (?:escura|negra)|dark skin", text):
+        materials["skin"] = "#7a4a30"
+    elif re.search(r"pele clara|(?:light|pale) skin", text):
+        materials["skin"] = "#f3c9a6"
+
+    rig = preset.get("rig", "humanoid")
+    outfit = preset.get("outfit", "tunic")
+    if re.search(r"armadura|armou?r\b", text):
+        outfit = "armor"
+    elif re.search(r"\brobe|vestido|\bdress\b|\bmanto", text):
+        outfit = "robe"
+
+    bound, free = read_colors(text)
+    materials.update(bound)
+    if free:
+        if rig != "humanoid":
+            materials["skin"] = free
+        elif outfit == "armor":
+            materials.update({"armor": free, "shield": bound.get("shield", free)})
+        elif outfit == "bare":
+            if "skin" not in preset or preset.get("pointy_ears") or preset.get("tail"):
+                materials["skin" if "skin" in preset else "pants"] = free
+        else:
+            materials["cloth"] = free
+            if preset.get("headgear") in ("wizard_hat", "hood") and "hat" not in bound:
+                materials["hat"] = free
+    if "cloth" in bound and preset.get("headgear") == "wizard_hat" and "hat" not in bound:
+        materials["hat"] = bound["cloth"]
+
+    hair = _pick(HAIR_WORDS, text) or preset.get("hair") or rng.choice(["short", "spiky", "long"])
+    weapon = _pick(WEAPON_WORDS, text) or preset.get("weapon", "none")
+    if _denied("arma|weapon|espada|sword", text):
+        weapon = "none"
+    off_hand = _pick(OFF_WORDS, text) or preset.get("off_hand", "none")
+    if _denied("escudo|shield", text) or weapon == "bow":
+        off_hand = "none"
+    named = _pick(HEAD_WORDS, text)
+    if named == "straw_hat" and preset.get("headgear") == "wizard_hat":
+        named = None  # a plain "hat" on a wizard means the usual pointed one
+    headgear = named or preset.get("headgear", "none")
+    if _denied("elmo|capacete|helmet|chapeu|hat|capuz|hood", text):
+        headgear = "none"
+    cape = bool(re.search(r"\bcapas?\b|\bcape|\bcloak", text)) and not _denied("capa|cape", text)
+
+    body = BodyProportions(bulk=preset.get("bulk", 1.0), height=preset.get("height", 1.0))
+    if re.search(r"realist|proporcoes reais|\btall\b|\balto\b|\balta\b", text):
+        body = body.model_copy(update={
+            "head": 0.22, "legs": 0.42, "shoulder_width": 0.26, "arm_length": 0.36,
+            "limb_radius": 0.042})
+    if re.search(r"crianca|\bchild|\bkid\b|menin[oa]", text):
+        body = body.model_copy(update={"height": 0.8})
+
+    return Design(
+        appearance=Appearance(
+            rig=rig, hair=hair, outfit=outfit, materials=materials,  # type: ignore[arg-type]
+            beard=bool(re.search(r"\bbarba|\bbeard|barbud", text)) or preset.get("beard", False),
+            pointy_ears=preset.get("pointy_ears", False), tail=preset.get("tail", False),
+            skeletal=preset.get("skeletal", False),
+        ),
+        equipment=Equipment(
+            weapon=weapon, off_hand=off_hand, headgear=headgear,  # type: ignore[arg-type]
+            cape=cape or preset.get("cape", False),
+            backpack=bool(re.search(r"mochila|backpack", text)) or preset.get("backpack", False),
+        ),
+        body=body,
+        unmatched=not matched,
+    )
