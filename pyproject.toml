@@ -59,6 +59,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.mypy]
 strict = true
+platform = "linux"
 files = ["src"]
 
 [[tool.mypy.overrides]]
