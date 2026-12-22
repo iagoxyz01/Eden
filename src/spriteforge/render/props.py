@@ -488,10 +488,18 @@ TURNING = frozenset({
     "spaceship", "ufo", "tank", "truck", "motorcycle", "car", "plane", "boat", "missile", "cannon"})
 
 
+def find_prop(text: str) -> str | None:
+    """The object named first wins, so 'espada com rubi' is a sword and not a gem."""
+    rules = [(name, pattern) for name, pattern, _ in PROPS]
+    rules += [(name, pattern) for pattern, name in WEAPON_WORDS]
+    found = [(m.start(), i, name) for i, (name, pattern) in enumerate(rules)
+             if (m := re.search(pattern, text))]
+    return min(found)[2] if found else None
+
+
 def turns(prompt: str) -> bool:
     """Whether the object has a front, so that games need it in several directions."""
-    text = normalise(prompt)
-    return next((name for name, pattern, _ in PROPS if re.search(pattern, text)), "") in TURNING
+    return find_prop(normalise(prompt)) in TURNING
 
 
 def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | None]:
@@ -503,13 +511,13 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
                  "tyre": "#34323f", "stone": "#7d8291"}
     bound, free = read_colors(prompt)
     kind: str | None = None
-    for name, pattern, builder in PROPS:
-        if re.search(pattern, text):
-            kind = name
-            materials.update(builder(scene, rng))
-            break
+    named = find_prop(text)
+    builder = next((b for name, _, b in PROPS if name == named), None)
+    if builder:
+        kind = named
+        materials.update(builder(scene, rng))
     else:
-        weapon = next((w for pattern, w in WEAPON_WORDS if re.search(pattern, text)), None)
+        weapon = named
         if weapon:
             kind = weapon
             add_weapon(scene, weapon, vec(0, 0, 0), rot_y(20) @ rot_z(145))

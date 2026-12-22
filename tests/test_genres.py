@@ -128,3 +128,10 @@ def test_very_long_sheets_become_a_grid() -> None:
               for c in range(80) for i in range(6)]
     sheet, meta = pack(frames)
     assert max(sheet.shape[:2]) <= 8192 and len({(m.x, m.y) for m in meta}) == 480
+
+
+@pytest.mark.parametrize("prompt, kind", [
+    ("espada dourada com rubi", "sword"), ("baú com moedas", "chest"), ("bola de futebol", "soccer_ball"),
+    ("tanque de guerra", "tank"), ("fuzil", "rifle"), ("rubi", "gem"), ("tocha", "torch")])
+def test_the_first_object_named_is_drawn(prompt: str, kind: str) -> None:
+    assert build_prop(prompt, 1)[2] == kind
