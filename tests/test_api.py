@@ -147,3 +147,18 @@ def test_failed_and_interrupted_jobs(tmp_path: Path) -> None:
     stale = Job(id="abc", request=REQUEST, status=JobStatus.RUNNING)
     (tmp_path / "abc.json").write_text(stale.model_dump_json(), "utf-8")
     assert LocalJobQueue(tmp_path, handler).get("abc").status is JobStatus.FAILED
+
+
+def test_genre_routes(client: TestClient) -> None:
+    caps = client.get(f"{V1}/capabilities").json()
+    assert {"luta", "corrida", "rpg"} <= {g["name"] for g in caps["genres"]}
+    assert len(caps["animation_info"]) == len(caps["animations"])
+    made = client.post(f"{V1}/characters", json={
+        "prompt": "lutador", "id": "k", "view": "side", "genre": "luta", "directions": ["E"],
+        "width": 48, "height": 48})
+    assert made.status_code == 201, made.text
+    wanted = client.get(f"{V1}/genres/luta/requests", params={"character_id": "k"}).json()
+    assert wanted[0]["task"] == "character_animation" and len(wanted[0]["animations"]) > 50
+    assert finish(client, wanted[1])["status"] == "succeeded"
+    assert client.get(f"{V1}/genres/nada/requests").status_code == 422
+    assert client.post(f"{V1}/characters", json={"prompt": "x", "genre": "nada"}).status_code == 422

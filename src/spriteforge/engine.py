@@ -20,8 +20,10 @@ from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
+from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import (
     AssetMetadata,
+    Box,
     GenerationRequest,
     GenerationResult,
     ValidationReport,
@@ -38,7 +40,8 @@ from spriteforge.pixel.cleanup import dilate
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
 from spriteforge.refine import Refiner
-from spriteforge.render.character import fit_body_scale, palette_for, render_character
+from spriteforge.render.character import fit_body_scale, palette_for, render_character, strike_boxes
+from spriteforge.render.props import turns
 from spriteforge.reproducibility import apply_profile, environment
 from spriteforge.standalone import StandaloneResult, render_standalone
 from spriteforge.storage.artifacts import Workspace, write_json
@@ -96,15 +99,22 @@ class SpriteForge:
         self, prompt: str, *, character_id: str | None = None, seed: int | None = None,
         width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
         directions: list[Direction] | None = None, backend: str = "auto",
-        allow_mirroring: bool = False, overwrite: bool = False,
+        allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
     ) -> tuple[CharacterSpec, list[str]]:
-        """Turn a description into a saved spec. Returns it with any warnings."""
+        """Turn a description into a saved spec. Returns it with any warnings.
+
+        ``genre`` sizes the body so that every move of that kind of game fits the canvas.
+        """
+        game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
         if self.workspace.character_exists(ident) and not overwrite:
             raise FileExistsError(f"character {ident!r} already exists")
         root = derive_seed(0, ident, prompt) if seed is None else seed
-        design = design_from_prompt(prompt, root)
+        design = design_from_prompt(
+            prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None)
         view_spec = ViewSpec.preset(view)
+        if game and view == "side":
+            view_spec.quarter = 24  # show some of the face and chest, as side-view games do
         if directions:
             view_spec.directions = directions
         if allow_mirroring:
@@ -114,7 +124,8 @@ class SpriteForge:
         version = self.workspace.load_character(ident).version + 1 if (
             self.workspace.character_exists(ident)) else 1
         spec = CharacterSpec(
-            id=ident, version=version, prompt=prompt, seed=root, backend=chosen.name,
+            id=ident, version=version, prompt=prompt, seed=root, genre=genre,
+            backend=chosen.name,
             model_id=chosen.model_id, model_revision=chosen.revision, style=style, width=width,
             height=height, appearance=design.appearance, equipment=design.equipment,
             body=design.body, view=view_spec,
@@ -163,6 +174,50 @@ class SpriteForge:
         spec.version += 1
         self.workspace.save_character(spec)
         return spec
+
+    def genre_requests(
+        self, genre: str, character_id: str | None = None, seed: int = 0, backend: str = "auto",
+        style: Style = "pixel_art",
+    ) -> list[GenerationRequest]:
+        """Everything a genre asks for: the character's clips first, then the extra sprites."""
+        game = get_genre(genre)
+        made = []
+        if game.has_character and character_id:
+            made.append(GenerationRequest(
+                task="character_animation", character_id=character_id,
+                animations=list(game.animations), backend=backend, seed=None))
+        for task, prompt, width, height in game.extras:
+            made.append(GenerationRequest(
+                task=task, prompt=prompt, width=width, height=height,  # type: ignore[arg-type]
+                view=game.view, seed=seed, style=style, backend=backend,
+                directions=list(game.turning) if task == "object" and game.turning
+                and turns(prompt) else None))
+        return made
+
+    def create_game(
+        self, genre: str, prompt: str = "", *, character_id: str | None = None,
+        seed: int | None = None, size: int | None = None, style: Style = "pixel_art",
+        backend: str = "auto", directions: list[Direction] | None = None, extras: bool = True,
+        overwrite: bool = False, progress: Progress = _silent,
+    ) -> list[GenerationResult]:
+        """One character with all the moves of a genre, plus its effects, items and scenery."""
+        game = get_genre(genre)
+        ident = None
+        if game.has_character:
+            side = size or game.size
+            spec, _ = self.create_character(
+                prompt or game.example, character_id=character_id, seed=seed, width=side,
+                height=side, style=style, view=game.view, backend=backend, genre=genre,
+                directions=directions or list(game.directions), overwrite=overwrite)
+            ident = spec.id
+        wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
+        if not extras and ident:
+            wanted = wanted[:1]
+        results = []
+        for i, request in enumerate(wanted):
+            progress(i / len(wanted), request.prompt or genre)
+            results.append(self.generate(request))
+        return results
 
     # --- generation -------------------------------------------------------------------
     def generate(
@@ -263,9 +318,12 @@ class SpriteForge:
             "Movimento generativo é experimental: confira cada quadro."]
         cut = [f.name for f in frames if clipped_pixels(f.image)]
         if cut:
-            warnings.append(f"Sprite encosta na borda da tela em: {', '.join(cut[:6])}")
+            warnings.append(
+                f"Sprite encosta na borda da tela em: {', '.join(cut[:6])}. "
+                "Crie o personagem com o tipo de jogo certo para ele caber nestes golpes.")
         suffix = {"model_sheet": "sheet", "character_sprite": "sprite"}.get(
-            request.task, "_".join(c.name for c in clips))
+            request.task, "_".join(c.name for c in clips) if len(clips) < 5
+            else f"{spec.genre or len(clips)}_animations")
         # The first pose of each direction is the yardstick when nothing was approved yet.
         base = references or [
             render_character(spec, BUILTIN["idle"], 0, d).rendered.rgba for d in directions]
@@ -291,10 +349,13 @@ class SpriteForge:
         if spec.palette.locked and violation_rate(image, spec.palette.colors):
             image = quantize(image, spec.palette.colors)
         px, py = spec.pivot_point
+        phase = clip.phase(index)
+        hurt, hit = strike_boxes(spec, clip, drawn, phase == "active")
         return SpriteFrame(
             name=f"{clip.name}_{direction.value}_{index:02d}", image=image,
             pivot=(float(px), float(py)), animation=clip.name, direction=direction.value,
             index=index, duration_ms=clip.duration(index), loop=clip.loop, anchors=drawn.anchors,
+            phase=phase, hurtbox=hurt, hitbox=hit,
             seed=derive_seed(seed, spec.id, clip.name, direction.value, index))
 
     @staticmethod
@@ -304,11 +365,15 @@ class SpriteForge:
         anchors = {
             swap.get(k, k): a.model_copy(update={"x": round(w - a.x, 2)})
             for k, a in frame.anchors.items()}
+        def flip(box: Box | None) -> Box | None:
+            return box and (w - box[2], box[1], w - box[0], box[3])
+
         return SpriteFrame(
             name=f"{frame.animation}_{direction.value}_{frame.index:02d}",
             image=frame.image[:, ::-1].copy(), pivot=(w - frame.pivot[0], frame.pivot[1]),
             animation=frame.animation, direction=direction.value, index=frame.index,
-            duration_ms=frame.duration_ms, loop=frame.loop, anchors=anchors, seed=frame.seed,
+            duration_ms=frame.duration_ms, loop=frame.loop, anchors=anchors, phase=frame.phase,
+            hurtbox=flip(frame.hurtbox), hitbox=flip(frame.hitbox), seed=frame.seed,
             mirrored_from=frame.name)
 
     # --- saving -----------------------------------------------------------------------
@@ -404,7 +469,8 @@ class SpriteForge:
         frames = [SpriteFrame(
             name=m.name, image=read_image(safe_join(folder, "frames", f"{m.name}.png")),
             pivot=m.pivot, animation=m.animation, direction=m.direction, index=m.index,
-            duration_ms=m.duration_ms, loop=m.loop, anchors=m.anchors, seed=m.seed,
+            duration_ms=m.duration_ms, loop=m.loop, anchors=m.anchors, phase=m.phase,
+            hurtbox=m.hurtbox, hitbox=m.hitbox, seed=m.seed,
             mirrored_from=m.mirrored_from) for m in meta.frames]
         spec = None
         references: list[Rgba] = []
@@ -489,6 +555,7 @@ class SpriteForge:
             old.image, old.seed, old.mirrored_from = merged, fresh.seed, None
             if region in ("frame", "layer"):
                 old.anchors = fresh.anchors
+                old.phase, old.hurtbox, old.hitbox = fresh.phase, fresh.hurtbox, fresh.hitbox
             progress((k + 1) / len(targets), name)
         if spec.palette.locked:  # keep every old colour legal and allow the new ones
             draft.palette = list(dict.fromkeys(draft.palette + spec.palette.colors))

@@ -45,7 +45,7 @@ STYLE_WORDS: dict[Style, str] = {
     "painted": "hand painted game sprite, soft brush shading",
 }
 VIEW_WORDS = {"side": "side view", "topdown": "three-quarter top-down view",
-              "isometric": "isometric view"}
+              "isometric": "isometric view", "overhead": "seen from directly above"}
 Step = Callable[[float, str], None]
 
 

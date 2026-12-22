@@ -5,11 +5,12 @@ from typing import Any, get_args
 from fastapi import APIRouter
 
 from spriteforge import __version__
-from spriteforge.animation.poses import BUILTIN
+from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.api.deps import Forge
 from spriteforge.api.v1.schemas import Capabilities
 from spriteforge.backends.registry import list_backends
 from spriteforge.domain.character_spec import Headgear, OffHand, Style, Weapon
+from spriteforge.domain.genres import GENRES, Genre, get_genre
 from spriteforge.domain.metadata import Task
 from spriteforge.domain.tileset_spec import Material, TileLayout
 from spriteforge.domain.view_spec import Direction, ViewKind
@@ -28,6 +29,7 @@ def health() -> dict[str, str]:
 def capabilities(forge: Forge) -> Capabilities:
     return Capabilities(
         version=__version__, tasks=list(get_args(Task)), animations=list(BUILTIN),
+        animation_info=[describe(n) for n in BUILTIN], genres=[genre_info(g) for g in GENRES.values()],
         directions=[d.value for d in Direction], styles=list(get_args(Style)),
         views=list(get_args(ViewKind)), materials=list(get_args(Material)),
         tile_layouts=list(get_args(TileLayout)), pixel_grids=list(GRID_SIZES),
@@ -35,6 +37,28 @@ def capabilities(forge: Forge) -> Capabilities:
                    "headgear": list(get_args(Headgear))},
         backends=list_backends(forge.settings),
         limits={"max_upload_bytes": forge.settings.max_upload_bytes, "max_size": 1024})
+
+
+def genre_info(game: Genre) -> dict[str, Any]:
+    return {
+        "name": game.name, "title": game.title, "view": game.view, "size": game.size,
+        "directions": [d.value for d in game.directions], "animations": list(game.animations),
+        "example": game.example, "extras": len(game.extras)}
+
+
+@router.get("/genres")
+def genres() -> list[dict[str, Any]]:
+    return [genre_info(g) for g in GENRES.values()]
+
+
+@router.get("/genres/{name}/requests")
+def genre_requests(
+    name: str, forge: Forge, character_id: str | None = None, seed: int = 0, backend: str = "auto"
+) -> list[dict[str, Any]]:
+    """The jobs that complete a genre pack. Send each one to POST /jobs."""
+    get_genre(name)
+    return [r.model_dump(mode="json", exclude_none=True)
+            for r in forge.genre_requests(name, character_id, seed, backend)]
 
 
 @router.get("/models")

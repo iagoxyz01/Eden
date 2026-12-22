@@ -10,6 +10,7 @@ import itertools
 
 import numpy as np
 
+from spriteforge.animation.moves import MOVES
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
 
 REST: dict[str, float] = {
@@ -17,6 +18,8 @@ REST: dict[str, float] = {
     "wrist": 105, "leg_r": 0, "leg_l": 0, "leg_out": 5, "knee_r": 0, "knee_l": 0,
     "lean": 0, "twist": 0, "head": 0, "head_turn": 0, "fall": 0, "lift": 0, "bob": 0,
     "squash": 0, "sway": 6, "wing": 20, "eyes": 1, "draw": 0,
+    # Whole-body spin, energy between the hands, muzzle flash, and where a gun points (90 = ahead).
+    "turn": 0, "charge": 0, "flash": 0, "aim": 88,
 }
 JOINTS = frozenset(REST)
 
@@ -58,7 +61,8 @@ def _gait(
     return keys
 
 
-BUILTIN: dict[str, AnimationSpec] = {
+# Every character is sized to fit these; a game genre adds its own clips.
+CORE: dict[str, AnimationSpec] = {
     a.name: a
     for a in [
         AnimationSpec(name="idle", frames=4, frame_ms=180, keyframes=[
@@ -72,6 +76,7 @@ BUILTIN: dict[str, AnimationSpec] = {
             50, 85, 62, 15, 0.036, 72, 38)),
         AnimationSpec(
             name="attack", frames=6, loop=False, durations_ms=[90, 120, 50, 50, 110, 110],
+            strike="weapon", active=(0.35, 0.65),
             keyframes=[
                 _k(0, squash=0),
                 _k(0.2, arm_r=150, elbow_r=60, wrist=22, arm_r_out=26, twist=-28, lean=-8, leg_r=-14,
@@ -112,6 +117,18 @@ BUILTIN: dict[str, AnimationSpec] = {
             ]),
     ]
 }
+
+CORE_LABELS = {"idle": "Parado", "walk": "Andar", "run": "Correr", "attack": "Atacar",
+               "hurt": "Ferido", "death": "Morrer"}
+BUILTIN: dict[str, AnimationSpec] = {**CORE, **{k: m.spec for k, m in MOVES.items()}}
+
+
+def describe(name: str) -> dict[str, str]:
+    """Portuguese label and category, for menus."""
+    if name in CORE_LABELS:
+        return {"name": name, "label": CORE_LABELS[name], "category": "Básico"}
+    move = MOVES[name]
+    return {"name": name, "label": move.label, "category": move.category}
 
 
 def get_animation(name: str, frames: int | None = None) -> AnimationSpec:

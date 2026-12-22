@@ -26,6 +26,7 @@ class CharacterCreate(Strict):
     backend: str = Field(default="auto", max_length=40)
     allow_mirroring: bool = False
     overwrite: bool = False
+    genre: str | None = Field(default=None, max_length=40)
 
 
 class CharacterCreated(Strict):
@@ -56,6 +57,8 @@ class Capabilities(Strict):
     version: str
     tasks: list[str]
     animations: list[str]
+    animation_info: list[dict[str, str]]
+    genres: list[dict[str, Any]]
     directions: list[str]
     styles: list[str]
     views: list[str]

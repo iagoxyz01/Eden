@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
+from spriteforge.domain.animation_spec import Phase
 from spriteforge.domain.character_spec import Anchor
-from spriteforge.domain.metadata import FrameMetadata
+from spriteforge.domain.metadata import Box, FrameMetadata
 from spriteforge.storage.images import Rgba
 from spriteforge.validation.metrics import bbox
+
+MAX_ROWS_HEIGHT = 8192
 
 
 @dataclass
@@ -23,6 +27,9 @@ class SpriteFrame:
     duration_ms: int = 100
     loop: bool = True
     anchors: dict[str, Anchor] = field(default_factory=dict)
+    phase: Phase | None = None
+    hurtbox: Box | None = None
+    hitbox: Box | None = None
     seed: int = 0
     mirrored_from: str | None = None
 
@@ -34,13 +41,18 @@ class SpriteFrame:
 def pack(
     frames: list[SpriteFrame], columns: int | None = None, padding: int = 0
 ) -> tuple[Rgba, list[FrameMetadata]]:
-    """Without ``columns`` every clip gets its own row; with it, frames flow in a grid."""
+    """Without ``columns`` every clip gets its own row; with it, frames flow in a grid.
+
+    A sheet with very many clips also becomes a grid, because GPUs limit the texture side.
+    """
     if not frames:
         raise ValueError("nothing to pack")
     if len({f.name for f in frames}) != len(frames):
         raise ValueError("frame names must be unique")
     cell_w = max(f.image.shape[1] for f in frames) + padding
     cell_h = max(f.image.shape[0] for f in frames) + padding
+    if not columns and len({f.clip for f in frames}) * cell_h > MAX_ROWS_HEIGHT:
+        columns = math.ceil(math.sqrt(len(frames) * cell_h / cell_w))  # too tall: use a grid
     places: list[tuple[int, int]] = []
     if columns:
         places = [(i % columns, i // columns) for i in range(len(frames))]
@@ -64,5 +76,6 @@ def pack(
         out.append(FrameMetadata(
             name=f.name, index=f.index, animation=f.animation, direction=f.direction, x=x, y=y,
             w=w, h=h, duration_ms=f.duration_ms, loop=f.loop, pivot=f.pivot, bbox=bbox(f.image),
-            anchors=f.anchors, seed=f.seed, mirrored_from=f.mirrored_from))
+            anchors=f.anchors, phase=f.phase, hurtbox=f.hurtbox,
+            hitbox=f.hitbox, seed=f.seed, mirrored_from=f.mirrored_from))
     return sheet, out

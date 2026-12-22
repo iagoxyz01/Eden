@@ -41,7 +41,10 @@ SLOTS = {
     "armour": "armor", "calca": "pants", "pants": "pants", "trousers": "pants",
     "bota": "boots", "boots": "boots", "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
-    "elmo": "hat", "capacete": "hat", "helmet": "hat", "escudo": "shield", "shield": "shield",
+    "elmo": "hat", "capacete": "hat", "helmet": "hat", "bone": "hat",
+    "luva": "gloves", "glove": "gloves", "faixa": "cape", "headband": "cape",
+    "kimono": "cloth", "quimono": "cloth", "uniforme": "cloth", "uniform": "cloth",
+    "escudo": "shield", "shield": "shield",
     "mochila": "leather", "backpack": "leather",
 }
 
@@ -50,7 +53,7 @@ DEFAULT_MATERIALS = {
     "cape": "#b23a3a", "pants": "#4b4660", "boots": "#5e3f2c", "leather": "#8a5a34",
     "metal": "#a9b4c4", "armor": "#97a3b6", "gold": "#dba93a", "wood": "#7f5230",
     "hat": "#5a4a9c", "shield": "#3a68c4", "eye": "#241c33", "eye_white": "#f4f1ea",
-    "glow": "#7fe3ff", "bone": "#e2ddc8",
+    "glow": "#7fe3ff", "bone": "#e2ddc8", "gunmetal": "#4d5566",
 }
 
 Preset = dict[str, Any]
@@ -58,6 +61,29 @@ ARCHETYPES: list[tuple[str, Preset]] = [
     (r"cavaleir|knight|paladin", {
         "outfit": "armor", "headgear": "helmet", "weapon": "sword", "off_hand": "shield",
         "bulk": 1.1}),
+    (r"lutadora? de rua|street fighter|brawler", {"outfit": "shirt", "headgear": "none"}),
+    (r"\blutador|karate|\bjudo|artes marciais|martial art|kung.?fu|taekwondo|\bfighter", {
+        "outfit": "gi", "headgear": "headband", "cloth": "#e4e4ea", "pants": "#d4d4de",
+        "bulk": 1.1}),
+    (r"boxeador|boxer|pugilista|luta livre|wrestler", {
+        "outfit": "bare", "pants": "#c23b3b", "bulk": 1.25, "hair": "none",
+        "gloves": "#c23b3b"}),
+    (r"capoeir", {"outfit": "bare", "pants": "#e4e4ea"}),
+    (r"soldado (?:moderno|futurista)|modern soldier|militar|marine|mercenari|policial|police", {
+        "outfit": "shirt", "headgear": "helmet", "weapon": "rifle", "cloth": "#5d6b45",
+        "pants": "#4d5640", "armor": "#56633f"}),
+    (r"astronaut|space marine|cosmonaut", {
+        "outfit": "armor", "headgear": "helmet", "weapon": "rifle", "armor": "#d5dae3"}),
+    (r"\brobo\b|\brobot|ciborgue|cyborg|androide|android", {
+        "outfit": "armor", "headgear": "helmet", "bulk": 1.15, "hair": "none"}),
+    (r"cowboy|pistoleir|gunslinger|xerife|sheriff", {
+        "outfit": "shirt", "headgear": "straw_hat", "weapon": "pistol", "hat": "#7a5230",
+        "cloth": "#a8623c"}),
+    (r"pirata|pirate", {
+        "headgear": "headband", "weapon": "sword", "cloth": "#8c2f3a"}),
+    (r"jogador|jogadora|atleta|athlete|soccer player|basketball player|goleir", {
+        "outfit": "shirt", "pants": "#e4e4ea"}),
+    (r"sobrevivente|survivor", {"outfit": "shirt", "cloth": "#6d7450"}),
     (r"guerreir|warrior|soldad|soldier|guard|heroi|hero\b|heroin", {
         "outfit": "tunic", "weapon": "sword"}),
     (r"barbar|viking", {
@@ -116,11 +142,14 @@ WEAPON_WORDS = [
     (r"martelo|hammer", "hammer"), (r"adaga|\bfaca|dagger|knife", "dagger"),
     (r"lanca\b|spear|tridente", "spear"), (r"cajado|varinha|\bstaff|\bwand", "staff"),
     (r"\barco\b|\bbow\b", "bow"), (r"picareta|pickaxe", "pickaxe"),
+    (r"\brifle|fuzil|metralhadora|espingarda|machine gun|shotgun", "rifle"),
+    (r"pistola|revolver|pistol|handgun|\bgun\b", "pistol"),
 ]
 OFF_WORDS = [(r"escudo|shield", "shield"), (r"tocha|torch", "torch"), (r"\blivro|\bbook", "book")]
 HEAD_WORDS = [
     (r"\belmo|capacete|helmet", "helmet"), (r"chapeu de mago|wizard hat", "wizard_hat"),
     (r"chapeu de palha|straw hat", "straw_hat"), (r"capuz|\bhood", "hood"),
+    (r"\bfaixa|bandana|headband", "headband"), (r"\bbone\b|baseball cap", "cap"),
     (r"\bcoroa|\bcrown", "crown"), (r"chifre|\bhorns?\b", "horns"),
     (r"\bchapeu|\bhat\b", "straw_hat"),
 ]
@@ -193,8 +222,13 @@ def _denied(pattern: str, text: str) -> bool:
     return bool(re.search(rf"\b(sem|without|no) (?:\w+ )?(?:{pattern})", text))
 
 
-def design_from_prompt(prompt: str, seed: int = 0) -> Design:
-    """Turn a sentence into a concrete, serialisable character design."""
+def design_from_prompt(
+    prompt: str, seed: int = 0, *, tall: bool = False, weapon_hint: str | None = None
+) -> Design:
+    """Turn a sentence into a concrete, serialisable character design.
+
+    ``tall`` and ``weapon_hint`` come from a game genre and yield to what the text says.
+    """
     text = normalise(prompt)
     rng = random.Random(seed)
     preset: Preset = {}
@@ -214,6 +248,8 @@ def design_from_prompt(prompt: str, seed: int = 0) -> Design:
     for key in ("skin", "cloth", "hat", "pants", "eye"):
         if key in preset:
             materials[key] = preset[key]
+    if "gloves" in preset:
+        materials["gloves"] = preset["gloves"]
     if "hair_color" in preset:
         materials["hair"] = preset["hair_color"]
     if re.search(r"pele (?:escura|negra)|dark skin", text):
@@ -225,6 +261,10 @@ def design_from_prompt(prompt: str, seed: int = 0) -> Design:
     outfit = preset.get("outfit", "tunic")
     if re.search(r"armadura|armou?r\b", text):
         outfit = "armor"
+    elif outfit == "tunic" and re.search(r"\bcamisa|\bcamiseta|\bshirt|uniforme?\b", text):
+        outfit = "shirt"
+    elif re.search(r"\bquimono|\bkimono|\bgi\b", text):
+        outfit = "gi"
     elif re.search(r"\brobe|vestido|\bdress\b|\bmanto", text):
         outfit = "robe"
 
@@ -246,8 +286,9 @@ def design_from_prompt(prompt: str, seed: int = 0) -> Design:
         materials["hat"] = bound["cloth"]
 
     hair = _pick(HAIR_WORDS, text) or preset.get("hair") or rng.choice(["short", "spiky", "long"])
-    weapon = _pick(WEAPON_WORDS, text) or preset.get("weapon", "none")
-    if _denied("arma|weapon|espada|sword", text):
+    weapon = _pick(WEAPON_WORDS, text) or preset.get("weapon") or (
+        weapon_hint if rig == "humanoid" else None) or "none"
+    if _denied("armas?|weapon|espada|sword", text):
         weapon = "none"
     off_hand = _pick(OFF_WORDS, text) or preset.get("off_hand", "none")
     if _denied("escudo|shield", text) or weapon == "bow":
@@ -256,12 +297,13 @@ def design_from_prompt(prompt: str, seed: int = 0) -> Design:
     if named == "straw_hat" and preset.get("headgear") == "wizard_hat":
         named = None  # a plain "hat" on a wizard means the usual pointed one
     headgear = named or preset.get("headgear", "none")
-    if _denied("elmo|capacete|helmet|chapeu|hat|capuz|hood", text):
+    if _denied("elmo|capacete|helmet|chapeu|hat|capuz|hood|faixa|headband|bone", text):
         headgear = "none"
     cape = bool(re.search(r"\bcapas?\b|\bcape|\bcloak", text)) and not _denied("capa|cape", text)
 
     body = BodyProportions(bulk=preset.get("bulk", 1.0), height=preset.get("height", 1.0))
-    if re.search(r"realist|proporcoes reais|\btall\b|\balto\b|\balta\b", text):
+    if (tall and not re.search(r"chibi|cabecud|\bfofo|\bcute", text)) or re.search(
+            r"realist|proporcoes reais|\btall\b|\balto\b|\balta\b", text):
         body = body.model_copy(update={
             "head": 0.22, "legs": 0.42, "shoulder_width": 0.26, "arm_length": 0.36,
             "limb_radius": 0.042})

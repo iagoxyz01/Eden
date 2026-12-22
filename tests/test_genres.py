@@ -1,0 +1,130 @@
+"""Game genres, the move library, strike boxes and turning objects."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from spriteforge.animation.poses import BUILTIN, JOINTS, describe
+from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
+from spriteforge.domain.genres import GENRES, find_genre
+from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.view_spec import Direction
+from spriteforge.engine import SpriteForge
+from spriteforge.packing.atlas import SpriteFrame, pack
+from spriteforge.render.effects import find_effect
+from spriteforge.render.props import build_prop, turns
+from spriteforge.render.ui import find_ui
+from spriteforge.standalone import find_theme
+
+PLAYABLE = [g for g in GENRES.values() if g.has_character]
+
+
+def test_library_is_large_and_every_joint_exists() -> None:
+    assert len(BUILTIN) >= 120
+    for name, clip in BUILTIN.items():
+        assert {j for k in clip.keyframes for j in k.pose} <= JOINTS, name
+        assert describe(name)["label"]
+        if clip.strike:
+            assert any(clip.phase(i) == "active" for i in range(clip.frames)), name
+
+
+def test_fighting_genre_has_a_full_move_set() -> None:
+    moves = GENRES["luta"].animations
+    assert len(moves) >= 55
+    assert sum(BUILTIN[m].frames for m in moves) >= 350
+    for name in ("light_punch", "heavy_kick", "sweep", "special_projectile", "throw", "block_low",
+                 "knockdown", "get_up", "ko", "victory"):
+        assert name in moves
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("jogo de luta", "luta"), ("fighting game", "luta"), ("Luta", "luta"), ("tiro_topo", "tiro_topo"),
+    ("corrida de carros", "corrida"), ("um platformer", "plataforma"), ("culinaria", None)])
+def test_genre_names(text: str, expected: str | None) -> None:
+    found = find_genre(text)
+    assert (found.name if found else None) == expected
+
+
+@pytest.mark.parametrize("genre", PLAYABLE, ids=lambda g: g.name)
+def test_every_move_of_a_genre_fits_its_canvas(forge: SpriteForge, genre) -> None:  # type: ignore[no-untyped-def]
+    side = 48 if len(genre.directions) > 2 else 64
+    directions = list(genre.directions)[:2]
+    spec, _ = forge.create_character(
+        genre.example, character_id="c", width=side, height=side, view=genre.view, genre=genre.name,
+        directions=directions)
+    made = forge.generate(GenerationRequest(
+        task="character_animation", character_id="c", animations=list(genre.animations),
+        directions=directions))
+    report = made.metadata.validation
+    assert report and report.passed, report
+    assert report.value("clipped_pixels") == 0
+    assert spec.genre == genre.name
+
+
+@pytest.mark.parametrize("genre", GENRES.values(), ids=lambda g: g.name)
+def test_extras_are_understood_without_a_model(genre) -> None:  # type: ignore[no-untyped-def]
+    for task, prompt, _, _ in genre.extras:
+        known = {"object": lambda p: build_prop(p, 1)[2], "vfx": lambda p: find_effect(p)[3],
+                 "ui": lambda p: find_ui(p)[2], "background": lambda p: find_theme(p)[2],
+                 "tileset": lambda p: True}[task](prompt)
+        assert known, (genre.name, prompt)
+
+
+def test_strike_boxes_reach_the_atlas(forge: SpriteForge) -> None:
+    forge.create_character("lutador de karate", character_id="ken", seed=1, view="side", genre="luta",
+                           directions=[Direction.E])
+    made = forge.generate(GenerationRequest(
+        task="character_animation", character_id="ken", animations=["medium_kick", "fight_idle"]))
+    kick = [f for f in made.metadata.frames if f.animation == "medium_kick"]
+    assert [f.phase for f in kick] == ["startup"] * 2 + ["active"] * 2 + ["recovery"] * 2
+    for f in kick:
+        assert f.hurtbox and (f.hitbox is not None) == (f.phase == "active")
+        if f.hitbox:
+            assert 0 <= f.hitbox[0] < f.hitbox[2] <= 64 and f.hitbox[2] > 40  # in front of the body
+    atlas = json.loads((Path(made.directory) / f"{made.metadata.name}.json").read_text("utf-8"))
+    active = next(f for f in atlas["frames"] if f["phase"] == "active")
+    assert active["hitbox"]["w"] > 0
+    assert next(f for f in atlas["frames"] if f["animation"] == "fight_idle")["phase"] is None
+    again = forge.regenerate(made.asset_id, [kick[2].name])
+    assert next(f for f in again.metadata.frames if f.name == kick[2].name).hitbox == kick[2].hitbox
+
+
+def test_strike_needs_an_active_window() -> None:
+    with pytest.raises(ValueError, match="together"):
+        AnimationSpec(name="x", keyframes=[Keyframe(t=0)], strike="wrist_r")
+
+
+def test_guns_flash_and_special_moves_glow_inside_the_locked_palette(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character(
+        "astronauta", character_id="a", seed=1, view="side", genre="tiro", directions=[Direction.E])
+    assert spec.equipment.weapon == "rifle"
+    made = forge.generate(GenerationRequest(
+        task="character_animation", character_id="a", animations=["shoot", "cast"]))
+    assert made.metadata.validation and made.metadata.validation.passed
+
+
+def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:
+    assert turns("carro vermelho") and not turns("moeda")
+    made = forge.generate(GenerationRequest(
+        task="object", prompt="carro vermelho", view="overhead", directions=list(Direction)))
+    frames = made.metadata.frames
+    assert len(frames) == 8 and len({f.pivot for f in frames}) == 1
+    assert {f.direction for f in frames} == {d.value for d in Direction}
+
+
+def test_game_pack_without_a_character(forge: SpriteForge) -> None:
+    made = forge.create_game("quebra_cabeca")
+    assert len(made) == len(GENRES["quebra_cabeca"].extras)
+    assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
+
+
+def test_very_long_sheets_become_a_grid() -> None:
+    image = np.full((128, 128, 4), 255, dtype=np.uint8)
+    frames = [SpriteFrame(f"c{c}_{i}", image, (0, 0), animation=f"c{c}", index=i)
+              for c in range(80) for i in range(6)]
+    sheet, meta = pack(frames)
+    assert max(sheet.shape[:2]) <= 8192 and len({(m.x, m.y) for m in meta}) == 480

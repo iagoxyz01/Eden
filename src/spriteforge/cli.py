@@ -13,11 +13,12 @@ from typing import Annotated, Any
 import typer
 
 from spriteforge import __version__
-from spriteforge.animation.poses import BUILTIN
+from spriteforge.animation.poses import BUILTIN, CORE, describe
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.backends.registry import choose_backend, download_models, list_backends
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
@@ -41,7 +42,7 @@ Size = Annotated[int, typer.Option(help="Lado da imagem em pixels.")]
 Backend = Annotated[str, typer.Option(help="auto, procedural, sdxl, sd15, flux, qwen ou mock.")]
 Seed = Annotated[int | None, typer.Option(help="Semente; vazia = derivada do personagem.")]
 Style = Annotated[str, typer.Option(help="pixel_art, flat, anime ou painted.")]
-View = Annotated[str, typer.Option(help="topdown, side ou isometric.")]
+View = Annotated[str, typer.Option(help="topdown, side, isometric ou overhead.")]
 Dirs = Annotated[str | None, typer.Option(help="Direções, ex.: S,E,N,W ou all.")]
 Profile = Annotated[str, typer.Option(help="fast, balanced ou deterministic.")]
 
@@ -152,12 +153,14 @@ def character_create(
     seed: Seed = None, backend: Backend = "auto",
     mirror: Annotated[bool, typer.Option(help="Permitir espelhar direções.")] = False,
     overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
+    genre: Annotated[str | None, typer.Option(help="Tipo de jogo, ex.: luta.")] = None,
 ) -> None:
     """Criar e salvar a identidade de um personagem."""
     spec, warnings = _forge().create_character(
         prompt, character_id=ident, seed=seed, width=size, height=size,
         style=style, view=view, directions=_directions(directions),  # type: ignore[arg-type]
-        backend=backend, allow_mirroring=mirror, overwrite=overwrite)
+        backend=backend, allow_mirroring=mirror, overwrite=overwrite,
+        genre=_genre(genre) if genre else None)
     typer.secho(f"OK  personagem {spec.id} (versão {spec.version})", fg="green")
     e = spec.equipment
     typer.echo(f"    corpo: {spec.appearance.rig}  arma: {e.weapon}  mão livre: {e.off_hand}  "
@@ -206,6 +209,50 @@ def character_approve(
     typer.echo(f"OK  {spec.id}: {len(spec.reference_hashes)} referências")
 
 
+def _genre(text: str) -> str:
+    found = find_genre(text)
+    if not found:
+        raise ValueError(f"tipo de jogo desconhecido; use um destes: {', '.join(GENRES)}")
+    return found.name
+
+
+@app.command("genres")
+def list_genres() -> None:
+    """Listar os tipos de jogo prontos."""
+    for g in GENRES.values():
+        typer.echo(f"{g.name:18} {g.title:36} {len(g.animations):3} animações  "
+                   f"{len(g.extras):2} itens e efeitos")
+
+
+@app.command("moves")
+def list_moves() -> None:
+    """Listar todas as animações, por categoria."""
+    last = ""
+    for info in map(describe, BUILTIN):
+        if info["category"] != last:
+            last = info["category"]
+            typer.secho(last, fg="cyan")
+        typer.echo(f"  {info['name']:22} {info['label']}")
+
+
+@app.command("game")
+def make_game(
+    genre: Annotated[str, typer.Argument(help="Tipo de jogo, ex.: luta. Veja 'spriteforge genres'.")],
+    prompt: Annotated[str, typer.Argument(help="Descrição do personagem.")] = "",
+    ident: Annotated[str | None, typer.Option("--id", help="Identificador do personagem.")] = None,
+    size: Annotated[int | None, typer.Option(help="Lado do quadro; vazio = o do gênero.")] = None,
+    style: Style = "pixel_art", directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
+    extras: Annotated[bool, typer.Option(help="Incluir efeitos, itens, interface e cenário.")] = True,
+    overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
+) -> None:
+    """Criar o pacote completo de um tipo de jogo: personagem com todos os golpes e o resto."""
+    for result in _forge().create_game(
+            _genre(genre), prompt, character_id=ident, seed=seed, size=size,
+            style=style, backend=backend, directions=_directions(directions),  # type: ignore[arg-type]
+            extras=extras, overwrite=overwrite):
+        _show(result)
+
+
 @generate_app.command("sprite")
 def generate_sprite(
     prompt: Annotated[str | None, typer.Argument(help="Texto do objeto, efeito, UI ou cenário.")] = None,
@@ -230,7 +277,7 @@ def generate_sprite(
 def generate_animation(
     character: str,
     animations: Annotated[str, typer.Option("--animation", "-a", help=(
-        f"Separadas por vírgula, ou all: {', '.join(BUILTIN)}."))] = "idle,walk,attack",
+        "Separadas por vírgula, ou all. A lista está em 'spriteforge moves'."))] = "idle,walk,attack",
     custom: Annotated[Path | None, typer.Option(help="JSON com um AnimationSpec próprio.")] = None,
     frames: Annotated[int | None, typer.Option(help="Número de quadros.")] = None,
     directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
@@ -238,14 +285,18 @@ def generate_animation(
     strength: Annotated[float, typer.Option(help="Liberdade do modelo neural, 0.05 a 1.")] = 0.55,
 ) -> None:
     """Gerar animações de um personagem salvo."""
-    names = list(BUILTIN) if animations == "all" else [a.strip() for a in animations.split(",")]
+    forge = _forge()
+    names = [a.strip() for a in animations.split(",")]
+    if animations == "all":  # the clips that this character was sized for
+        genre = forge.workspace.load_character(character).genre
+        names = list(GENRES[genre].animations if genre else CORE)
     clip = AnimationSpec.model_validate_json(custom.read_text("utf-8")) if custom else None
     if clip:
         names = [clip.name]
-    _run(GenerationRequest(
+    _show(forge.generate(GenerationRequest(
         task="character_animation", character_id=character, animations=names, custom_animation=clip,
         frames=frames, directions=_directions(directions), seed=seed, backend=backend,
-        profile=profile, refine_strength=strength))  # type: ignore[arg-type]
+        profile=profile, refine_strength=strength)))  # type: ignore[arg-type]
 
 
 @generate_app.command("tileset")

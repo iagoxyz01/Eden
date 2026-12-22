@@ -9,8 +9,13 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from spriteforge.domain.metadata import AssetMetadata
+from spriteforge.domain.metadata import AssetMetadata, Box
 from spriteforge.packing.atlas import SpriteFrame
+
+
+def _box(box: Box | None) -> dict[str, int] | None:
+    """Same form as the frame rectangle, relative to the frame's own corner."""
+    return box and {"x": box[0], "y": box[1], "w": box[2] - box[0], "h": box[3] - box[1]}
 
 
 def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> dict[str, Any]:
@@ -29,6 +34,7 @@ def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> d
             "pivot": {"x": f.pivot[0], "y": f.pivot[1]}, "duration": f.duration_ms,
             "animation": f.animation, "direction": f.direction, "index": f.index,
             "anchors": {k: {"x": a.x, "y": a.y} for k, a in f.anchors.items()},
+            "phase": f.phase, "hurtbox": _box(f.hurtbox), "hitbox": _box(f.hitbox),
         } for f in meta.frames],
         "clips": clips, "tileset": meta.tileset,
     }

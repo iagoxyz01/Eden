@@ -209,6 +209,245 @@ def _bomb(s: Scene, r: random.Random) -> dict[str, str]:
     return {"main": "#3b3d4d"}
 
 
+def _wheels(s: Scene, x: float, r: float, *at: float) -> None:
+    for z in at:
+        for sign in (-1, 1):
+            s.ellipsoid(vec(sign * x, r, z), (r * 0.45, r, r), "tyre", "wheels", group=f"w{sign}{z}")
+            s.ellipsoid(vec(sign * (x + r * 0.38), r, z), (r * 0.16, r * 0.5, r * 0.5), "metal",
+                        "wheels", group=f"h{sign}{z}")
+
+
+# Vehicles point towards +z, so rotating them by a direction's yaw faces them that way.
+def _car(s: Scene, r: random.Random) -> dict[str, str]:
+    _wheels(s, 0.20, 0.085, -0.27, 0.27)
+    s.box(vec(0, 0.15, 0), (0.20, 0.07, 0.44), "main", "body")
+    s.ellipsoid(vec(0, 0.17, 0.40), (0.195, 0.07, 0.10), "main", "body", group="nose")
+    s.box(vec(0, 0.215, -0.06), (0.165, 0.055, 0.20), "glass", "cabin")
+    s.box(vec(0, 0.275, -0.07), (0.15, 0.014, 0.15), "main", "cabin", group="roof")
+    s.box(vec(0, 0.225, 0.29), (0.045, 0.006, 0.14), "eye_white", "body", group="stripe")
+    s.box(vec(0, 0.292, -0.07), (0.045, 0.006, 0.14), "eye_white", "body", group="stripe")
+    s.box(vec(0, 0.27, -0.42), (0.19, 0.012, 0.045), "main", "body", group="wing")
+    for sign in (-1, 1):
+        s.ellipsoid(vec(sign * 0.13, 0.18, 0.475), (0.04, 0.03, 0.025), "gold", "lights")
+        s.box(vec(sign * 0.13, 0.18, -0.445), (0.04, 0.02, 0.01), "flame", "lights")
+    return {"main": "#d23b3b", "glass": "#7fb4d8"}
+
+
+def _truck(s: Scene, r: random.Random) -> dict[str, str]:
+    _wheels(s, 0.20, 0.09, -0.36, -0.14, 0.32)
+    s.box(vec(0, 0.13, 0), (0.17, 0.03, 0.46), "gunmetal", "frame")
+    s.box(vec(0, 0.33, -0.15), (0.21, 0.18, 0.32), "bone", "cargo")
+    s.box(vec(0, 0.27, 0.33), (0.20, 0.13, 0.13), "main", "cabin")
+    s.box(vec(0, 0.32, 0.45), (0.17, 0.06, 0.02), "glass", "cabin", rot_x(-12), "window")
+    s.box(vec(0, 0.17, 0.46), (0.19, 0.03, 0.02), "metal", "cabin", group="bumper")
+    return {"main": "#d9a52e", "glass": "#7fb4d8"}
+
+
+def _motorcycle(s: Scene, r: random.Random) -> dict[str, str]:
+    for z in (-0.28, 0.28):
+        s.ellipsoid(vec(0, 0.13, z), (0.045, 0.13, 0.13), "tyre", "wheels", group=f"w{z}")
+        s.ellipsoid(vec(0, 0.13, z), (0.055, 0.06, 0.06), "metal", "wheels", group=f"h{z}")
+    s.tube(vec(0, 0.17, -0.22), vec(0, 0.27, 0.14), 0.055, 0.085, "main", "body")
+    s.ellipsoid(vec(0, 0.31, -0.12), (0.06, 0.035, 0.15), "leather", "seat")
+    s.tube(vec(0, 0.13, 0.28), vec(0, 0.40, 0.17), 0.022, 0.022, "metal", "body", "fork")
+    s.tube(vec(-0.15, 0.41, 0.15), vec(0.15, 0.41, 0.15), 0.018, 0.018, "gunmetal", "body", "bar")
+    s.ellipsoid(vec(0, 0.34, 0.23), (0.05, 0.05, 0.04), "gold", "lights")
+    return {"main": "#3f9a4a"}
+
+
+def _tank(s: Scene, r: random.Random) -> dict[str, str]:
+    for sign in (-1, 1):
+        for z in np.linspace(-0.32, 0.32, 9):
+            s.ellipsoid(vec(sign * 0.23, 0.09, z), (0.075, 0.09, 0.075), "tyre", "tracks",
+                        group=f"t{sign}{z:.2f}")
+    s.box(vec(0, 0.17, 0), (0.22, 0.07, 0.38), "main", "body")
+    s.ellipsoid(vec(0, 0.28, -0.05), (0.17, 0.09, 0.19), "main", "turret")
+    s.tube(vec(0, 0.29, 0.10), vec(0, 0.31, 0.56), 0.034, 0.028, "main", "turret", "gun")
+    s.tube(vec(0, 0.31, 0.56), vec(0, 0.312, 0.62), 0.042, 0.042, "gunmetal", "turret", "muzzle")
+    s.ellipsoid(vec(0.05, 0.36, -0.08), (0.06, 0.03, 0.06), "gunmetal", "turret", group="hatch")
+    return {"main": "#66794a"}
+
+
+def _spaceship(s: Scene, r: random.Random) -> dict[str, str]:
+    s.tube(vec(0, 0.2, -0.30), vec(0, 0.2, 0.18), 0.11, 0.095, "bone", "body")
+    s.tube(vec(0, 0.2, 0.18), vec(0, 0.19, 0.52), 0.095, 0.015, "main", "body", "nose")
+    s.ellipsoid(vec(0, 0.28, 0.08), (0.06, 0.06, 0.13), "glass", "cockpit")
+    for sign in (-1, 1):
+        for t in np.linspace(0, 1, 8):
+            s.box(vec(sign * (0.09 + 0.34 * t), 0.19, -0.08 - 0.16 * t),
+                  (0.03, 0.018, 0.17 - 0.10 * t), "main", "wings", group=f"wing{sign}")
+        s.tube(vec(sign * 0.42, 0.20, -0.30), vec(sign * 0.42, 0.20, 0.04), 0.025, 0.018, "metal",
+               "wings", f"gun{sign}")
+        s.tube(vec(sign * 0.09, 0.2, -0.24), vec(sign * 0.09, 0.2, -0.38), 0.05, 0.06, "gunmetal",
+               "engine", f"e{sign}")
+        s.tube(vec(sign * 0.09, 0.2, -0.38), vec(sign * 0.09, 0.2, -0.55), 0.045, 0.01, "flame",
+               "fire", f"f{sign}")
+        s.tube(vec(sign * 0.09, 0.23, -0.38), vec(sign * 0.09, 0.22, -0.46), 0.026, 0.01,
+               "flame_core", "fire", f"c{sign}")
+    return {"main": "#3a68c4", "glass": "#7fe3ff"}
+
+
+def _ufo(s: Scene, r: random.Random) -> dict[str, str]:
+    s.ellipsoid(vec(0, 0.22, 0), (0.42, 0.075, 0.42), "metal", "body")
+    s.ellipsoid(vec(0, 0.25, 0), (0.28, 0.07, 0.28), "main", "body", group="top")
+    s.ellipsoid(vec(0, 0.32, 0), (0.17, 0.15, 0.17), "glass", "dome")
+    for a in range(0, 360, 45):
+        s.ellipsoid(rot_y(a) @ vec(0, 0, 0.36) + vec(0, 0.25, 0), (0.035,) * 3, "flame_core",
+                    "lights", group=f"l{a}")
+    return {"main": "#5aa84f", "glass": "#a8e8d8"}
+
+
+def _plane(s: Scene, r: random.Random) -> dict[str, str]:
+    s.tube(vec(0, 0.22, -0.42), vec(0, 0.22, 0.34), 0.035, 0.085, "main", "body")
+    s.ellipsoid(vec(0, 0.22, 0.36), (0.08, 0.08, 0.08), "metal", "body", group="nose")
+    s.box(vec(0, 0.23, 0.10), (0.46, 0.014, 0.095), "main", "wings")
+    s.box(vec(0, 0.24, -0.38), (0.18, 0.012, 0.055), "main", "wings", group="tail")
+    s.box(vec(0, 0.32, -0.40), (0.012, 0.09, 0.05), "main", "wings", group="fin")
+    s.ellipsoid(vec(0, 0.30, 0.08), (0.05, 0.05, 0.11), "glass", "cockpit")
+    s.box(vec(0, 0.22, 0.45), (0.17, 0.018, 0.008), "wood", "propeller", rot_z(25))
+    return {"main": "#8a92a3", "glass": "#7fb4d8"}
+
+
+def _boat(s: Scene, r: random.Random) -> dict[str, str]:
+    for t in np.linspace(-1, 1, 17):
+        w = 0.17 * (1 - max(t, 0) ** 2.2) + 0.01
+        s.ellipsoid(vec(0, 0.13, 0.42 * t), (w, 0.10, 0.05), "main", "hull", shade=(1, 1, 0.1))
+        s.ellipsoid(vec(0, 0.20, 0.42 * t), (w * 1.05, 0.02, 0.05), "wood", "hull", group="deck",
+                    shade=(0.2, 1, 0.1))
+    s.tube(vec(0, 0.2, 0.02), vec(0, 0.78, 0.02), 0.022, 0.016, "wood", "mast")
+    for t in np.linspace(0, 1, 12):
+        s.box(vec(0, 0.32 + 0.40 * t, -0.03 - 0.13 * (1 - t)), (0.012, 0.02, 0.15 * (1 - t) + 0.012),
+              "eye_white", "sail")
+    return {"main": "#8a5a34"}
+
+
+def _asteroid(s: Scene, r: random.Random) -> dict[str, str]:
+    for _ in range(12):
+        d = np.array([r.gauss(0, 1) for _ in range(3)])
+        d = d / np.linalg.norm(d) * 0.16
+        size = r.uniform(0.15, 0.21)
+        s.ellipsoid(vec(0, 0.36, 0) + d, (size, size, size), "main", "body")
+    for _ in range(7):
+        d = np.array([r.gauss(0, 1), r.gauss(0.3, 1), abs(r.gauss(0, 1))])
+        s.ellipsoid(vec(0, 0.36, 0) + d / np.linalg.norm(d) * 0.31, (r.uniform(0.04, 0.07),) * 3,
+                    "stone", "body", group="crater")
+    return {"main": "#8d8179", "stone": "#5f5650"}
+
+
+def _missile(s: Scene, r: random.Random) -> dict[str, str]:
+    s.tube(vec(0, 0.2, -0.26), vec(0, 0.2, 0.22), 0.07, 0.07, "bone", "body")
+    s.tube(vec(0, 0.2, 0.22), vec(0, 0.2, 0.42), 0.07, 0.01, "main", "body", "tip")
+    for a in (45, 135, 225, 315):
+        s.box(vec(0, 0.2, -0.24) + rot_z(a) @ vec(0, 0.09, 0), (0.01, 0.06, 0.07), "main", "fins",
+              rot_z(a), f"fin{a}")
+    s.tube(vec(0, 0.2, -0.28), vec(0, 0.2, -0.46), 0.05, 0.01, "flame", "fire")
+    return {"main": "#c93f3a"}
+
+
+def _ball(s: Scene, r: random.Random) -> dict[str, str]:
+    s.ellipsoid(vec(0, 0.3, 0), (0.29,) * 3, "main", "body")
+    return {"main": "#e07a2e"}
+
+
+def _basketball(s: Scene, r: random.Random) -> dict[str, str]:
+    _ball(s, r)
+    for a in np.arange(0, 360, 6):
+        c, n = 0.293 * np.cos(np.radians(a)), 0.293 * np.sin(np.radians(a))
+        for at in (vec(c, n, 0), vec(0, c, n), vec(c, 0, n)):
+            s.ellipsoid(vec(0, 0.3, 0) + rot_y(20) @ rot_x(18) @ at, (0.014,) * 3, "tyre", "lines")
+    return {"main": "#e07a2e"}
+
+
+def _soccer(s: Scene, r: random.Random) -> dict[str, str]:
+    _ball(s, r)
+    g = (1 + 5 ** 0.5) / 2
+    turn = rot_y(12) @ rot_x(20)
+    for a in (-1, 1):
+        for b in (-g, g):
+            for p in (vec(0, a, b), vec(a, b, 0), vec(b, 0, a)):
+                s.ellipsoid(vec(0, 0.3, 0) + turn @ (p / np.linalg.norm(p) * 0.225), (0.095,) * 3,
+                            "tyre", "patches")
+    return {"main": "#eceff2"}
+
+
+def _cone(s: Scene, r: random.Random) -> dict[str, str]:
+    s.box(vec(0, 0.03, 0), (0.24, 0.03, 0.24), "main", "base", rot_y(20))
+    for t in np.linspace(0, 1, 16):
+        w = 0.17 * (1 - t) + 0.035
+        s.ellipsoid(vec(0, 0.07 + 0.52 * t, 0), (w, 0.028, w), "eye_white" if 0.35 < t < 0.62 else
+                    "main", "body", group=f"c{0.35 < t < 0.62}{t > 0.5}", shade=(1, 0.1, 1))
+    return {"main": "#e8702a"}
+
+
+def _trophy(s: Scene, r: random.Random) -> dict[str, str]:
+    s.box(vec(0, 0.06, 0), (0.17, 0.06, 0.14), "wood", "base", rot_y(15))
+    s.tube(vec(0, 0.12, 0), vec(0, 0.30, 0), 0.07, 0.035, "main", "body", "stem")
+    for t in np.linspace(0, 1, 9):
+        w = 0.07 + 0.15 * t ** 0.6
+        s.ellipsoid(vec(0, 0.32 + 0.30 * t, 0), (w, 0.03, w), "main", "body", group="cup",
+                    shade=(1, 0.1, 1))
+    for sign in (-1, 1):
+        for a in np.linspace(-80, 80, 11):
+            s.ellipsoid(vec(sign * (0.20 + 0.10 * np.cos(np.radians(a))),
+                            0.48 + 0.11 * np.sin(np.radians(a)), 0), (0.024,) * 3, "main", "body",
+                        group=f"handle{sign}")
+    return {"main": "#e8b838"}
+
+
+def _spikes(s: Scene, r: random.Random) -> dict[str, str]:
+    s.box(vec(0, 0.03, 0), (0.46, 0.03, 0.12), "stone", "base")
+    for x in np.linspace(-0.36, 0.36, 4):
+        s.tube(vec(x, 0.05, 0), vec(x, 0.42, 0), 0.095, 0.006, "main", "body", f"s{x:.2f}")
+    return {"main": "#aab4c2", "stone": "#5f6474"}
+
+
+def _flag(s: Scene, r: random.Random) -> dict[str, str]:
+    s.tube(vec(-0.18, 0, 0), vec(-0.18, 0.86, 0), 0.024, 0.02, "metal", "pole")
+    s.ellipsoid(vec(-0.18, 0.88, 0), (0.04,) * 3, "gold", "pole", group="top")
+    for t in np.linspace(0, 1, 14):
+        s.box(vec(-0.15 + 0.42 * t, 0.70 + 0.015 * np.sin(6 * t), 0.03 * np.sin(7 * t)),
+              (0.02, 0.13 * (1 - 0.35 * t), 0.012), "main", "cloth", rot_y(-40 * np.cos(7 * t)))
+    return {"main": "#d23b3b"}
+
+
+def _tower(s: Scene, r: random.Random) -> dict[str, str]:
+    for i, t in enumerate(np.linspace(0, 1, 9)):
+        w = 0.21 - 0.03 * t
+        s.ellipsoid(vec(0, 0.06 + 0.60 * t, 0), (w, 0.055, w), "stone", "body", group=f"r{i % 2}",
+                    shade=(1, 0.1, 1))
+    s.ellipsoid(vec(0, 0.72, 0), (0.25, 0.05, 0.25), "stone", "top", shade=(1, 0.4, 1))
+    for a in range(0, 360, 45):
+        s.box(rot_y(a) @ vec(0, 0, 0.21) + vec(0, 0.79, 0), (0.05, 0.05, 0.035), "stone", "top",
+              rot_y(a), f"m{a}")
+    s.box(vec(0, 0.12, 0.19), (0.06, 0.11, 0.03), "wood", "door")
+    s.box(vec(0, 0.46, 0.18), (0.022, 0.06, 0.02), "outline", "window")
+    s.tube(vec(0, 0.74, 0), vec(0, 1.08, 0), 0.014, 0.012, "wood", "flag", "pole")
+    s.box(vec(0.09, 1.0, 0), (0.09, 0.05, 0.008), "main", "flag")
+    return {"main": "#3a68c4", "stone": "#8d93a3"}
+
+
+def _cannon(s: Scene, r: random.Random) -> dict[str, str]:
+    for sign in (-1, 1):
+        s.ellipsoid(vec(sign * 0.17, 0.15, -0.05), (0.04, 0.15, 0.15), "wood", "wheels",
+                    group=f"w{sign}")
+        s.ellipsoid(vec(sign * 0.20, 0.15, -0.05), (0.025, 0.05, 0.05), "gold", "wheels",
+                    group=f"h{sign}")
+    s.tube(vec(0, 0.22, -0.26), vec(0, 0.34, 0.36), 0.12, 0.085, "main", "barrel")
+    s.tube(vec(0, 0.335, 0.33), vec(0, 0.345, 0.39), 0.105, 0.105, "main", "barrel", "ring")
+    s.ellipsoid(vec(0, 0.345, 0.40), (0.06, 0.06, 0.012), "outline", "barrel", rot_x(-11), "mouth")
+    return {"main": "#4d5566"}
+
+
+def _grenade(s: Scene, r: random.Random) -> dict[str, str]:
+    s.ellipsoid(vec(0, 0.24, 0), (0.19, 0.23, 0.18), "main", "body")
+    for y in (0.14, 0.24, 0.34):
+        s.ellipsoid(vec(0, y, 0), (0.197 - 0.03 * abs(y - 0.24) * 8, 0.012, 0.187), "tyre", "body",
+                    group="lines")
+    s.box(vec(0, 0.49, 0), (0.06, 0.05, 0.06), "metal", "top")
+    s.box(vec(0.12, 0.44, 0), (0.02, 0.12, 0.04), "metal", "top", rot_z(18), "lever")
+    return {"main": "#5d7a45"}
+
+
 def _generic(s: Scene, r: random.Random) -> dict[str, str]:
     s.box(vec(0, 0.24, 0), (0.24, 0.22, 0.20), "main", "body", rot_y(28))
     s.ellipsoid(vec(0, 0.50, 0), (0.16, 0.10, 0.16), "gold", "top")
@@ -216,6 +455,21 @@ def _generic(s: Scene, r: random.Random) -> dict[str, str]:
 
 
 PROPS: list[tuple[str, str, Builder]] = [
+    ("spaceship", r"\bnaves?\b|spaceship|starship|foguete|\brocket", _spaceship),
+    ("ufo", r"\bovni|\bufo\b|disco voador|flying saucer", _ufo),
+    ("tank", r"\btanque|\btank\b", _tank), ("truck", r"caminhao|caminhoes|\btruck", _truck),
+    ("motorcycle", r"\bmotos?\b|motocicleta|motorcycle|motorbike", _motorcycle),
+    ("car", r"\bcarros?\b|\bcar\b|\bkart|automovel", _car),
+    ("plane", r"\baviao|avioes|airplane|\bplane\b|\bcaca\b", _plane),
+    ("boat", r"\bbarco|\bnavio|veleiro|\bboat|\bship\b", _boat),
+    ("asteroid", r"asteroid|meteor", _asteroid),
+    ("missile", r"\bmissil|\bmisseis|torpedo|missile", _missile),
+    ("soccer_ball", r"bola de futebol|soccer ball|football", _soccer),
+    ("basketball", r"basquete|basketball", _basketball),
+    ("ball", r"\bbola\b|\bball\b", _ball), ("cone", r"\bcone\b", _cone),
+    ("trophy", r"trofeu|\btaca\b|trophy", _trophy), ("spikes", r"espinho|\bspikes?\b", _spikes),
+    ("flag", r"bandeira|\bflag", _flag), ("tower", r"\btorre|\btower", _tower),
+    ("cannon", r"canhao|canhoes|cannon", _cannon), ("grenade", r"granada|grenade", _grenade),
     ("chest", r"\bbau\b|bau do|arca\b|\bchest\b|tesouro|treasure", _chest),
     ("barrel", r"barril|barris|barrel", _barrel), ("crate", r"caixa|caixote|crate|\bbox\b", _crate),
     ("potion", r"pocao|pocoes|frasco|potion|flask|elixir", _potion),
@@ -230,12 +484,23 @@ PROPS: list[tuple[str, str, Builder]] = [
 ]
 
 
+TURNING = frozenset({
+    "spaceship", "ufo", "tank", "truck", "motorcycle", "car", "plane", "boat", "missile", "cannon"})
+
+
+def turns(prompt: str) -> bool:
+    """Whether the object has a front, so that games need it in several directions."""
+    text = normalise(prompt)
+    return next((name for name, pattern, _ in PROPS if re.search(pattern, text)), "") in TURNING
+
+
 def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | None]:
     """Return the scene, its materials and the recognised kind (``None`` = generic shape)."""
     text = normalise(prompt)
     rng = random.Random(seed)
     scene = Scene()
-    materials = {**DEFAULT_MATERIALS, "flame": "#e8702a", "flame_core": "#ffd75a"}
+    materials = {**DEFAULT_MATERIALS, "flame": "#e8702a", "flame_core": "#ffd75a",
+                 "tyre": "#34323f", "stone": "#7d8291"}
     bound, free = read_colors(prompt)
     kind: str | None = None
     for name, pattern, builder in PROPS:

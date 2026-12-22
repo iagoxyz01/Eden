@@ -1,7 +1,7 @@
 "use strict";
 const $ = (s, root = document) => root.querySelector(s);
 const NAMES = {
-  idle: "Parado", walk: "Andar", run: "Correr", attack: "Atacar", hurt: "Ferido", death: "Morrer",
+  pistol: "Pistola", rifle: "Fuzil", headband: "Faixa", cap: "Boné",
   grass: "Grama", dirt: "Terra", stone: "Pedra", water: "Água", sand: "Areia", lava: "Lava",
   snow: "Neve", wood: "Madeira", brick: "Tijolo", none: "Nada", sword: "Espada", axe: "Machado",
   hammer: "Martelo", dagger: "Adaga", spear: "Lança", staff: "Cajado", bow: "Arco",
@@ -10,7 +10,7 @@ const NAMES = {
   straw_hat: "Chapéu de palha", S: "frente", N: "costas", E: "direita", W: "esquerda",
   SE: "frente-direita", SW: "frente-esquerda", NE: "costas-direita", NW: "costas-esquerda",
 };
-const name = (key) => NAMES[key] || key;
+const name = (key) => NAMES[key] || (state.labels && state.labels[key]) || key;
 const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
 
 async function api(path, body, method) {
@@ -55,13 +55,53 @@ async function runJob(request) {
   let job = await api("/jobs", { backend: $("#backend").value, ...request });
   while (job.status === "queued" || job.status === "running") {
     $("#job progress").value = job.progress;
-    $("#job span").textContent = job.message || "Na fila";
+    $("#job span").textContent = (state.part || "") + (job.message || "Na fila");
     await new Promise((done) => setTimeout(done, 250));
     job = await api(`/jobs/${job.id}`);
   }
   if (job.status !== "succeeded") throw new Error(job.error || "A geração foi cancelada");
   await show(job.asset_id);
   await loadGallery();
+  return job.asset_id;
+}
+
+async function runAll(requests) {
+  state.made = [];
+  for (const [i, request] of requests.entries()) {
+    state.part = requests.length > 1 ? `${i + 1} de ${requests.length}: ` : "";
+    state.made.push(await runJob({ ...request, backend: $("#backend").value }));
+  }
+  state.part = "";
+}
+
+const genreOf = (form) => state.capabilities.genres.find((g) => g.name === form.genre.value);
+
+function countMoves() {
+  const all = [...document.querySelectorAll("[name=animation]")];
+  $("#count").textContent = `(${all.filter((c) => c.checked).length} escolhidas)`;
+}
+
+function applyGenre() {
+  const form = $("#character");
+  const genre = genreOf(form);
+  const items = Boolean(genre && !genre.animations.length); // racing and space games
+  const wanted = new Set(genre ? genre.animations : ["idle", "walk", "attack"]);
+  for (const box of form.querySelectorAll("[name=animation]")) box.checked = wanted.has(box.value);
+  $("#moves").open = !genre;
+  $("#moves").hidden = items;
+  form.eight.parentElement.hidden = items;
+  form.prompt.required = !items;
+  form.prompt.parentElement.hidden = items;
+  form.view.value = genre ? genre.view : "topdown";
+  form.size.value = String(genre ? genre.size : 64);
+  form.view.closest(".row").hidden = items;
+  $("#extras").hidden = !genre || items;
+  form.extras.checked = Boolean(genre);
+  $("#extras span").textContent = genre ? `Criar também ${genre.extras} itens, efeitos e cenário` : "";
+  form.prompt.placeholder = genre && genre.example ? genre.example : "cavaleiro com capa vermelha e machado";
+  $("#character .primary").textContent = items ? `Criar pacote (${genre.extras} itens)`
+    : genre ? "Criar pacote do jogo" : "Criar personagem";
+  countMoves();
 }
 
 const fileUrl = (id, path) => `/api/v1/assets/${id}/files/${path}`;
@@ -128,6 +168,7 @@ function selectClip() {
   state.index = 0;
   state.due = 0;
   $("#play").hidden = state.frames.length < 2;
+  $("#boxes").hidden = !state.frames.some((f) => f.hurtbox);
   draw();
 }
 
@@ -141,7 +182,14 @@ function draw() {
   canvas.width = frame.w;
   canvas.height = frame.h;
   canvas.style.width = `${frame.w * zoom}px`;
-  canvas.getContext("2d").drawImage(state.images.get(frame.name), 0, 0);
+  const pen = canvas.getContext("2d");
+  pen.drawImage(state.images.get(frame.name), 0, 0);
+  if (!$("#boxes input").checked) return;
+  for (const [box, colour] of [[frame.hurtbox, "#2f6bff"], [frame.hitbox, "#ff2f2f"]]) {
+    if (!box) continue;
+    pen.strokeStyle = colour;
+    pen.strokeRect(box[0] + 0.5, box[1] + 0.5, box[2] - box[0] - 1, box[3] - box[1] - 1);
+  }
 }
 
 function tick(now) {
@@ -184,6 +232,15 @@ $("#character").onsubmit = (event) => {
   event.preventDefault();
   const form = event.target;
   guarded(async () => {
+    const genre = genreOf(form);
+    const seed = Date.now() % 100000;
+    const jobs = genre && form.extras.checked
+      ? await api(`/genres/${genre.name}/requests?seed=${seed}`) : [];
+    if (genre && !genre.animations.length) {
+      await runAll(jobs);
+      await show(state.made[0]);
+      return;
+    }
     const animations = [...form.querySelectorAll("[name=animation]:checked")].map((c) => c.value);
     if (!animations.length) throw new Error("Escolha pelo menos uma animação");
     const size = Number(form.size.value);
@@ -192,10 +249,12 @@ $("#character").onsubmit = (event) => {
     const id = `${slug.replace(/^_+/, "").slice(0, 40) || "personagem"}_${Date.now().toString(36)}`;
     const { character } = await api("/characters", {
       prompt, id, width: size, height: size, view: form.view.value, style: form.style.value,
-      directions: form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"] : null,
-      backend: $("#backend").value,
+      directions: form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
+        : genre && genre.view === form.view.value ? genre.directions : null,
+      backend: $("#backend").value, genre: genre ? genre.name : null,
     });
-    await runJob({ task: "character_animation", character_id: character.id, animations });
+    await runAll([{ task: "character_animation", character_id: character.id, animations }, ...jobs]);
+    if (jobs.length) await show(state.made[0]);
   });
 };
 
@@ -259,6 +318,7 @@ document.querySelectorAll("[role=tab]").forEach((tab) => {
     });
   };
 });
+$("#boxes input").onchange = draw;
 $("#clip").onchange = () => { showSheet(false); selectClip(); };
 $("#play").onclick = () => {
   state.playing = !state.playing;
@@ -273,15 +333,26 @@ window.addEventListener("resize", draw);
     state.capabilities = caps;
     options($("#tiles").material, caps.materials, "grass");
     options($("#tiles").base, caps.materials, "dirt");
-    const wanted = new Set(["idle", "walk", "attack"]);
-    $("#animations").append(...caps.animations.map((a) => {
-      const label = document.createElement("label");
-      const box = document.createElement("input");
-      Object.assign(box, { type: "checkbox", name: "animation", value: a, checked: wanted.has(a) });
-      label.className = "check";
-      label.append(box, name(a));
-      return label;
-    }));
+    state.labels = Object.fromEntries(caps.animation_info.map((a) => [a.name, a.label]));
+    for (const category of new Set(caps.animation_info.map((a) => a.category))) {
+      const group = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = category;
+      group.append(legend, ...caps.animation_info.filter((a) => a.category === category).map((a) => {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        Object.assign(box, { type: "checkbox", name: "animation", value: a.name });
+        label.className = "check";
+        label.append(box, a.label);
+        return label;
+      }));
+      $("#animations").append(group);
+    }
+    $("#animations").onchange = countMoves;
+    $("#character").genre.replaceChildren(
+      new Option("Livre (eu escolho tudo)", ""), ...caps.genres.map((g) => new Option(g.title, g.name)));
+    $("#character").genre.onchange = applyGenre;
+    applyGenre();
     const ready = caps.backends.filter((b) => b.ready && b.name !== "mock");
     $("#backend").replaceChildren(
       new Option("Automático", "auto"),

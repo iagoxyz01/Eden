@@ -11,9 +11,13 @@ from spriteforge.domain.view_spec import ViewSpec
 Style = Literal["pixel_art", "flat", "anime", "painted"]
 RigKind = Literal["humanoid", "slime", "ghost", "bat", "quadruped"]
 Hair = Literal["none", "short", "long", "spiky", "ponytail"]
-Outfit = Literal["tunic", "armor", "robe", "bare"]
-Headgear = Literal["none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat"]
-Weapon = Literal["none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe"]
+Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt"]
+Headgear = Literal[
+    "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
+]
+Weapon = Literal[
+    "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
+]
 OffHand = Literal["none", "shield", "torch", "book"]
 
 
@@ -76,6 +80,7 @@ class CharacterSpec(SpecModel):
     backend: str = "procedural"
     model_id: str | None = None
     model_revision: str | None = None
+    genre: str | None = Field(default=None, max_length=40, description="Game genre it was sized for")
     style: Style = "pixel_art"
     width: int = Field(default=64, ge=16, le=1024)
     height: int = Field(default=64, ge=16, le=1024)

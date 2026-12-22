@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -22,7 +22,7 @@ from spriteforge.render.background import background_layers, find_theme
 from spriteforge.render.character import scene_extents
 from spriteforge.render.effects import effect_frames, find_effect
 from spriteforge.render.props import build_prop
-from spriteforge.render.raster import Camera, render
+from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
 from spriteforge.storage.images import Rgba
 from spriteforge.tiles.builder import build_tileset
@@ -76,7 +76,14 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
     view = ViewSpec.preset(request.view)
     w, h = request.width, request.height
     unit = Camera(w, h, (0, 0), 1.0, view.camera_pitch)
-    left, right, down, up = scene_extents(scene, unit)
+    turned = {}
+    for d in dict.fromkeys(request.directions or []):
+        turned[d.value] = Scene([replace(p) for p in scene.prims])
+        turned[d.value].transform(rot_y(d.yaw), vec(0, 0, 0))
+    scenes = turned or {"": scene}
+    # Every direction shares one scale and one pivot.
+    left, right, down, up = (max(sides) for sides in zip(
+        *(scene_extents(s, unit) for s in scenes.values()), strict=True))
     margin = max(1.5, min(w, h) / 24)
     scale = min((w - 2 * margin) / (left + right), (h - 2 * margin) / (down + up))
     # Whole-pixel pivot, centred on the canvas.
@@ -84,24 +91,29 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
              float(round(h / 2 + (up - down) * scale / 2)))
     camera = Camera(w, h, pivot, scale * 0.985, view.camera_pitch)
 
-    def draw(zoom: int) -> Rgba:
+    def draw(zoom: int, shown: Scene) -> Rgba:
         soft: Style = "anime" if request.style == "pixel_art" and zoom > 1 else request.style
-        return render(scene, camera.scaled(zoom), materials, soft, view.light).rgba
+        return render(shown, camera.scaled(zoom), materials, soft, view.light).rgba
 
     warnings: list[str] = []
+    images = {}
     if refiner:
         # An unknown object has no useful guide, so the model draws it from the text alone.
-        image, _ = refiner.refine_image(draw if kind else None, w, h, seed)
+        for key, shown in scenes.items():
+            guide = (lambda zoom, shown=shown: draw(zoom, shown)) if kind else None
+            images[key], _ = refiner.refine_image(guide, w, h, seed)
         if kind is None:
             pivot = (w / 2, float(h))
     else:
-        image = draw(1)
+        images = {key: draw(1, shown) for key, shown in scenes.items()}
         if kind is None:
             warnings.append(
                 "Não reconheci esse objeto no modo sem GPU; desenhei uma caixa genérica. "
                 "Um modelo neural consegue desenhar objetos livres.")
     name = slugify(request.prompt, "object")
-    return _result(request, seed, [SpriteFrame(name, image, pivot, seed=seed)], name,
+    frames = [SpriteFrame(f"{name}_{key}" if key else name, image, pivot, direction=key or None,
+                          seed=seed) for key, image in images.items()]
+    return _result(request, seed, frames, name, columns=4 if turned else None,
                    binary=request.style == "pixel_art", warnings=warnings)
 
 

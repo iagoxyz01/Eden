@@ -7,6 +7,10 @@ português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o 
 
 *Tudo nesta imagem saiu do modo sem GPU.*
 
+![Golpes de um jogo de luta](docs/luta.gif)
+
+*Alguns dos 61 golpes e movimentos do pacote de luta.*
+
 > **In English:** SpriteForge turns a short description into consistent 2D sprites, animations and
 > tilesets. It runs without a GPU; SDXL, SD 1.5, FLUX.1 Schnell and Qwen-Image are optional. Prompts work
 > in English and Portuguese. Apache-2.0.
@@ -46,6 +50,46 @@ spriteforge serve --open
 
 </details>
 
+## Tipos de jogo
+
+Escolha o tipo de jogo no estúdio, ou use um comando, e o pacote sai com a câmera, o tamanho, as animações
+e os itens daquele gênero:
+
+```bash
+spriteforge genres                                             # lista os tipos
+spriteforge moves                                              # lista as 131 animações
+spriteforge game luta "lutador de karatê com faixa vermelha" --id ken
+spriteforge game corrida                                       # carros, motos e caminhões em 8 direções
+```
+
+| Tipo | Vista | Animações | Quadros do personagem |
+|---|---|---|---|
+| `luta` | de lado | 61 | 394 em 1 direção |
+| `briga_de_rua` | de lado | 29 | 172 em 1 direção |
+| `plataforma` | de lado | 23 | 256 em 2 direções |
+| `corrida_infinita` | de lado | 13 | 69 em 1 direção |
+| `rpg` | de cima | 21 | 500 em 4 direções |
+| `rpg_turnos` | de lado | 17 | 214 em 2 direções |
+| `acao` | de cima | 19 | 888 em 8 direções |
+| `tiro` | de lado | 22 | 232 em 2 direções |
+| `tiro_topo` | de cima | 13 | 608 em 8 direções |
+| `sobrevivencia` | de cima | 19 | 432 em 4 direções |
+| `fazenda` | de cima | 21 | 500 em 4 direções |
+| `estrategia` | isométrica | 12 | 268 em 4 direções |
+| `defesa_de_torre` | de cima | 5 | 112 em 4 direções |
+| `esportes` | de cima | 13 | 648 em 8 direções |
+| `corrida`, `nave`, `quebra_cabeca` | do alto ou de lado | só itens | veículos, naves, peças e efeitos |
+
+**Jogos de luta.** O pacote traz guarda, pulos, socos e chutes fracos, médios e fortes, golpes abaixados e
+no ar, rasteira, especiais, agarrões, defesas, danos, queda, nocaute, provocação e vitória. Cada quadro de
+golpe diz no JSON se é preparação (`startup`), acerto (`active`) ou recuperação (`recovery`), com a área do
+corpo (`hurtbox`) e a área que acerta (`hitbox`), em pixels do quadro. As áreas são um ponto de partida:
+ajuste-as no seu jogo. O personagem olha para a direita; vire a imagem no motor para o outro lado, ou use
+`--directions E,W`.
+
+Em cada pacote, o corpo é ajustado para todos os golpes caberem na tela. Por isso, crie o personagem já com
+o tipo de jogo certo.
+
 ## Como a consistência funciona
 
 Pedir cada quadro separado a um modelo de imagem faz o personagem mudar a cada quadro. Aqui, o texto vira
@@ -65,7 +109,7 @@ texto → CharacterSpec → esqueleto e pose → [modelo neural opcional] → pi
 
 | | Sem GPU | Com GPU NVIDIA |
 |---|---|---|
-| Personagens, 8 direções, 6 animações | sim | sim, com mais detalhe |
+| Personagens, 8 direções, 131 animações | sim | sim, com mais detalhe |
 | Objetos e armas | os [conhecidos](#o-que-o-modo-sem-gpu-entende) | qualquer objeto |
 | Efeitos, interface, cenários | sim | sim (sempre por código) |
 | Tilesets | 9 materiais | textura livre |
@@ -80,13 +124,15 @@ Este modo não é uma rede neural: ele reconhece palavras e monta o desenho. Qua
 avisa.
 
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
-  fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, slime, fantasma,
+  fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, boxeador,
+  capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo.
-- **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas, escudo, tocha,
+- **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
-  arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo.
-- **Efeitos:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia.
+  arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,
+  disco voador, avião, barco, míssil, canhão, asteroide, bolas, cone, troféu, espinhos, bandeira, torre, granada.
+- **Efeitos:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários:** floresta, noite, deserto, caverna, neve, pôr do sol.
 
 ## Linha de comando
@@ -179,8 +225,11 @@ spriteforge benchmark --calibrate
 ## Limites conhecidos
 
 - O projeto é experimental. Consistência perfeita não é garantida, principalmente com modelos neurais.
-- Os backends neurais foram testados com modelos minúsculos de pesos aleatórios. A qualidade com os pesos
-  reais ainda não foi avaliada, e IP-Adapter e Qwen-Image não foram executados.
+- O `sd15` foi testado com os pesos reais, só no processador e com 6 passos. Ele manteve corpo e cores, mas
+  a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU
+  é hoje o mais consistente. `sdxl` e `flux` só rodaram com pesos aleatórios minúsculos, e IP-Adapter e
+  Qwen-Image não foram executados.
+- Slime, fantasma, morcego e lobo não têm braços: eles reagem aos golpes, mas não dão socos e chutes.
 - O importador da Unity e as imagens Docker ainda não foram executados.
 - Não há treino de LoRA; arquivos `.safetensors` prontos podem ser listados em `lora_paths`.
 - A mesma semente repete o resultado na mesma máquina e versão, não necessariamente em outra.

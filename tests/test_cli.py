@@ -60,3 +60,11 @@ def test_pack_and_benchmark(tmp_path: Path) -> None:
     "benchmark", "dataset"])
 def test_documented_commands_exist(command: str, tmp_path: Path) -> None:
     cli(tmp_path, command, "--help")
+
+
+def test_game_pack(tmp_path: Path) -> None:
+    assert "luta" in cli(tmp_path, "genres") and "Rasteira" in cli(tmp_path, "moves")
+    out = cli(tmp_path, "game", "jogo de luta", "ninja azul", "--id", "nin", "--size", "48",
+              "--no-extras")
+    assert "394" in out and "aprovada" in out
+    assert "tipo de jogo desconhecido" in cli(tmp_path, "game", "xadrez", code=1)

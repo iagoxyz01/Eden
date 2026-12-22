@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from spriteforge.animation.poses import BUILTIN, sample_pose
+from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.prompt import design_from_prompt
@@ -34,7 +34,7 @@ def spec_for(prompt: str, view: str = "topdown", size: int = 48) -> CharacterSpe
 @pytest.mark.parametrize("prompt", PROMPTS)
 def test_every_builtin_pose_draws_inside_the_canvas(prompt: str) -> None:
     spec = spec_for(prompt)
-    for clip in BUILTIN.values():
+    for clip in CORE.values():
         for direction in (Direction.S, Direction.E):
             for i in range(clip.frames):
                 image = render_character(spec, clip, i, direction).rendered.rgba

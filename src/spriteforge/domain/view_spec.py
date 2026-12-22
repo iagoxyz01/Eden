@@ -35,7 +35,7 @@ FOUR_DIRECTIONS = [Direction.S, Direction.W, Direction.E, Direction.N]
 EIGHT_DIRECTIONS = list(Direction)
 ISO_DIRECTIONS = [Direction.SE, Direction.SW, Direction.NE, Direction.NW]
 
-ViewKind = Literal["side", "topdown", "isometric"]
+ViewKind = Literal["side", "topdown", "isometric", "overhead"]
 
 
 class ViewSpec(SpecModel):
@@ -46,12 +46,20 @@ class ViewSpec(SpecModel):
     light: tuple[float, float, float] = (-0.55, 0.75, 0.6)
     directions: list[Direction] = Field(default_factory=lambda: list(FOUR_DIRECTIONS))
     allow_mirroring: bool = False
+    quarter: float = Field(
+        default=0, ge=0, le=45, description="Degrees that E and W turn towards the viewer")
     tile_ratio: float = Field(default=1.0, gt=0, le=1, description="Ground tile height / width")
+
+    def yaw(self, direction: Direction) -> float:
+        toward = {"E": -self.quarter, "W": self.quarter}.get(direction.value, 0)
+        return direction.yaw + toward
 
     @classmethod
     def preset(cls, kind: ViewKind) -> ViewSpec:
         if kind == "side":
             return cls(kind=kind, camera_pitch=0, directions=[Direction.E, Direction.W])
+        if kind == "overhead":  # straight down, for racing and space games
+            return cls(kind=kind, camera_pitch=78)
         if kind == "isometric":
             return cls(
                 kind=kind, camera_pitch=30, directions=list(ISO_DIRECTIONS), tile_ratio=0.5

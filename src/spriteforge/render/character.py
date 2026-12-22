@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 
 import numpy as np
+from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BUILTIN, sample_pose
+from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style
+from spriteforge.domain.genres import get_genre
+from spriteforge.domain.metadata import Box
 from spriteforge.domain.view_spec import Direction
 from spriteforge.pixel.color import ramp
 from spriteforge.pixel.palette import reduce_palette
@@ -40,7 +44,7 @@ def camera_for(spec: CharacterSpec) -> Camera:
 
 
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
-    return pose_character(spec, sample_pose(animation, animation.time(index)), direction.yaw)
+    return pose_character(spec, sample_pose(animation, animation.time(index)), spec.view.yaw(direction))
 
 
 def render_character(
@@ -60,10 +64,63 @@ def render_character(
     return CharacterFrame(image, anchors, joints)
 
 
+CARRIED = frozenset({"weapon", "off_hand", "cape", "backpack", "energy", "flash"})
+LIMB_START = {"wrist": "elbow", "elbow": "shoulder", "ankle": "knee", "knee": "hip"}
+
+
+def strike_boxes(
+    spec: CharacterSpec, clip: AnimationSpec, drawn: CharacterFrame, active: bool
+) -> tuple[Box | None, Box | None]:
+    """Hurtbox of the body and, in active frames, the box of whatever strikes.
+
+    They are starting points for a game's collision, measured from the pose itself.
+    """
+    masks = drawn.rendered.masks
+    body = np.zeros((spec.height, spec.width), dtype=bool)
+    for layer, mask in masks.items():
+        if layer not in CARRIED:
+            body |= mask
+    hurt = _mask_box(body)
+    if not active or clip.strike is None:
+        return hurt, None
+    parts: list[Box] = []
+    held = masks.get("weapon")
+    if held is not None and held.any() and clip.strike in ("weapon", "wrist_r"):
+        box = _mask_box(held)
+        parts += [box] if box else []
+    if clip.strike != "weapon" or not parts:
+        joint = "wrist_r" if clip.strike == "weapon" else clip.strike
+        if joint == "hands" and "wrist_r" in drawn.joints:  # whichever arm is stretched further
+            joint = max(("wrist_r", "wrist_l"), key=lambda j: math.dist(
+                drawn.joints[j], drawn.joints[j.replace("wrist", "shoulder")]))
+        if joint not in drawn.joints:  # creatures strike with their whole body
+            return hurt, hurt
+        kind, _, side = joint.partition("_")
+        start = f"{LIMB_START[kind]}_{side}" if kind in LIMB_START else joint
+        (ax, ay), (bx, by) = drawn.joints[start], drawn.joints[joint]
+        ax, ay = (ax + bx) / 2, (ay + by) / 2  # only the striking half of the limb
+        pad = 0.075 * spec.body_scale * spec.height
+        parts.append((
+            max(0, int(min(ax, bx) - pad)), max(0, int(min(ay, by) - pad)),
+            min(spec.width, int(np.ceil(max(ax, bx) + pad))),
+            min(spec.height, int(np.ceil(max(ay, by) + pad)))))
+    return hurt, (min(p[0] for p in parts), min(p[1] for p in parts),
+                  max(p[2] for p in parts), max(p[3] for p in parts))
+
+
+def _mask_box(mask: NDArray[np.bool_]) -> Box | None:
+    ys, xs = np.nonzero(mask)
+    if not len(ys):
+        return None
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+
+
 def palette_for(spec: CharacterSpec) -> list[str]:
     """Colours of the materials that the character really uses."""
-    figure = posed(spec, BUILTIN["idle"], 0, Direction.S)
-    used = {p.material for p in figure.scene.prims}
+    pose = sample_pose(BUILTIN["idle"], 0)
+    if spec.genre:  # special moves and shots add colours that the idle pose does not show
+        pose = {**pose, "charge": 1.0, "flash": 1.0}
+    used = {p.material for p in pose_character(spec, pose, 0).scene.prims}
     ramps = material_ramps({
         k: v for k, v in character_materials(spec).items() if k in used or k == "outline"})
     colors = [c for name in sorted(ramps, key=lambda n: (n != "outline", n)) for c in ramps[name]]
@@ -86,12 +143,16 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     """Largest scale, up to the spec's own, at which no built-in pose leaves the canvas.
 
     The scale is fixed when the character is created, so it never changes between animations.
+    A genre also fits its own clips, for example lying down and jumping kicks.
     """
     camera = replace(camera_for(spec), scale=1.0)
     px, py = camera.pivot
     room = (px - 2.5, spec.width - px - 2.5, spec.height - py - 2.5, py - 2.5)
-    scale = spec.body_scale * spec.height
-    for animation in animations or list(BUILTIN.values()):
+    scale = (0.85 if spec.genre else spec.body_scale) * spec.height
+    clips = animations or list(CORE.values())
+    if spec.genre and not animations:
+        clips = clips + [BUILTIN[n] for n in get_genre(spec.genre).animations if n not in CORE]
+    for animation in clips:
         for direction in spec.view.directions:
             for i in range(animation.frames):
                 reach = scene_extents(posed(spec, animation, i, direction).scene, camera)

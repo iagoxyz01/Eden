@@ -8,9 +8,13 @@ import numpy as np
 
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
+GUNS = frozenset({"pistol", "rifle"})
+WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40}
+
 
 def add_weapon(
-    s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None
+    s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None,
+    flash: float = 0.0,
 ) -> None:
     layer = "weapon"
 
@@ -60,6 +64,24 @@ def add_weapon(
             s.tube(at(0, 0.32), at(sign * 0.075, 0.40), 0.022, 0.018, "wood", layer, "claw")
             s.tube(at(sign * 0.075, 0.40), at(sign * 0.055, 0.48), 0.018, 0.008, "wood", layer,
                    "claw")
+    elif kind in GUNS:
+        # Local y runs along the barrel; +z is the top of the gun.
+        long = kind == "rifle"
+        tip = WEAPON_REACH[kind]
+        s.tube(at(0, 0, 0.045), at(0, tip, 0.045), 0.024 if long else 0.022, 0.018, "metal", layer,
+               "barrel")
+        s.box(at(0, 0.08 if long else 0.05, 0.035), (0.026, 0.11 if long else 0.07, 0.032), "gunmetal",
+              layer, f, "body")
+        s.box(at(0, 0.0, -0.01), (0.020, 0.022, 0.045), "gunmetal", layer, f, "grip")
+        if long:
+            s.box(at(0, -0.11, 0.025), (0.022, 0.085, 0.036), "wood", layer, f, "stock")
+            s.box(at(0, 0.12, -0.025), (0.018, 0.024, 0.05), "gunmetal", layer, f, "magazine")
+        if flash > 0.05:
+            size = 0.10 * flash
+            s.tube(at(0, tip, 0.045), at(0, tip + size * 1.9, 0.045), size * 0.8, 0.012, "flame",
+                   "flash", "flash")
+            s.ellipsoid(at(0, tip + size * 0.35, 0.045), (size * 0.65,) * 3, "flame_core", "flash", f,
+                        "core")
     elif kind == "bow":
         points = [at(0, u * 0.27 * (1 - 0.06 * draw), -0.12 * u * u * (1 + 0.5 * draw))
                   for u in np.linspace(-1, 1, 13)]

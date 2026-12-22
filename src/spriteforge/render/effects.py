@@ -12,6 +12,10 @@ from spriteforge.pixel.color import parse_hex, ramp
 from spriteforge.render.noise import fractal
 
 EFFECTS: list[tuple[str, str, str, bool]] = [
+    ("projectile", r"projetil|projeteis|\btiros?\b|\bbalas?\b|hadouken|fireball|bullet|projectile|"
+                   r"bola de (?:fogo|energia)", "#ffb13a", True),
+    ("aura", r"\baura|carregar|power.?up", "#ffd75a", True),
+    ("block", r"bloqueio|defesa|\bblock|\bguard", "#6fb8ff", False),
     ("explosion", r"explos|explod|\bboom", "#e8702a", False),
     ("smoke", r"fumaca|poeira|smoke|dust", "#9b9dab", False),
     ("lightning", r"\braio|relampago|eletric|lightning|electric|thunder", "#6fb8ff", True),
@@ -67,6 +71,27 @@ def effect_frames(
             wobble = 0.16 * np.sin(2 * np.pi * (u + yy * 0.9)) * (1 - yy)
             heat = (1 - np.abs(x + wobble) / np.maximum(wide, 0.02)) * 1.25 + (flow - 0.62) * 1.1
             heat[(yy <= 0.03) | (yy >= 1.05)] = 0
+        elif kind == "projectile":  # flies to the right; rotate it in the engine
+            wave = 0.05 * np.sin(2 * np.pi * u)
+            ball = 1.55 - np.hypot(x - 0.42, y) / (0.36 + wave)
+            behind = np.clip((0.45 - x) / 1.35, 0, 1)
+            wide = 0.30 * (1 - behind) ** 0.8
+            flow = np.roll(noise, -round(u * width), 1)
+            tail = (1 - np.abs(y + 0.07 * np.sin(5 * x + 2 * np.pi * u)) / np.maximum(wide, 0.02))
+            tail = np.where((x < 0.42) & (behind < 1), tail * (1.1 - behind) + (flow - 0.6) * 0.8, 0)
+            heat = np.maximum(ball * (ball > 0.3), tail)
+        elif kind == "aura":
+            yy = (y + 1) / 2  # 0 at the top
+            flow = np.roll(noise, -round(u * height), 0)
+            tongues = 0.10 * np.sin(9 * x + 2 * np.pi * u) + 0.22 * (flow - 0.5)
+            edge = 0.82 * np.clip(yy - 0.04, 0, 1) ** 0.55 * (0.88 + tongues)
+            heat = 1.05 - np.abs(np.abs(x) - edge + 0.10) / 0.16 + (flow - 0.6) * 0.6
+            heat = np.where((yy < 0.05) | (np.abs(x) > edge + 0.04), 0, heat)
+        elif kind == "block":
+            grow = 0.45 + 0.5 * (1 - (1 - v) ** 2)
+            arc = 1.2 - np.abs(np.hypot(x * 1.5 + 0.35, y) - grow) / 0.13
+            heat = np.where(x > -0.25, arc, 0) * np.clip((1.1 - v) * 2, 0, 1)
+            heat = np.maximum(heat, np.maximum(1 - r / 0.35, 0) * max(1.2 - 1.6 * v, 0))
         elif kind == "explosion":
             radius = 0.92 * (1 - (1 - v) ** 2.6)
             shell = (radius * (0.72 + 0.5 * noise) - r) / max(radius, 0.1)

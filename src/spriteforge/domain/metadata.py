@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
-from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.animation_spec import AnimationSpec, Phase
 from spriteforge.domain.base import SAFE_ID, SpecModel
 from spriteforge.domain.character_spec import Anchor, Style
 from spriteforge.domain.tileset_spec import TilesetSpec
@@ -16,6 +16,7 @@ Task = Literal[
     "model_sheet", "character_sprite", "character_animation", "object", "vfx", "ui",
     "tileset", "background",
 ]
+Box = tuple[int, int, int, int]
 Profile = Literal["fast", "balanced", "deterministic"]
 
 
@@ -32,7 +33,7 @@ class GenerationRequest(SpecModel):
     task: Task
     character_id: str | None = Field(default=None, pattern=SAFE_ID)
     prompt: str = Field(default="", max_length=2000)
-    animations: list[str] = Field(default_factory=lambda: ["idle"], min_length=1, max_length=16)
+    animations: list[str] = Field(default_factory=lambda: ["idle"], min_length=1, max_length=160)
     custom_animation: AnimationSpec | None = None
     directions: list[Direction] | None = None
     frames: int | None = Field(default=None, ge=1, le=64)
@@ -91,6 +92,9 @@ class FrameMetadata(SpecModel):
     pivot: tuple[float, float]
     bbox: tuple[int, int, int, int] | None = Field(description="x0, y0, x1, y1 (exclusive)")
     anchors: dict[str, Anchor] = Field(default_factory=dict)
+    phase: Phase | None = Field(default=None, description="Stage of a strike")
+    hurtbox: Box | None = Field(default=None, description="Body without held items, frame pixels")
+    hitbox: Box | None = Field(default=None, description="What hits, only in active frames")
     seed: int = 0
     mirrored_from: str | None = None
     metrics: dict[str, float] = Field(default_factory=dict)

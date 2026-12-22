@@ -24,18 +24,22 @@
       <label>Descreva o personagem
         <textarea name="prompt" rows="3" required maxlength="2000"
           placeholder="cavaleiro com capa vermelha e machado"></textarea></label>
+      <label>Tipo de jogo <select name="genre"></select></label>
       <div class="row">
         <label>Vista <select name="view">
           <option value="topdown">De cima (RPG)</option><option value="side">De lado (plataforma)</option>
-          <option value="isometric">Isométrica</option></select></label>
+          <option value="isometric">Isométrica</option>
+          <option value="overhead">Do alto (corrida, nave)</option></select></label>
         <label>Tamanho <select name="size"><option>32</option><option>48</option>
-          <option selected>64</option><option>96</option><option>128</option></select></label>
+          <option selected>64</option><option>96</option><option>128</option><option>192</option></select></label>
         <label>Estilo <select name="style"><option value="pixel_art">Pixel art</option>
           <option value="flat">Flat</option><option value="anime">Anime</option>
           <option value="painted">Pintura</option></select></label>
       </div>
-      <fieldset id="animations"><legend>Animações</legend></fieldset>
+      <details id="moves" open><summary>Animações <span id="count"></span></summary>
+        <div id="animations"></div></details>
       <label class="check"><input type="checkbox" name="eight"> 8 direções</label>
+      <label class="check" id="extras"><input type="checkbox" name="extras"> <span></span></label>
       <button class="primary">Criar personagem</button>
     </form>
 
@@ -81,6 +85,7 @@
       <div id="screen"><canvas id="canvas"></canvas><img id="sheet" alt="Folha completa" hidden></div>
       <div class="controls">
         <label>Clipe <select id="clip"></select></label>
+        <label class="check" id="boxes" hidden><input type="checkbox"> Mostrar área de acerto</label>
         <button id="play" type="button">Pausar</button>
         <button id="toggle" type="button">Ver folha</button>
         <a id="zip" class="button" download>Baixar tudo (.zip)</a>

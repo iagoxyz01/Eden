@@ -30,6 +30,8 @@ button:hover, .button:hover { border-color: var(--accent); }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: .4rem 0; color: var(--soft); }
 .tabs [aria-selected=true] { color: var(--text); border-color: var(--accent); }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+#animations { display: grid; gap: .75rem; max-height: 320px; overflow: auto; margin-top: .5rem; }
+#boxes { padding-bottom: .5rem; }
 legend { font-size: .9rem; color: var(--soft); padding: 0 0 .3rem; }
 .check { display: flex; align-items: center; gap: .4rem; color: var(--text); }
 .check input { width: auto; accent-color: var(--accent); }
