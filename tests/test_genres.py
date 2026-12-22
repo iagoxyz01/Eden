@@ -131,7 +131,8 @@ def test_very_long_sheets_become_a_grid() -> None:
 
 
 @pytest.mark.parametrize("prompt, kind", [
-    ("espada dourada com rubi", "sword"), ("baú com moedas", "chest"), ("bola de futebol", "soccer_ball"),
+    ("espada dourada com rubi", "sword"), ("baú com moedas", "chest"),
+    ("bola de futebol", "soccer_ball"),
     ("tanque de guerra", "tank"), ("fuzil", "rifle"), ("rubi", "gem"), ("tocha", "torch")])
 def test_the_first_object_named_is_drawn(prompt: str, kind: str) -> None:
     assert build_prop(prompt, 1)[2] == kind
