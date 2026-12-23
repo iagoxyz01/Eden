@@ -64,6 +64,6 @@ platform = "linux"
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["accelerate.*", "diffusers.*", "huggingface_hub.*", "lpips.*", "scipy.*", "torch.*", "transformers.*"]
+module = ["accelerate.*", "diffusers.*", "huggingface_hub.*", "lpips.*", "scipy.*", "pypdfium2.*", "rapidocr.*", "torch.*", "transformers.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

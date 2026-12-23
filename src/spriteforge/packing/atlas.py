@@ -6,14 +6,26 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from PIL import Image
 
 from spriteforge.domain.animation_spec import Phase
 from spriteforge.domain.character_spec import Anchor
-from spriteforge.domain.metadata import Box, FrameMetadata
+from spriteforge.domain.metadata import Box, EffectCue, FrameMetadata
 from spriteforge.storage.images import Rgba
 from spriteforge.validation.metrics import bbox
 
 MAX_ROWS_HEIGHT = 8192
+
+
+@dataclass
+class Overlay:
+    """Effect pixels that go over or under a frame, kept apart from the body."""
+
+    kind: str
+    image: Rgba
+    x: int
+    y: int
+    behind: bool = False
 
 
 @dataclass
@@ -30,8 +42,24 @@ class SpriteFrame:
     phase: Phase | None = None
     hurtbox: Box | None = None
     hitbox: Box | None = None
+    effects: list[Overlay] = field(default_factory=list)
     seed: int = 0
     mirrored_from: str | None = None
+
+    def composed(self) -> Rgba:
+        """The frame with its effects, for previews."""
+        if not self.effects:
+            return self.image
+        canvas = Image.new("RGBA", (self.image.shape[1], self.image.shape[0]))
+        layers = [(e, e.behind) for e in self.effects]
+        for overlay, behind in layers:
+            if behind:
+                canvas.alpha_composite(Image.fromarray(overlay.image), (overlay.x, overlay.y))
+        canvas.alpha_composite(Image.fromarray(self.image))
+        for overlay, behind in layers:
+            if not behind:
+                canvas.alpha_composite(Image.fromarray(overlay.image), (overlay.x, overlay.y))
+        return np.asarray(canvas)
 
     @property
     def clip(self) -> str:
@@ -77,5 +105,8 @@ def pack(
             name=f.name, index=f.index, animation=f.animation, direction=f.direction, x=x, y=y,
             w=w, h=h, duration_ms=f.duration_ms, loop=f.loop, pivot=f.pivot, bbox=bbox(f.image),
             anchors=f.anchors, phase=f.phase, hurtbox=f.hurtbox,
-            hitbox=f.hitbox, seed=f.seed, mirrored_from=f.mirrored_from))
+            hitbox=f.hitbox, effects=[EffectCue(
+                kind=e.kind, image=f"effects/{f.name}_{n}.png", x=e.x, y=e.y, w=e.image.shape[1],
+                h=e.image.shape[0], behind=e.behind) for n, e in enumerate(f.effects)],
+            seed=f.seed, mirrored_from=f.mirrored_from))
     return sheet, out

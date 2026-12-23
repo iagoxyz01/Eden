@@ -37,7 +37,7 @@ from spriteforge.fighter.clips import FIGHT_CLIPS
 from spriteforge.fighter.keyposes import adult
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.licenses import check_license
-from spriteforge.packing.atlas import SpriteFrame, pack
+from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
 from spriteforge.packing.exporters.playtest import playtest_page
@@ -494,6 +494,8 @@ class SpriteForge:
         # Frames are always kept: validation and selective regeneration read them back.
         for f in draft.frames:
             write_png(folder / "frames" / f"{f.name}.png", f.image)
+            for n, effect in enumerate(f.effects):
+                write_png(folder / "effects" / f"{f.name}_{n}.png", effect.image)
         if out.spritesheet:
             write_png(folder / image_name, sheet)
             h, w = sheet.shape[:2]
@@ -520,8 +522,9 @@ class SpriteForge:
             name=m.name, image=read_image(safe_join(folder, "frames", f"{m.name}.png")),
             pivot=m.pivot, animation=m.animation, direction=m.direction, index=m.index,
             duration_ms=m.duration_ms, loop=m.loop, anchors=m.anchors, phase=m.phase,
-            hurtbox=m.hurtbox, hitbox=m.hitbox, seed=m.seed,
-            mirrored_from=m.mirrored_from) for m in meta.frames]
+            hurtbox=m.hurtbox, hitbox=m.hitbox, seed=m.seed, mirrored_from=m.mirrored_from,
+            effects=[Overlay(e.kind, read_image(safe_join(folder, e.image)), e.x, e.y, e.behind)
+                     for e in m.effects]) for m in meta.frames]
         spec = None
         references: list[Rgba] = []
         if meta.character_id:
@@ -665,7 +668,9 @@ class SpriteForge:
             sheet = safe_join(folder, f"{meta.name}.png")
             if not sheet.is_file():
                 raise NotFound(f"asset {ident!r} has no sheet")
-            items.append((meta, spec, sheet.read_bytes()))
+            items.append((meta, spec, sheet.read_bytes(), {
+                e.image: safe_join(folder, e.image).read_bytes()
+                for f in meta.frames for e in f.effects}))
         return playtest_page(items)
 
     def summary(self, asset_id: str) -> dict[str, Any]:

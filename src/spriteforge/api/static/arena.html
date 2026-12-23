@@ -615,7 +615,10 @@ function draw() {
     if (a.flip) pen.scale(-1, 1);
     const [sx, sy, sw, sh, left, top] = f.at;
     pen.imageSmoothingEnabled = a.sheet.smooth;
+    const glow = (behind) => { for (const [x, y, w, h, l, t, ox, oy, under] of f.fx) if (under === behind) pen.drawImage(a.sheet.image, x, y, w, h, ox + l - f.px, oy + t - f.py, w, h); };
+    glow(true);
     pen.drawImage(a === foe && foe.tint || a.sheet.image, sx, sy, sw, sh, left - f.px, top - f.py, sw, sh);
+    glow(false);
     pen.imageSmoothingEnabled = false;
     pen.restore();
     if (!$("#boxes").checked) continue;
