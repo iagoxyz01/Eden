@@ -89,10 +89,11 @@ def draw_mannequin(
         near = depth[f"shoulder_{side}"] > depth["neck"]
         z = (depth[f"elbow_{side}"] + depth[f"shoulder_{side}"]) / 2 + (0.05 if near else -0.05)
         flesh = skin if z > middle else _dark(skin)
-        capsule(a, b, .042 * bulk, .034 * bulk, flesh, z)
-        capsule(b, c, .034 * bulk, .026, flesh, z + .01)
+        slim = min(1.0, bulk) ** 2  # a model leaves scraps of an arm that is thicker than its own
+        capsule(a, b, .042 * max(bulk, 1) * slim, .034 * max(bulk, 1) * slim, flesh, z)
+        capsule(b, c, .034 * max(bulk, 1) * slim, .026 * slim, flesh, z + .01)
         if "wraps" in colour:
-            capsule(b + (c - b) * 0.5, c, .031, .027, colour["wraps"], z + .011, 3)
+            capsule(b + (c - b) * 0.5, c, .031 * slim, .027 * slim, colour["wraps"], z + .011, 3)
         fist = c + _unit(c - b) * .032 * scale
         size = .05 if "gloves" in colour else .034
         capsule(fist, fist + 0.5, size, size, colour.get("gloves", flesh), z + .012, 4)

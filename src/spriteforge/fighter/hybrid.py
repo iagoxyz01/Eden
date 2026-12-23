@@ -15,7 +15,7 @@ from typing import Literal, get_args
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from spriteforge.fighter.assemble import Drawing
+from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.keyposes import LEGS_ONLY
 from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
@@ -228,11 +228,48 @@ def graft(
         layer.paste(Image.fromarray(own), (margin, margin))
         layers[part] = layer
     canvas = Image.new("RGBA", size)
+    map_ = np.zeros((size[1], size[0]), np.uint8)
     for part in order:
         canvas.alpha_composite(layers[part])
+        map_[np.asarray(layers[part].getchannel("A")) > 128] = names.index(part)
     box = canvas.getchannel("A").getbbox() or (0, 0, *size)
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
-                   base.scale, joints)
+                   base.scale, joints, map_[box[1]:box[3], box[0]:box[2]])
+
+
+def without_arms(drawing: Drawing, physique: Physique) -> Rgba:
+    """The body with what its arms were hiding painted in, so that an arm can move away."""
+    names = [TORSO, *PARTS]
+    labels = part_map(drawing, physique)
+    arms = (labels == names.index("arm_near")) | (labels == names.index("arm_far"))
+    spread = Image.fromarray(arms.astype(np.uint8) * 255)
+    wide, unsure = (np.asarray(spread.filter(ImageFilter.BoxBlur(r))) > 0 for r in (2, 7))
+    under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
+                        grow=1.12 if physique.creature else 0.86)
+    solid = drawing.image[..., 3] > 0
+    light = drawing.image[..., :3].max(-1)
+    out = drawing.image.copy()
+    out[arms] = 0
+    made = np.zeros_like(solid)
+    for part in ("legs", TORSO, "head"):
+        value = names.index(part)
+        hidden = wide & solid & (under == value + 1)
+        source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
+        if drawing.stuff is not None and part != "head":  # skin and sashes do not spread over a jacket
+            most = np.bincount(drawing.stuff[source], minlength=len(MADE_OF)) if source.any() else [0]
+            source &= drawing.stuff == int(np.argmax(most))
+        if not hidden.any() or source.sum() < 200:
+            continue
+        source &= light > 0.7 * float(np.median(light[source]))  # nor does ink
+        own = drawing.image.copy()
+        own[~source] = 0
+        filled = _fill(own, hidden, drawing)
+        out[hidden] = filled[hidden]
+        made |= hidden
+    out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
+    inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
+    out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
+    return out
 
 
 def _order(drawing: Drawing, physique: Physique) -> list[str]:
@@ -281,12 +318,34 @@ def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
     """Take a part out with a smooth edge, and ink the cut as if it had been drawn that way."""
     soft = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(3))
     share = np.asarray(soft, np.float32) / 255
-    inner = np.asarray(Image.fromarray(image[..., 3]).filter(ImageFilter.MinFilter(9))) > 200
+    inner = np.asarray(Image.fromarray(image[..., 3]).filter(ImageFilter.BoxBlur(4))) > 250
     out = image.astype(np.float32)
     ink = np.clip((0.78 - share) / 0.12, 0, 1) * inner  # only where the drawing goes on
     out[..., :3] *= 1 - 0.85 * ink[..., None]
     out[..., 3] *= np.clip((share - 0.45) / 0.2, 0, 1)
     return np.asarray(out.round(), dtype=np.uint8)
+
+
+def largest(mask: np.ndarray, least: float = 1.0) -> np.ndarray:
+    """The biggest piece of a mask, or all that have at least a share of its size. Needs no scipy."""
+    small = Image.fromarray(mask.astype(np.uint8) * 255).reduce(3).point(lambda a: 255 if a > 60 else 0)
+    sizes: dict[int, int] = {}
+    pixels = np.asarray(small).copy()
+    for tag in range(1, 9):  # the first few pieces are enough
+        left = np.argwhere(pixels == 255)
+        if not len(left):
+            break
+        y, x = left[len(left) // 2]
+        ImageDraw.floodfill(small, (int(x), int(y)), tag)
+        pixels = np.asarray(small).copy()
+        sizes[tag] = int((pixels == tag).sum())
+    if not sizes:
+        return mask
+    kept = [tag for tag, size in sizes.items() if size >= least * max(sizes.values())]
+    keep = Image.fromarray(np.isin(pixels, kept).astype(np.uint8) * 255).resize(
+        (small.width * 3, small.height * 3), Image.Resampling.NEAREST)
+    wide = np.asarray(keep.filter(ImageFilter.BoxBlur(1)))[: mask.shape[0], : mask.shape[1]] > 0
+    return np.asarray(mask & wide)
 
 
 def _fill(own: Rgba, holes: np.ndarray, base: Drawing) -> Rgba:

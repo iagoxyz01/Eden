@@ -131,10 +131,13 @@ const PUSH = {
   fight_back: -0.65, swim: 0.9, fly: 1.6, special_barrage: 0.3, run_shoot: 1.7, push: 0.4, pull: -0.35, carry_walk: 0.7,
 };
 const HOP = { special_uppercut: 0.75, special_spin_kick: 0.2, axe_kick: 0.05, combo_3: 0.15 };
-const HEAVY = /heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe_kick|throw/;
-const MULTI = /barrage|spin_kick|spin_attack|super_beam/;
+Object.assign(PUSH, DATA.push);
+Object.assign(HOP, DATA.hop);
+const OWN = new Set(DATA.own); // attacks that only some characters have
+const HEAVY = /heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe_kick|throw|hammer|slam|stomp|clap|quake|leaping|reap|torpedo|charge|pounce|flip|knee|dive/;
+const MULTI = /barrage|spin_kick|spin_attack|super_beam|hundred|combo$|lariat|dance|wheel|double_kick|rake|rolling/;
 const GUARDED = /knockdown|lying|get_up|^ko$|death|tech_roll/;
-const SHOTS = /^(special_projectile|super_beam|cast|shoot|shoot_up|crouch_shoot|prone_shoot|jump_shoot|throw_item)$/;
+const SHOTS = /^(special_projectile|low_wave|super_beam|cast|shoot|shoot_up|crouch_shoot|prone_shoot|jump_shoot|throw_item)$/;
 const LOOP_SHOTS = /^(shoot_auto|run_shoot)$/;
 const damage = (n) => /super/.test(n) ? 20 : /special|combo_3|throw/.test(n) ? 13 : HEAVY.test(n) ? 10 : /light/.test(n) ? 4 : 7;
 
@@ -226,8 +229,11 @@ function bind() {
   const favourite = ["special_projectile", "special_uppercut", "special_spin_kick", "special_rush", "special_barrage", "super_beam",
     "uppercut", "overhead_smash", "victory", "spin_attack", "charge_attack", "summon", "item_get", "wave", "dance", "cheer",
     "chop", "mine", "till", "water", "plant", "build", "fish_cast", "talk", "sit", "sleep", "goalkeeper_dive", "racket_swing"];
-  digits = favourite.filter((n) => sheet.has(n) && !used.has(n)).slice(0, 9);
-  digits.forEach((n, i) => { actions[`Digit${i + 1}`] = { stand: [n] }; });
+  const own = Object.keys(sheet.labels).filter((n) => OWN.has(n) && sheet.has(n));
+  const usual = favourite.filter((n) => sheet.has(n) && !used.has(n));
+  if (own.length) usual.splice(0, 6).forEach((n, i) => { actions[["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN"][i]] = { stand: [n] }; });
+  digits = [...own, ...usual].slice(0, 10);
+  digits.forEach((n, i) => { actions[`Digit${(i + 1) % 10}`] = { stand: [n] }; });
   const label = (n) => sheet.labels[n][0];
   const rows = SIDE ? [["A D ou ← →", "Andar"], ["Espaço ou W", "Pular"], ["S ou ↓", "Abaixar"]] : [["WASD ou setas", "Andar"]];
   if (!SIDE && sheet.pick("jump")) rows.push(["Espaço", "Pular"]);
@@ -295,7 +301,7 @@ addEventListener("keydown", (e) => {
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
   const onButton = e.target.matches("button, input") && (e.code === "Space" || e.code === "Enter");
   if (onButton) return;
-  if (/^(Arrow|Space|Key[WASDUIOJKLHEFGQRP]|Shift|Digit|Period)/.test(e.code)) e.preventDefault();
+  if (/^(Arrow|Space|Key[WASDUIOJKLHEFGQRPZXCVBN]|Shift|Digit|Period)/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   down.add(e.code);
   pressed(e.code);
@@ -316,7 +322,7 @@ $("#ask").onkeydown = (e) => {
 // --- rules ----------------------------------------------------------------------------------
 function jump(a, dx) {
   if (!a.sheet.pick("fight_jump", "jump")) return;
-  a.vz = SIZE * 3.3;
+  a.vz = SIZE * 3.65;
   a.air = 1;
   a.drift = dx;
   a.play(jumpClip(a), false);
@@ -327,7 +333,7 @@ function jumpClip(a) {
   if (a.air === 2 && a.sheet.has("double_jump")) return "double_jump";
   return a.vz > 0 ? "jump" : a.sheet.pick("fall", "jump");
 }
-const GRAVITY = 9.4; // body sizes per second squared
+const GRAVITY = 11.6; // body sizes per second squared
 function control(dt) {
   const [dx, dy] = axis();
   const crouched = SIDE && dy > 0 && !me.air;
@@ -386,7 +392,7 @@ function control(dt) {
   if (!dx && !(dy && !SIDE)) { me.keep(me.rest()); return; }
   turn(dx, dy);
   const running = held("ShiftLeft", "ShiftRight") && s.has("run") && !FIGHT;
-  const speed = SIZE * (running ? 2 : FIGHT ? 1 : 1.05) * dt / (dx && dy && !SIDE ? 1.41 : 1);
+  const speed = SIZE * (running ? 2 : FIGHT ? (dx * me.face > 0 ? 0.75 : 0.66) : 1.05) * dt / (dx && dy && !SIDE ? 1.41 : 1);
   if (FIGHT) me.keep(dx * me.face > 0 ? "fight_forward" : "fight_back");
   else me.keep(s.pick(...(running ? ["run"] : ["walk", "run"])));
   me.x += dx * speed;
@@ -420,7 +426,7 @@ function rival(dt) {
   }
   foe.keep(foe.rest());
   if (clock < foe.next) return;
-  const moves = ["light_punch", "medium_punch", "light_kick", "medium_kick", "heavy_kick", "sweep", "uppercut", "special_rush", "attack",
+  const moves = ["light_punch", "medium_punch", "light_kick", "medium_kick", "heavy_kick", "sweep", "uppercut", "special_rush", ...OWN, "attack",
     "combo_1", "thrust", "shoot"].filter((n) => s.has(n));
   if (!moves.length) return;
   foe.play(moves[Math.floor(Math.random() * moves.length)], true);
@@ -534,7 +540,7 @@ function step(ms, single = false) {
   for (const a of all) {
     a.look();
     if (a.air && !a.busy && /^fight_jump/.test(a.clip)) { // the clip lasts exactly as long as the jump
-      const p = (SIZE * 3.3 - a.vz) / (SIZE * 6.6);
+      const p = (SIZE * 3.65 - a.vz) / (SIZE * 7.3);
       a.index = 1 + Math.min(a.frames.length - 3, Math.floor(Math.max(p, 0) * (a.frames.length - 2)));
     } else a.advance(ms);
     if (!a.done) fire(a);

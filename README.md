@@ -145,12 +145,18 @@ spriteforge fighter "leão com asas de dragão, cauda e quatro braços"
 spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar machado
 ```
 
-- **Corpos prontos no motor `kit`:** atlético, leão, gorila e crocodilo. Os outros físicos humanos usam por
+- **Corpos prontos no motor `kit`:** atlético, feminino, leão, gorila e crocodilo. Os outros físicos humanos usam por
   enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
-- **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma muda o alcance, o rastro e o
-  tempo dos golpes.
-- **Jeito de lutar:** feras usam garras e bote, corpos pesados saltam e esmagam, corpos leves são mais rápidos.
+- **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
+  os quadros, com as duas mãos no cabo quando ela é de duas mãos.
+- **Golpes de cada arma:** katana e espada cortam em sequência, lança, bastão e tridente estocam e giram,
+  martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Cada arma tem também três
+  golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Ataques de cada corpo:** oito golpes próprios além dos golpes comuns. O gorila esmaga e gira os braços,
+  o leão arranha e dá o bote, o crocodilo morde e vira torpedo, a lutadora chuta em mortal.
+- **Movimento:** entre os desenhos pintados entram desenhos intermediários, feitos dobrando o corpo e os
+  braços. Um lutador armado tem cerca de 520 quadros.
 - **Cor:** nas criaturas, a cor pedida vale para a calça e a faixa. O pelo e a pele ficam como foram pintados.
 
 - No estúdio, use **Animar > Lutador anime**, ou o motor **Lutador anime pronto** na Oficina com o tipo de

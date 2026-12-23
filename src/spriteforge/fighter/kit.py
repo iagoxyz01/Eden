@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from spriteforge.fighter.assemble import Drawing
+from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
@@ -24,7 +24,6 @@ from spriteforge.storage.images import Rgba
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_kit"
 # How bright the lit side of each part is in the paintings, 0 to 1.
-PARTS = ("other", "skin", "hair", "cloth", "belt", "wraps")
 LIT = {"skin": 0.80, "hair": 0.93, "cloth": 0.27, "belt": 0.55, "wraps": 0.90}
 
 
@@ -59,7 +58,8 @@ def _load(physique: str, colours: dict[str, str]) -> dict[str, Drawing]:
             out[name] = Drawing(
                 dye(np.asarray(image.convert("RGBA")), parts & 15, colours),
                 tuple(note["ground"]), note["scale"],
-                {k: np.array(v) for k, v in note["joints"].items()}, parts >> 4)
+                {k: np.array(v) for k, v in note["joints"].items()}, parts >> 4,
+                stuff=parts & 15)
     return out
 
 
@@ -67,7 +67,7 @@ def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str]) -> Rgba:
     """Give each part a new base colour and keep the painted light and shadow."""
     out = image.copy()
     light = image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32) / 255
-    for index, part in enumerate(PARTS):
+    for index, part in enumerate(MADE_OF):
         mask = parts == index
         if part not in colours or not mask.any():
             continue
@@ -140,6 +140,7 @@ def find_parts(drawing: Drawing) -> np.ndarray:
     faded = (blue >= red) & (blue >= green - 0.01) & (vivid > 0.15) & (top < 0.5)
     cloth = np.asarray(ndimage.binary_propagation(cloth, mask=cloth | faded))
     warm = (red > green) & (green >= blue * 0.8) & (vivid > 0.12) & (top > 0.2)
+    warm |= (red - blue > 0.033) & (red >= green) & (green >= blue) & (top > 0.7)  # light on pale skin
     belt = warm & (vivid > 0.62) & (top > 0.3)
     pale = ~cloth & ~warm & ((vivid <= 0.42) | (blue >= red) & (top >= 0.62)) & (top > 0.42)
     h, w = pale.shape
@@ -157,11 +158,23 @@ def find_parts(drawing: Drawing) -> np.ndarray:
     middle = np.mean(faces, axis=0) if faces else neck + up * 0.06
     head = _distance(x, y, middle, middle + up * 0.05) / (0.13 * drawing.scale)
     arm = np.minimum(*(_distance(x, y, spot(f"elbow_{s}"), spot(f"wrist_{s}")) for s in "rl"))
+    waist = (spot("hip_r") + spot("hip_l")) / 2
     hair = pale & (head < 1.35) & (head < arm / (0.045 * drawing.scale))
+    loose = pale & (blue >= red) & (arm > 0.075 * drawing.scale) & (y < waist[1])
+    hair = np.asarray(ndimage.binary_propagation(hair, mask=hair | loose))  # a long ponytail
     if "nose" in drawing.joints:  # teeth are as pale as the hair
         mouth = spot("nose") - up * 0.035
         hair &= np.hypot(x - mouth[0], y - mouth[1]) > 0.034 * drawing.scale
-    waist = (spot("hip_r") + spot("hip_l")) / 2
+    # Wraps are on the forearms only: a pale upper arm, fist or foot is lit skin.
+    bare = np.minimum(*(_distance(x, y, spot(f"shoulder_{s}"),
+                                  (spot(f"shoulder_{s}") + 3 * spot(f"elbow_{s}")) / 4) for s in "rl"))
+    foot = np.minimum(*(np.hypot(x - at[0], y - at[1]) for at in (spot("ankle_r"), spot("ankle_l"))))
+    fists = [spot(f"wrist_{s}") * 1.27 - spot(f"elbow_{s}") * 0.27 for s in "rl"]
+    fist = np.minimum(*(np.hypot(x - at[0], y - at[1]) for at in fists))
+    warm |= pale & ~hair & ((fist < 0.042 * drawing.scale)
+                            | ((bare < arm) & (bare < 0.07 * drawing.scale))
+                            | ((foot < 0.13 * drawing.scale) & (foot < arm)))
+    pale &= ~warm
     dull = warm & (vivid > 0.45) & (np.hypot(x - waist[0], y - waist[1]) < 0.36 * drawing.scale)
     belt = _large(belt, ndimage)
     belt = np.asarray(ndimage.binary_propagation(belt, mask=dull | belt))
@@ -169,7 +182,7 @@ def find_parts(drawing: Drawing) -> np.ndarray:
     out = np.zeros(pale.shape, np.uint8)
     for name, mask in (("skin", warm & ~belt), ("wraps", pale & ~hair), ("cloth", cloth),
                        ("hair", _large(hair, ndimage)), ("belt", belt)):
-        out[mask & solid] = PARTS.index(name)
+        out[mask & solid] = MADE_OF.index(name)
     return out
 
 
@@ -222,9 +235,10 @@ def find_clothes(drawing: Drawing, limbs: np.ndarray, physique: Physique) -> np.
     if cold:  # nothing else on a black body is red
         belt |= (red > green * 1.5) & (red > blue * 1.3) & (red > 0.35) & (near < 0.5 * unit)
     out = np.zeros(limbs.shape, np.uint8)
-    out[_large(cloth, ndimage)] = PARTS.index("cloth")
-    out[_large(belt, ndimage)] = PARTS.index("belt")
-    out[drawing.image[..., 3] == 0] = 0
+    out[_large(cloth, ndimage)] = MADE_OF.index("cloth")
+    out[_large(belt, ndimage)] = MADE_OF.index("belt")
+    out[(drawing.image[..., 3] == 0) | np.isin(limbs, [
+        1 + LIMBS.index("arm_near"), 1 + LIMBS.index("arm_far")])] = 0
     return out
 
 

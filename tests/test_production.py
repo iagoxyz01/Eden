@@ -31,7 +31,7 @@ from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_s
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
 from spriteforge.fighter.keyposes import KEY_POSES
-from spriteforge.fighter.kit import FOLDER, PARTS, dye
+from spriteforge.fighter.kit import FOLDER, MADE_OF, dye
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
@@ -198,6 +198,7 @@ def test_package_is_complete_and_does_not_depend_on_an_engine(made: Production) 
 
 
 def test_compiling_again_writes_nothing(made: Production) -> None:
+    time.sleep(1.1)  # the effects are drawn again, later than the first time
     again = made.compile("kael")
     assert again["written"] == 0 and again["kept"] > 10
 
@@ -294,7 +295,7 @@ def test_body_and_height_come_from_the_character(tmp_path: Path) -> None:
 def test_dye_keeps_light_and_leaves_other_parts() -> None:
     image = np.zeros((1, 3, 4), np.uint8)
     image[0] = [[20, 40, 90, 255], [10, 20, 45, 255], [5, 5, 5, 255]]
-    parts = np.array([[PARTS.index("cloth"), PARTS.index("cloth"), 0]], np.uint8)
+    parts = np.array([[MADE_OF.index("cloth"), MADE_OF.index("cloth"), 0]], np.uint8)
     out = dye(image, parts, {"cloth": "#ff0000"})
     assert out[0, 0, 0] > out[0, 1, 0] > 0 and out[0, 0, 2] < 40
     assert (out[0, 2] == image[0, 2]).all()

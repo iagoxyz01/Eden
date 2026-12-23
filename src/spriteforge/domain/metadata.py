@@ -108,6 +108,8 @@ class FrameMetadata(SpecModel):
     y: int = 0
     w: int
     h: int
+    cut: Box | None = Field(default=None, description=(
+        "The part of the frame that lies at x, y on a sheet too large for empty margins"))
     duration_ms: int = 100
     loop: bool = True
     pivot: tuple[float, float]

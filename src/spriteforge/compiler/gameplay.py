@@ -13,6 +13,7 @@ from pydantic import Field, model_validator
 
 from spriteforge.contracts.models import FPS, BoxTrack, Feel, Gameplay, Window
 from spriteforge.domain.base import SpecModel
+from spriteforge.fighter import arms, clips
 
 # Clip names of this project -> names that any fighting game knows.
 ROLES = {
@@ -28,14 +29,16 @@ ROLES = {
 }
 # Speed in body heights per second while the clip plays.
 SPEED = {
-    "fight_forward": 0.75, "fight_back": -0.65, "fight_dash": 3.4, "fight_backdash": -2.8, "walk": 0.8,
+    "fight_forward": 0.95, "fight_back": -0.85, "fight_dash": 3.4, "fight_backdash": -2.8, "walk": 0.8,
     "run": 1.8, "dash": 3.6, "roll": 2.2, "slide": 2.6, "special_rush": 3.2, "special_spin_kick": 1.9,
     "special_uppercut": 0.6, "thrust": 0.9, "heavy_punch": 0.4, "knockdown": -1.1, "ko": -1.0,
     "hit_heavy": -0.7, "tech_roll": 1.8, "fight_jump_forward": 1.15, "fight_jump_back": -1.15,
+    **clips.TRAVEL, **arms.TRAVEL,
 }
 HOP = {"fight_jump": 0.62, "fight_jump_forward": 0.62, "fight_jump_back": 0.62, "jump": 0.62,
-       "special_uppercut": 0.75, "special_spin_kick": 0.2}
-_HEAVY = re.compile(r"heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe|throw|slam")
+       "special_uppercut": 0.75, "special_spin_kick": 0.2, **clips.LEAP}
+_HEAVY = re.compile(r"heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe|throw|slam|hammer|"
+                    r"stomp|clap|quake|leaping|reap|torpedo|charge|pounce|flip|knee|rush|roll|hundred|dance|wheel")
 _LIGHT = re.compile(r"light|jab")
 _CANCELS = ["special_projectile", "special_uppercut", "special_spin_kick", "special_rush"]
 

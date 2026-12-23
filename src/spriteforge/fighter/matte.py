@@ -15,8 +15,9 @@ def cut_out(rgb: NDArray[np.uint8]) -> Rgba:
     """
     from scipy import ndimage
 
-    a = rgb[..., :3].astype(np.float32)
-    h, w = a.shape[:2]
+    painted = rgb[..., :3].astype(np.float32)
+    h, w = painted.shape[:2]
+    a = _even_backdrop(painted)
     border = np.concatenate([
         a[:6].reshape(-1, 3), a[: h // 2, :4].reshape(-1, 3), a[: h // 2, -4:].reshape(-1, 3)])
     backdrop = np.median(border, 0)
@@ -35,7 +36,8 @@ def cut_out(rgb: NDArray[np.uint8]) -> Rgba:
         if (hole.sum() > 60 and light[spot][hole].std() < 9 and tint[spot][hole].mean() < 22
                 and ratio[spot][hole].mean() < 1.03):
             outside[spot] |= hole
-    halo = (tint < 11) & (np.abs(ratio - 1) < 0.18)  # the backdrop, slightly shaded by the model
+    # The backdrop, slightly shaded by the model. On a dark one, its glow is as strong.
+    halo = (tint < 11) & (np.abs(light - base) < max(0.18 * base, 30))
     outside = ndimage.binary_propagation(outside, mask=outside | halo)
     rows = np.nonzero(~outside)[0]
     if len(rows):
@@ -50,6 +52,20 @@ def cut_out(rgb: NDArray[np.uint8]) -> Rgba:
         figure = labels == int(sizes.argmax()) + 1
     figure = ndimage.binary_erosion(figure)
     alpha = np.clip(ndimage.gaussian_filter(figure.astype(np.float32), 0.8) * 1.6 - 0.3, 0, 1)
-    part = alpha[..., None]
+    part, a = alpha[..., None], painted
     clean = np.where(part > 0.05, (a - backdrop * (1 - part)) / np.maximum(part, 0.05), a)
     return np.asarray(np.dstack([np.clip(clean, 0, 255), alpha * 255]).round(), dtype=np.uint8)
+
+
+def _even_backdrop(a: NDArray[np.float32]) -> NDArray[np.float32]:
+    """Level a backdrop that is darker from the waist down, as beside a body that was copied."""
+    from scipy import ndimage
+
+    h = len(a)
+    plain = np.median(a[: h // 2, [0, 1, 2, 3, -4, -3, -2, -1]].reshape(-1, 3), 0)
+    rows = np.median(a[:, [0, 1, 2, 3, 4, 5, -6, -5, -4, -3, -2, -1]], 1)
+    rows = np.asarray(ndimage.median_filter(rows, (15, 1)))
+    gain = plain / np.maximum(rows, 1)
+    grey = np.ptp(gain, 1) < 0.16  # a leg at the border is not backdrop
+    fair = grey & (np.abs(gain.mean(1) - 1) < 0.4)
+    return np.asarray(a * np.where(fair[:, None], gain, 1)[:, None], dtype=np.float32)

@@ -13,9 +13,9 @@ from spriteforge.domain.metadata import AssetMetadata, Box
 from spriteforge.packing.atlas import SpriteFrame
 
 
-def _box(box: Box | None) -> dict[str, int] | None:
+def _box(box: Box | None, left: int, top: int) -> dict[str, int] | None:
     """Same form as the frame rectangle, relative to the frame's own corner."""
-    return box and {"x": box[0], "y": box[1], "w": box[2] - box[0], "h": box[3] - box[1]}
+    return box and {"x": box[0] - left, "y": box[1] - top, "w": box[2] - box[0], "h": box[3] - box[1]}
 
 
 def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> dict[str, Any]:
@@ -30,13 +30,13 @@ def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> d
         "size": {"w": size[0], "h": size[1]}, "asset_id": meta.asset_id,
         "pixel_art": meta.style == "pixel_art",
         "frames": [{
-            "name": f.name, "x": f.x, "y": f.y, "w": f.w, "h": f.h, "rotated": False,
-            "pivot": {"x": f.pivot[0], "y": f.pivot[1]}, "duration": f.duration_ms,
+            "name": f.name, "x": f.x, "y": f.y, "w": x1 - x0, "h": y1 - y0, "rotated": False,
+            "pivot": {"x": f.pivot[0] - x0, "y": f.pivot[1] - y0}, "duration": f.duration_ms,
             "animation": f.animation, "direction": f.direction, "index": f.index,
-            "anchors": {k: {"x": a.x, "y": a.y} for k, a in f.anchors.items()},
-            "phase": f.phase, "hurtbox": _box(f.hurtbox), "hitbox": _box(f.hitbox),
-            "effects": [e.model_dump() for e in f.effects],
-        } for f in meta.frames],
+            "anchors": {k: {"x": a.x - x0, "y": a.y - y0} for k, a in f.anchors.items()},
+            "phase": f.phase, "hurtbox": _box(f.hurtbox, x0, y0), "hitbox": _box(f.hitbox, x0, y0),
+            "effects": [{**e.model_dump(), "x": e.x - x0, "y": e.y - y0} for e in f.effects],
+        } for f in meta.frames for x0, y0, x1, y1 in [f.cut or (0, 0, f.w, f.h)]],
         "clips": clips, "tileset": meta.tileset,
     }
 

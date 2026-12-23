@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import math
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.domain.base import canonical_json
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.metadata import AssetMetadata, FrameMetadata
+from spriteforge.fighter import arms, clips
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
@@ -42,24 +44,30 @@ def _compact(
     cuts: list[tuple[int, Image.Image, int, int]] = []
     owner: dict[bytes, int] = {}
     same = []
-    cells = [full.crop((f.x, f.y, f.x + f.w, f.y + f.h)) for f in frames]
-    cells += [Image.open(io.BytesIO(data)).convert("RGBA") for data in effects.values()]
-    for cell in cells:
+    cells = []
+    for f in frames:
+        x0, y0, x1, y1 = f.cut or (0, 0, f.w, f.h)
+        cells.append((full.crop((f.x, f.y, f.x + x1 - x0, f.y + y1 - y0)), x0, y0))
+    cells += [(Image.open(io.BytesIO(data)).convert("RGBA"), 0, 0) for data in effects.values()]
+    for cell, x0, y0 in cells:
         left, top, right, bottom = cell.getchannel("A").getbbox() or (0, 0, 1, 1)
         cell = cell.crop((left, top, right, bottom))
+        left, top = left + x0, top + y0
         key = cell.tobytes() + bytes(str((left, top, cell.size)), "ascii")
         if key not in owner:
             owner[key] = len(cuts)
             cuts.append((len(cuts), cell, left, top))
         same.append(owner[key])
     places: dict[int, Place] = {}
+    area = sum((cell.width + 2) * (cell.height + 2) for _, cell, _, _ in cuts)
+    wide = max(SHEET_WIDTH, math.ceil(math.sqrt(area) * 1.03))  # WebP ends at 16383 pixels
     x = y = row = 0
     for i, cell, left, top in sorted(cuts, key=lambda c: -c[1].height):
-        if x + cell.width > SHEET_WIDTH:
+        if x + cell.width > wide:
             x, y, row = 0, y + row + 2, 0
         places[i] = (x, y, cell.width, cell.height, left, top)
         x, row = x + cell.width + 2, max(row, cell.height)
-    packed = Image.new("RGBA", (SHEET_WIDTH, y + row))
+    packed = Image.new("RGBA", (wide, y + row))
     for i, cell, _, _ in cuts:
         packed.paste(cell, places[i][:2])
     out = io.BytesIO()
@@ -68,7 +76,13 @@ def _compact(
         name: places[i] for name, i in zip(effects, same[len(frames):], strict=True)}
 
 
+TRAVEL = {k: round(v / 1.3, 2) for k, v in {**clips.TRAVEL, **arms.TRAVEL}.items()}  # in arena sizes
+OWN_MOVES = {**clips.LABELS, **arms.LABELS}
+
+
 def _label(name: str) -> list[str]:
+    if name in OWN_MOVES:
+        return list(OWN_MOVES[name])
     if name not in BUILTIN:
         return [name.replace("_", " "), "Próprias"]
     info = describe(name)
@@ -117,7 +131,8 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
                       if k in ("hand_r", "hand_l", "weapon_tip")},
             } for f, at in zip(meta.frames, places, strict=True)]})
-    data = canonical_json({"characters": characters, "images": images}).replace("<", "\\u003c")
+    data = canonical_json({"characters": characters, "images": images, "own": sorted(OWN_MOVES),
+                           "push": TRAVEL, "hop": clips.LEAP}).replace("<", "\\u003c")
     return TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)
 
 

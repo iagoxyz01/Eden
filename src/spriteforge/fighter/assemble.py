@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -12,6 +12,7 @@ from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
 from spriteforge.packing.atlas import Overlay, SpriteFrame
+from spriteforge.parallel import spread
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
@@ -19,7 +20,8 @@ from spriteforge.storage.images import Rgba
 AIRBORNE = {"jump_up", "jump_top", "jump_down", "tuck", "dragon", "air_punch", "air_kick",
             "spin_1", "spin_2", "spin_3", "spin_4", "fall_1"}
 SWING_FROM = {"wrist": "shoulder", "ankle": "hip", "blade": "shoulder"}
-MIDDLE = {"wrist": "elbow", "blade": "wrist", "ankle": "knee", "knee": "hip"}
+MIDDLE = {"wrist": "elbow", "elbow": "shoulder", "blade": "wrist", "ankle": "knee", "knee": "hip"}
+MADE_OF = ("other", "skin", "hair", "cloth", "belt", "wraps")
 SOFT = 2  # frames are composed at twice the final size
 
 
@@ -33,6 +35,7 @@ class Drawing:
     joints: dict[str, Vec]
     limbs: np.ndarray | None = None  # the part of every pixel, see ``hybrid.part_map``
     centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
+    stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""
@@ -40,8 +43,7 @@ class Drawing:
         if airborne or self.centre or not len(rows):
             return self
         miss = float(np.clip(rows.max() + 1 - self.ground[1], -0.05 * self.scale, 0.05 * self.scale))
-        return Drawing(self.image, (self.ground[0], self.ground[1] + miss), self.scale, self.joints,
-                       self.limbs)
+        return replace(self, ground=(self.ground[0], self.ground[1] + miss))
 
 
 @dataclass
@@ -55,7 +57,7 @@ class Assembler:
         self, drawings: dict[str, Drawing], body: int, energy: str = "#3fa9ff",
         clips: dict[str, Clip] | None = None, claws: bool = False,
     ) -> None:
-        self.drawings = {k: d.settled(k in AIRBORNE) for k, d in drawings.items()}
+        self.drawings = {k: d.settled(k.split("~")[0] in AIRBORNE) for k, d in drawings.items()}
         self.body = body
         self.energy = parse_hex(energy)
         self.clips = clips or FIGHT_CLIPS
@@ -81,8 +83,9 @@ class Assembler:
         for clip in self.clips.values():
             for step in clip.steps:
                 drawing = self.drawings[step.pose]
-                ys, xs = np.nonzero(drawing.image[..., 3] > 16)
-                box = np.array([[x, y] for x in (xs.min(), xs.max()) for y in (ys.min(), ys.max())])
+                left, top, right, bottom = Image.fromarray(drawing.image[..., 3]).point(
+                    lambda a: 255 if a > 16 else 0).getbbox() or (0, 0, 1, 1)
+                box = np.array([[x, y] for x in (left, right - 1) for y in (top, bottom - 1)])
                 linear, offset = self._matrix(step, drawing)
                 spots = box @ linear.T + offset
                 low, high = np.minimum(low, spots.min(0)), np.maximum(high, spots.max(0))
@@ -102,10 +105,18 @@ class Assembler:
         size = (self.width * SOFT, self.height * SOFT)
         pre = drawing.image.astype(np.float32)
         pre[..., :3] *= pre[..., 3:] / 255
-        image = Image.fromarray(pre.round().astype(np.uint8)).transform(
-            size, Image.Transform.AFFINE,
+        h, w = drawing.image.shape[:2]
+        corners = np.array([[x, y] for x in (0, w) for y in (0, h)]) @ (linear * zoom).T + (
+            offset * zoom + pivot)
+        x0, y0 = (max(0, int(v) - 2) for v in corners.min(0))
+        x1, y1 = (min(end, int(v) + 3) for v, end in zip(corners.max(0), size, strict=True))
+        start = start + inverse @ np.array([x0, y0])
+        moved = Image.fromarray(pre.round().astype(np.uint8)).transform(
+            (max(x1 - x0, 1), max(y1 - y0, 1)), Image.Transform.AFFINE,
             (inverse[0, 0], inverse[0, 1], start[0], inverse[1, 0], inverse[1, 1], start[1]),
             Image.Resampling.BICUBIC)
+        image = Image.new("RGBA", size)
+        image.paste(moved, (x0, y0))
         if step.breath:
             image = self._breathe(image, step.breath, pivot[1])
         points = {}
@@ -189,30 +200,34 @@ class Assembler:
 
     # --- frames -----------------------------------------------------------------------
     def frames(self) -> list[SpriteFrame]:
+        return [frame for clip in spread(self._clip, self.clips) for frame in clip]
+
+    def _clip(self, name: str) -> list[SpriteFrame]:
         out = []
-        for name, clip in self.clips.items():
-            before: Placed | None = None
-            for i, step in enumerate(clip.steps):
-                placed = self._place(step)
-                effects = []
-                if step.trail and before:
-                    trail = self._trail(before, placed, step.trail)
-                    effects += [_overlay("trail", trail, True)] if trail else []
-                if step.glow:
-                    effects.append(_overlay("energy", self._energy(placed, step.glow), False))
-                canvas = _shrink(placed.image)
+        clip = self.clips[name]
+        before: Placed | None = None
+        for i, step in enumerate(clip.steps):
+            placed = self._place(step)
+            effects = []
+            if step.trail and before:
+                trail = self._trail(before, placed, step.trail)
+                effects += [_overlay("trail", trail, True)] if trail else []
+            if step.glow:
+                effects.append(_overlay("energy", self._energy(placed, step.glow), False))
+            canvas = _shrink(placed.image)
+            if not step.into:  # a trail begins at the last key pose
                 before = placed
-                points = {k: (x / SOFT, y / SOFT) for k, (x, y) in placed.points.items()}
-                hurt, hit = self._boxes(points, clip.strike if step.phase == "active" else None)
-                out.append(SpriteFrame(
-                    name=f"{name}_E_{i:02d}", image=canvas,
-                    pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,
-                    direction="E", index=i, duration_ms=step.ms, loop=clip.loop, phase=step.phase,
-                    effects=effects, hurtbox=hurt, hitbox=hit, anchors={
-                        anchor: Anchor(x=round(points[joint][0], 2), y=round(points[joint][1], 2))
-                        for anchor, joint in (("hand_r", "wrist_r"), ("hand_l", "wrist_l"),
-                                              ("head", "nose"), ("chest", "neck"))}
-                    | {"feet": Anchor(x=self.pivot[0], y=self.pivot[1])}))
+            points = {k: (x / SOFT, y / SOFT) for k, (x, y) in placed.points.items()}
+            hurt, hit = self._boxes(points, clip.strike if step.phase == "active" else None)
+            out.append(SpriteFrame(
+                name=f"{name}_E_{i:02d}", image=canvas,
+                pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,
+                direction="E", index=i, duration_ms=step.ms, loop=clip.loop, phase=step.phase,
+                effects=effects, hurtbox=hurt, hitbox=hit, anchors={
+                    anchor: Anchor(x=round(points[joint][0], 2), y=round(points[joint][1], 2))
+                    for anchor, joint in (("hand_r", "wrist_r"), ("hand_l", "wrist_l"),
+                                          ("head", "nose"), ("chest", "neck"))}
+                | {"feet": Anchor(x=self.pivot[0], y=self.pivot[1])}))
         return out
 
     def _box(self, spots: list[tuple[float, float]], pad: float) -> Box:
@@ -237,18 +252,26 @@ class Assembler:
 
 def _shrink(image: Image.Image) -> Rgba:
     """A premultiplied drawing at the final size, with straight alpha."""
-    a = np.asarray(image, dtype=np.float32) / 255
-    h, w = image.height // SOFT, image.width // SOFT
-    small = a.reshape(h, SOFT, w, SOFT, 4).mean((1, 3))
-    alpha = small[..., 3:]
-    rgb = np.where(alpha > 0.004, small[..., :3] / np.maximum(alpha, 0.004), 0)
-    return np.asarray((np.concatenate([rgb, alpha], -1) * 255).clip(0, 255).round(), dtype=np.uint8)
+    small = image.reduce(SOFT)
+    out = np.zeros((small.height, small.width, 4), np.uint8)
+    box = small.getchannel("A").getbbox()
+    if box:
+        a = np.asarray(small.crop(box), dtype=np.float32)
+        rgb = a[..., :3] * (255 / np.maximum(a[..., 3:], 1))
+        part = out[box[1]:box[3], box[0]:box[2]]
+        part[..., :3] = np.minimum(rgb + 0.5, 255)
+        part[..., 3] = a[..., 3]
+    return out
 
 
 def _overlay(kind: str, layer: Image.Image, behind: bool) -> Overlay:
     """An effect cut to its own size."""
-    a = np.asarray(layer, dtype=np.float32)
-    small = _shrink(Image.fromarray(np.concatenate(
-        [a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).round().astype(np.uint8)))
+    box = layer.getchannel("A").getbbox() or (0, 0, SOFT, SOFT)
+    left, top = box[0] // SOFT * SOFT, box[1] // SOFT * SOFT
+    right, low = -(-box[2] // SOFT) * SOFT, -(-box[3] // SOFT) * SOFT
+    layer = layer.crop((left, top, right, low))
+    a = np.asarray(layer, dtype=np.float32).copy()
+    a[..., :3] *= a[..., 3:] / 255
+    small = _shrink(Image.fromarray((a + 0.5).astype(np.uint8)))
     x0, y0, x1, y1 = Image.fromarray(small).getchannel("A").getbbox() or (0, 0, 1, 1)
-    return Overlay(kind, small[y0:y1, x0:x1].copy(), x0, y0, behind)
+    return Overlay(kind, small[y0:y1, x0:x1].copy(), x0 + left // SOFT, y0 + top // SOFT, behind)

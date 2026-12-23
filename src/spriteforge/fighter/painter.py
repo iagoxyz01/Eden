@@ -6,6 +6,7 @@ import colorsys
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -240,8 +241,54 @@ class FighterPainter:
                     cut, (float(cell.ground - cell.left), float(FLOOR)), BODY,
                     joints_of(self.spec, cell.pose))
                 made = made if cell.pose in LEGS_ONLY else snapped(made, self.physique)
+                made = without_scraps(made, self.physique)
                 out[cell.pose] = even_tones(made, out["idle"], self.physique, cell.pose in TURNED)
         return out
+
+
+def without_scraps(drawing: Drawing, physique: Physique) -> Drawing:
+    """Erase the grey and black scraps of the mannequin that a model may leave around a thin arm."""
+    if physique.creature:  # fur can be grey
+        return drawing
+    rgb = drawing.image[..., :3].astype(np.float32) / 255
+    top, low = rgb.max(-1), rgb.min(-1)
+    dull = (((top - low) / np.maximum(top, 1e-3) < 0.38) & (top < 0.5)) | (top < 0.2)
+    h, w = dull.shape
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    def near(joints: list[str], reach: float) -> np.ndarray:
+        at = [np.array([drawing.ground[0] + drawing.joints[j][0] * drawing.scale,
+                        drawing.ground[1] - drawing.joints[j][1] * drawing.scale]) for j in joints]
+        out = np.zeros(dull.shape, bool)
+        for a, b in pairwise(at):
+            line = b - a
+            t = np.clip(((x - a[0]) * line[0] + (y - a[1]) * line[1]) / max(1.0, line @ line), 0, 1)
+            out |= np.hypot(x - a[0] - t * line[0], y - a[1] - t * line[1]) < reach * drawing.scale
+        return out
+
+    arms = [[f"{j}_{s}" for j in ("shoulder", "elbow", "wrist")] for s in "rl"]
+    zone = np.any([near(arm, 0.1) for arm in arms], 0) & ~np.any([near(arm, 0.026) for arm in arms], 0)
+    hip = drawing.ground[1] - drawing.joints["hip_r"][1] * drawing.scale
+    zone &= y < hip - 0.1 * drawing.scale
+    outside = drawing.image[..., 3] < 40
+    grey = zone & dull & ~outside
+    peeled = outside
+    for _ in range(60):
+        grown = _grow(peeled, 1) & (grey | outside)
+        if (grown == peeled).all():
+            break
+        peeled = grown
+    stays = ~outside & ~peeled
+    solid = _grow(~_grow(~stays, 2), 2)  # what is thinner than a finger is a scrap too
+    keep = _grow(solid, 3) | (stays & (top > 0.55))  # with the ink around it
+    image = drawing.image.copy()
+    image[zone & ~outside & ~keep] = 0
+    return replace(drawing, image=image)
+
+
+def _grow(mask: np.ndarray, by: int) -> np.ndarray:
+    grown = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(2 * by + 1))
+    return np.asarray(grown) > 0
 
 
 def even_tones(drawing: Drawing, reference: Drawing, physique: Physique, turned: bool) -> Drawing:

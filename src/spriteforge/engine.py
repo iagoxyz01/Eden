@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import shutil
 import time
@@ -34,8 +35,8 @@ from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import kit
 from spriteforge.fighter.assemble import Assembler, Drawing
-from spriteforge.fighter.clips import CLAWED, FIGHT_CLIPS, moves_of
-from spriteforge.fighter.gear import GEAR, equip, gear_of
+from spriteforge.fighter.clips import CLAWED, moves_of
+from spriteforge.fighter.gear import GEAR, dress, gear_of
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stature_of
@@ -44,6 +45,7 @@ from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
 from spriteforge.packing.exporters.playtest import playtest_page
+from spriteforge.parallel import spread
 from spriteforge.pixel.cleanup import dilate
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
@@ -342,7 +344,8 @@ class SpriteForge:
             drawings = combine(physique, parts, draw)
         step(0.88, "Montando as animações")
         tall = round(FIGHTER_BODY * stature)
-        drawings, clips = equip(drawings, moves_of(physique.name), gear, physique)
+        drawings, clips = dress(
+            drawings, moves_of(physique.name), gear, physique, parts)
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
                          claws=physique.name in CLAWED)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
@@ -352,7 +355,7 @@ class SpriteForge:
         self.workspace.save_character(spec)
         done = request.model_copy(update={
             "task": "character_animation", "character_id": spec.id, "style": "anime", "view": "side",
-            "width": spec.width, "height": spec.height, "animations": list(FIGHT_CLIPS)})
+            "width": spec.width, "height": spec.height, "animations": list(clips)})
         result = self._save(Draft(
             frames=frames, name=slugify(f"{spec.id}_anime"), style="anime", width=spec.width,
             height=spec.height, seed=spec.seed, binary=False, prompt=spec.prompt, warnings=warnings,
@@ -498,12 +501,14 @@ class SpriteForge:
         self, draft: Draft, request: GenerationRequest, backend: GenerationBackend,
         torch_based: bool, parent: str | None = None,
     ) -> GenerationResult:
-        sheet, frame_meta = pack(draft.frames, draft.columns)
+        sheet, frame_meta = pack(draft.frames, draft.columns, trim=draft.style != "pixel_art")
         report, scores = self._validate(draft)
         for m in frame_meta:
             m.metrics = scores.get(m.name, {})
-        content = sha256_bytes(b"".join(
-            f.name.encode() + f.image.tobytes() for f in draft.frames))
+        digest = hashlib.sha256()
+        for f in draft.frames:
+            digest.update(f.name.encode() + f.image.tobytes())
+        content = digest.hexdigest()
         env = environment(torch_based)
         facts = backend.describe()
         ident = sha256_json({
@@ -542,10 +547,10 @@ class SpriteForge:
         image_name = f"{draft.name}.png"
         out = request.output
         # Frames are always kept: validation and selective regeneration read them back.
-        for f in draft.frames:
-            write_png(folder / "frames" / f"{f.name}.png", f.image)
-            for n, effect in enumerate(f.effects):
-                write_png(folder / "effects" / f"{f.name}_{n}.png", effect.image)
+        files = [(folder / "frames" / f"{f.name}.png", f.image) for f in draft.frames]
+        files += [(folder / "effects" / f"{f.name}_{n}.png", effect.image)
+                  for f in draft.frames for n, effect in enumerate(f.effects)]
+        spread(lambda file: write_png(*file), files)
         if out.spritesheet:
             write_png(folder / image_name, sheet)
             h, w = sheet.shape[:2]

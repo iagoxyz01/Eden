@@ -26,8 +26,12 @@ def sprite_frames(meta: AssetMetadata, image_name: str) -> str:
         f'[ext_resource type="Texture2D" path="{image_name}" id="1"]', ""]
     clips: dict[str, list[int]] = {}
     for i, f in enumerate(meta.frames):
+        x0, y0, x1, y1 = f.cut or (0, 0, f.w, f.h)
         lines += [f'[sub_resource type="AtlasTexture" id="a{i}"]', 'atlas = ExtResource("1")',
-                  f"region = Rect2({f.x}, {f.y}, {f.w}, {f.h})", ""]
+                  f"region = Rect2({f.x}, {f.y}, {x1 - x0}, {y1 - y0})"]
+        if f.cut:  # Godot puts the empty margins back
+            lines.append(f"margin = Rect2({x0}, {y0}, {f.w - x1 + x0}, {f.h - y1 + y0})")
+        lines.append("")
         key = f"{f.animation}_{f.direction}" if f.direction else f.animation
         clips.setdefault(key, []).append(i)
     blocks = []

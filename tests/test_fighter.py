@@ -15,14 +15,17 @@ from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import clips, gear
+from spriteforge.fighter import arms, clips, gear, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.gear import gear_of
-from spriteforge.fighter.hybrid import _capsules, _spot, graft, parts_of
+from spriteforge.fighter.hybrid import _capsules, _spot, graft, near_side, parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stature_of
+from spriteforge.fighter.puppet import Puppet
+from spriteforge.packing.atlas import SpriteFrame
+from spriteforge.packing.exporters import playtest
 from spriteforge.storage.images import read_image
 
 
@@ -96,7 +99,7 @@ def test_fighter_end_to_end(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch)
     assert len(TracingBackend.calls) == 1 + len(SHEETS)
     assert "blue" in TracingBackend.calls[1].prompt and "white hair" in TracingBackend.calls[1].prompt
     assert TracingBackend.calls[0].mask is None and TracingBackend.calls[1].mask is not None
-    assert {f.animation for f in meta.frames} == set(clips.FIGHT_CLIPS)
+    assert {f.animation for f in meta.frames} == set(clips.moves_of("atletico"))
     active = [f for f in meta.frames if f.phase == "active"]
     assert active and all(f.hitbox for f in active)
     punch = next(f for f in active if f.animation == "heavy_punch")
@@ -175,21 +178,81 @@ def test_graft_takes_only_the_asked_part() -> None:
     assert made.image[round(head[1]), round(head[0]), 0] > 100
 
 
-def test_gear_changes_the_moves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gear, "FOLDER", tmp_path)
-    Image.new("RGBA", (300, 30), "white").save(tmp_path / "lanca.webp", lossless=True)
-    (tmp_path / "gear.json").write_text('{"lanca": {"y": 0.5}}', "utf-8")
-    gear._art.cache_clear()
-    gear._note.cache_clear()
-    clip = clips.Clip([clips.Step("idle", 80), clips.Step("idle", 80, phase="active", trail="wrist_r")],
-                      strike="wrist_r")
-    drawings = {"idle": _figure((200, 20, 20))}
-    bare = Assembler(drawings, 200, clips={"heavy_punch": clip}).frames()
-    worn, moves = gear.equip(drawings, {"heavy_punch": clip}, ["lanca"], PHYSIQUES["atletico"])
-    armed = Assembler(worn, 200, clips=moves).frames()
-    gear._art.cache_clear()
-    gear._note.cache_clear()
-    one, two = bare[1].hitbox, armed[1].hitbox
-    assert one and two
-    assert (two[3] - two[1]) > (one[3] - one[1]) + 40  # the box follows the whole spear
-    assert armed[0].image.shape[0] > bare[0].image.shape[0]
+COLOURS = {
+    "skin": "#e8b48c", "hair": "#2a2230", "cloth": "#b3262e", "belt": "#222222", "wraps": "#eeeeee",
+    "cape": "#d9a520", "leather": "#444422", "pants": "#333366", "outline": "#111111",
+    "glow": "#3fa9ff"}
+
+
+@pytest.fixture(scope="module")
+def athlete() -> dict[str, Drawing]:
+    return kit.paint(COLOURS, "atletico", {})
+
+
+@pytest.mark.parametrize("weapon", sorted(arms.STYLES))
+def test_weapon_stays_in_the_hand(
+    athlete: dict[str, Drawing], weapon: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown = ("fight_idle", "heavy_punch", "victory")
+    moves = arms.armed_moves(weapon, clips.FIGHT_CLIPS)
+    assert set(moves) >= {*arms.STYLES[weapon].clips(), *arms.STYLES[weapon].extras}
+    monkeypatch.setattr(gear, "armed_moves", lambda *_: {n: moves[n] for n in shown})
+    drawings, worn = gear.dress(athlete, moves, [weapon], PHYSIQUES["atletico"])
+    for name in shown:
+        for step in worn[name].steps:
+            joints = drawings[step.pose].joints
+            tip, wrist, elbow = (joints[k][:2] for k in ("blade_r", *(
+                f"{part}_{near_side(joints)}" for part in ("wrist", "elbow"))))
+            length = float(np.hypot(*(tip - wrist)))
+            assert 0.15 < length < 1.4, (name, step.pose)
+            assert float(np.hypot(*(wrist - elbow))) > 0.05
+
+
+def test_weapon_makes_the_hit_longer(
+    athlete: dict[str, Drawing], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    who, moves = PHYSIQUES["atletico"], {"heavy_punch": clips.FIGHT_CLIPS["heavy_punch"]}
+    long = {"heavy_punch": arms.armed_moves("lanca", moves)["heavy_punch"]}
+    monkeypatch.setattr(gear, "armed_moves", lambda *_: long)
+    bare = Assembler(athlete, 200, clips=moves).frames()
+    drawings, worn = gear.dress(athlete, moves, ["lanca"], who)
+    armed = Assembler(drawings, 200, clips=worn).frames()
+
+    def reach(frames: list[SpriteFrame]) -> int:
+        return max(f.hitbox[2] - f.pivot[0] for f in frames if f.hitbox)
+
+    assert reach(armed) > reach(bare) + 30
+
+
+def test_every_body_has_its_own_moves() -> None:
+    sets = {body: set(clips.moves_of(body)) for body in PHYSIQUES}
+    assert all(set(clips.FIGHT_CLIPS) <= found for found in sets.values())
+    own = {body: frozenset(found - set(clips.FIGHT_CLIPS)) for body, found in sets.items()}
+    assert min(len(found) for found in own.values()) >= 5
+    assert len(set(own.values())) >= 6
+    for style in arms.STYLES.values():
+        assert set(style.extras) <= set(arms.EXTRA_ARMED) <= set(playtest.OWN_MOVES)
+    assert set(clips.EXTRA_CLIPS) <= set(playtest.OWN_MOVES)
+
+
+def test_fluid_moves_keep_their_rhythm() -> None:
+    for name, clip in clips.FIGHT_CLIPS.items():
+        smooth = clips.fluid(clip)
+        assert len(smooth.steps) >= len(clip.steps)
+        whole, now = (sum(s.ms for s in c.steps) for c in (clip, smooth))
+        assert abs(now - whole) <= 0.15 * whole + 60, name
+        assert ("active" in [s.phase for s in smooth.steps]) == bool(clip.strike)
+
+
+def test_between_two_poses_the_limbs_keep_their_length(athlete: dict[str, Drawing]) -> None:
+    puppet = Puppet(athlete, PHYSIQUES["atletico"], {})
+    half = puppet.between("idle", "jab", 0.5)
+    for a, b in (("shoulder_r", "elbow_r"), ("knee_l", "ankle_l")):
+        first, second = (float(np.linalg.norm(athlete[p].joints[a] - athlete[p].joints[b]))
+                         for p in ("idle", "jab"))
+        found = float(np.linalg.norm(half[a] - half[b]))
+        assert min(first, second) * 0.9 <= found <= max(first, second) * 1.1
+    made = puppet.draw(clips.Step("idle", 30, into="jab", share=0.5))
+    solid, before = ((d.image[..., 3] > 128).sum() / d.scale ** 2 for d in (made, athlete["idle"]))
+    assert 0.8 < solid / before < 1.25  # nothing tears off or smears
+

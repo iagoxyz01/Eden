@@ -13,6 +13,37 @@ from spriteforge.domain.animation_spec import Phase
 
 
 @dataclass(frozen=True)
+class Reach:
+    """Where a hand goes: a direction from the shoulder and a share of the length of the arm."""
+
+    angle: float  # 0 points forwards and 90 up
+    reach: float
+
+    def towards(self, other: Reach, t: float) -> Reach:
+        return Reach(self.angle + (other.angle - self.angle) * t,
+                     self.reach + (other.reach - self.reach) * t)
+
+
+@dataclass(frozen=True)
+class Hold:
+    """Where the arms go instead of where the drawing has them, and how a weapon lies in the hand."""
+
+    near: Reach
+    blade: float = 0  # direction of the weapon, 0 points forwards and 90 up
+    two: float | None = None  # where the far hand holds it, in lengths of the weapon from the near hand
+    far: Reach | None = None  # a free far hand; without it the arm of the drawing stays
+    behind: bool = False  # the weapon passes behind the body
+
+    def towards(self, other: Hold, t: float) -> Hold:
+        last = self if t < 0.5 else other
+        far = self.far.towards(other.far, t) if self.far and other.far else last.far
+        two = (self.two + (other.two - self.two) * t
+               if self.two is not None and other.two is not None else last.two)
+        return Hold(self.near.towards(other.near, t), self.blade + (other.blade - self.blade) * t,
+                    two, far, last.behind)
+
+
+@dataclass(frozen=True)
 class Step:
     pose: str
     ms: int
@@ -25,6 +56,10 @@ class Step:
     phase: Phase | None = None
     trail: str | None = None  # joint that leaves a trail from the previous step
     glow: float = 0  # size of the energy between the hands
+    hold: Hold | None = None
+    into: str | None = None  # the drawing lies between ``pose`` and this one
+    share: float = 0  # how far it has got on the way there
+    ends: tuple[Hold | None, Hold | None] = (None, None)  # the arms of both poses
 
 
 @dataclass(frozen=True)
@@ -34,11 +69,11 @@ class Clip:
     strike: str | None = None
 
 
-def _s(pose: str, ms: int, dx: float = 0, dy: float = 0, **more: Any) -> Step:
+def make_step(pose: str, ms: int, dx: float = 0, dy: float = 0, **more: Any) -> Step:
     return Step(pose, ms, dx, dy, **more)
 
 
-def _strike(
+def make_strike(
     before: list[Step], hits: list[Step], after: list[Step], joint: str, trail: bool = True
 ) -> Clip:
     """Mark the phases, and put the trail on the first drawing that hits."""
@@ -50,6 +85,7 @@ def _strike(
     return Clip(steps, strike=joint)
 
 
+_s, _strike = make_step, make_strike
 _FIST, _LEAD, _FOOT = "wrist_r", "wrist_l", "ankle_r"
 _STEPS = ["walk1", "walk2", "walk3", "walk4", "walk5", "walk6", "walk7", "walk8"]
 _WHIRL = [_s(p, 45) for p in ("spin_1", "spin_2", "spin_3", "spin_4")]
@@ -61,8 +97,8 @@ FIGHT_CLIPS: dict[str, Clip] = {
     "fight_idle": Clip([_s("idle", 110), _s("idle", 80, .003, breath=.7),
                         _s("idle", 90, .005, breath=1.6), _s("idle", 130, .006, breath=2.1),
                         _s("idle", 90, .005, breath=1.4), _s("idle", 80, .002, breath=.6)], True),
-    "fight_forward": Clip([_s(p, 75) for p in _STEPS], True),
-    "fight_back": Clip([_s(p, 85) for p in reversed(_STEPS)], True),
+    "fight_forward": Clip([_s(p, 44) for p in _STEPS], True),
+    "fight_back": Clip([_s(p, 50) for p in reversed(_STEPS)], True),
     "fight_dash": Clip([_s("walk1", 40), _s("dash", 60, sx=1.05), _s("dash", 90, .02),
                         _s("walk1", 50)]),
     "fight_backdash": Clip([_s("idle3", 40), _s("backdash", 70, 0, .05), _s("backdash", 80, 0, .02),
@@ -193,49 +229,294 @@ FIGHT_CLIPS: dict[str, Clip] = {
 }
 
 
-# --- every kind of body fights in its own way ------------------------------------------------
-_CLAWS = {
-    "special_barrage": _strike(
-        [_s("fierce_1", 60, -.02), _s("strong_1", 40)],
-        [_s("fierce_3", 50, .05), _s("fierce_1", 40, .04), _s("fierce_3", 50, .08, trail=_FIST),
-         _s("upper_1", 40, .07), _s("upper_2", 60, .09, trail=_FIST), _s("fierce_3", 110, .11,
-                                                                        trail=_FIST)],
-        [_s("strong_2", 70, .06), _s("idle3", 70, .02)], _FIST),
-    "special_rush": _strike(  # a pounce
-        [_s("crouch", 80, -.03, sy=.95), _s("crouch", 60, -.04, sy=.92)],
-        [_s("jump_down", 60, .06, .22, rot=18), _s("air_punch", 60, .12, .16, rot=10),
-         _s("air_punch", 60, .16, .06), _s("fierce_3", 110, .14, trail=_FIST)],
-        [_s("fierce_3", 60, .10), _s("idle3", 80, .04)], _FIST),
+# --- attacks that only some bodies have ---------------------------------------------------------
+def _arms(near: tuple[float, float], far: tuple[float, float] | None = None) -> Hold:
+    return Hold(Reach(*near), far=Reach(*far) if far else None)
+
+
+_TURN = [_s("spin_2", 40), _s("spin_3", 40), _s("spin_4", 40)]
+_BACK = _s("idle3", 60)
+_FLIP = [_s("tuck", 38, 0, .12, rot=r) for r in (40, 100, 160, 220, 280, 330)]
+
+EXTRA_CLIPS: dict[str, Clip] = {
+    "backfist": _strike(
+        [_s("strong_1", 45, -.01), *_TURN],
+        [_s("fierce_2", 45, .06, hold=_arms((12, .97)), sx=1.04), _s("fierce_2", 95, .05,
+                                                                      hold=_arms((4, .97)))],
+        [_s("strong_2", 55, .02), _BACK], _FIST),
+    "elbow_strike": _strike(
+        [_s("strong_1", 45, -.02)],
+        [_s("strong_2", 40, .07, hold=_arms((80, .4)), sx=1.04),
+         _s("strong_2", 90, .06, hold=_arms((84, .4)))],
+        [_s("idle3", 70, .02)], "elbow_r", False),
+    "flying_knee": _strike(
+        [_s("crouch", 45, sy=.94), _s("jump_up", 45, .03, .06)],
+        [_s("knee", 40, .10, .16, rot=8, sx=1.03), _s("knee", 110, .12, .18, rot=10)],
+        [_s("jump_down", 60, .06, .06), _s("crouch", 45, .02)], "knee_r", False),
+    "dive_kick": _strike(
+        [_s("crouch", 40), _s("jump_up", 45, 0, .16), _s("jump_top", 55, .02, .34)],
+        [_s("air_kick", 40, .06, .26, rot=26), _s("air_kick", 100, .12, .12, rot=30)],
+        [_s("crouch", 60, .08), _BACK], _FOOT),
+    "flip_kick": _strike(
+        [_s("crouch", 55, sy=.93)],
+        [_s("high_kick", 45, .02, .10, rot=-20), _s("high_kick", 45, .02, .22, rot=-75, trail=_FOOT),
+         _s("tuck", 40, 0, .28, rot=-150), _s("tuck", 40, -.02, .24, rot=-215)],
+        [_s("tuck", 40, -.03, .14, rot=-290), _s("crouch", 55, -.03), _BACK], _FOOT),
+    "double_kick": _strike(
+        [_s("chamber", 45), _s("chamber_2", 35, .01)],
+        [_s("side_kick", 70, .04), _s("chamber_2", 40, .03), _s("high_kick", 40, .06, trail=_FOOT),
+         _s("high_kick", 95, .05)],
+        [_s("kick_end", 60, .02), _BACK], _FOOT),
+    "spin_heel": _strike(
+        [_s("strong_1", 40), *_TURN],
+        [_s("high_kick", 40, .05, sx=1.03), _s("high_kick", 105, .04)],
+        [_s("kick_end", 65, .02), _BACK], _FOOT),
+    "slide_kick": _strike(
+        [_s("dash", 45), _s("crouch", 35)],
+        [_s("sweep", 45, .04, sx=1.04), _s("sweep", 60, .06), _s("sweep", 90, .05)],
+        [_s("crouch", 60, .02), _BACK], _FOOT),
+    "hundred_fists": _strike(
+        [_s("strong_1", 50)],
+        [_s(p, 38, .02 + .008 * i, hold=h, trail=t) for i, (p, h, t) in enumerate((
+            ("jab", None, _LEAD), ("strong_2", _arms((14, .97)), _FIST),
+            ("jab", None, _LEAD), ("strong_2", _arms((-14, .97)), _FIST),
+            ("jab", None, _LEAD), ("strong_2", _arms((24, .95)), _FIST),
+            ("jab", None, _LEAD), ("strong_2", _arms((-4, .98)), _FIST),
+            ("jab", None, _LEAD)))] + [_s("fierce_2", 100, .11, sx=1.04, trail=_FIST)],
+        [_s("fierce_3", 55, .05), _BACK], _FIST),
+    "rush_combo": _strike(
+        [_s("strong_1", 40)],
+        [_s("jab", 55, .03), _s("strong_2", 60, .05, trail=_FIST), _s("chamber_2", 35, .05),
+         _s("side_kick", 80, .08, trail=_FOOT), _s("upper_1", 40, .07),
+         _s("upper_2", 110, .09, .02, trail=_FIST)],
+        [_s("upper_2", 40, .05), _BACK], _FIST),
+    "double_palm": _strike(
+        [_s("ball_1", 60, -.02), _s("ball_1", 40, -.03)],
+        [_s("throw", 40, .07, sx=1.05), _s("throw", 110, .06)], [_s("strong_2", 50, .02), _BACK],
+        _LEAD),
+    "headbutt": _strike(
+        [_s("hit_high", 70, -.04, rot=-8)],
+        [_s("hit_low", 40, .10, rot=14, sx=1.04), _s("hit_low", 100, .09, rot=12)],
+        [_s("idle3", 70, .02)], "nose", False),
+    "hammer_fist": _strike(
+        [_s("strong_1", 50, -.02, hold=_arms((60, .8))),
+         _s("upper_2", 65, -.02, hold=_arms((112, .92), (70, .7)), sy=1.03)],
+        [_s("fierce_3", 40, .06, hold=_arms((-22, .97)), sy=.97),
+         _s("fierce_3", 110, .05, hold=_arms((-38, .96)), sy=.96)],
+        [_s("fierce_3", 40, .03, hold=_arms((-44, .9))), _s("idle3", 65)], _FIST),
+    "clap": _strike(
+        [_s("strong_1", 60, -.03, hold=_arms((160, .9), (62, .9))),
+         _s("strong_1", 40, -.04, hold=_arms((172, .92), (72, .92)))],
+        [_s("throw", 40, .06, hold=_arms((4, .9), (6, .84)), sx=1.04),
+         _s("throw", 105, .05, hold=_arms((2, .9), (4, .84)))],
+        [_s("throw", 45, .03), _BACK], _FIST),
+    "lariat": _strike(
+        [_s("strong_1", 60, -.02, hold=_arms((170, .95), (10, .9)))],
+        [_s("strong_2", 45, .03, hold=_arms((4, .98), (176, .9)), trail=_FIST), _s("spin_2", 38, .04),
+         _s("spin_3", 38, .05), _s("spin_4", 38, .06),
+         _s("strong_2", 45, .07, hold=_arms((4, .98), (176, .9)), trail=_FIST), _s("spin_2", 38, .08),
+         _s("spin_3", 38, .08), _s("fierce_2", 95, .10, hold=_arms((6, .98)), trail=_FIST)],
+        [_s("fierce_3", 50, .05), _BACK], _FIST),
+    "ground_slam": _strike(
+        [_s("crouch", 55, sy=.93), _s("jump_up", 45, .02, .14, hold=_arms((80, .9), (84, .9))),
+         _s("jump_top", 60, .06, .32, hold=_arms((104, .92), (100, .92)))],
+        [_s("air_punch", 40, .10, .14, hold=_arms((-10, .95), (-6, .9))),
+         _s("crouch", 50, .10, sy=.93, hold=_arms((-48, .95), (-52, .9))),
+         _s("crouch", 110, .10, hold=_arms((-50, .95), (-54, .9)))],
+        [_s("crouch", 70, .06), _BACK], _FIST),
+    "giant_stomp": _strike(
+        [_s("idle3", 45, -.02), _s("chamber", 65, 0, .02, sy=1.03), _s("chamber", 40, .01, .03)],
+        [_s("idle3", 40, .06, sy=.91), _s("idle3", 100, .07, sy=.95)],
+        [_s("idle3", 50, .03), _s("idle", 50)], _FOOT),
+    "shoulder_charge": _strike(
+        [_s("strong_1", 60, -.03), _s("fierce_1", 50, -.05)],
+        [_s("dash", 55, .04, sx=1.05), _s("dash", 60, .08), _s("dash", 60, .10, sx=1.03),
+         _s("throw", 90, .12)], [_s("throw", 45, .07), _BACK], "shoulder_l", False),
+    "torpedo": _strike(
+        [_s("crouch", 60, -.03, sy=.92), _s("jump_up", 40, .02, .08, rot=20)],
+        [_s("fierce_2", 45, .06, .24, rot=42, sx=1.05, hold=_arms((36, .97), (40, .92))),
+         _s("fierce_2", 60, .08, .26, rot=46, hold=_arms((40, .98), (44, .94))),
+         _s("fierce_2", 60, .08, .25, rot=44, hold=_arms((38, .98), (42, .94))),
+         _s("fierce_2", 60, .08, .22, rot=42, hold=_arms((36, .98), (40, .94)))],
+        [_s("jump_down", 50, .06, .08), _s("crouch", 45, .03), _BACK], _FIST),
+    "rolling_attack": _strike(
+        [_s("crouch", 55, -.02, sy=.92)],
+        [*_FLIP, *_FLIP], [_s("jump_down", 45, 0, .05), _s("crouch", 45), _BACK], "knee_r", False),
+    "claw_rake": _strike(
+        [_s("strong_1", 45, -.02, hold=_arms((130, .85)))],
+        [_s("fierce_3", 40, .06, hold=_arms((-20, .97))), _s("fierce_3", 40, .07,
+                                                            hold=_arms((-55, .9), (75, .85))),
+         _s("jab", 40, .10, hold=_arms((-100, .7), (-10, .95)), trail=_LEAD),
+         _s("jab", 80, .10, hold=_arms((-110, .7), (-35, .92)))],
+        [_s("strong_2", 50, .04), _BACK], _FIST),
+    "claw_rise": _strike(
+        [_s("upper_1", 60, sy=.96, hold=_arms((-130, .9), (-110, .8)))],
+        [_s("dragon", 40, .05, .06, hold=_arms((40, .96), (30, .9)), sy=1.04),
+         _s("dragon", 45, .06, .14, hold=_arms((80, .97), (72, .92)), trail=_FIST),
+         _s("dragon", 70, .06, .16, hold=_arms((100, .95), (92, .9)))],
+        [_s("jump_down", 55, .04, .06), _s("crouch", 50, .02)], _FIST),
+    "pounce": _strike(
+        [_s("crouch", 65, -.03, sy=.93), _s("crouch", 40, -.04, sy=.9)],
+        [_s("air_punch", 45, .06, .24, rot=22, hold=_arms((60, .85), (52, .85))),
+         _s("air_punch", 50, .12, .20, rot=16, hold=_arms((20, .95), (12, .9))),
+         _s("air_punch", 45, .16, .08, hold=_arms((-20, .97), (-28, .92)), trail=_FIST),
+         _s("low_jab", 90, .16, hold=_arms((-45, .95), (-40, .9)))],
+        [_s("crouch", 55, .10), _BACK], _FIST),
+    "bite": _strike(
+        [_s("strong_1", 60, -.04, hold=_arms((60, .7), (50, .7)))],
+        [_s("fierce_2", 45, .12, rot=8, sx=1.05, hold=_arms((10, .8), (4, .75))),
+         _s("fierce_2", 40, .13, rot=3, hold=_arms((-10, .7), (-14, .7))),
+         _s("fierce_2", 90, .14, rot=10, hold=_arms((-6, .65), (-10, .65)))],
+        [_s("strong_2", 55, .05), _BACK], "nose", False),
+    "low_wave": _strike(
+        [_s("strong_1", 55, -.02, hold=_arms((130, .85))), _s("fierce_1", 55, -.03,
+                                                             hold=_arms((150, .8)), glow=.5)],
+        [_s("fierce_3", 40, .06, hold=_arms((-46, .97)), sy=.96, glow=.8),
+         _s("fierce_3", 110, .05, hold=_arms((-50, .96)))],
+        [_s("strong_2", 50, .02), _BACK], _FIST),
 }
-_STOMP = {
-    "special_spin_kick": _strike(  # a leap that ends with both fists on the floor
-        [_s("crouch", 90, sy=.93), _s("jump_up", 70, .02, .12), _s("jump_top", 80, .06, .30),
-         _s("jump_top", 70, .08, .32)],
-        [_s("air_punch", 50, .10, .14), _s("low_jab", 60, .10, sy=.94), _s("low_jab", 130, .10)],
-        [_s("crouch", 110, .08), _s("idle3", 90, .03)], _LEAD),
-    "special_rush": _strike(  # a slow charge with the shoulder
-        [_s("strong_1", 90, -.03), _s("fierce_1", 90, -.05)],
-        [_s("dash", 70, .04, sx=1.04), _s("dash", 70, .08), _s("dash", 70, .12), _s("throw", 120, .14)],
-        [_s("throw", 90, .10), _s("idle3", 90, .03)], "shoulder_l", False),
+_ATTACK, _SPECIAL = "Luta: ataques próprios", "Luta: especiais próprios"
+# What a move is called, and where the lists of moves put it.
+LABELS: dict[str, tuple[str, str]] = {
+    "backfist": ("Giro com as costas da mão", _ATTACK), "elbow_strike": ("Cotovelada", _ATTACK),
+    "flying_knee": ("Joelhada voadora", _SPECIAL), "dive_kick": ("Chute em mergulho", _ATTACK),
+    "flip_kick": ("Chute mortal para trás", _SPECIAL), "double_kick": ("Chute duplo", _ATTACK),
+    "spin_heel": ("Chute giratório alto", _ATTACK), "slide_kick": ("Carrinho", _ATTACK),
+    "hundred_fists": ("Cem socos", _SPECIAL), "rush_combo": ("Combo em corrida", _SPECIAL),
+    "double_palm": ("Duas palmas", _ATTACK), "headbutt": ("Cabeçada", _ATTACK),
+    "hammer_fist": ("Punho de martelo", _ATTACK), "clap": ("Palmada esmagadora", _ATTACK),
+    "lariat": ("Braços giratórios", _SPECIAL), "ground_slam": ("Pancada no chão", _SPECIAL),
+    "giant_stomp": ("Pisão", _ATTACK), "shoulder_charge": ("Carga de ombro", _SPECIAL),
+    "torpedo": ("Torpedo", _SPECIAL), "rolling_attack": ("Bola rolante", _SPECIAL),
+    "claw_rake": ("Garras cruzadas", _ATTACK), "claw_rise": ("Garras para o alto", _SPECIAL),
+    "pounce": ("Bote", _SPECIAL), "bite": ("Mordida", _ATTACK),
+    "low_wave": ("Onda rasteira", _SPECIAL),
 }
-_TEMPO = {"gigante": 1.22, "pesado": 1.15, "golem": 1.25, "touro": 1.12, "gorila": 1.08, "robo": 1.06,
-          "baixinho": .86, "feminino": .92, "lobo": .9, "tigre": .9, "esqueleto": .94}
+# Speed in body heights per second and height of the leap of these moves.
+TRAVEL = {"flying_knee": 1.6, "dive_kick": 1.6, "slide_kick": 2.6, "hundred_fists": .25,
+          "rush_combo": .9, "lariat": 1.1, "ground_slam": 1.1,
+          "shoulder_charge": 2.8, "torpedo": 3.0,
+          "rolling_attack": 2.8, "claw_rise": .5, "pounce": 2.0, "bite": .8, "headbutt": .7,
+          "flip_kick": -.3, "backfist": .6}
+LEAP = {"claw_rise": .35, "flip_kick": .25, "flying_knee": .1}
+
+
+# --- every kind of body fights in its own way ---------------------------------------------------
+_STYLES: dict[str, tuple[str, ...]] = {
+    "arts": ("backfist", "elbow_strike", "flying_knee", "double_kick", "spin_heel", "double_palm",
+             "rush_combo", "dive_kick"),
+    "quick": ("flip_kick", "dive_kick", "double_kick", "slide_kick", "spin_heel", "hundred_fists",
+              "flying_knee", "rush_combo"),
+    "heavy": ("headbutt", "hammer_fist", "clap", "lariat", "ground_slam", "giant_stomp",
+              "shoulder_charge", "elbow_strike"),
+    "ape": ("hammer_fist", "clap", "lariat", "ground_slam", "rolling_attack", "hundred_fists",
+            "headbutt", "giant_stomp"),
+    "beast": ("claw_rake", "claw_rise", "pounce", "bite", "rolling_attack", "slide_kick", "backfist",
+              "headbutt"),
+    "reptile": ("bite", "torpedo", "claw_rake", "lariat", "ground_slam", "spin_heel", "rolling_attack",
+                "headbutt"),
+    "demon": ("claw_rake", "claw_rise", "low_wave", "pounce", "dive_kick", "spin_heel", "clap",
+              "torpedo"),
+    "machine": ("torpedo", "lariat", "low_wave", "hundred_fists", "double_palm", "giant_stomp",
+                "shoulder_charge", "headbutt"),
+}
+_STYLE_OF = {"feminino": "quick", "baixinho": "quick", "esqueleto": "quick", "gigante": "heavy",
+             "pesado": "heavy", "golem": "heavy", "touro": "heavy", "gorila": "ape", "robo": "machine",
+             "demonio": "demon", "dragao": "demon", "leao": "beast", "tigre": "beast", "lobo": "beast",
+             "crocodilo": "reptile", "tubarao": "reptile"}
+# The usual moves that these styles do in another way.
+_OWN: dict[str, dict[str, str]] = {
+    "quick": {"heavy_kick": "spin_heel", "hook_punch": "backfist"},
+    "heavy": {"heavy_punch": "hammer_fist", "heavy_kick": "giant_stomp",
+              "special_rush": "shoulder_charge", "special_spin_kick": "ground_slam",
+              "special_barrage": "lariat"},
+    "ape": {"heavy_punch": "hammer_fist", "hook_punch": "clap", "special_rush": "rolling_attack",
+            "special_spin_kick": "ground_slam", "special_barrage": "hundred_fists"},
+    "beast": {"heavy_punch": "claw_rake", "special_uppercut": "claw_rise", "special_rush": "pounce",
+              "hook_punch": "bite", "special_barrage": "claw_rake"},
+    "reptile": {"heavy_punch": "claw_rake", "special_rush": "torpedo", "hook_punch": "bite",
+                "special_spin_kick": "lariat", "special_barrage": "rolling_attack"},
+    "demon": {"heavy_punch": "claw_rake", "special_uppercut": "claw_rise", "special_rush": "pounce"},
+    "machine": {"heavy_punch": "double_palm", "special_rush": "torpedo",
+                "special_barrage": "hundred_fists"},
+}
+_TEMPO = {"gigante": 1.1, "pesado": 1.06, "golem": 1.12, "touro": 1.05, "robo": 1.02,
+          "baixinho": .85, "feminino": .9, "lobo": .9, "tigre": .9, "esqueleto": .92}
 CLAWED = {"leao", "tigre", "lobo", "crocodilo", "dragao", "tubarao", "demonio"}
-_HEAVY = {"gigante", "pesado", "golem", "touro", "gorila", "robo"}
 
 
 def moves_of(body: str) -> dict[str, Clip]:
     """The clips of one kind of body: beasts claw, the heavy ones stomp, the small ones are quick."""
-    out = {**FIGHT_CLIPS, **(_CLAWS if body in CLAWED else _STOMP if body in _HEAVY else {})}
-    tempo = _TEMPO.get(body, 1.0)
+    style = _STYLE_OF.get(body, "arts")
+    own = {slot: EXTRA_CLIPS[name] for slot, name in _OWN.get(style, {}).items()}
+    out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in _STYLES[style]}}
+    return {name: in_tempo(clip, _TEMPO.get(body, 1.0)) for name, clip in out.items()}
+
+
+def in_tempo(clip: Clip, tempo: float) -> Clip:
     if tempo == 1:
-        return out
-    def timed(s: Step) -> Step:
-        return (
-            replace(s, ms=max(20, round(s.ms * tempo))) if s.phase in ("startup", "recovery") else s)
-    return {name: replace(clip, steps=[timed(s) for s in clip.steps]) for name, clip in out.items()}
+        return clip
+    return replace(clip, steps=[
+        replace(s, ms=max(20, round(s.ms * tempo))) if s.phase in ("startup", "recovery") else s
+        for s in clip.steps])
+
+
+# --- in-between drawings ------------------------------------------------------------------------
+_ROUND = {"spin_1", "spin_2", "spin_3", "spin_4", "tuck", "lying"}  # these turn or roll instead
+_FROM_STAND = {"strong_1", "fierce_1", "upper_1", "chamber", "ball_1", "dash", "hit_high"}
+_SHARES: dict[str, tuple[tuple[float, int], ...]] = {
+    "start": ((0.5, 24),), "hit": ((0.55, 20),), "next": ((0.5, 20),), "back": ((0.4, 26), (0.78, 28)),
+    "calm": ((0.5, 26),)}
+
+
+def fluid(clip: Clip, carry: Hold | None = None) -> Clip:
+    """Add the drawings between the key poses. They take their time from the poses, so nothing slows.
+
+    ``carry`` is how a fighter who stands still holds a weapon.
+    """
+    if clip.loop:
+        return clip
+    steps = list(clip.steps)
+    if clip.strike and steps[0].pose in _FROM_STAND:
+        steps.insert(0, replace(steps[0], pose="idle", ms=0, dx=0, dy=0, rot=0, sx=1, sy=1, hold=carry,
+                                glow=0, trail=None))
+    if steps[-1].pose == "idle3" and clip.strike:
+        steps.append(replace(steps[-1], pose="idle", ms=26, dx=0, rot=0, sx=1, sy=1, hold=carry))
+    out: list[Step] = []
+    for i, step in enumerate(steps):
+        last = steps[i - 1] if i else None
+        spare = step.ms
+        if last and _bends(last, step):
+            kind = ("calm" if step.phase is None else "back" if step.phase == "recovery"
+                    else "start" if step.phase == "startup"
+                    else "hit" if last.phase == "startup" else "next")
+            for share, ms in _SHARES[kind]:
+                if kind != "hit" and spare - ms < 22:
+                    break
+                spare -= 0 if kind == "hit" else ms
+                out.append(_between(last, step, share, ms))
+        if spare:
+            out.append(replace(step, ms=spare))
+    return replace(clip, steps=out)
+
+
+def _bends(a: Step, b: Step) -> bool:
+    if a.pose == b.pose and a.hold == b.hold:
+        return False
+    return not {a.pose, b.pose} & _ROUND and abs(a.rot - b.rot) <= 45
+
+
+def _between(a: Step, b: Step, t: float, ms: int) -> Step:
+    def mix(x: float, y: float) -> float:
+        return x + (y - x) * t
+
+    return replace(
+        b, pose=a.pose, into=b.pose, share=t, ms=ms, dx=mix(a.dx, b.dx), dy=mix(a.dy, b.dy),
+        rot=mix(a.rot, b.rot), sx=mix(a.sx, b.sx), sy=mix(a.sy, b.sy), breath=0, glow=0,
+        phase="startup" if b.phase == "active" and a.phase == "startup" else b.phase,
+        hold=None, ends=(a.hold, b.hold))
 
 
 def drawings() -> set[str]:
-    return {s.pose for body in ("atletico", *CLAWED, *_HEAVY) for clip in moves_of(body).values()
+    return {s.pose for body in ("atletico", *_STYLE_OF) for clip in moves_of(body).values()
             for s in clip.steps}

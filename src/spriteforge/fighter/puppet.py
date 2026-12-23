@@ -1,0 +1,597 @@
+"""Bend a painted pose: in-between drawings, and arms that go where a weapon needs them.
+
+A drawing is taken apart into its body and its two arms. Each piece follows its own bones, so a pose
+can move part of the way towards the next one, and an arm of one pose can hang on the body of another.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.clips import Hold, Reach, Step
+from spriteforge.fighter.hybrid import PARTS, Part, cut_part, largest, near_side, part_map, without_arms
+from spriteforge.fighter.physique import PHYSIQUES, Physique
+from spriteforge.render.raster import Vec
+from spriteforge.storage.images import Rgba
+
+NEAR, FAR = PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1
+# Poses with arms that nothing covers, from straight to folded.
+_NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "chamber_2", "backdash", "taunt")
+_FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
+_FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a handle
+_TEAR = 30.0  # degrees that a drawn leg can turn
+_LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
+_FAR_LIGHT = 0.78  # the far side lies in the shade
+_CLAWS = "upper_2"  # the same for creatures
+
+# Legs that cover each other cannot unfold far.
+FOLDED = {"crouch", "jump_top", "tuck", "guard_low", "rise", "upper_1", "low_jab", "low_kick", "sweep",
+          "air_punch", "air_kick", "lying", "fall_1"}
+
+
+@dataclass
+class Layer:
+    """Premultiplied pixels, and where their top left corner lies in the picture of the pose."""
+
+    pixels: np.ndarray
+    x: int
+    y: int
+    body: bool = False
+
+
+@dataclass
+class Pieces:
+    body: Rgba
+    near: Rgba
+    far: Rgba
+
+
+class Bone(NamedTuple):
+    start: Vec
+    end: Vec
+    radius: float
+
+
+class Puppet:
+    """All the poses of one fighter, ready to be bent."""
+
+    def __init__(self, drawings: Mapping[str, Drawing], physique: Physique,
+                 parts: Mapping[Part, str] | None = None) -> None:
+        self.drawings = drawings
+        self.physique = physique
+        near, far = ((parts or {}).get(part, physique.name) for part in PARTS[1:3])
+        self.twins = near == far  # both arms come from the same kind of body
+        self.grip = _CLAWS if PHYSIQUES[near].creature else _FINGERS
+        self._gaps: dict[tuple[str, bool], float] = {}
+        self._hand: tuple[Rgba, Vec, float, Vec] | None = None
+        self._pieces: dict[str, Pieces] = {}
+
+    def pieces(self, pose: str) -> Pieces:
+        if pose not in self._pieces:
+            drawing = self.drawings[pose]
+            labels = part_map(drawing, self.physique)
+            body = without_arms(drawing, self.physique)
+            arms = [labels == part for part in (NEAR, FAR)]
+            if drawing.stuff is not None:  # a scrap of the jacket does not move with the arm
+                scraps = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("cloth", "belt")])
+                arms = [mask & ~scraps for mask in arms]
+            self._pieces[pose] = Pieces(
+                body, *(_whole(cut_part(drawing.image, largest(mask))) for mask in arms))
+        return self._pieces[pose]
+
+    # --- in-between drawings ----------------------------------------------------------
+    def between(self, first: str, second: str, t: float) -> dict[str, Vec]:
+        """The skeleton part of the way between two poses. Limbs turn instead of shrinking."""
+        a, b = self.drawings[first].joints, self.drawings[second].joints
+        hips = _mix(_hips(a), _hips(b), t)
+        neck = hips + _swing(a["neck"] - _hips(a), b["neck"] - _hips(b), t)
+        out = {"neck": neck}
+        for side in "rl":
+            for root, here, names in ((a["neck"], neck, ("shoulder", "elbow", "wrist")),
+                                      (_hips(a), hips, ("hip", "knee", "ankle"))):
+                old = b["neck"] if names[0] == "shoulder" else _hips(b)
+                top, middle, end = (f"{n}_{side}" for n in names)
+                out[top] = here + _mix(a[top] - root, b[top] - old, t)
+                upper, lower = _fold([a[n] for n in (top, middle, end)],
+                                     [b[n] for n in (top, middle, end)], t)
+                out[middle] = out[top] + upper
+                out[end] = out[middle] + lower
+        out["nose"] = neck + _swing(a["nose"] - a["neck"], b["nose"] - b["neck"], t)
+        out["ear_r"] = out["nose"] + _swing(_ear(a) - a["nose"], _ear(b) - b["nose"], t)
+        return out
+
+    def draw(self, step: Step, weapon: Weapon | None = None, extra: bool = False) -> Drawing:
+        """The drawing of one step, in-between ones too. ``extra`` adds a second pair of arms."""
+        if not step.into:
+            joints = self.drawings[step.pose].joints
+            if step.hold:
+                return self.armed(step.pose, joints, step.hold, weapon, extra)
+            return self.bend(step.pose, joints, extra) if extra else self.drawings[step.pose]
+        first, second, t = step.pose, step.into, step.share
+        turn = 0.5 + 0.24 * ((second in FOLDED) - (first in FOLDED))
+        pose = first if t < turn else second  # the one that bends better
+        joints = self.between(first, second, t)
+        spread = _legs_apart(self.drawings[pose].joints, joints)
+        if spread > _TEAR:  # legs that cross would tear, so they stay closer to the drawing
+            near = t * _TEAR / spread if pose == first else 1 - (1 - t) * _TEAR / spread
+            joints = self.between(first, second, near)
+        if not any(step.ends):
+            return self.bend(pose, joints, extra)
+        a, b = step.ends
+        a = a or _as_held(self.drawings[first].joints, self.physique, b)
+        b = b or _as_held(self.drawings[second].joints, self.physique, a)
+        return self.armed(pose, joints, a.towards(b, t), weapon, extra)
+
+    def bend(self, pose: str, joints: dict[str, Vec], extra: bool = False) -> Drawing:
+        """A pose moved onto another skeleton."""
+        side = near_side(self.drawings[pose].joints)
+        other = "l" if side == "r" else "r"
+        layers = [self._limb(pose, joints, other), self._body(pose, joints),
+                  self._limb(pose, joints, side)]
+        return self._finish(layers, pose, joints, extra)
+
+    def armed(self, pose: str, joints: dict[str, Vec], hold: Hold, weapon: Weapon | None,
+              extra: bool = False) -> Drawing:
+        """A pose with its arms somewhere else, and with the fingers closed over a handle."""
+        drawing = self.drawings[pose]
+        ground, scale = drawing.ground, drawing.scale
+        near = near_side(joints)
+        far = "l" if near == "r" else "r"
+        joints = dict(joints)
+        half = self.physique.body.arm_length / 2
+        _aim(joints, near, half, hold.near)
+
+        def fist(side: str, light: float) -> tuple[Layer, Vec]:
+            elbow, wrist = _spots(ground, scale, [joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
+            arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
+            return self.hand(wrist, _wrist(arm, hold.blade) if weapon else arm, light)
+
+        def height(spot: Vec) -> Vec:
+            return np.asarray((spot - np.array(ground)) * np.array([1, -1]) / scale)
+
+        free = {k: joints[k] for k in (f"shoulder_{far}", f"elbow_{far}", f"wrist_{far}")}
+        hand, middle = fist(near, 1.0)
+        way = np.array([math.cos(math.radians(hold.blade)), math.sin(math.radians(hold.blade))])
+        held = height(middle)
+        both = weapon is not None and hold.two is not None
+        helper = None
+        if weapon and hold.two is not None:
+            goal = held + way * hold.two * weapon.length
+            way_there = goal - joints[f"shoulder_{far}"][:2]
+            short = float(np.hypot(*way_there)) - 2 * half
+            if short > 0:  # the back turns, and the shoulder comes with the arm
+                lean = way_there / np.hypot(*way_there) * min(short + 0.01, _LEAN)
+                joints[f"shoulder_{far}"] = joints[f"shoulder_{far}"] + np.array([*lean, 0.0])
+            _reach(joints, far, half, goal)
+            for _ in range(2):  # the fist lies beyond the wrist
+                _, spot = fist(far, _FAR_LIGHT)
+                _reach(joints, far, half, joints[f"wrist_{far}"][:2] + goal - height(spot))
+            helper, spot = fist(far, _FAR_LIGHT)
+            if float(np.hypot(*(height(spot) - goal))) > 0.08:  # too far away: it lets go
+                both, helper = False, None
+                joints.update(free)
+        if not helper and hold.far:
+            _aim(joints, far, half, hold.far)
+            helper, _ = fist(far, _FAR_LIGHT)
+        layers = [self.arm(joints, far, False, ground, scale, hand=not self.twins) if helper
+                  else self._limb(pose, joints, far)]
+        if helper and not both and self.twins:
+            layers.append(helper)
+        layers.append(self._body(pose, joints))
+        if weapon:
+            blade = weapon.draw((float(middle[0]), float(middle[1])), hold.blade, scale)
+            layers.insert(0 if hold.behind else len(layers), blade)
+            joints["blade_r"] = np.array([*(held + way * weapon.length * weapon.beyond), 0.0])
+        if helper and both:
+            layers.append(helper if self.twins else layers.pop(0 if not hold.behind else 1))
+        layers += [self.arm(joints, near, True, ground, scale), hand]
+        return self._finish(layers, pose, joints, extra)
+
+    def _finish(self, layers: list[Layer], pose: str, joints: dict[str, Vec], extra: bool) -> Drawing:
+        """Lay the layers over each other, with a second pair of arms below the first if asked."""
+        drawing = self.drawings[pose]
+        body = next(i for i, layer in enumerate(layers) if layer.body)
+        ys, xs = np.nonzero(layers[body].pixels[::8, ::8, 3] > 128)
+        centre = (float(xs.mean()) * 8 + layers[body].x, float(ys.mean()) * 8 + layers[body].y)
+        if extra:
+            spine = joints["neck"] - _hips(joints)
+            near = near_side(joints)
+            for side, turn in (("l" if near == "r" else "r", -30.0), (near, -34.0)):
+                lower = dict(joints)
+                names = [f"{n}_{side}" for n in ("shoulder", "elbow", "wrist")]
+                lower[names[0]] = joints[names[0]] - spine * 0.24
+                a = math.radians(turn)
+                rotate = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0],
+                                   [0, 0, 1]])
+                for n in (1, 2):
+                    lower[names[n]] = lower[names[0]] + rotate @ (joints[names[n]] - joints[names[0]])
+                limb = self.arm(lower, side, side == near, drawing.ground, drawing.scale, hand=True)
+                layers.insert(body + 1 if side == near else 0, limb)
+                body += side != near
+        return _flat(layers, drawing, joints, centre)
+
+    def _limb(self, pose: str, joints: Mapping[str, Vec], side: str) -> Layer:
+        """An arm of the pose itself, or one that fits better."""
+        drawing = self.drawings[pose]
+        names = [f"{n}_{side}" for n in ("shoulder", "elbow", "wrist")]
+        old, new = [drawing.joints[n] for n in names], [joints[n] for n in names]
+        near = near_side(drawing.joints) == side
+        if _strain(old, new) > 45:
+            return self.arm(joints, side, near, drawing.ground, drawing.scale, hand=True)
+        art = self.pieces(pose).near if near else self.pieces(pose).far
+        return chain(art, _spots(drawing.ground, drawing.scale, old),
+                     _spots(drawing.ground, drawing.scale, new))
+
+    def _body(self, pose: str, joints: Mapping[str, Vec]) -> Layer:
+        """The body without its arms. Every pixel follows the bones that are close to it."""
+        drawing, art = self.drawings[pose], self.pieces(pose).body
+        old, new = _bones(drawing.joints, self.physique), _bones(joints, self.physique)
+        if all(np.allclose(a.start, b.start, atol=1e-4) and np.allclose(a.end, b.end, atol=1e-4)
+               for a, b in zip(old, new, strict=True)):
+            pre = art.astype(np.float32)
+            pre[..., :3] *= pre[..., 3:] / 255
+            return Layer(pre, 0, 0, True)
+        origin, scale, step, pad = drawing.ground, drawing.scale, 6, 72  # a coarse grid is enough
+        size = (art.shape[1] + 2 * pad, art.shape[0] + 2 * pad)
+        y, x = np.mgrid[0:size[1] + step:step, 0:size[0] + step:step].astype(np.float32) - pad
+        px, py = (x - origin[0]) / scale, (origin[1] - y) / scale
+        total = np.zeros_like(px)
+        sx, sy = np.zeros_like(px), np.zeros_like(px)
+        for a, b in zip(old, new, strict=True):
+            way = b.end - b.start
+            length = max(float(np.hypot(*way)), 1e-4)
+            u = way / length
+            along = (px - b.start[0]) * u[0] + (py - b.start[1]) * u[1]
+            across = -(px - b.start[0]) * u[1] + (py - b.start[1]) * u[0]
+            out = np.maximum(np.maximum(-along, along - length), 0)
+            far = np.maximum(np.hypot(out, across) / b.radius, 0.15)
+            weight = far ** -4
+            back = a.end - a.start
+            before = max(float(np.hypot(*back)), 1e-4)
+            v = back / before
+            share = np.clip(along / length, 0, 1) * before + np.where(
+                along < 0, along, np.maximum(along - length, 0))
+            sx += weight * (a.start[0] + share * v[0] - across * v[1])
+            sy += weight * (a.start[1] + share * v[1] + across * v[0])
+            total += weight
+        sx, sy = origin[0] + sx / total * scale, origin[1] - sy / total * scale
+        full = [np.asarray(Image.fromarray(m).transform(
+            size, Image.Transform.AFFINE, (1 / step, 0, 0.5 - 0.5 / step, 0, 1 / step, 0.5 - 0.5 / step),
+            Image.Resampling.BILINEAR)) for m in (sx, sy)]
+        return Layer(sample(art, full[0], full[1]), -pad, -pad, True)
+
+    # --- arms of other poses ----------------------------------------------------------
+    def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
+            scale: float, hand: bool = False) -> Layer:
+        """An arm from the pose whose elbow is bent the most alike, with or without its own hand."""
+        goal = [joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist")]
+        bend = _bend(goal)
+
+        def bones(pose: str) -> list[Vec]:
+            at = self.drawings[pose].joints
+            own = near_side(at) if near else "l" if near_side(at) == "r" else "r"
+            return [at[f"{n}_{own}"] for n in ("shoulder", "elbow", "wrist")]
+
+        lit = near or not self.twins
+        if not near and self.twins:  # the near arm is never half hidden, so it plays the far one too
+            near = True
+        best = min(_NEAR_ARMS if near else _FAR_ARMS,
+                   key=lambda p: _strain(bones(p), goal) + self._gap(p, near))
+        drawing = self.drawings[best]
+        art = self.pieces(best).near if near else self.pieces(best).far
+        source = _spots(drawing.ground, drawing.scale, bones(best))
+        if not hand:
+            art = _cut_beyond(art, source, 0.012 * drawing.scale)
+        layer = chain(art, source, _spots(ground, scale, goal), flip=bend * _bend(bones(best)) < 0)
+        if not lit:
+            layer.pixels[..., :3] *= _FAR_LIGHT
+        return layer
+
+    def _gap(self, pose: str, near: bool) -> float:
+        """How far an arm is from whole: parts that something covered, and bits of a head or belly."""
+        if (pose, near) not in self._gaps:
+            drawing = self.drawings[pose]
+            side = near_side(drawing.joints)
+            side = side if near else "l" if side == "r" else "r"
+            shoulder, elbow, wrist = _spots(drawing.ground, drawing.scale, [
+                drawing.joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist")])
+            art = self.pieces(pose).near if near else self.pieces(pose).far
+            missing = 0
+            for a, b, sides in ((shoulder, elbow, (0.0,)), (elbow, wrist, (-0.018, 0.0, 0.018))):
+                across = np.array([a[1] - b[1], b[0] - a[0]]) / max(float(np.hypot(*(b - a))), 1e-6)
+                for off in sides:
+                    line = a + (b - a) * np.linspace(0, 0.9, 20)[:, None] + across * off * drawing.scale
+                    x, y = np.round(line).astype(int).T
+                    inside = (y >= 0) & (y < art.shape[0]) & (x >= 0) & (x < art.shape[1])
+                    missing += 20 - int((art[y[inside], x[inside], 3] > 128).sum())
+            strange = 0.0
+            if self.physique.creature:  # one hide all over; people have sleeves and bandages
+                hide = art[::4, ::4][art[::4, ::4, 3] > 200][:, :3].astype(float)
+                hide = hide[hide.max(1) > 70]
+                tone = hide / (hide.sum(1, keepdims=True) + 1)
+                if len(tone):
+                    strange = float((np.abs(tone - np.median(tone, 0)).max(1) > 0.09).mean())
+            self._gaps[pose, near] = 8.0 * missing + 250 * strange
+        return self._gaps[pose, near]
+
+    def hand(self, at: Vec, angle: float, light: float = 1.0) -> tuple[Layer, Vec]:
+        """A closed hand whose wrist lies at ``at``, and the middle of its fist."""
+        if self._hand is None:
+            drawing = self.drawings[self.grip]
+            side = near_side(drawing.joints)
+            elbow, wrist = _spots(drawing.ground, drawing.scale,
+                                  [drawing.joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
+            self._hand = _only_hand(self.pieces(self.grip).near, elbow, wrist, 0.02 * drawing.scale)
+        art, wrist, heading, middle = self._hand
+        turn = heading - math.radians(angle)  # y points down in a picture
+        c, s = math.cos(-turn), math.sin(-turn)
+        rotation = np.array([[c, -s], [s, c]])
+        inverse = rotation.T
+        start = wrist - inverse @ at
+        reach = round(float(np.hypot(*art.shape[:2])))
+        x0, y0 = int(at[0]) - reach, int(at[1]) - reach
+        y, x = np.mgrid[y0:y0 + 2 * reach, x0:x0 + 2 * reach].astype(np.float32)
+        pixels = sample(art, inverse[0, 0] * x + inverse[0, 1] * y + start[0],
+                        inverse[1, 0] * x + inverse[1, 1] * y + start[1])
+        pixels[..., :3] *= light
+        return Layer(pixels, x0, y0), at + rotation @ (middle - wrist)
+
+
+class Weapon(NamedTuple):
+    length: float  # body heights
+    beyond: float  # the share of it that lies in front of the hand
+    draw: Callable[[tuple[float, float], float, float], Layer]
+
+
+def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) -> Hold:
+    """The arms of a drawing in the terms of a hold, so that they can move to one."""
+    near = near_side(joints)
+
+    def reach(side: str, goal: Reach | None) -> Reach:
+        way = joints[f"wrist_{side}"][:2] - joints[f"shoulder_{side}"][:2]
+        angle = math.degrees(math.atan2(way[1], way[0]))
+        angle = angle - 360 if angle > 165 else angle
+        if goal:
+            angle += 360 * round((goal.angle - angle) / 360)
+        return Reach(angle, min(float(np.hypot(*way)) / physique.body.arm_length, 0.98))
+
+    far = "l" if near == "r" else "r"
+    return Hold(reach(near, other.near if other else None), other.blade if other else 0,
+                far=reach(far, other.far) if other and other.far else None)
+
+
+def _aim(joints: dict[str, Vec], side: str, half: float, goal: Reach) -> None:
+    way = math.radians(goal.angle)
+    _reach(joints, side, half, joints[f"shoulder_{side}"][:2] + np.array(
+        [math.cos(way), math.sin(way)]) * goal.reach * 2 * half)
+
+
+def _reach(joints: dict[str, Vec], side: str, half: float, goal: Vec) -> None:
+    """Bend an arm so that its wrist gets to a point, with the elbow below."""
+    shoulder = joints[f"shoulder_{side}"]
+    way = goal - shoulder[:2]
+    far = min(max(float(np.hypot(*way)), 0.2 * half), 1.98 * half)
+    angle = math.atan2(way[1], way[0])
+    open_by = math.acos(far / (2 * half))
+    depth = shoulder[2]
+    elbow = shoulder[:2] + half * np.array([math.cos(angle - open_by), math.sin(angle - open_by)])
+    wrist = elbow + half * np.array([math.cos(angle + open_by), math.sin(angle + open_by)])
+    joints[f"elbow_{side}"] = np.array([*elbow, depth])
+    joints[f"wrist_{side}"] = np.array([*wrist, depth])
+
+
+def _wrist(arm: float, blade: float) -> float:
+    """The direction of a hand that holds a handle: across it, as far as a wrist can turn."""
+    turns = [(blade + square - arm + 180) % 360 - 180 for square in (90, -90)]
+    return arm + max(-50.0, min(50.0, min(turns, key=abs)))
+
+
+# --- bones -------------------------------------------------------------------------------------
+def _hips(joints: Mapping[str, Vec]) -> Vec:
+    return np.asarray((joints["hip_r"] + joints["hip_l"]) / 2)
+
+
+def _ear(joints: Mapping[str, Vec]) -> Vec:
+    ears = [joints[k] for k in ("ear_r", "ear_l") if k in joints]
+    return np.asarray(sum(ears) / len(ears))
+
+
+def _mix(a: Vec, b: Vec, t: float) -> Vec:
+    return np.asarray(a + (b - a) * t)
+
+
+def _swing(a: Vec, b: Vec, t: float) -> Vec:
+    """Turn one bone into another along the shorter way."""
+    start, end = (math.atan2(float(v[1]), float(v[0])) for v in (a, b))
+    turn = (end - start + math.pi) % (2 * math.pi) - math.pi
+    long = float(np.hypot(*a[:2])) * (1 - t) + float(np.hypot(*b[:2])) * t
+    angle = start + turn * t
+    return np.array([long * math.cos(angle), long * math.sin(angle), a[2] + (b[2] - a[2]) * t])
+
+
+def _fold(a: Sequence[Vec], b: Sequence[Vec], t: float) -> tuple[Vec, Vec]:
+    """Both bones of a limb on the way from one pose to another. A limb swings past the front."""
+    out: list[Vec] = []
+    turns = []
+    for limb in (a, b):
+        upper = limb[1] - limb[0]
+        angle = math.degrees(math.atan2(upper[1], upper[0]))
+        turns.append((angle - 360 if angle > 165 else angle, _bend(limb)))
+    (up_a, bend_a), (up_b, bend_b) = turns
+    if abs(bend_b - bend_a) > 180:
+        bend_b += math.copysign(360, bend_a - bend_b)
+    angle = up_a + (up_b - up_a) * t
+    for i, turn in ((0, 0.0), (1, bend_a + (bend_b - bend_a) * t)):
+        one, two = a[i + 1] - a[i], b[i + 1] - b[i]
+        long = float(np.hypot(*one[:2])) * (1 - t) + float(np.hypot(*two[:2])) * t
+        way = math.radians(angle + turn)
+        out.append(np.array([long * math.cos(way), long * math.sin(way),
+                             one[2] + (two[2] - one[2]) * t]))
+    return out[0], out[1]
+
+
+def _legs_apart(a: Mapping[str, Vec], b: Mapping[str, Vec]) -> float:
+    """The largest turn of a leg bone between two skeletons, in degrees."""
+    turns = []
+    for start, end in (("hip", "knee"), ("knee", "ankle")):
+        for side in "rl":
+            one, two = (j[f"{end}_{side}"] - j[f"{start}_{side}"] for j in (a, b))
+            turn = math.degrees(math.atan2(two[1], two[0]) - math.atan2(one[1], one[0]))
+            turns.append(abs((turn + 180) % 360 - 180))
+    return max(turns)
+
+
+def _strain(old: Sequence[Vec], new: Sequence[Vec]) -> float:
+    """How much a drawn arm must be bent and stretched to fit other bones."""
+    out = abs(abs(_bend(old)) - abs(_bend(new)))
+    for i in (0, 1):
+        long = [max(float(np.hypot(*(limb[i + 1] - limb[i])[:2])), 0.02) for limb in (old, new)]
+        out += 70 * abs(math.log(long[1] / long[0]))
+    return out
+
+
+def _bend(arm: Sequence[Vec]) -> float:
+    """How far an elbow is bent, in degrees. Positive when the forearm turns up from the front."""
+    upper, fore = arm[1] - arm[0], arm[2] - arm[1]
+    turn = math.degrees(math.atan2(fore[1], fore[0]) - math.atan2(upper[1], upper[0]))
+    return (turn + 180) % 360 - 180
+
+
+def _bones(joints: Mapping[str, Vec], physique: Physique) -> list[Bone]:
+    """The bones of the body without its arms. A planted foot keeps flat on the floor."""
+    at = {k: np.asarray(v[:2], np.float64) for k, v in joints.items()}
+    hips, bulk = _hips(joints)[:2], physique.body.bulk
+    head = _ear(joints)[:2]
+    face = at["nose"] - head
+    face = face / max(float(np.hypot(*face)), 1e-6)
+    out = [Bone(hips, at["neck"], .085 * bulk),
+           Bone(head - face * 0.03, at["nose"] + face * (physique.snout + 0.01), .075)]
+    for side in "rl":
+        hip, knee, ankle = (at[f"{j}_{side}"] for j in ("hip", "knee", "ankle"))
+        shin = (ankle - knee) / max(float(np.hypot(*(ankle - knee))), 1e-6)
+        lifted = min(max((ankle[1] - 0.06) / 0.08, 0.0), 1.0)
+        toes = np.array([1.0, 0.0]) * (1 - lifted) + np.array([-shin[1], shin[0]]) * lifted
+        toes = toes / max(float(np.hypot(*toes)), 1e-6)
+        out += [Bone(hip, knee, .06 * bulk), Bone(knee, ankle, .05 * bulk),
+                Bone(ankle, ankle + toes * 0.08, .035)]
+    return out
+
+
+def _spots(ground: tuple[float, float], scale: float, points: Sequence[Vec]) -> list[Vec]:
+    return [np.array([ground[0] + float(p[0]) * scale, ground[1] - float(p[1]) * scale])
+            for p in points]
+
+
+# --- pixels ------------------------------------------------------------------------------------
+def sample(art: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Premultiplied pixels of ``art`` at any spot, smooth between them and empty outside."""
+    h, w = art.shape[:2]
+    out = np.zeros((*x.shape, 4), np.float32)
+    inside = (x > -1) & (y > -1) & (x < w) & (y < h)
+    if not inside.any():
+        return out
+    pad = np.zeros((h + 2, w + 2, 4), np.float32)
+    pad[1:-1, 1:-1] = art
+    pad[..., :3] *= pad[..., 3:] / 255
+    fx, fy = x[inside] + 1, y[inside] + 1
+    ix, iy = fx.astype(np.intp), fy.astype(np.intp)
+    tx, ty = (fx - ix)[:, None], (fy - iy)[:, None]
+    flat, row = pad.reshape(-1, 4), w + 2
+    at = iy * row + ix
+    out[inside] = ((flat[at] * (1 - tx) + flat[at + 1] * tx) * (1 - ty)
+                   + (flat[at + row] * (1 - tx) + flat[at + row + 1] * tx) * ty)
+    return out
+
+
+def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False) -> Layer:
+    """Bend a drawn arm. The seam at the elbow is spread over the width of the arm."""
+    reach = 0.55 * float(np.hypot(*(old[1] - old[0]))) + 8
+    x0, y0 = (int(v - reach) for v in np.min(new, 0))
+    x1, y1 = (int(v + reach) for v in np.max(new, 0))
+    y, x = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    found, ways = [], []
+    for (a, b), (c, d) in ((old[:2], new[:2]), (old[1:], new[1:])):
+        before, after = float(np.hypot(*(b - a))), float(np.hypot(*(d - c)))
+        v, u = (b - a) / max(before, 1e-4), (d - c) / max(after, 1e-4)
+        side = -1.0 if flip else 1.0
+        along = (x - c[0]) * u[0] + (y - c[1]) * u[1]
+        across = (-(x - c[0]) * u[1] + (y - c[1]) * u[0]) * side
+        ratio = min(max(before / max(after, 1e-4), 0.75), 1.5)
+        along = np.where((along > 0) & (along < after), along * before / max(after, 1e-4), np.where(
+            along <= 0, along, before + (along - after))) if 0.75 < ratio < 1.5 else along * ratio
+        found.append((a[0] + along * v[0] - across * v[1], a[1] + along * v[1] + across * v[0]))
+        ways.append(u)
+    middle = ways[0] + ways[1]
+    long = float(np.hypot(*middle))
+    middle = middle / long if long > 0.2 else ways[1]
+    soft = 0.09 * float(np.hypot(*(old[1] - old[0]))) + 6
+    share = np.clip(((x - new[1][0]) * middle[0] + (y - new[1][1]) * middle[1]) / soft * 0.5 + 0.5, 0, 1)
+    share = share * share * (3 - 2 * share)
+    return Layer(sample(art, found[0][0] * (1 - share) + found[1][0] * share,
+                        found[0][1] * (1 - share) + found[1][1] * share), x0, y0)
+
+
+def _whole(limb: Rgba) -> Rgba:
+    """A limb without specks that only a thread of ink held."""
+    solid = np.asarray(Image.fromarray(limb[..., 3]).filter(ImageFilter.BoxBlur(2))) > 150
+    core = np.asarray(Image.fromarray(largest(solid)).convert("L").filter(ImageFilter.BoxBlur(4))) > 0
+    out = limb.copy()
+    out[~core] = 0
+    return out
+
+
+def _cut_beyond(art: Rgba, arm: Sequence[Vec], before: float) -> Rgba:
+    """An arm that ends a little before its wrist."""
+    way = (arm[2] - arm[1]) / max(float(np.hypot(*(arm[2] - arm[1]))), 1e-6)
+    y, x = np.mgrid[0:art.shape[0], 0:art.shape[1]].astype(np.float32)
+    along = (x - arm[2][0]) * way[0] + (y - arm[2][1]) * way[1] + before
+    out = art.copy()
+    out[..., 3] = (out[..., 3] * np.clip(1 - along / 2, 0, 1)).round()
+    return out
+
+
+def _only_hand(arm: Rgba, elbow: Vec, wrist: Vec, before: float) -> tuple[Rgba, Vec, float, Vec]:
+    """The hand cut from an arm: its picture, its wrist, its direction and the middle of its fist."""
+    way = (wrist - elbow) / max(float(np.hypot(*(wrist - elbow))), 1e-6)
+    y, x = np.mgrid[0:arm.shape[0], 0:arm.shape[1]].astype(np.float32)
+    along = (x - wrist[0]) * way[0] + (y - wrist[1]) * way[1]
+    out = arm.copy()
+    out[..., 3] = (out[..., 3] * np.clip((along + before) / 3, 0, 1)).round()
+    ys, xs = np.nonzero(out[..., 3] > 60)
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    fist = (out[..., 3] > 128) & (along > before * 0.6)
+    middle = np.array([float(x[fist].mean()), float(y[fist].mean())])
+    corner = np.array([x0, y0], np.float64)
+    return (out[y0:y1, x0:x1], wrist - corner, math.atan2(-way[1], way[0]), middle - corner)
+
+
+def _flat(layers: Sequence[Layer], drawing: Drawing, joints: dict[str, Vec],
+          centre: tuple[float, float]) -> Drawing:
+    """Lay the layers over each other, from the back to the front."""
+    x0, y0 = min(p.x for p in layers), min(p.y for p in layers)
+    x1 = max(p.x + p.pixels.shape[1] for p in layers)
+    y1 = max(p.y + p.pixels.shape[0] for p in layers)
+    canvas = np.zeros((y1 - y0, x1 - x0, 4), np.float32)
+    for layer in layers:
+        top = layer.pixels
+        h, w = top.shape[:2]
+        under = canvas[layer.y - y0:layer.y - y0 + h, layer.x - x0:layer.x - x0 + w]
+        under *= 1 - top[..., 3:] / 255
+        under += top
+    solid = canvas[..., 3] > 0.5
+    rows, cols = np.nonzero(solid.any(1))[0], np.nonzero(solid.any(0))[0]
+    top_, left = int(rows[0]), int(cols[0])
+    canvas = canvas[top_:int(rows[-1]) + 1, left:int(cols[-1]) + 1]
+    alpha = canvas[..., 3:]
+    canvas[..., :3] *= 255 / np.maximum(alpha, 0.5)
+    return Drawing(
+        (canvas.clip(0, 255) + 0.5).astype(np.uint8),
+        (drawing.ground[0] - x0 - left, drawing.ground[1] - y0 - top_), drawing.scale, joints,
+        centre=(centre[0] - x0 - left, centre[1] - y0 - top_))

@@ -138,7 +138,7 @@ class Compiler:
         self.ident = canon.stable_id
         self.stamp = max(datetime.fromtimestamp(
             (s.folder / "metadata.json").stat().st_mtime, m.now().tzinfo).replace(microsecond=0)
-            for s in sources)
+            for s in [s for s in sources if s.meta.task != "vfx"] or sources)  # effects are remade
         self.hitboxes: dict[str, list[m.BoxTrack]] = {}
         self.hurtboxes: dict[str, list[m.BoxTrack]] = {}
         self.effects: list[str] = []

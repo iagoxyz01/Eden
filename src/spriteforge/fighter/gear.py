@@ -9,20 +9,23 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from importlib import resources
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
+from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
-from spriteforge.fighter.clips import Clip, Step
-from spriteforge.fighter.hybrid import PARTS, cut_part, near_side, part_map
+from spriteforge.fighter.clips import Clip, Step, fluid
+from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
+from spriteforge.fighter.puppet import Layer, Puppet, Weapon
+from spriteforge.parallel import spread
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(str(resources.files("spriteforge"))) / "data" / "fighter_gear"
@@ -69,21 +72,6 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("cauda_escorpiao", "Cauda de escorpião", "tail", .6, 0, r"(?:cauda|rabo) de escorpiao"),
 )}
 
-# The direction of a weapon in each pose: 0 points forwards and 90 points up.
-_ANGLES = {
-    "strong_1": 128, "strong_2": 6, "fierce_1": 165, "fierce_2": 4, "fierce_3": -48, "jab": 112,
-    "upper_1": -62, "upper_2": 82, "dragon": 86, "crouch": 48, "low_jab": 100, "low_kick": 130,
-    "sweep": 150, "air_punch": -42, "win": 86, "taunt": -65, "guard": 74, "guard_low": 70, "lying": 8,
-    "fall_1": 120, "ball_1": 160, "ball_2": 8, "throw": 60, "short": 150, "chamber": 70,
-    "chamber_2": 120, "kick_end": 100, "side_kick": 165, "high_kick": 170, "axe_1": 165, "axe_2": 160,
-    "air_kick": 165, "dash": 150, "backdash": 60, "hit_high": 30, "hit_low": 40, "rise": 20,
-    "spin_1": 10, "spin_2": 60, "spin_3": 170, "spin_4": 120, "tuck": 40}
-_REST = 60
-# A pole points at the opponent before the thrust, instead of going behind the shoulder.
-_POLE = {"strong_1": 14, "fierce_1": 10, "jab": 60, "ball_1": 12, "dash": 8, "low_jab": 50,
-         "fierce_3": -20, "crouch": 25}
-
-
 def gear_of(prompt: str) -> list[str]:
     """At most one weapon, one pair of wings, one tail and more arms, as named in a text."""
     text = plain(prompt)
@@ -111,66 +99,70 @@ def _note(name: str) -> dict[str, float]:
     return out
 
 
-def equip(
-    drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique
+def dress(
+    drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
+    parts: Mapping[Part, str] | None = None,
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
-    """Put the gear on every pose, and fit the moves to it: reach, weight, and swaying tails."""
+    """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms."""
     gears = [GEAR[n] for n in names]
-    if not gears:
-        return drawings, clips
     weapon = next((g for g in gears if g.weapon), None)
-    sways = any(g.kind in ("wing", "tail") for g in gears)
-    made: dict[str, Drawing] = {}
+    behind = [g for g in gears if g.kind in ("wing", "tail")]
+    extra = any(g.kind == "arms" for g in gears)
+    puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()}, physique, parts)
+    if weapon:
+        clips = armed_moves(weapon.name, clips)
+    held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon)) if weapon else None
+    jobs: dict[str, tuple[Step, int]] = {}
+    known: dict[tuple[Any, ...], str] = {}
     out = {}
-    clock = 0.0
     for name, clip in clips.items():
+        clip = fluid(clip, STYLES[weapon.name].stance if weapon else None)
         steps = []
-        total = sum(s.ms for s in clip.steps)
-        clock = 0.0
+        total, clock = sum(s.ms for s in clip.steps), 0.0
         for step in clip.steps:
-            beat = round(4 * clock / total) % 4 if sways else 0
+            beat = round(4 * clock / total) % 4 if behind else 0
             clock += step.ms
-            key = f"{step.pose}~{beat}"
-            if key not in made:
-                bare = drawings[step.pose].settled(step.pose in AIRBORNE)
-                made[key] = _wear(bare, step.pose, beat, gears, physique)
-            steps.append(replace(step, pose=key))
-        out[name] = _armed(name, replace(clip, steps=steps), weapon) if weapon else replace(
-            clip, steps=steps)
-    return made, out
+            look = (step.pose, step.into, step.share, step.hold, step.ends, beat)
+            if look not in known:
+                known[look] = key = f"{step.pose}~{len(known)}"
+                jobs[key] = (step, beat)
+            steps.append(replace(step, pose=known[look]))
+        out[name] = replace(clip, steps=steps)
+
+    def make(job: tuple[Step, int]) -> Drawing:
+        step, beat = job
+        drawing = puppet.draw(step, held, extra)
+        return _wear(drawing, step.pose, beat, behind) if behind else drawing
+
+    return dict(zip(jobs, spread(make, jobs.values()), strict=True)), out
 
 
-def _armed(name: str, clip: Clip, weapon: Gear) -> Clip:
-    """The hand that holds a weapon hits with the weapon. A heavy one is slower."""
-    if clip.strike != "wrist_r":
-        return clip
-    slow = 1.35 if weapon.kind == "smash" else 1.0
+def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float) -> Layer:
+    """A weapon with its handle at a point, as premultiplied pixels."""
+    long = gear.length * scale
+    r = int(long * 1.1) + 10
+    x, y = int(at[0]) - r, int(at[1]) - r
+    picture = _put(gear, (2 * r, 2 * r), (at[0] - x, at[1] - y), angle, long)
+    pixels = np.asarray(picture).astype(np.float32)
+    rows, cols = (np.nonzero(pixels[..., 3].any(axis))[0] for axis in (1, 0))
+    top, left = int(rows[0]), int(cols[0])
+    pixels = pixels[top:int(rows[-1]) + 1, left:int(cols[-1]) + 1]
+    pixels[..., :3] *= pixels[..., 3:] / 255
+    return Layer(pixels, x + left, y + top)
 
-    def fit(step: Step) -> Step:
-        late = step.phase in ("startup", "recovery")
-        return replace(step, ms=round(step.ms * slow) if late else step.ms,
-                       trail="blade_r" if step.trail == "wrist_r" else step.trail)
 
-    return replace(clip, steps=[fit(s) for s in clip.steps], strike="blade_r")
-
-
-def _wear(
-    drawing: Drawing, pose: str, beat: int, gears: Sequence[Gear], physique: Physique
-) -> Drawing:
+def _wear(drawing: Drawing, pose: str, beat: int, gears: Sequence[Gear]) -> Drawing:
+    """Wings and tails behind the body. ``beat`` tells how far they have swayed."""
     margin = round(max(g.length for g in gears) * drawing.scale * 1.1)
     h, w = drawing.image.shape[:2]
     size = (w + 2 * margin, h + 2 * margin)
     ground = (drawing.ground[0] + margin, drawing.ground[1] + margin)
-    ys, xs = np.nonzero(drawing.image[::8, ::8, 3] > 128)
-    centre = (float(xs.mean()) * 8 + margin, float(ys.mean()) * 8 + margin)
-    joints = dict(drawing.joints)
+    joints = drawing.joints
 
     def spot(point: np.ndarray) -> tuple[float, float]:
         return (ground[0] + float(point[0]) * drawing.scale, ground[1] - float(point[1]) * drawing.scale)
 
-    body = Image.new("RGBA", size)
-    body.paste(Image.fromarray(drawing.image), (margin, margin))
-    behind, front = Image.new("RGBA", size), Image.new("RGBA", size)
+    behind = Image.new("RGBA", size)
     hips = (joints["hip_r"] + joints["hip_l"]) / 2
     spine = joints["neck"] - hips
     lean = math.degrees(math.atan2(float(spine[1]), float(spine[0])))
@@ -183,75 +175,15 @@ def _wear(
             for share, turn, dark in ((0.92, -16, 0.72), (1.0, 0, 1.0)):
                 angle = lean + (75 if flat else 48) + turn + 9 * sway * (1 if dark == 1 else 0.7)
                 behind.alpha_composite(_put(gear, size, spot(root), angle, reach * share, dark))
-        elif gear.kind == "arms":
-            below = {k: joints[k] - spine * 0.24 for k in ("shoulder_r", "shoulder_l")}
-            for part, turn, layer in (("arm_far", -30, behind), ("arm_near", -34, front)):
-                limb = _limb(drawing, physique, part)
-                side = near_side(joints)
-                side = side if part == "arm_near" else "l" if side == "r" else "r"
-                hang = np.array(spot(joints[f"shoulder_{side}"])) - margin
-                layer.alpha_composite(_turned(
-                    limb, (float(hang[0]), float(hang[1])), size, spot(below[f"shoulder_{side}"]),
-                    turn, 0.94))
-            top = Image.new("RGBA", size)
-            top.paste(Image.fromarray(_limb(drawing, physique, "arm_near")), (margin, margin))
-            front.alpha_composite(top)
-        elif gear.kind == "tail":
+        else:
             root = hips + spine * 0.02
             behind.alpha_composite(_put(gear, size, spot(root), lean + 104 + 8 * sway, reach))
-        else:
-            wrist, elbow = joints["wrist_r"], joints["elbow_r"]
-            arm = wrist[:2] - elbow[:2]
-            fist = wrist[:2] + arm / max(float(np.linalg.norm(arm)), 1e-6) * 0.035
-            fist = fist + _miss(drawing, physique, fist, arm)
-            angle = _ANGLES.get(pose, _REST)
-            if gear.kind == "thrust":
-                angle = _POLE.get(pose, angle)
-            seen = near_side(joints) == "r"
-            piece = _put(gear, size, spot(fist), angle, reach)
-            (front if seen else behind).alpha_composite(piece)
-            if seen:
-                front.alpha_composite(_fist(drawing, physique, spot(fist), size, margin))
-            way = np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
-            tip = fist + way * gear.length * (1 - gear.hold)
-            joints["blade_r"] = np.array([*tip, wrist[2]])
-    behind.alpha_composite(body)
-    behind.alpha_composite(front)
+    behind.alpha_composite(Image.fromarray(drawing.image), (margin, margin))
     box = behind.getchannel("A").getbbox() or (0, 0, *size)
+    centre = drawing.centre or (w / 2, h / 2)
     return Drawing(
         np.asarray(behind.crop(box)), (ground[0] - box[0], ground[1] - box[1]), drawing.scale, joints,
-        centre=(centre[0] - box[0], centre[1] - box[1]))
-
-
-def _miss(drawing: Drawing, physique: Physique, fist: np.ndarray, arm: np.ndarray) -> np.ndarray:
-    """How far the drawn fist lies beside the line of the arm, because the model is not exact."""
-    y, x = np.mgrid[0:drawing.image.shape[0]:3, 0:drawing.image.shape[1]:3]
-    dx = (x - drawing.ground[0]) / drawing.scale - fist[0]
-    dy = (drawing.ground[1] - y) / drawing.scale - fist[1]
-    near = part_map(drawing, physique)[::3, ::3] == PARTS.index("arm_near") + 1
-    found = near & (np.hypot(dx, dy) < 0.075) & (drawing.image[::3, ::3, 3] > 128)
-    if found.sum() < 30:
-        return np.zeros(2)
-    side = np.array([-arm[1], arm[0]]) / max(float(np.linalg.norm(arm)), 1e-6)
-    return np.asarray(side * float(np.mean(dx[found] * side[0] + dy[found] * side[1])))
-
-
-def _fist(
-    drawing: Drawing, physique: Physique, at: tuple[float, float], size: tuple[int, int], margin: int
-) -> Image.Image:
-    """The fingers again, to lay them over the handle."""
-    r = 0.043 * physique.body.bulk**0.5 * drawing.scale
-    mask = Image.new("L", size)
-    ImageDraw.Draw(mask).ellipse([at[0] - r, at[1] - r, at[0] + r, at[1] + r], fill=255)
-    near = part_map(drawing, physique) == PARTS.index("arm_near") + 1
-    hand = drawing.image.copy()
-    hand[..., 3] = np.where(near, hand[..., 3], 0)
-    layer = Image.new("RGBA", size)
-    layer.paste(Image.fromarray(hand), (margin, margin))
-    soft = np.asarray(mask.filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255
-    a = np.asarray(layer).copy()
-    a[..., 3] = (a[..., 3] * soft).round()
-    return Image.fromarray(a)
+        centre=(centre[0] + margin - box[0], centre[1] + margin - box[1]))
 
 
 def _put(
@@ -263,37 +195,6 @@ def _put(
     h, w = art.shape[:2]
     return _turned(art, (gear.hold * w, _note(gear.name)["y"] * h), size, at, angle, reach / w, light,
                    mirror=not gear.weapon)  # wings and tails are drawn for the back
-
-
-def _limb(drawing: Drawing, physique: Physique, part: str) -> Rgba:
-    names: list[str] = list(PARTS)
-    alone = drawing.image.copy()
-    alone[part_map(drawing, physique) != names.index(part) + 1] = 0
-    alone = _largest(alone)
-    return cut_part(drawing.image, alone[..., 3] > 0)
-
-
-def _largest(image: Rgba) -> Rgba:
-    """The biggest piece, found by flooding. Works without scipy, at a third of the size."""
-    solid = Image.fromarray(image[..., 3]).reduce(3).point(lambda a: 255 if a > 60 else 0)
-    best, size = 0, 0
-    pixels = np.asarray(solid).copy()
-    for tag in range(1, 9):  # the first few pieces are enough
-        left = np.argwhere(pixels == 255)
-        if not len(left):
-            break
-        y, x = left[len(left) // 2]
-        ImageDraw.floodfill(solid, (int(x), int(y)), tag)
-        pixels = np.asarray(solid).copy()
-        count = int((pixels == tag).sum())
-        if count > size:
-            best, size = tag, count
-    keep = Image.fromarray((pixels == best).astype(np.uint8) * 255).resize(
-        (solid.width * 3, solid.height * 3), Image.Resampling.NEAREST)
-    mask = np.asarray(keep.filter(ImageFilter.MaxFilter(3)))[: image.shape[0], : image.shape[1]]
-    out = image.copy()
-    out[mask == 0] = 0
-    return out
 
 
 def _turned(
@@ -316,10 +217,14 @@ def _turned(
                                  Image.Resampling.BOX)
         inverse = np.diag([picture.width / w, picture.height / h]) @ inverse
         start = np.array([picture.width / w, picture.height / h]) * start
-    moved = np.asarray(picture.transform(
+    moved = picture.transform(
         size, Image.Transform.AFFINE,
         (inverse[0, 0], inverse[0, 1], start[0], inverse[1, 0], inverse[1, 1], start[1]),
-        Image.Resampling.BICUBIC), np.float32)
-    alpha = moved[..., 3:]
-    rgb = np.where(alpha > 0, moved[..., :3] * 255 / np.maximum(alpha, 1), 0)
-    return Image.fromarray(np.concatenate([rgb, alpha], -1).clip(0, 255).round().astype(np.uint8))
+        Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", size)
+    box = moved.getchannel("A").getbbox()
+    if box:
+        part = np.asarray(moved.crop(box), np.float32).copy()
+        part[..., :3] *= 255 / np.maximum(part[..., 3:], 1)
+        out.paste(Image.fromarray((part + 0.5).clip(0, 255).astype(np.uint8)), box[:2])
+    return out

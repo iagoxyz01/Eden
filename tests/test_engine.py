@@ -255,3 +255,17 @@ def test_a_large_sheet_shares_cells() -> None:
     assert sheet.shape[0] * sheet.shape[1] < 30 * 600 * 500
     for f, m in zip(frames, meta, strict=True):
         assert np.array_equal(sheet[m.y: m.y + m.h, m.x: m.x + m.w], f.image)
+
+
+def test_a_huge_sheet_loses_its_margins() -> None:
+    frames = []
+    for i in range(30):
+        image = np.zeros((900, 1700, 4), np.uint8)
+        image[400:700, 600:900] = (10 * (i // 2), 90, 90, 255)
+        frames.append(SpriteFrame(name=f"f{i}", image=image, pivot=(750.0, 700.0), index=i))
+    sheet, meta = pack(frames, trim=True)
+    assert max(sheet.shape) < 2100 and meta[0].cut == (600, 400, 900, 700)
+    assert (meta[0].x, meta[0].y) == (meta[1].x, meta[1].y) != (meta[2].x, meta[2].y)
+    for f, m in zip(frames, meta, strict=True):
+        assert (m.w, m.h, m.pivot) == (1700, 900, (750.0, 700.0))
+        assert (sheet[m.y: m.y + 300, m.x: m.x + 300] == f.image[400:700, 600:900]).all()
