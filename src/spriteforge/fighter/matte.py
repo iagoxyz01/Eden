@@ -45,9 +45,9 @@ def cut_out(rgb: NDArray[np.uint8]) -> Rgba:
         outside = ndimage.binary_propagation(outside, mask=outside | shadow)
     figure = ndimage.binary_opening(~outside)
     labels, count = ndimage.label(figure, np.ones((3, 3)))
-    if count > 1:  # specks
+    if count > 1:  # specks, and hands that the model drew away from the body
         sizes = np.asarray(ndimage.sum(figure, labels, range(1, count + 1)))
-        figure = np.isin(labels, np.nonzero(sizes > sizes.max() * 0.03)[0] + 1)
+        figure = labels == int(sizes.argmax()) + 1
     figure = ndimage.binary_erosion(figure)
     alpha = np.clip(ndimage.gaussian_filter(figure.astype(np.float32), 0.8) * 1.6 - 0.3, 0, 1)
     part = alpha[..., None]

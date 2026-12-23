@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 from typer.testing import CliRunner
 
 from spriteforge.adapters import ADAPTERS
@@ -29,7 +29,7 @@ from spriteforge.config import Settings
 from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter.kit import PARTS, dye
+from spriteforge.fighter.kit import FOLDER, PARTS, dye
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
@@ -252,6 +252,20 @@ def test_painted_fighter_without_a_model(tmp_path: Path) -> None:
     assert package["animations"] > 50
     recipe = made.bundle("kael").manifest.recipe
     assert (recipe.mode, recipe.model) == ("CONSISTENT", "spriteforge/fighter-kit")
+
+
+def test_painted_poses_have_no_loose_pieces() -> None:
+    poses = sorted(FOLDER.glob("*.webp"))
+    assert len(poses) == 52
+    for path in poses:
+        with Image.open(path) as image:
+            solid = image.getchannel("A").reduce(3).point(lambda a: 255 if a > 40 else 0)
+        body = Image.new("L", (solid.width + 2, solid.height + 2))
+        body.paste(solid, (1, 1))
+        start = next(i for i, a in enumerate(body.tobytes()) if a)
+        ImageDraw.floodfill(body, (start % body.width, start // body.width), 100)
+        loose = body.tobytes().count(255)
+        assert loose < 5, f"{path.stem}: {loose}"
 
 
 def test_dye_keeps_light_and_leaves_other_parts() -> None:
