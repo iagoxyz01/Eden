@@ -21,7 +21,7 @@ class Step:
     rot: float = 0  # degrees, positive turns forwards
     sx: float = 1
     sy: float = 1
-    breath: float = 0  # 0 to 1: how far the chest has risen
+    breath: float = 0  # 0 to about 2: how far the chest has risen
     phase: Phase | None = None
     trail: str | None = None  # joint that leaves a trail from the previous step
     glow: float = 0  # size of the energy between the hands
@@ -58,7 +58,9 @@ _FALL = [_s("hit_high", 60), _s("hit_high", 50, -.05, .03, rot=-14), _s("fall_1"
          _s("lying", 60, -.16, 0, sy=.92), _s("lying", 70, -.16, .06, rot=3), _s("lying", 60, -.16)]
 
 FIGHT_CLIPS: dict[str, Clip] = {
-    "fight_idle": Clip([_s("idle", 120), _s("idle2", 90), _s("idle3", 150), _s("idle2", 90)], True),
+    "fight_idle": Clip([_s("idle", 110), _s("idle", 80, .003, breath=.7),
+                        _s("idle", 90, .005, breath=1.6), _s("idle", 130, .006, breath=2.1),
+                        _s("idle", 90, .005, breath=1.4), _s("idle", 80, .002, breath=.6)], True),
     "fight_forward": Clip([_s(p, 75) for p in _STEPS], True),
     "fight_back": Clip([_s(p, 85) for p in reversed(_STEPS)], True),
     "fight_dash": Clip([_s("walk1", 40), _s("dash", 60, sx=1.05), _s("dash", 90, .02),

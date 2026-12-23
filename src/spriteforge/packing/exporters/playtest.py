@@ -19,6 +19,7 @@ from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
 
 SHEET_WIDTH = 3072
+STAGES = Path(__file__).parents[2] / "api" / "static" / "stages"
 Place = tuple[int, int, int, int, int, int]  # x, y, w, h on the image; trimmed left and top
 TEMPLATE = Path(__file__).parents[2] / "api" / "static" / "arena.html"
 SCENES = {"luta": ("por do sol", "wood"), "tiro": ("deserto", "sand"),
@@ -29,17 +30,20 @@ def _data_url(data: bytes, kind: str = "png") -> str:
     return f"data:image/{kind};base64," + base64.b64encode(data).decode("ascii")
 
 
-def _compact(sheet: bytes, frames: list[FrameMetadata]) -> tuple[str, list[Place]]:
+def _compact(
+    sheet: bytes, frames: list[FrameMetadata], effects: dict[str, bytes]
+) -> tuple[str, list[Place], dict[str, Place]]:
     """Repack a smooth sheet without its empty margins and repeated drawings, as WebP.
 
-    Returns the image and the place of every frame on it.
+    Returns the image and the places of every frame and every effect on it.
     """
     full = Image.open(io.BytesIO(sheet)).convert("RGBA")
     cuts: list[tuple[int, Image.Image, int, int]] = []
     owner: dict[bytes, int] = {}
     same = []
-    for f in frames:
-        cell = full.crop((f.x, f.y, f.x + f.w, f.y + f.h))
+    cells = [full.crop((f.x, f.y, f.x + f.w, f.y + f.h)) for f in frames]
+    cells += [Image.open(io.BytesIO(data)).convert("RGBA") for data in effects.values()]
+    for cell in cells:
         left, top, right, bottom = cell.getchannel("A").getbbox() or (0, 0, 1, 1)
         cell = cell.crop((left, top, right, bottom))
         key = cell.tobytes() + bytes(str((left, top, cell.size)), "ascii")
@@ -59,7 +63,8 @@ def _compact(sheet: bytes, frames: list[FrameMetadata]) -> tuple[str, list[Place
         packed.paste(cell, places[i][:2])
     out = io.BytesIO()
     packed.save(out, "WEBP", quality=90, method=4)
-    return _data_url(out.getvalue(), "webp"), [places[i] for i in same]
+    return _data_url(out.getvalue(), "webp"), [places[i] for i in same[:len(frames)]], {
+        name: places[i] for name, i in zip(effects, same[len(frames):], strict=True)}
 
 
 def _label(name: str) -> list[str]:
@@ -69,11 +74,11 @@ def _label(name: str) -> list[str]:
     return [info["label"], info["category"]]
 
 
-def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes]]) -> str:
-    """One page for one or more ``(metadata, spec, sheet PNG)``, with every image inside."""
+def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[str, bytes]]]) -> str:
+    """One page for one or more ``(metadata, spec, sheet PNG, effect PNGs)``, with every image inside."""
     images: dict[str, str] = {}
     characters: list[dict[str, Any]] = []
-    for n, (meta, spec, sheet) in enumerate(items):
+    for n, (meta, spec, sheet, effects) in enumerate(items):
         if meta.task != "character_animation":
             raise ValueError("only a character animation can be played")
         side = spec.view.kind == "side"
@@ -81,24 +86,33 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes]]) -> st
         if spec.style == "pixel_art":
             images[f"sheet{n}"] = _data_url(sheet)
             places = [(f.x, f.y, f.w, f.h, 0, 0) for f in meta.frames]
+            extra: dict[str, Place] = {}
         else:
-            images[f"sheet{n}"], places = _compact(sheet, meta.frames)
+            images[f"sheet{n}"], places, extra = _compact(sheet, meta.frames, effects)
         if f"floor_{floor}" not in images:
             tile = material_texture(floor, 32, 1)
             opaque = np.full((*tile.shape[:2], 1), 255, dtype=np.uint8)
             images[f"floor_{floor}"] = _data_url(png_bytes(np.concatenate([tile, opaque], -1)))
+        # Painted canvases have room for the longest kick, so the scale comes from the body.
+        size = round(spec.height * spec.body_scale * 1.3) if spec.style == "anime" else spec.height
         layers = []
         if side:
-            layers = _scene(images, theme, spec.height)
+            layers = _scene(images, theme, size)
+        stage = STAGES / f"{spec.genre}.webp"
+        painted = side and spec.style == "anime" and stage.exists()
+        if painted:
+            images["stage"] = _data_url(stage.read_bytes(), "webp")
+            layers = ["stage"]
         characters.append({
             "title": meta.prompt or spec.id, "sheet": f"sheet{n}", "floor": f"floor_{floor}",
-            "layers": layers, "side": side, "size": spec.height,
+            "layers": layers, "painted": painted, "side": side, "size": size,
             "smooth": spec.style != "pixel_art",
             "labels": {f.animation: _label(f.animation) for f in meta.frames},
             "frames": [{
                 "a": f.animation, "d": f.direction, "i": f.index, "at": at, "w": f.w,
                 "h": f.h, "px": f.pivot[0], "py": f.pivot[1], "ms": f.duration_ms, "loop": f.loop,
                 "s": f.phase, "hurt": f.hurtbox or f.bbox, "hit": f.hitbox,
+                "fx": [[*extra[e.image], e.x, e.y, e.behind] for e in f.effects if e.image in extra],
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
                       if k in ("hand_r", "hand_l", "weapon_tip")},
             } for f, at in zip(meta.frames, places, strict=True)]})

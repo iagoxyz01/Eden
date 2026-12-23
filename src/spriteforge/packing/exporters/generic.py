@@ -35,6 +35,7 @@ def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> d
             "animation": f.animation, "direction": f.direction, "index": f.index,
             "anchors": {k: {"x": a.x, "y": a.y} for k, a in f.anchors.items()},
             "phase": f.phase, "hurtbox": _box(f.hurtbox), "hitbox": _box(f.hitbox),
+            "effects": [e.model_dump() for e in f.effects],
         } for f in meta.frames],
         "clips": clips, "tileset": meta.tileset,
     }
@@ -55,7 +56,7 @@ def write_previews(folder: Path, frames: list[SpriteFrame]) -> list[str]:
         zoom = max(1, min(4, 1024 // (clips[0][0].image.shape[1] * len(clips))))
         images = []
         for i in range(count):
-            row = np.concatenate([c[i].image for c in clips], axis=1)
+            row = np.concatenate([c[i].composed() for c in clips], axis=1)
             row = np.repeat(np.repeat(row, zoom, 0), zoom, 1)
             images.append(Image.fromarray(row))
         name = f"preview_{animation}.gif"

@@ -574,7 +574,11 @@ function draw() {
   const middle = foe ? me.x * 0.65 + foe.x * 0.35 : me.x;
   camera += (Math.max(0, Math.min(W, middle - W / 2)) - camera) * 0.15;
   const cx = Math.round(camera);
-  if (SIDE) {
+  if (SIDE && me.sheet.painted) {
+    const w = Math.max(W, layers[0].width * H / layers[0].height);
+    pen.imageSmoothingEnabled = true;
+    pen.drawImage(layers[0], Math.round(-(w - W) * Math.min(1, cx / W)), 0, w, H);
+  } else if (SIDE) {
     layers.forEach((im, i) => {
       const w = Math.round(im.width * H / im.height);
       const shift = Math.round(cx * i / layers.length * 0.5) % w;
@@ -611,7 +615,10 @@ function draw() {
     if (a.flip) pen.scale(-1, 1);
     const [sx, sy, sw, sh, left, top] = f.at;
     pen.imageSmoothingEnabled = a.sheet.smooth;
+    const glow = (behind) => { for (const [x, y, w, h, l, t, ox, oy, under] of f.fx) if (under === behind) pen.drawImage(a.sheet.image, x, y, w, h, ox + l - f.px, oy + t - f.py, w, h); };
+    glow(true);
     pen.drawImage(a === foe && foe.tint || a.sheet.image, sx, sy, sw, sh, left - f.px, top - f.py, sw, sh);
+    glow(false);
     pen.imageSmoothingEnabled = false;
     pen.restore();
     if (!$("#boxes").checked) continue;
@@ -672,12 +679,22 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-function tinted(image) {
+function tinted(image, smooth) {
   const c = document.createElement("canvas");
   [c.width, c.height] = [image.width, image.height];
   const p = c.getContext("2d");
-  p.filter = "hue-rotate(150deg) brightness(.92)";
+  if (!smooth) p.filter = "hue-rotate(150deg) brightness(.92)";
   p.drawImage(image, 0, 0);
+  if (!smooth) return c;
+  // A second costume: blue cloth becomes red, and skin and hair stay.
+  const data = p.getImageData(0, 0, c.width, c.height), v = data.data;
+  for (let i = 0; i < v.length; i += 4) {
+    const [r, g, b] = [v[i], v[i + 1], v[i + 2]];
+    const top = Math.max(r, g, b), low = Math.min(r, g, b);
+    if (!v[i + 3]) continue;
+    if (b === top && top - low > 0.3 * top) [v[i], v[i + 1], v[i + 2]] = [Math.min(255, b * 1.25), low * 0.75, g * 0.6];
+  }
+  p.putImageData(data, 0, 0);
   return c;
 }
 function start() {
@@ -699,7 +716,7 @@ function start() {
   if ($("#rival").value !== "none") {
     const others = cast.filter((c) => c !== sheet && c.side === SIDE && c.size === SIZE && c.has("fight_idle") === FIGHT);
     foe = new Actor(others[0] || sheet, W * 1.12, y, "W");
-    if (!others.length) foe.tint = sheet.tint ||= tinted(sheet.image);
+    if (!others.length) foe.tint = sheet.tint ||= tinted(sheet.image, sheet.smooth);
   }
   $("#other").hidden = !foe;
 }

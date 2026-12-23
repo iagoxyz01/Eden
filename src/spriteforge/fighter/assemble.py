@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
-from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
-from spriteforge.packing.atlas import SpriteFrame
+from spriteforge.packing.atlas import Overlay, SpriteFrame
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
@@ -137,6 +135,10 @@ class Assembler:
             return None
         turn = math.atan2(a[0] * b[1] - a[1] * b[0], float(a @ b))
         start, ra, rb = math.atan2(a[1], a[0]), np.linalg.norm(a), np.linalg.norm(b)
+        wide = 1.0
+        if rb > 1.35 * ra and abs(turn) < 1.9:  # a thrust: the streak follows the arm
+            start, turn, wide = math.atan2(b[1], b[0]) - 0.1 * turn, 0.1 * turn, 1.5
+            ra = 0.2 * rb
         layer = Image.new("RGBA", now.image.size)
         pen = ImageDraw.Draw(layer)
         for share, tone, alpha in ((1.0, self.energy, 110), (0.62, (225, 240, 255), 190)):
@@ -146,7 +148,12 @@ class Assembler:
                 way = np.array([math.cos(angle), math.sin(angle)])
                 centre = c0 + (c1 - c0) * t
                 reach = ra + (rb - ra) * t
-                half = 0.05 * share * t**1.5 * unit
+                half = 0.05 * wide * share * t**1.5 * unit
+                if wide > 1:
+                    side_step = np.array([-way[1], way[0]]) * half * 1.5 * (1 - t**5)
+                    outer.append(tuple(centre + way * reach * 1.15 + side_step))
+                    inner.append(tuple(centre + way * reach * 1.15 - side_step))
+                    continue
                 outer.append(tuple(centre + way * (reach + half)))
                 inner.append(tuple(centre + way * (reach - half * 1.6)))
             pen.polygon(outer + inner[::-1], fill=(*tone, alpha))
@@ -177,12 +184,13 @@ class Assembler:
             before: Placed | None = None
             for i, step in enumerate(clip.steps):
                 placed = self._place(step)
-                layers = []
+                effects = []
                 if step.trail and before:
                     trail = self._trail(before, placed, step.trail)
-                    layers += [trail] if trail else []
-                glow = self._energy(placed, step.glow) if step.glow else None
-                canvas = _over(layers, placed.image, glow)
+                    effects += [_overlay("trail", trail, True)] if trail else []
+                if step.glow:
+                    effects.append(_overlay("energy", self._energy(placed, step.glow), False))
+                canvas = _shrink(placed.image)
                 before = placed
                 points = {k: (x / SOFT, y / SOFT) for k, (x, y) in placed.points.items()}
                 hurt, hit = self._boxes(points, clip.strike if step.phase == "active" else None)
@@ -190,7 +198,7 @@ class Assembler:
                     name=f"{name}_E_{i:02d}", image=canvas,
                     pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,
                     direction="E", index=i, duration_ms=step.ms, loop=clip.loop, phase=step.phase,
-                    hurtbox=hurt, hitbox=hit, anchors={
+                    effects=effects, hurtbox=hurt, hitbox=hit, anchors={
                         anchor: Anchor(x=round(points[joint][0], 2), y=round(points[joint][1], 2))
                         for anchor, joint in (("hand_r", "wrist_r"), ("hand_l", "wrist_l"),
                                               ("head", "nose"), ("chest", "neck"))}
@@ -217,17 +225,20 @@ class Assembler:
         return hurt, self._box([tip, ((tip[0] + other[0]) / 2, (tip[1] + other[1]) / 2)], 0.07)
 
 
-def _over(under: list[Image.Image], figure: Image.Image, above: Image.Image | None) -> Rgba:
-    """Stack the layers (the figure is premultiplied) and shrink to the final size."""
-    total: NDArray[Any] = np.zeros((figure.height, figure.width, 4), dtype=np.float32)
-    stack = [(layer, False) for layer in under] + [(figure, True)] + ([(above, False)] if above else [])
-    for layer, ready in stack:
-        a = np.asarray(layer, dtype=np.float32) / 255
-        if not ready:
-            a = np.concatenate([a[..., :3] * a[..., 3:], a[..., 3:]], -1)
-        total = a + total * (1 - a[..., 3:])
-    h, w = figure.height // SOFT, figure.width // SOFT
-    small = total.reshape(h, SOFT, w, SOFT, 4).mean((1, 3))
+def _shrink(image: Image.Image) -> Rgba:
+    """A premultiplied drawing at the final size, with straight alpha."""
+    a = np.asarray(image, dtype=np.float32) / 255
+    h, w = image.height // SOFT, image.width // SOFT
+    small = a.reshape(h, SOFT, w, SOFT, 4).mean((1, 3))
     alpha = small[..., 3:]
     rgb = np.where(alpha > 0.004, small[..., :3] / np.maximum(alpha, 0.004), 0)
     return np.asarray((np.concatenate([rgb, alpha], -1) * 255).clip(0, 255).round(), dtype=np.uint8)
+
+
+def _overlay(kind: str, layer: Image.Image, behind: bool) -> Overlay:
+    """An effect cut to its own size."""
+    a = np.asarray(layer, dtype=np.float32)
+    small = _shrink(Image.fromarray(np.concatenate(
+        [a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).round().astype(np.uint8)))
+    x0, y0, x1, y1 = Image.fromarray(small).getchannel("A").getbbox() or (0, 0, 1, 1)
+    return Overlay(kind, small[y0:y1, x0:x1].copy(), x0, y0, behind)

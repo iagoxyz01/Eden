@@ -78,6 +78,18 @@ class ValidationReport(SpecModel):
         return next(m.value for m in self.metrics if m.name == name)
 
 
+class EffectCue(SpecModel):
+    """An effect drawn over or under a frame. It is never part of the body's own pixels."""
+
+    kind: str
+    image: str = Field(description="File inside the asset")
+    x: int
+    y: int
+    w: int
+    h: int
+    behind: bool = False
+
+
 class FrameMetadata(SpecModel):
     name: str
     index: int = 0
@@ -95,6 +107,7 @@ class FrameMetadata(SpecModel):
     phase: Phase | None = Field(default=None, description="Stage of a strike")
     hurtbox: Box | None = Field(default=None, description="Body without held items, frame pixels")
     hitbox: Box | None = Field(default=None, description="What hits, only in active frames")
+    effects: list[EffectCue] = Field(default_factory=list)
     seed: int = 0
     mirrored_from: str | None = None
     metrics: dict[str, float] = Field(default_factory=dict)
