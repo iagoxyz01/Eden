@@ -16,7 +16,17 @@ from PIL import Image, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.clips import Hold, Reach, Step
-from spriteforge.fighter.hybrid import PARTS, Part, cut_part, largest, near_side, part_map, without_arms
+from spriteforge.fighter.hybrid import (
+    PARTS,
+    Part,
+    cut_part,
+    largest,
+    near_side,
+    part_map,
+    turned_head,
+    without_arms,
+)
+from spriteforge.fighter.keyposes import TURNED
 from spriteforge.fighter.physique import PHYSIQUES, Physique
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
@@ -28,6 +38,7 @@ _FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
 _FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a handle
 _TEAR = 30.0  # degrees that a drawn leg can turn
 _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
+_HALF_HIDDEN = 200.0  # an arm with so much of it missing is not used, see ``_gap``
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _CLAWS = "upper_2"  # the same for creatures
 
@@ -77,7 +88,12 @@ class Puppet:
         if pose not in self._pieces:
             drawing = self.drawings[pose]
             labels = part_map(drawing, self.physique)
-            body = without_arms(drawing, self.physique)
+            face = None
+            if not self.physique.creature and pose not in TURNED:
+                h, w = drawing.image.shape[:2]
+                face = turned_head(self.drawings["idle"], self.physique, drawing.joints, drawing.ground,
+                                   drawing.scale, (w, h))
+            body = without_arms(drawing, self.physique, face)
             arms = [labels == part for part in (NEAR, FAR)]
             if drawing.stuff is not None:  # a scrap of the jacket does not move with the arm
                 scraps = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("cloth", "belt")])
@@ -180,8 +196,12 @@ class Puppet:
         if not helper and hold.far:
             _aim(joints, far, half, hold.far)
             helper, _ = fist(far, _FAR_LIGHT)
-        layers = [self.arm(joints, far, False, ground, scale, hand=not self.twins) if helper
-                  else self._limb(pose, joints, far)]
+        if helper:
+            layers = [self.arm(joints, far, False, ground, scale, hand=not self.twins)]
+        elif self._gap(pose, False) > _HALF_HIDDEN:  # the near arm covered it, and has moved away
+            layers = [self.arm(joints, far, False, ground, scale, hand=True)]
+        else:
+            layers = [self._limb(pose, joints, far)]
         if helper and not both and self.twins:
             layers.append(helper)
         layers.append(self._body(pose, joints))

@@ -237,11 +237,23 @@ def graft(
                    base.scale, joints, map_[box[1]:box[3], box[0]:box[2]])
 
 
-def without_arms(drawing: Drawing, physique: Physique) -> Rgba:
-    """The body with what its arms were hiding painted in, so that an arm can move away."""
+def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None) -> Rgba:
+    """The body with what its arms were hiding painted in, so that an arm can move away.
+
+    ``face`` is the same head, uncovered, on a picture of the same size.
+    """
     names = [TORSO, *PARTS]
     labels = part_map(drawing, physique)
     arms = (labels == names.index("arm_near")) | (labels == names.index("arm_far"))
+    y, x = np.mgrid[: arms.shape[0], : arms.shape[1]]
+    for side in "rl":  # a foot kicked as high as the hands is still a foot
+        knee, ankle = (np.array(_spot(drawing, drawing.joints[f"{n}_{side}"]))
+                       for n in ("knee", "ankle"))
+        toes = ankle + (ankle - knee) * 0.2
+        hands = [_spot(drawing, drawing.joints[f"wrist_{s}"]) for s in "rl"]
+        foot = np.hypot(x - toes[0], y - toes[1])
+        arms &= (foot > 0.09 * drawing.scale) | (
+            np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands)) < foot)
     spread = Image.fromarray(arms.astype(np.uint8) * 255)
     wide, unsure = (np.asarray(spread.filter(ImageFilter.BoxBlur(r))) > 0 for r in (2, 7))
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
@@ -251,7 +263,7 @@ def without_arms(drawing: Drawing, physique: Physique) -> Rgba:
     out = drawing.image.copy()
     out[arms] = 0
     made = np.zeros_like(solid)
-    for part in ("legs", TORSO, "head"):
+    for part in ("legs", TORSO, "head") if face is None else ("legs", TORSO):
         value = names.index(part)
         hidden = wide & solid & (under == value + 1)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
@@ -266,6 +278,10 @@ def without_arms(drawing: Drawing, physique: Physique) -> Rgba:
         filled = _fill(own, hidden, drawing)
         out[hidden] = filled[hidden]
         made |= hidden
+    if face is not None:
+        seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
+        out[seen] = face[seen]
+        made &= ~seen
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline

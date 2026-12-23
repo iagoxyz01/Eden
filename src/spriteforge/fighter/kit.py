@@ -175,7 +175,10 @@ def find_parts(drawing: Drawing) -> np.ndarray:
                             | ((bare < arm) & (bare < 0.07 * drawing.scale))
                             | ((foot < 0.13 * drawing.scale) & (foot < arm)))
     pale &= ~warm
-    dull = warm & (vivid > 0.45) & (np.hypot(x - waist[0], y - waist[1]) < 0.36 * drawing.scale)
+    limb = np.minimum(arm, bare) < 0.06 * drawing.scale  # tanned skin in the shade is as vivid as a belt
+    limb |= head < 1.2
+    belt &= ~limb | (vivid > 0.85)
+    dull = warm & ~limb & (vivid > 0.45) & (np.hypot(x - waist[0], y - waist[1]) < 0.36 * drawing.scale)
     belt = _large(belt, ndimage)
     belt = np.asarray(ndimage.binary_propagation(belt, mask=dull | belt))
     solid = drawing.image[..., 3] > 0
