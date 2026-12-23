@@ -241,3 +241,17 @@ def test_a_file_from_another_version_does_not_hide_the_rest(forge: SpriteForge, 
     other.parent.mkdir()
     other.write_text('{"id": "other", "field_from_the_future": 1}', "utf-8")
     assert [c.id for c in forge.workspace.list_characters()] == [knight]
+
+
+def test_a_large_sheet_shares_cells() -> None:
+    """Many clips of a large fighter hold the same pose; the texture has a limit."""
+    def frame(clip: int, index: int) -> SpriteFrame:
+        image = np.zeros((600, 500, 4), np.uint8)
+        image[100:500, 100: 200 + clip] = 255
+        return SpriteFrame(f"{clip}_{index}", image, (250, 590), f"clip{clip}", index=index)
+
+    frames = [frame(clip, i) for clip in range(20) for i in range(3)]
+    sheet, meta = pack(frames)
+    assert sheet.shape[0] * sheet.shape[1] < 30 * 600 * 500
+    for f, m in zip(frames, meta, strict=True):
+        assert np.array_equal(sheet[m.y: m.y + m.h, m.x: m.x + m.w], f.image)

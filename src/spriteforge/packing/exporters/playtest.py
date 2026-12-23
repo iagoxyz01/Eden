@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 from PIL import Image
+from PIL.PngImagePlugin import PngImageFile
 
 from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.domain.base import canonical_json
@@ -37,7 +38,7 @@ def _compact(
 
     Returns the image and the places of every frame and every effect on it.
     """
-    full = Image.open(io.BytesIO(sheet)).convert("RGBA")
+    full = PngImageFile(io.BytesIO(sheet)).convert("RGBA")  # our own file: a giant's is very large
     cuts: list[tuple[int, Image.Image, int, int]] = []
     owner: dict[bytes, int] = {}
     same = []

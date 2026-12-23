@@ -76,7 +76,11 @@ def test_colour_names(value: str, name: str) -> None:
     ("sumô vermelho", "pesado", 1.04), ("velho mestre", "baixinho", 0.72),
     ("gigante de 2,10 m", "gigante", 1.18), ("lutador magro", "alto", 1.14),
     ("gordo baixinho", "pesado", 0.832), ("lutador com soco baixo e salto alto", "atletico", 1.0),
-    ("cabelo curto, short hair", "atletico", 1.0)])
+    ("cabelo curto, short hair", "atletico", 1.0),
+    ("gorila gigante com martelo", "gorila", 1.438),
+    ("minotauro enorme com machado", "touro", 1.488),
+    ("guerreiro com espada enorme e asas de dragão", "atletico", 1.0),
+    ("homem de pedra", "golem", 1.24)])
 def test_body_from_text(text: str, body: str, stature: float) -> None:
     found = physique_of(text)
     assert (found.name, stature_of(text, found)) == (body, stature)
@@ -135,6 +139,8 @@ def test_parts_and_gear_from_text() -> None:
     body, parts, rest = parts_of(text)
     assert body == "leao" and parts == {"arm_near": "gorila", "arm_far": "crocodilo"}
     assert "gorila" not in rest
+    short = "corpo de leão, um braço de gorila e o outro de crocodilo, calça azul"
+    assert parts_of(short)[:2] == (body, parts)
     assert parts_of("lutador com cabeça de tubarão")[:2] == (None, {"head": "tubarao"})
     assert gear_of("samurai com asas de dragão e rabo") == ["katana", "asa_dragao", "cauda_leao"]
     assert gear_of("karateca de azul") == [] and gear_of("ninja sem arma") == []

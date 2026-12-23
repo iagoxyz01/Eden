@@ -344,6 +344,9 @@ def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
     The last value is the text without them, so that a gorilla arm does not make a gorilla.
     """
     text = plain(prompt)
+    # "um braço de gorila e o outro de crocodilo": say the second arm in full
+    text = re.sub(r"\b(braco|arm)\b(.*?)\b((?:o )?outro|the other)(?= (?:e )?(?:d[eo]|of|is)\b)",
+                  r"\1\2\3 \1", text, count=1)
     rest = text
     body: str | None = None
     found: dict[Part, str] = {}

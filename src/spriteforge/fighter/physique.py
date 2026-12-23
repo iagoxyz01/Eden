@@ -48,6 +48,11 @@ _LEAN = _body(.145, .49, .41, .23, 1.05)
 _HEAVY = _body(.15, .43, .45, .30, 1.45)
 
 
+_HUGE = r"gigantes?|gigantesc[oa]|colossal|giant"
+_BEING = (r"homem|mulher|monstro|criatura|ser|lutadora?|guerreir[oa]|fera|besta|humanoide|corpo|"
+          r"personagem|raca|especie|tipo|filh[oa]|estilo")
+
+
 def _beast(name: str, label: str, words: str, hide: str, asked_by: str, height: float = 1.1,
            body: BodyProportions = _BEAST, snout: float = 0.0, neck: float = 0.055,
            mane: bool = False, arm_from: str = "") -> Physique:
@@ -94,8 +99,9 @@ PHYSIQUES = {p.name: p for p in (
     Physique("gigante", "Gigante musculoso", 1.24, _body(.12, .48, .42, .30, 1.42),
              "1boy, mature man, giant, huge muscles, broad shoulders",
              "short",
-             r"gigante|brutamontes|colossal|musculos[oa]|bombad[oa]|parrud[oa]|grandalhao|muito forte|"
-             r"giant|huge man|hulking",
+             _HUGE + "|" + _PERSON + r"enorme|brutamontes|"
+             r"musculos[oa]|bombad[oa]|parrud[oa]|grandalhao|muito forte|"
+             r"huge man|hulking",
              beard=True, avoid="slim, teenager, bare chest"),
     Physique("pesado", "Pesado", 1.04, _body(.14, .43, .39, .29, 1.42),
              "1boy, fat man, sumo wrestler, big belly, thick arms",
@@ -131,6 +137,9 @@ def stature_of(prompt: str, physique: Physique) -> float:
         tall = float(f"{metres[1]}.{metres[2]}") if metres[1] else int(metres[3]) / 100
         return round(min(HIGHEST, max(LOWEST, tall / 1.78)), 3)
     size = physique.height
+    if physique.creature and re.search(
+            rf"\b(?:{_HUGE}|(?:{physique.asked_by}) enorme|huge (?:{physique.asked_by}))\b", text):
+        size *= 1.24
     if physique.name != "alto" and re.search(rf"\b{_TALL}\b", text):
         size *= 1.12
     if physique.name != "baixinho" and re.search(rf"\b(?:{_SHORT})\b", text):
@@ -139,8 +148,14 @@ def stature_of(prompt: str, physique: Physique) -> float:
 
 
 def physique_of(prompt: str) -> Physique:
-    """The body that the text asks for."""
+    """The body that the text asks for. A giant gorilla is a gorilla; dragon wings are not a dragon."""
     text = plain(prompt)
-    return next((p for p in PHYSIQUES.values()
-                 if p.asked_by and re.search(rf"\b(?:{p.asked_by})\b", text)),
-                PHYSIQUES[DEFAULT])
+    asked = sorted((p for p in PHYSIQUES.values() if p.asked_by), key=lambda p: not p.creature)
+    for physique in asked:
+        for match in re.finditer(rf"\b(?:{physique.asked_by})\b", text):
+            owner = re.search(r"(\w+) (?:de|do|da) $", text[:match.start()])
+            thing = ((owner and not re.fullmatch(_BEING, owner[1]))
+                     or re.match(r" (?:wings?|tail|tattoo|hammer|sword)\b", text[match.end():]))
+            if not (physique.creature and thing):
+                return physique
+    return PHYSIQUES[DEFAULT]

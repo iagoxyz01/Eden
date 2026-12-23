@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 from dataclasses import dataclass, field
 
@@ -71,7 +72,8 @@ def pack(
 ) -> tuple[Rgba, list[FrameMetadata]]:
     """Without ``columns`` every clip gets its own row; with it, frames flow in a grid.
 
-    A sheet with very many clips also becomes a grid, because GPUs limit the texture side.
+    A sheet with very many clips also becomes a grid, because GPUs limit the texture side. There,
+    equal pictures share a cell: a pose that is held does not need two.
     """
     if not frames:
         raise ValueError("nothing to pack")
@@ -79,11 +81,17 @@ def pack(
         raise ValueError("frame names must be unique")
     cell_w = max(f.image.shape[1] for f in frames) + padding
     cell_h = max(f.image.shape[0] for f in frames) + padding
-    if not columns and len({f.clip for f in frames}) * cell_h > MAX_ROWS_HEIGHT:
-        columns = math.ceil(math.sqrt(len(frames) * cell_h / cell_w))  # too tall: use a grid
+    share = not columns and len({f.clip for f in frames}) * cell_h > MAX_ROWS_HEIGHT
+    keys = [hashlib.sha1(f.image.tobytes(), usedforsecurity=False).digest() if share
+            else f.name.encode() for f in frames]
+    if share:
+        columns = math.ceil(math.sqrt(len(set(keys)) * cell_h / cell_w))  # too tall: use a grid
     places: list[tuple[int, int]] = []
     if columns:
-        places = [(i % columns, i // columns) for i in range(len(frames))]
+        cells: dict[bytes, int] = {}
+        for k in keys:
+            place = cells.setdefault(k, len(cells))
+            places.append((place % columns, place // columns))
     else:
         rows: dict[str, int] = {}
         used: dict[str, int] = {}

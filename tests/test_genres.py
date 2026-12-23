@@ -123,8 +123,10 @@ def test_game_pack_without_a_character(forge: SpriteForge) -> None:
 
 
 def test_very_long_sheets_become_a_grid() -> None:
-    image = np.full((128, 128, 4), 255, dtype=np.uint8)
-    frames = [SpriteFrame(f"c{c}_{i}", image, (0, 0), animation=f"c{c}", index=i)
+    def image(c: int, i: int) -> np.ndarray:  # no two alike: equal ones would share a cell
+        return np.full((128, 128, 4), (c, i, 0, 255), dtype=np.uint8)
+
+    frames = [SpriteFrame(f"c{c}_{i}", image(c, i), (0, 0), animation=f"c{c}", index=i)
               for c in range(80) for i in range(6)]
     sheet, meta = pack(frames)
     assert max(sheet.shape[:2]) <= 8192 and len({(m.x, m.y) for m in meta}) == 480

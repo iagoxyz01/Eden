@@ -219,6 +219,8 @@ def find_clothes(drawing: Drawing, limbs: np.ndarray, physique: Physique) -> np.
     golden = 1.62 if coat[0] > coat[2] * 1.5 else 1.12  # golden fur is not a belt
     belt = ((red > green * golden) & (green > blue) & (vivid > (0.7 if golden > 1.5 else 0.55))
             & (red > 0.25) & (near < 0.3 * unit))
+    if cold:  # nothing else on a black body is red
+        belt |= (red > green * 1.5) & (red > blue * 1.3) & (red > 0.35) & (near < 0.5 * unit)
     out = np.zeros(limbs.shape, np.uint8)
     out[_large(cloth, ndimage)] = PARTS.index("cloth")
     out[_large(belt, ndimage)] = PARTS.index("belt")
