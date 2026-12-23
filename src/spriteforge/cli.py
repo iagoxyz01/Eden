@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import platform
-import shutil
 import sys
 from pathlib import Path
 from typing import Annotated, Any
@@ -22,6 +21,7 @@ from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
+from spriteforge.hardware import detect
 from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
 from spriteforge.production import Production
@@ -104,27 +104,16 @@ def doctor() -> None:
     typer.echo(f"SpriteForge {__version__}  Python {sys.version.split()[0]}  "
                f"{platform.system()} {platform.machine()}")
     typer.echo(f"Pasta de trabalho: {_settings.home}")
-    root = next(p for p in (_settings.home, *_settings.home.parents) if p.exists())
-    typer.echo(f"Disco livre: {shutil.disk_usage(root).free / 2**30:.1f} GB")
+    found = detect(_settings.home)
+    typer.echo(f"Disco livre: {found['disk_free_gb']} GB, memória: {found['memory_gb'] or '?'} GB")
     for package in ("torch", "diffusers", "transformers", "accelerate"):
         try:
             module = __import__(package)
             typer.echo(f"{package}: {module.__version__}")
         except ImportError:
             typer.echo(f"{package}: não instalado (opcional)")
-    torch = sys.modules.get("torch")
-    vram = 0.0
-    if torch is not None and torch.cuda.is_available():
-        vram = torch.cuda.mem_get_info()[1] / 2**30
-        typer.echo(f"GPU: {torch.cuda.get_device_name(0)} ({vram:.1f} GB)")
-    else:
-        typer.echo("GPU CUDA: nenhuma")
-    advice = "procedural (sem GPU)"
-    for least, text in ((40, "qwen, flux ou sdxl"), (24, "flux ou sdxl"), (7, "sdxl"), (3.5, "sd15")):
-        if vram >= least:
-            advice = text
-            break
-    typer.echo(f"Recomendado para esta máquina: {advice}")
+    typer.echo(f"GPU: {found['gpu']} ({found['vram_gb']} GB)" if found["gpu"] else "GPU CUDA: nenhuma")
+    typer.echo(f"Perfil: {found['profile']}. {found['advice']}")
     typer.echo(f"Backend automático agora: {choose_backend(_settings)}")
     for row in list_backends(_settings):
         mark = "pronto " if row["ready"] else "ausente"
@@ -481,7 +470,8 @@ def serve(
     if open_browser:
         threading.Timer(1.5, webbrowser.open, [f"http://127.0.0.1:{port}"]).start()
     typer.echo(f"Estúdio: http://{host}:{port}    (Ctrl+C para sair)")
-    uvicorn.run(create_app(_settings), host=host, port=port, log_level="warning")
+    uvicorn.run(create_app(_settings), host=host, port=port, log_level="warning",
+                timeout_graceful_shutdown=2)  # open pages keep a live connection
 
 
 @app.command()

@@ -1,31 +1,6 @@
-"use strict";
-const $ = (s, root = document) => root.querySelector(s);
-const NAMES = {
-  pistol: "Pistola", rifle: "Fuzil", headband: "Faixa", cap: "Boné",
-  grass: "Grama", dirt: "Terra", stone: "Pedra", water: "Água", sand: "Areia", lava: "Lava",
-  snow: "Neve", wood: "Madeira", brick: "Tijolo", none: "Nada", sword: "Espada", axe: "Machado",
-  hammer: "Martelo", dagger: "Adaga", spear: "Lança", staff: "Cajado", bow: "Arco",
-  pickaxe: "Picareta", shield: "Escudo", torch: "Tocha", book: "Livro", helmet: "Elmo",
-  wizard_hat: "Chapéu de mago", hood: "Capuz", crown: "Coroa", horns: "Chifres",
-  straw_hat: "Chapéu de palha", S: "frente", N: "costas", E: "direita", W: "esquerda",
-  SE: "frente-direita", SW: "frente-esquerda", NE: "costas-direita", NW: "costas-esquerda",
-};
-const name = (key) => NAMES[key] || (state.labels && state.labels[key]) || key;
-const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
+import { $, api, fileUrl, learn, name } from "./lib.js";
 
-async function api(path, body, method) {
-  const options = body === undefined ? { method: method || "GET" } : {
-    method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  };
-  const response = await fetch("/api/v1" + path, options);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detail = Array.isArray(data.detail)
-      ? data.detail.map((d) => `${d.loc.slice(1).join(".")}: ${d.msg}`).join("; ") : data.detail;
-    throw new Error(detail || `O servidor respondeu ${response.status}`);
-  }
-  return data;
-}
+const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
 
 function options(select, values, chosen) {
   select.replaceChildren(...values.map((v) => new Option(name(v), v, false, v === chosen)));
@@ -104,8 +79,6 @@ function applyGenre() {
   countMoves();
 }
 
-const fileUrl = (id, path) => `/api/v1/assets/${id}/files/${path}`;
-
 async function show(id) {
   const view = ++state.view;
   const meta = await api(`/assets/${id}`);
@@ -122,8 +95,8 @@ async function show(id) {
   $("#viewer").hidden = false;
   $("#title").textContent = meta.prompt || meta.name;
   $("#arena").hidden = meta.task !== "character_animation";
-  $("#arena").href = `/api/v1/assets/${id}/play`;
-  $("#zip").href = `/api/v1/assets/${id}/zip`;
+  $("#arena").href = `/v1/assets/${id}/play`;
+  $("#zip").href = `/v1/assets/${id}/zip`;
   $("#sheet").src = fileUrl(id, `${meta.name}.png`);
   $("#notes").replaceChildren(...meta.warnings.map((text) => {
     const li = document.createElement("li");
@@ -155,7 +128,7 @@ async function show(id) {
   $("#metrics tbody").replaceChildren(...rows);
   $("#equipment").hidden = true;
   if (meta.character_id) {
-    const spec = await api(`/characters/${meta.character_id}`);
+    const spec = await api(`/api/v1/characters/${meta.character_id}`);
     if (view !== state.view || spec.appearance.rig !== "humanoid") return;
     for (const slot of ["weapon", "off_hand", "headgear"]) {
       options($(`#equipment [name=${slot}]`), state.capabilities.equipment[slot], spec.equipment[slot]);
@@ -299,7 +272,7 @@ $("#character").onsubmit = (event) => {
     const prompt = form.prompt.value.trim();
     const slug = prompt.normalize("NFD").replace(/[^\w ]/g, "").toLowerCase().trim().replace(/\W+/g, "_");
     const id = `${slug.replace(/^_+/, "").slice(0, 40) || "personagem"}_${Date.now().toString(36)}`;
-    const { character } = await api("/characters", {
+    const { character } = await api("/api/v1/characters", {
       prompt, id, width: size, height: size, view: form.view.value, style: form.style.value,
       directions: form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
         : genre && genre.view === form.view.value ? genre.directions : null,
@@ -348,14 +321,14 @@ $("#tiles").onsubmit = (event) => {
 $("#equip").onclick = () => guarded(async () => {
   const box = $("#equipment");
   const old = state.asset;
-  const before = (await api(`/characters/${old.character_id}`)).equipment;
+  const before = (await api(`/api/v1/characters/${old.character_id}`)).equipment;
   const equipment = {
     weapon: $("[name=weapon]", box).value, off_hand: $("[name=off_hand]", box).value,
     headgear: $("[name=headgear]", box).value, cape: $("[name=cape]", box).checked,
     backpack: $("[name=backpack]", box).checked,
   };
   if (JSON.stringify(before) === JSON.stringify(equipment)) throw new Error("Nada mudou no equipamento");
-  await api(`/characters/${old.character_id}/equipment`, { equipment }, "PUT");
+  await api(`/api/v1/characters/${old.character_id}/equipment`, { equipment }, "PUT");
   // Hair and arms can move when an item changes, so whole frames are redone.
   const made = await api("/regenerate", { asset_id: old.asset_id, frames: ["all"], region: "frame" });
   await show(made.asset_id);
@@ -374,7 +347,7 @@ $("#import input").onchange = (event) => guarded(async () => {
   const body = new FormData();
   body.append("file", event.target.files[0]);
   event.target.value = "";
-  const response = await fetch("/api/v1/assets/import", { method: "POST", body });
+  const response = await fetch("/v1/assets/import", { method: "POST", body });
   const made = await response.json();
   if (!response.ok) throw new Error(`Não consegui importar: ${made.detail}`);
   await loadGallery();
@@ -404,7 +377,7 @@ window.addEventListener("resize", draw);
     state.capabilities = caps;
     options($("#tiles").material, caps.materials, "grass");
     options($("#tiles").base, caps.materials, "dirt");
-    state.labels = Object.fromEntries(caps.animation_info.map((a) => [a.name, a.label]));
+    learn(Object.fromEntries(caps.animation_info.map((a) => [a.name, a.label])));
     for (const category of new Set(caps.animation_info.map((a) => a.category))) {
       const group = document.createElement("fieldset");
       const legend = document.createElement("legend");

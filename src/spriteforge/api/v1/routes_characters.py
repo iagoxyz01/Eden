@@ -29,6 +29,7 @@ from spriteforge.contracts.models import (
 from spriteforge.contracts.schemas import CONTRACTS, json_schema
 from spriteforge.domain.base import SAFE_ID
 from spriteforge.domain.character_spec import Style
+from spriteforge.hardware import detect
 from spriteforge.intelligence.canon import KNOWN, card_image
 from spriteforge.jobs.queue import CharacterTask, Job, JobQueue
 from spriteforge.observability import METRICS
@@ -158,6 +159,10 @@ def unlock(character_id: str, factory: Factory) -> CharacterSpec:
 
 @router.get("/characters/{character_id}/revisions", tags=["characters"])
 def revisions(character_id: str, factory: Factory) -> list[int]:
+    """Empty for a character that was made straight from a prompt and has no card to review."""
+    if not factory.canon.exists(character_id):
+        factory.spec(character_id)
+        return []
     return factory.canon.revisions(character_id)
 
 
@@ -331,6 +336,12 @@ def contracts() -> dict[str, Any]:
 @router.get("/contracts/{name}", tags=["contracts"])
 def contract(name: str) -> dict[str, Any]:
     return json_schema(name)
+
+
+@router.get("/system", tags=["health"])
+def system(forge: Forge) -> dict[str, Any]:
+    """Processor, memory, video card and the profile that suits them."""
+    return detect(forge.settings.home)
 
 
 @router.get("/metrics", tags=["health"], response_class=PlainTextResponse)
