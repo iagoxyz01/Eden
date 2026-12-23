@@ -7,12 +7,14 @@ An adapter reads only the ``Bundle``: no generator, no model, no workspace. The 
 
 from __future__ import annotations
 
+from spriteforge.adapters.adam import AdamAdapter
 from spriteforge.adapters.base import Adapter
 from spriteforge.adapters.generic import GenericAdapter
 from spriteforge.adapters.godot import GodotAdapter
 from spriteforge.adapters.unity import UnityAdapter
 
-ADAPTERS: dict[str, Adapter] = {a.name: a for a in (GenericAdapter(), GodotAdapter(), UnityAdapter())}
+ADAPTERS: dict[str, Adapter] = {
+    a.name: a for a in (GenericAdapter(), GodotAdapter(), UnityAdapter(), AdamAdapter())}
 
 
 def get_adapter(name: str) -> Adapter:
