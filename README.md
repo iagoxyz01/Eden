@@ -260,6 +260,28 @@ Cada asset é uma pasta em `spriteforge_data/artifacts/`:
 | `NOME.unity.json` | [Unity 6](examples/unity/README.md) |
 | `metadata.json` | modelo, licença, semente, paleta, versões, métricas e avisos |
 
+### Usar na engine Adam
+
+No estúdio, clique em **Exportar para Adam** e extraia o `.zip` na pasta do jogo, a que tem `game.lua`. Ou:
+
+```bash
+spriteforge adam ID_DO_ASSET --game ../adam-jogos/meu-jogo --name heroi
+```
+
+O jogo recebe `assets/heroi.png` e `heroi.lua`, com os tempos, o apoio dos pés e as áreas de golpe:
+
+```lua
+-- draw.lua
+local heroi = require("heroi")
+function draw(s)
+  heroi.draw("walk_E", s.frame, 200, 300, {scale=2, flip=s.esquerda})
+end
+```
+
+`frame`, `duration`, `hurtbox`, `hitbox` e `anchor` também funcionam em `game.lua`. Vale para personagens,
+objetos, efeitos, interface, cenários e tilesets. Uma folha com mais de 8192 pixels de lado é dividida em
+várias imagens, porque a Adam não abre maiores.
+
 ## Validação
 
 Toda geração é medida: paleta, transparência, pivô, silhueta, tremor da caixa e dos pés, bordas, fechamento

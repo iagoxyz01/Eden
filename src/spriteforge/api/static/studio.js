@@ -124,6 +124,7 @@ async function show(id) {
   $("#arena").hidden = meta.task !== "character_animation";
   $("#arena").href = `/api/v1/assets/${id}/play`;
   $("#zip").href = `/api/v1/assets/${id}/zip`;
+  $("#adam").href = `/api/v1/assets/${id}/adam`;
   $("#sheet").src = fileUrl(id, `${meta.name}.png`);
   $("#notes").replaceChildren(...meta.warnings.map((text) => {
     const li = document.createElement("li");

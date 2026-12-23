@@ -38,7 +38,7 @@ from spriteforge.fighter.keyposes import adult
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import SpriteFrame, pack
-from spriteforge.packing.exporters import godot, unity
+from spriteforge.packing.exporters import adam, godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
 from spriteforge.packing.exporters.playtest import playtest_page
 from spriteforge.pixel.cleanup import dilate
@@ -667,6 +667,11 @@ class SpriteForge:
                 raise NotFound(f"asset {ident!r} has no sheet")
             items.append((meta, spec, sheet.read_bytes()))
         return playtest_page(items)
+
+    def adam_files(self, asset_id: str, name: str | None = None) -> dict[str, bytes]:
+        """The asset for the Adam engine: path inside the game folder and content."""
+        meta, draft = self._reload(asset_id)
+        return adam.export(meta, draft.frames, name)
 
     def summary(self, asset_id: str) -> dict[str, Any]:
         meta = self.workspace.load_metadata(asset_id)

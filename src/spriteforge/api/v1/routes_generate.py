@@ -139,6 +139,17 @@ def download_zip(asset_id: str, forge: Forge) -> Response:
         "Content-Disposition": f'attachment; filename="{asset_id}.zip"'})
 
 
+@router.get("/assets/{asset_id}/adam", tags=["assets"])
+def download_adam(asset_id: str, forge: Forge) -> Response:
+    """Files for the Adam engine; extract the .zip into the game folder."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, data in forge.adam_files(asset_id).items():
+            archive.writestr(path, data)
+    return Response(buffer.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="{asset_id}_adam.zip"'})
+
+
 @router.post("/assets/{asset_id}/approve", tags=["assets"])
 def approve(asset_id: str, forge: Forge, relock_palette: bool = False) -> CharacterSpec:
     return forge.approve_references(asset_id, relock_palette)

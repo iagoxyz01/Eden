@@ -360,6 +360,19 @@ def play(
 
 
 @app.command()
+def adam(
+    asset_id: Annotated[str, typer.Argument(help="Asset a exportar.")],
+    game: Annotated[Path, typer.Option(help="Pasta do jogo, a que tem game.lua.")],
+    name: Annotated[str | None, typer.Option(help="Nome do módulo e da imagem.")] = None,
+) -> None:
+    """Levar um asset para um jogo da engine Adam."""
+    from spriteforge.packing.exporters.adam import install
+
+    for path in install(game, _forge().adam_files(asset_id, name)):
+        typer.echo(f"OK  {path}")
+
+
+@app.command()
 def delete(
     asset_ids: Annotated[list[str], typer.Argument(help="Assets a apagar.")],
 ) -> None:

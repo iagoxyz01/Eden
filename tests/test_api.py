@@ -58,6 +58,8 @@ def test_character_job_and_files(client: TestClient) -> None:
     assert client.post(f"{V1}/validate", json={"asset_id": asset}).json()["passed"]
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"{V1}/assets/{asset}/zip").content))
     assert any(n.endswith(".tres") for n in archive.namelist())
+    engine = zipfile.ZipFile(io.BytesIO(client.get(f"{V1}/assets/{asset}/adam").content))
+    assert sorted(Path(n).suffix for n in engine.namelist()) == [".lua", ".png"]
     page = client.get(f"{V1}/assets/{asset}/play")
     assert page.headers["content-type"].startswith("text/html")
     data = json.loads(page.text.split('type="application/json">')[1].split("</script>")[0])
