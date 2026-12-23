@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from typing import Literal, get_args
 
@@ -76,7 +76,7 @@ def _unit(v: Vec) -> Vec:
 
 
 def rough_parts(
-    drawing: Drawing, physique: Physique, without: str = "", grow: float = 1.0,
+    drawing: Drawing, physique: Physique, without: Collection[str] = (), grow: float = 1.0,
 ) -> np.ndarray:
     """The body pieces as flat shapes: 0 is empty, 1 the torso, then PARTS. Front pieces win."""
     h, w = drawing.image.shape[:2]
@@ -84,7 +84,7 @@ def rough_parts(
     pen = ImageDraw.Draw(out)
     names = [TORSO, *PARTS]
     for _, part, a, b, radius in _capsules(drawing.joints, physique):  # from the back to the front
-        if part == without:
+        if part in without:
             continue
         r, value = radius * drawing.scale * grow, names.index(part) + 1
         ends = [_spot(drawing, a), _spot(drawing, b)]
@@ -150,9 +150,17 @@ def trace_parts(drawing: Drawing, physique: Physique) -> np.ndarray:
     small = np.maximum(labels, 1).reshape(h, w)
     reach_of_arm = 1.8 if physique.body.bulk < 1.2 else 1.12
     around = rough_parts(drawing, physique, grow=reach_of_arm)[::step, ::step] == arms[0]
-    behind = rough_parts(drawing, physique, without="arm_near", grow=1.3)[::step, ::step]
+    behind = rough_parts(drawing, physique, without=("arm_near",), grow=1.3)[::step, ::step]
     stray = (small == arms[0]) & ~around & (behind > 0)  # an arm does not spread over the belly
     small[stray] = behind[stray]
+    far = {"r": "l", "l": "r"}[near_side(drawing.joints)]
+    elbow, shoulder = (drawing.joints[f"{k}_{far}"][0] for k in ("elbow", "shoulder"))
+    if physique.creature and elbow < shoulder - 0.05:  # drawn back, it does not take the back along
+        others = [n for n in (TORSO, *PARTS) if n != "arm_far"]
+        around = rough_parts(drawing, physique, others, grow=1.3)[::step, ::step] > 0
+        behind = rough_parts(drawing, physique, ("arm_near", "arm_far"), grow=1.3)[::step, ::step]
+        stray = (small == arms[1]) & (~around | (behind == 1) & (thin != arms[1]))
+        small[stray] = np.maximum(behind[stray], 1)
     if physique.creature:  # its arms are bare, so blue trousers and an orange belt are not arms
         red, green, blue = (image[..., c] / 255 for c in range(3))
         vivid = 1 - image[..., :3].min(-1) / np.maximum(image[..., :3].max(-1), 1)
@@ -163,7 +171,7 @@ def trace_parts(drawing: Drawing, physique: Physique) -> np.ndarray:
         cloth = (blue > red + 0.04) & (blue > green) & (vivid > 0.42)
         if coat[2] >= coat[0]:  # the shadows of black fur are blue too
             cloth &= (vivid > 0.62) & (blue > 0.25) & (rough_parts(
-                drawing, physique, without="arm_near", grow=1.4)[::step, ::step]
+                drawing, physique, without=("arm_near",), grow=1.4)[::step, ::step]
                 == PARTS.index("legs") + 2)
         belt = (red > green * 1.35) & (vivid > 0.62) & (red > 0.3) & near
         small[np.isin(small, arms) & (cloth | belt) & solid] = PARTS.index("legs") + 2
@@ -213,7 +221,7 @@ def graft(
         own[labels != names.index(part)] = 0
         for gone in donors:  # what the removed part was hiding
             hidden = (labels == names.index(gone)) & (
-                rough_parts(base, physique, without=gone) == names.index(part) + 1)
+                rough_parts(base, physique, without=(gone,)) == names.index(part) + 1)
             if part != gone and hidden.any():
                 own = _fill(own, hidden & (base.image[..., 3] > 0), base)
         layer = Image.new("RGBA", size)
