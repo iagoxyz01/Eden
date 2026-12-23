@@ -125,7 +125,7 @@ Há dois caminhos, com os mesmos 53 movimentos de luta, rastros e energia:
 
 | Motor | O que faz | Precisa de |
 |---|---|---|
-| `kit` | Um lutador já pintado, nas cores do seu personagem: pele, cabelo, roupa, faixa e luvas. O corte de cabelo e o modelo da roupa não mudam. | qualquer computador |
+| `kit` | Lutadores já pintados, nas cores do seu personagem: pele, cabelo, roupa, faixa e luvas. O corte de cabelo e o modelo da roupa não mudam. | qualquer computador |
 | `anime` | Pinta um lutador novo com o Animagine XL 4.0, pose por pose. | GPU NVIDIA ou processador de servidor |
 
 ```bash
@@ -133,6 +133,25 @@ spriteforge fighter "lutador com quimono vermelho, cabelo preto e faixa preta"  
 python -m pip install -e ".[ml]" && spriteforge models download anime             # para desenhos novos
 spriteforge fighter "lutadora de cabelo azul longo" --backend anime
 ```
+
+### Corpos, criaturas, armas e misturas
+
+O texto escolhe tudo, e o estúdio, a API e o terminal também deixam escolher à mão:
+
+```bash
+spriteforge fighter "corpo de leão, um braço de gorila e o outro de crocodilo"
+spriteforge fighter "gigante com martelo e calça preta" --altura 1.4
+spriteforge fighter "leão com asas de dragão, cauda e quatro braços"
+spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar machado
+```
+
+- **Corpos prontos no motor `kit`:** atlético, leão, gorila e crocodilo. Os outros físicos humanos usam por
+  enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
+- **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
+- **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma muda o alcance, o rastro e o
+  tempo dos golpes.
+- **Jeito de lutar:** feras usam garras e bote, corpos pesados saltam e esmagam, corpos leves são mais rápidos.
+- **Cor:** nas criaturas, a cor pedida vale para a calça e a faixa. O pelo e a pele ficam como foram pintados.
 
 - No estúdio, use **Animar > Lutador anime**, ou o motor **Lutador anime pronto** na Oficina com o tipo de
   jogo **Luta**.
@@ -321,7 +340,7 @@ spriteforge benchmark --calibrate
   a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU
   é hoje o mais consistente. `sdxl` e `flux` só rodaram com pesos aleatórios minúsculos, e IP-Adapter e
   Qwen-Image não foram executados.
-- Os lutadores anime saem virados para um lado só, sem armas, e ainda não dá para refazer só um quadro.
+- Os lutadores anime saem virados para um lado só, e ainda não dá para refazer só um quadro.
   Eles foram testados em processador de servidor, não em GPU nem no Colab.
 - Slime, fantasma, morcego e lobo não têm braços: eles reagem aos golpes, mas não dão socos e chutes.
 - O importador da Unity e as imagens Docker ainda não foram executados.

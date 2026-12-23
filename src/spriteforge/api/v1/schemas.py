@@ -66,5 +66,7 @@ class Capabilities(Strict):
     tile_layouts: list[str]
     equipment: dict[str, list[str]]
     pixel_grids: list[int]
+    physiques: list[dict[str, Any]]
+    gear: list[dict[str, Any]]
     backends: list[dict[str, Any]]
     limits: dict[str, int]

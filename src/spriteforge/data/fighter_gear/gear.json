@@ -1,0 +1,50 @@
+{
+ "katana": {
+  "y": 0.508
+ },
+ "espada": {
+  "y": 0.496
+ },
+ "machado": {
+  "y": 0.364
+ },
+ "martelo": {
+  "y": 0.498
+ },
+ "lanca": {
+  "y": 0.377
+ },
+ "foice": {
+  "y": 0.084
+ },
+ "bastao": {
+  "y": 0.482
+ },
+ "adaga": {
+  "y": 0.497
+ },
+ "tridente": {
+  "y": 0.497
+ },
+ "clava": {
+  "y": 0.497
+ },
+ "asa_dragao": {
+  "y": 0.587
+ },
+ "asa_anjo": {
+  "y": 0.517
+ },
+ "cauda_dragao": {
+  "y": 0.488
+ },
+ "cauda_leao": {
+  "y": 0.502
+ },
+ "cauda_raposa": {
+  "y": 0.343
+ },
+ "cauda_escorpiao": {
+  "y": 0.74
+ }
+}

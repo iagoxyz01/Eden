@@ -94,3 +94,33 @@ const LABELS = {
 };
 export const learn = (more) => Object.assign(LABELS, more);
 export const name = (key) => LABELS[key] || String(key).replaceAll("_", " ");
+
+/** Body, height and borrowed parts of a painted fighter. Empty choices leave it to the text. */
+export function physiquePicker({ physiques, gear }) {
+  const usable = physiques.filter((p) => p.ready);
+  const list = (first) => el("select", {}, new Option(first, ""),
+    el("optgroup", { label: "Pessoas" }, usable.filter((p) => !p.creature).map((p) => new Option(p.label, p.name))),
+    el("optgroup", { label: "Criaturas" }, usable.filter((p) => p.creature).map((p) => new Option(p.label, p.name))));
+  const body = list("Pelo texto");
+  const height = el("select", {}, new Option("Do corpo", ""),
+    ...[["Muito baixo", 0.7], ["Baixo", 0.85], ["Médio", 1], ["Alto", 1.12], ["Muito alto", 1.25], ["Gigante", 1.4]]
+      .map(([label, value]) => new Option(label, value)));
+  const parts = [["head", "Cabeça"], ["arm_near", "Braço da frente"], ["arm_far", "Braço de trás"], ["legs", "Pernas"]]
+    .map(([key, label]) => [key, label, list("Do corpo")]);
+  const wear = [["weapon", "Arma"], ["wing", "Asas"], ["tail", "Cauda"], ["arms", "Braços"]]
+    .map(([kind, label]) => [label, gear.filter((g) => g.kind === kind)]).filter(([, all]) => all.length)
+    .map(([label, all]) => [label, el("select", {}, new Option("Pelo texto", ""), new Option("Sem", "-"),
+      all.map((g) => new Option(g.label, g.name)))]);
+  return {
+    fields: [
+      el("div.row", {}, wear.map(([label, select]) => el("label", {}, label, select))),
+      el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height)),
+      el("details", {}, el("summary", {}, "Misturar partes"),
+        el("div.row", {}, parts.map(([, label, select]) => el("label", {}, label, select))))],
+    values: () => ({
+      physique: body.value || null, stature: height.value ? Number(height.value) : null,
+      gear: wear.some(([, s]) => s.value) ? wear.map(([, s]) => s.value).filter((v) => v && v !== "-") : null,
+      parts: Object.fromEntries(parts.filter(([, , s]) => s.value).map(([key, , s]) => [key, s.value])),
+    }),
+  };
+}

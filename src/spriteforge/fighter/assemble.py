@@ -18,8 +18,8 @@ from spriteforge.storage.images import Rgba
 
 AIRBORNE = {"jump_up", "jump_top", "jump_down", "tuck", "dragon", "air_punch", "air_kick",
             "spin_1", "spin_2", "spin_3", "spin_4", "fall_1"}
-SWING_FROM = {"wrist": "shoulder", "ankle": "hip"}
-MIDDLE = {"wrist": "elbow", "ankle": "knee", "knee": "hip"}
+SWING_FROM = {"wrist": "shoulder", "ankle": "hip", "blade": "shoulder"}
+MIDDLE = {"wrist": "elbow", "blade": "wrist", "ankle": "knee", "knee": "hip"}
 SOFT = 2  # frames are composed at twice the final size
 
 
@@ -31,14 +31,17 @@ class Drawing:
     ground: tuple[float, float]
     scale: float  # pixels per body height
     joints: dict[str, Vec]
+    limbs: np.ndarray | None = None  # the part of every pixel, see ``hybrid.part_map``
+    centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""
         rows = np.nonzero((self.image[..., 3] > 128).sum(1) > 3)[0]
-        if airborne or not len(rows):
+        if airborne or self.centre or not len(rows):
             return self
         miss = float(np.clip(rows.max() + 1 - self.ground[1], -0.05 * self.scale, 0.05 * self.scale))
-        return Drawing(self.image, (self.ground[0], self.ground[1] + miss), self.scale, self.joints)
+        return Drawing(self.image, (self.ground[0], self.ground[1] + miss), self.scale, self.joints,
+                       self.limbs)
 
 
 @dataclass
@@ -50,12 +53,13 @@ class Placed:
 class Assembler:
     def __init__(
         self, drawings: dict[str, Drawing], body: int, energy: str = "#3fa9ff",
-        clips: dict[str, Clip] | None = None,
+        clips: dict[str, Clip] | None = None, claws: bool = False,
     ) -> None:
         self.drawings = {k: d.settled(k in AIRBORNE) for k, d in drawings.items()}
         self.body = body
         self.energy = parse_hex(energy)
         self.clips = clips or FIGHT_CLIPS
+        self.claws = claws  # a fist leaves three thin marks instead of one broad trail
         self.width, self.height, self.pivot = self._canvas()
 
     # --- geometry ---------------------------------------------------------------------
@@ -64,9 +68,9 @@ class Assembler:
         a = math.radians(step.rot)
         turn = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
         linear = turn @ np.diag([step.sx, step.sy]) / drawing.scale
-        if abs(step.rot) > 20 or step.pose == "fall_1":
+        if abs(step.rot) > 20 or step.pose.startswith("fall_1"):
             ys, xs = np.nonzero(drawing.image[::8, ::8, 3] > 128)
-            centre = np.array([xs.mean(), ys.mean()]) * 8.0
+            centre = np.array(drawing.centre or (xs.mean() * 8.0, ys.mean() * 8.0))
         else:
             centre = np.array(drawing.ground)
         home = (centre - np.array(drawing.ground)) / drawing.scale
@@ -141,22 +145,28 @@ class Assembler:
             ra = 0.2 * rb
         layer = Image.new("RGBA", now.image.size)
         pen = ImageDraw.Draw(layer)
-        for share, tone, alpha in ((1.0, self.energy, 110), (0.62, (225, 240, 255), 190)):
-            outer, inner = [], []
-            for t in np.linspace(0.12, 1, 22):
-                angle = start + turn * t
-                way = np.array([math.cos(angle), math.sin(angle)])
-                centre = c0 + (c1 - c0) * t
-                reach = ra + (rb - ra) * t
-                half = 0.05 * wide * share * t**1.5 * unit
-                if wide > 1:
-                    side_step = np.array([-way[1], way[0]]) * half * 1.5 * (1 - t**5)
-                    outer.append(tuple(centre + way * reach * 1.15 + side_step))
-                    inner.append(tuple(centre + way * reach * 1.15 - side_step))
-                    continue
-                outer.append(tuple(centre + way * (reach + half)))
-                inner.append(tuple(centre + way * (reach - half * 1.6)))
-            pen.polygon(outer + inner[::-1], fill=(*tone, alpha))
+        marks = [(0.0, 1.0)]
+        if self.claws and kind == "wrist":
+            marks = [(-0.05 * unit, 0.36), (0.0, 0.42), (0.05 * unit, 0.36)]
+        for apart, thick in marks:
+            for share, tone, alpha in ((1.0, self.energy, 110), (0.62, (225, 240, 255), 190)):
+                outer, inner = [], []
+                for t in np.linspace(0.12, 1, 22):
+                    angle = start + turn * t
+                    way = np.array([math.cos(angle), math.sin(angle)])
+                    centre = c0 + (c1 - c0) * t
+                    reach = ra + (rb - ra) * t
+                    half = 0.05 * wide * share * thick * t**1.5 * unit
+                    if wide > 1:
+                        across = np.array([-way[1], way[0]])
+                        side_step = across * half * 1.5 * (1 - t**5)
+                        spot = centre + way * reach * 1.15 + across * apart
+                        outer.append(tuple(spot + side_step))
+                        inner.append(tuple(spot - side_step))
+                        continue
+                    outer.append(tuple(centre + way * (reach + apart + half)))
+                    inner.append(tuple(centre + way * (reach + apart - half * 1.6)))
+                pen.polygon(outer + inner[::-1], fill=(*tone, alpha))
         return layer.filter(ImageFilter.GaussianBlur(1.2 * SOFT))
 
     def _energy(self, placed: Placed, size: float) -> Image.Image:

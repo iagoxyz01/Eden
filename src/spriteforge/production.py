@@ -104,7 +104,8 @@ class Production:
 
     def animation_request(
         self, character_id: str, animations: list[str] | None = None, mode: Mode = "PRODUCTION",
-        **options: Any,
+        *, physique: str | None = None, stature: float | None = None,
+        parts: dict[Any, str] | None = None, gear: list[str] | None = None, **options: Any,
     ) -> GenerationRequest:
         """PRODUCTION draws over a rig, CONSISTENT paints beside a reference, FAST does the first
         with fewer steps."""
@@ -117,7 +118,7 @@ class Production:
                 raise ValueError(f"the backend {backend!r} has no CONSISTENT mode; use 'anime' or 'kit'")
             return GenerationRequest(
                 task="fighter", character_id=character_id, prompt=self.spec(character_id).prompt,
-                backend=backend)
+                backend=backend, physique=physique, stature=stature, parts=parts or {}, gear=gear)
         spec = self.render_spec(character_id, **options)
         names = animations or (
             list(MINIMUM) if spec.genre == "luta" else list(get_genre(spec.genre or "luta").animations))

@@ -7,7 +7,7 @@ import logging
 import platform
 import sys
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import typer
 
@@ -21,6 +21,8 @@ from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.gear import GEAR
+from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.hardware import detect
 from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
@@ -220,9 +222,19 @@ def _genre(text: str) -> str:
 def fighter(
     prompt: str, seed: Annotated[int, typer.Option(help="Mude para ter outro lutador.")] = 1,
     backend: Annotated[str, typer.Option(help="auto, anime ou kit.")] = "auto",
+    physique: Annotated[str | None, typer.Option(
+        "--fisico", help=f"{', '.join(PHYSIQUES)}. Vazio: pelo texto.")] = None,
+    stature: Annotated[float | None, typer.Option(
+        "--altura", help="1 é a altura padrão; de 0.6 a 1.5. Vazio: a do físico.")] = None,
+    parts: Annotated[list[str] | None, typer.Option(
+        "--parte", help="Ex.: head=tubarao arm_near=gorila arm_far=crocodilo legs=robo.")] = None,
+    gear: Annotated[list[str] | None, typer.Option(
+        "--equipar", help=f"{', '.join(GEAR)}. Vazio: pelo texto.")] = None,
 ) -> None:
-    """Criar um lutador anime completo completo. Sem o modelo anime, usa o que vem pronto."""
-    request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend)
+    """Criar um lutador anime completo. Sem o modelo anime, usa o que vem pronto."""
+    request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend,
+                                physique=physique, stature=stature, gear=gear or None,
+                                parts=cast(Any, dict(p.split("=", 1) for p in parts or ())))
 
     def show(fraction: float, message: str) -> None:
         typer.echo(f"{fraction:4.0%}  {message}")

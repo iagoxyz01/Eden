@@ -1,0 +1,348 @@
+"""Draw the weapons, wings and tails that painted fighters use: `python scripts/draw_gear.py`.
+
+Everything lies along the x axis: the handle or root on the left, the tip on the right, and the
+cutting edge at the bottom. Flat colours, one shadow, one light and a dark outline, as in the bodies.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+from collections.abc import Sequence
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+from spriteforge.fighter.gear import FOLDER, GEAR
+
+Point = tuple[float, float]
+WIDTH, SCALE = 700, 3
+INK = (22, 18, 30)
+STEEL, GOLD, WOOD, LEATHER = (206, 216, 230), (236, 176, 62), (150, 92, 48), (74, 48, 52)
+
+
+def curve(points: Sequence[Point], closed: bool = True, n: int = 14) -> list[Point]:
+    """A smooth line through the points (Catmull-Rom)."""
+    p = [np.array(q, float) for q in points]
+    p = [p[-1], *p, p[0], p[1]] if closed else [p[0], *p, p[-1]]
+    out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:], strict=False):
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+                                    + (3 * b - a - 3 * c + d) * t**3)))
+    if not closed:
+        out.append(tuple(p[-1]))
+    return out  # type: ignore[return-value]
+
+
+def ribbon(spine: Sequence[Point], widths: Sequence[float]) -> list[Point]:
+    """A band around a line, with its own width at every point."""
+    line = np.array(curve(spine, closed=False))
+    wide = np.interp(np.linspace(0, 1, len(line)), np.linspace(0, 1, len(widths)), widths)
+    way = np.gradient(line, axis=0)
+    side = np.stack([-way[:, 1], way[:, 0]], 1) / np.maximum(np.hypot(*way.T), 1e-6)[:, None]
+    up, down = line + side * wide[:, None], line - side * wide[:, None]
+    return [tuple(q) for q in np.concatenate([up, down[::-1]])]
+
+
+class Sheet:
+    def __init__(self, height: int, ink: float) -> None:
+        self.size = (WIDTH * SCALE, height * SCALE)
+        self.image = Image.new("RGBA", self.size)
+        self.ink = ink
+
+    def _mask(self, points: Sequence[Point]) -> Image.Image:
+        mask = Image.new("L", self.size)
+        ImageDraw.Draw(mask).polygon([(x * SCALE, y * SCALE) for x, y in points], fill=255)
+        return mask
+
+    def shape(
+        self, points: Sequence[Point], colour: tuple[int, int, int], shadow: float = 6,
+        light: float = 0, marks: Sequence[tuple[Sequence[Point], tuple[int, int, int]]] = (),
+        lines: Sequence[Sequence[Point]] = (),
+    ) -> None:
+        """A closed shape. ``shadow`` is the depth of the shade along its lower side."""
+        mask = self._mask(points)
+        paint = Image.new("RGB", self.size, colour)
+        dark = tuple(round(c * f) for c, f in zip(colour, (0.55, 0.52, 0.68), strict=True))
+        pale = tuple(round(c + (255 - c) * 0.6) for c in colour)
+        if shadow:
+            up = ImageChops.offset(mask, 0, -round(shadow * SCALE))
+            paint.paste(dark, (0, 0), ImageChops.subtract(mask, up))
+        if light:
+            down = ImageChops.offset(mask, 0, round(light * SCALE))
+            paint.paste(pale, (0, 0), ImageChops.subtract(mask, down))
+        for area, tone in marks:
+            paint.paste(tone, (0, 0), self._mask(area))
+        pen = ImageDraw.Draw(paint)
+        for line in lines:
+            pen.line([(x * SCALE, y * SCALE) for x, y in line], fill=INK,
+                     width=round(self.ink * 0.6 * SCALE), joint="curve")
+        # The blurred shape passes 26 of 255 at 1.28 radii from its edge: a quick, even outline.
+        outline = mask.filter(ImageFilter.GaussianBlur(self.ink * SCALE / 1.28))
+        outline = outline.point(lambda a: 255 * (a > 26))
+        self.image.paste(INK, (0, 0), outline)
+        self.image.paste(paint, (0, 0), mask)
+
+    def bar(
+        self, x0: float, x1: float, y: float, r: float, colour: tuple[int, int, int], wraps: int = 0
+    ) -> None:
+        turns = [[(x, y - r), (x + r * 0.9, y + r)] for x in np.linspace(x0 + r, x1 - r * 2, wraps)]
+        self.shape([(x0, y - r), (x1, y - r), (x1, y + r), (x0, y + r)], colour, r * 0.8, r * 0.35,
+                   lines=turns)
+
+    def ball(self, x: float, y: float, r: float, colour: tuple[int, int, int]) -> None:
+        self.shape([(x + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(0, 6.28, 40)],
+                   colour, r * 0.6, r * 0.25)
+
+
+def katana() -> Sheet:
+    s = Sheet(90, 6)
+    s.bar(14, 168, 44, 11, (150, 34, 44), 9)
+    s.ball(14, 44, 11, GOLD)
+    spine = [(180, 40), (340, 33), (520, 33), (672, 46)]
+    top = curve([(180, 31), (340, 22), (520, 21), (690, 38)], False)
+    low = curve([(690, 38), (660, 52), (520, 47), (340, 47), (180, 53)], False)
+    temper = curve([(690, 38), (650, 43), (520, 37), (340, 37), (180, 43)], False)
+    s.shape([*top, *low], (150, 164, 188), 0, marks=[([*temper, *low[::-1]], (240, 246, 252))],
+            lines=[curve(spine, False)])
+    s.shape([(166, 20), (184, 20), (184, 66), (166, 66)], GOLD, 10, 5)
+    return s
+
+
+def espada() -> Sheet:
+    s = Sheet(130, 6)
+    s.bar(24, 140, 65, 11, (60, 74, 140), 7)
+    s.ball(20, 65, 17, GOLD)
+    s.shape([(160, 38), (640, 42), (692, 65), (640, 88), (160, 92)], STEEL, 0,
+            marks=[([(160, 65), (692, 65), (640, 88), (160, 92)], (142, 156, 186)),
+                   ([(160, 58), (600, 60), (600, 70), (160, 72)], (104, 118, 156))])
+    s.shape(curve([(140, 12), (160, 10), (170, 40), (170, 90), (160, 120), (140, 118), (146, 88),
+                   (146, 42)]), GOLD, 9, 5)
+    s.ball(156, 65, 13, (210, 40, 60))
+    return s
+
+
+def machado() -> Sheet:
+    s = Sheet(300, 6)
+    s.bar(12, 672, 120, 11, WOOD)
+    s.bar(30, 150, 120, 12, LEATHER, 7)
+    blade = [*curve([(520, 112), (505, 170), (450, 225), (440, 270)], False),
+             *curve([(440, 270), (545, 292), (660, 285), (692, 250)], False),
+             *curve([(692, 250), (640, 205), (612, 165), (610, 112)], False)]
+    edge = [*curve([(440, 270), (545, 292), (660, 285), (692, 250)], False),
+            *curve([(692, 250), (645, 258), (545, 264), (440, 270)], False)]
+    s.shape(blade, (126, 138, 164), 0, marks=[(edge, (240, 246, 252))],
+            lines=[curve([(500, 235), (560, 244), (640, 232)], False)])
+    s.shape([*curve([(530, 128), (540, 80), (520, 34)], False), (600, 22),
+             *curve([(604, 40), (590, 80), (600, 128)], False)], (126, 138, 164), 12, 6)
+    s.shape([(512, 98), (620, 98), (620, 144), (512, 144)], GOLD, 12, 6)
+    return s
+
+
+def martelo() -> Sheet:
+    s = Sheet(300, 6)
+    s.bar(12, 600, 150, 13, WOOD)
+    s.bar(30, 170, 150, 15, LEATHER, 7)
+    s.ball(16, 150, 18, GOLD)
+    s.shape([(512, 60), (662, 60), (662, 240), (512, 240)], (112, 122, 148), 34, 14)
+    for y in (18, 226):
+        s.shape([(500, y), (674, y), (688, y + 14), (688, y + 42), (674, y + 56), (500, y + 56),
+                 (486, y + 42), (486, y + 14)], STEEL, 16, 8)
+    s.shape([(560, 118), (614, 118), (630, 150), (614, 182), (560, 182), (544, 150)], GOLD, 12, 6)
+    return s
+
+
+def lanca() -> Sheet:
+    s = Sheet(80, 3.6)
+    s.bar(8, 570, 40, 7, (150, 40, 44))
+    s.bar(190, 300, 40, 8, LEATHER, 9)
+    s.shape(curve([(548, 46), (536, 66), (512, 76), (526, 56), (520, 48)]), (226, 60, 54), 6)
+    s.shape([*curve([(566, 34), (590, 20), (640, 22), (694, 40)], False),
+             *curve([(694, 40), (640, 58), (590, 60), (566, 46)], False)], (232, 238, 248), 0,
+            marks=[([(566, 40), (694, 40), (640, 60), (580, 62)], (146, 160, 190))])
+    s.bar(546, 578, 40, 10, GOLD)
+    s.ball(10, 40, 9, GOLD)
+    return s
+
+
+def foice() -> Sheet:
+    s = Sheet(330, 4.4)
+    s.bar(8, 668, 40, 9, (62, 50, 74))
+    s.bar(120, 220, 40, 10, LEATHER, 8)
+    outer = curve([(640, 30), (690, 90), (676, 190), (590, 282), (470, 318)], False)
+    inner = curve([(470, 318), (560, 244), (610, 170), (614, 100), (590, 48)], False)
+    edge = curve([(470, 318), (578, 256), (632, 176), (636, 96), (606, 44)], False)
+    s.shape([*outer, *inner], (118, 126, 160), 0, marks=[([*edge, *inner[::-1]], (240, 246, 252))])
+    s.shape([(580, 22), (656, 18), (668, 40), (656, 62), (580, 58)], (170, 60, 190), 12, 5)
+    s.ball(10, 40, 11, (170, 60, 190))
+    return s
+
+
+def bastao() -> Sheet:
+    s = Sheet(50, 3.8)
+    s.bar(8, 692, 25, 8, (176, 116, 58))
+    for x in (8, 612):
+        s.bar(x, x + 80, 25, 10, GOLD)
+    s.bar(230, 320, 25, 9, (170, 40, 46), 7)
+    return s
+
+
+def adaga() -> Sheet:
+    s = Sheet(190, 10)
+    s.bar(24, 220, 95, 20, LEATHER, 6)
+    s.ball(26, 95, 26, GOLD)
+    s.shape([*curve([(250, 60), (420, 52), (690, 78)], False),
+             *curve([(690, 78), (560, 128), (400, 142), (250, 130)], False)], STEEL, 0,
+            marks=[([(250, 98), (690, 78), (560, 128), (400, 142), (250, 130)], (244, 248, 253))])
+    s.shape(curve([(218, 24), (250, 20), (262, 95), (250, 170), (218, 166), (232, 95)]), GOLD, 14, 8)
+    return s
+
+
+def tridente() -> Sheet:
+    s = Sheet(170, 3.8)
+    s.bar(8, 540, 85, 7, (38, 96, 128))
+    s.bar(190, 300, 85, 8, GOLD, 9)
+    for sign in (1, -1):
+        s.shape([(x, 85 + sign * y) for x, y in [
+            *curve([(530, 6), (528, 44), (560, 66), (650, 58)], False), (640, 74), (694, 54),
+            (640, 34), (650, 44), *curve([(650, 44), (580, 48), (556, 34), (556, 6)], False)]],
+                GOLD, 6, 3)
+    s.shape([(540, 76), (636, 78), (628, 64), (696, 85), (628, 106), (636, 92), (540, 94)], GOLD, 7, 3)
+    s.bar(520, 562, 85, 12, (222, 70, 60))
+    s.ball(10, 85, 10, GOLD)
+    return s
+
+
+def clava() -> Sheet:
+    s = Sheet(170, 6)
+    spikes = [(x, y) for x in (380, 460, 540, 620) for y in (-1, 1)]
+    for x, sign in spikes:
+        s.shape([(x - 17, 85 + sign * 40), (x + 6, 85 + sign * 78), (x + 19, 85 + sign * 40)], STEEL, 5)
+    s.shape([*curve([(30, 74), (200, 68), (360, 46), (560, 34), (672, 44), (694, 85)], False),
+             *curve([(694, 85), (672, 126), (560, 136), (360, 124), (200, 102), (30, 96)], False)],
+            (92, 74, 88), 26, 10)
+    for x in (410, 490, 570, 650):
+        s.shape([(x - 14, 98), (x, 66), (x + 14, 98)], STEEL, 7)
+    s.bar(30, 170, 85, 14, (150, 34, 44), 8)
+    s.ball(22, 85, 18, (92, 74, 88))
+    return s
+
+
+def asa_dragao() -> Sheet:
+    """The root is on the left. The fingers of the wing open towards the bottom."""
+    s = Sheet(560, 6)
+    tips = [(690, 150), (610, 330), (470, 470), (300, 530)]
+    wrist = (330, 60)
+    web = [(20, 330), *curve([(20, 330), (120, 150), wrist], False)]
+    previous = wrist
+    edge: list[Point] = []
+    for a, b in itertools.pairwise(tips):
+        middle = ((a[0] + b[0]) / 2 * 0.86 + wrist[0] * 0.14, (a[1] + b[1]) / 2 * 0.86 + wrist[1] * 0.14)
+        edge += curve([a, middle, b], False)
+    edge += curve([tips[-1], (170, 440), (20, 350)], False)
+    s.shape([*web, tips[0], *edge], (196, 60, 62), 34, 0,
+            lines=[curve([previous, ((t[0] + wrist[0]) / 2 + 20, (t[1] + wrist[1]) / 2 - 18), t], False)
+                   for t in tips])
+    for t in reversed(tips):
+        bow = ((t[0] + wrist[0]) / 2 + 22, (t[1] + wrist[1]) / 2 - 20)
+        s.shape(ribbon([wrist, bow, t], [11, 9, 2]), (112, 30, 46), 5, 3)
+    s.shape(ribbon([(14, 338), (120, 170), wrist], [20, 17, 14]), (112, 30, 46), 10, 5)
+    s.shape([(318, 62), (340, 4), (352, 66)], (240, 226, 190), 6)
+    return s
+
+
+def asa_anjo() -> Sheet:
+    s = Sheet(640, 5)
+    white, blue = (246, 248, 253), (206, 216, 238)
+    for row, (count, long, tone) in enumerate(((9, 1.0, white), (8, 0.68, blue), (7, 0.42, white))):
+        for i in range(count):
+            t = i / (count - 1)
+            x, y = 60 + 330 * t, 330 - 250 * math.sin(t * 1.75) * 0.95
+            angle = math.radians(88 - 78 * t**1.25)
+            reach = (190 + 160 * math.sin(t * 2.2 + 0.35)) * long
+            way = np.array([math.cos(angle), math.sin(angle)])
+            side = np.array([-way[1], way[0]])
+            wide = 30 - 4 * row
+            root = np.array([x, y])
+            leaf = [root - side * wide * 0.5, root + way * reach * 0.6 - side * wide, root + way * reach,
+                    root + way * reach * 0.62 + side * wide * 0.8, root + side * wide * 0.5]
+            quill = [tuple(root + way * reach * 0.35), tuple(root + way * reach * 0.9)]
+            s.shape(curve([tuple(q) for q in leaf]), tone, 9, 0, lines=[quill] if row == 0 else [])
+    s.shape(ribbon([(24, 350), (110, 190), (230, 92), (400, 70)], [20, 30, 28, 12]), white, 14, 0)
+    return s
+
+
+def tail(colour: tuple[int, int, int], spine: Sequence[Point], widths: Sequence[float],
+         height: int = 330) -> Sheet:
+    s = Sheet(height, 6)
+    s.shape(ribbon(spine, widths), colour, max(widths) * 0.5, max(widths) * 0.18)
+    return s
+
+
+SWEEP: list[Point] = [(20, 130), (170, 210), (330, 250), (500, 210), (620, 90)]
+
+
+def cauda_dragao() -> Sheet:
+    s = Sheet(330, 6)
+    line = np.array(curve(SWEEP, False))
+    for i in np.linspace(6, len(line) - 12, 9).astype(int):  # spikes under the body of the tail
+        a, b = line[i], line[min(i + 5, len(line) - 1)]
+        size = 40 * (1 - 0.6 * i / len(line))
+        way = (b - a) / max(float(np.hypot(*(b - a))), 1e-6)
+        out = np.array([-way[1], way[0]])
+        s.shape([tuple(a + out * size * 0.6 - way * size * 0.5), tuple(a + out * size * 1.7 + way * 8),
+                 tuple(a + out * size * 0.6 + way * size * 0.5)], (236, 196, 92), 6)
+    s.shape(ribbon(SWEEP, [44, 38, 30, 20, 6]), (92, 148, 62), 20, 7)
+    s.shape([(598, 112), (590, 40), (690, 18), (668, 108), (630, 132)], (236, 196, 92), 14)
+    return s
+
+
+def cauda_leao() -> Sheet:
+    s = tail((222, 164, 76), SWEEP, [17, 14, 12, 11, 9])
+    s.shape(curve([(606, 118), (584, 70), (612, 30), (690, 8), (672, 60), (660, 104), (632, 132)]),
+            (122, 62, 34), 18, 0)
+    return s
+
+
+def cauda_raposa() -> Sheet:
+    s = Sheet(400, 6)
+    body = ribbon([(20, 130), (170, 230), (360, 262), (550, 200), (676, 40)], [16, 52, 84, 66, 4])
+    tip = curve([(500, 130), (540, 172), (560, 226), (600, 214), (640, 260), (720, 160), (720, 0),
+                 (600, 20)])
+    s.shape(body, (232, 124, 44), 40, 0, marks=[(tip, (250, 246, 238))],
+            lines=[curve([(150, 250), (230, 268), (300, 256)], False),
+                   curve([(300, 300), (380, 300), (440, 270)], False)])
+    return s
+
+
+def cauda_escorpiao() -> Sheet:
+    s = Sheet(460, 6)
+    line = np.array(curve([(20, 330), (180, 390), (350, 370), (480, 270), (540, 130)], False))
+    for i, t in enumerate(np.linspace(0, len(line) - 1, 12).astype(int)):
+        s.ball(float(line[t][0]) + 24, float(line[t][1]), 48 - 2 * i, (134, 50, 74))
+    s.shape(curve([(520, 120), (520, 60), (580, 24), (694, 60), (610, 66), (590, 110), (556, 142)]),
+            (236, 176, 62), 16, 6)
+    return s
+
+
+def main() -> None:
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    notes = {}
+    for name, gear in GEAR.items():
+        art = globals()[name]().image
+        left, top, right, bottom = art.getchannel("A").getbbox()
+        art = art.crop((left, top, right, bottom))
+        size = (WIDTH, max(1, round(art.height * WIDTH / art.width)))
+        art = art.resize(size, Image.Resampling.LANCZOS)
+        solid = np.asarray(art)[..., 3] > 128
+        x = int(np.clip(gear.hold * WIDTH, 10, WIDTH - 10))
+        rows = np.nonzero(solid[:, x - 8: x + 8].any(1))[0]
+        art.save(FOLDER / f"{name}.webp", quality=92, method=6)
+        notes[name] = {"y": round(float(rows.min() + rows.max()) / 2 / art.height, 3)}
+    (FOLDER / "gear.json").write_text(json.dumps(notes, indent=1) + "\n", "utf-8")
+
+
+if __name__ == "__main__":
+    main()

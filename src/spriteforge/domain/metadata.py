@@ -48,6 +48,14 @@ class GenerationRequest(SpecModel):
     refine_strength: float = Field(default=0.55, ge=0.05, le=1.0)
     steps: int | None = Field(default=None, ge=1, le=150)
     colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", description="Effects")
+    physique: str | None = Field(
+        default=None, max_length=20, description="Body of a painted fighter. Empty: from the text")
+    parts: dict[Literal["head", "arm_near", "arm_far", "legs"], str] = Field(
+        default_factory=dict, description="Parts taken from other painted fighters, by body name")
+    gear: list[str] | None = Field(
+        default=None, description="Weapon, wings and tail of a painted fighter; none: from the text")
+    stature: float | None = Field(
+        default=None, ge=0.6, le=1.5, description="Height of a painted fighter, 1 is standard")
     tileset: TilesetSpec | None = None
     output: OutputOptions = Field(default_factory=OutputOptions)
 

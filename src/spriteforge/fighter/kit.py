@@ -1,12 +1,14 @@
-"""A painted fighter that ships with the program: 52 key poses, dyed for each character.
+"""Painted fighters that ship with the program: 52 key poses per body, dyed for each character.
 
-It gives an anime fighter to a computer without a video card. The drawing stays the same, with
-spiky hair and a sleeveless uniform, and only the colours follow the character.
+They give anime fighters to a computer without a video card. Each body has its own drawings, hair
+and uniform, and the colours follow the character.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,10 @@ import numpy as np
 from PIL import Image
 
 from spriteforge.fighter.assemble import Drawing
+from spriteforge.fighter.hybrid import PARTS as LIMBS
+from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
+from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
+from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_kit"
@@ -22,20 +28,38 @@ PARTS = ("other", "skin", "hair", "cloth", "belt", "wraps")
 LIT = {"skin": 0.80, "hair": 0.93, "cloth": 0.27, "belt": 0.55, "wraps": 0.90}
 
 
-def paint(materials: dict[str, str]) -> dict[str, Drawing]:
-    """Every pose in the colours of a character."""
+def ready(physique: str) -> bool:
+    """Whether the drawings of this body came with the program."""
+    return (FOLDER / physique / "poses.json").is_file()
+
+
+def paint(
+    materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None
+) -> dict[str, Drawing]:
+    """Every pose of one body in the colours of a character, with parts of other bodies if asked."""
     colours = {
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
         "belt": materials["cape"],  # the same colour as the sash of the drawn fighters
         "wraps": materials.get("gloves", "#dee8f0")}
-    notes = json.loads((FOLDER / "poses.json").read_text("utf-8"))
+
+    def load(name: str) -> dict[str, Drawing]:
+        beast = PHYSIQUES[name].creature  # it wears nothing but trousers
+        return _load(name, {**colours, "cloth": materials["pants"]} if beast else colours)
+
+    return combine(PHYSIQUES[physique], parts or {}, load)
+
+
+def _load(physique: str, colours: dict[str, str]) -> dict[str, Drawing]:
+    folder = FOLDER / physique
+    notes = json.loads((folder / "poses.json").read_text("utf-8"))
     out = {}
     for name, note in notes.items():
-        with Image.open(FOLDER / f"{name}.webp") as image, Image.open(FOLDER / f"{name}.png") as parts:
+        with Image.open(folder / f"{name}.webp") as image, Image.open(folder / f"{name}.png") as map_:
+            parts = np.asarray(map_)
             out[name] = Drawing(
-                dye(np.asarray(image.convert("RGBA")), np.asarray(parts), colours),
+                dye(np.asarray(image.convert("RGBA")), parts & 15, colours),
                 tuple(note["ground"]), note["scale"],
-                {k: np.array(v) for k, v in note["joints"].items()})
+                {k: np.array(v) for k, v in note["joints"].items()}, parts >> 4)
     return out
 
 
@@ -48,7 +72,10 @@ def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str]) -> Rgba:
         if part not in colours or not mask.any():
             continue
         base = np.array([int(colours[part][i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
-        level = (light[mask] / LIT[part])[:, None]
+        # The lit side of the part, in this drawing, so that one pose is not darker than the next.
+        usual, bright = np.quantile(light[mask], (0.75, 0.96))
+        lit = float(np.clip(max(usual, 0.8 * bright), 0.4 * LIT[part], 2 * LIT[part]))
+        level = (light[mask] / lit)[:, None]
         shine = np.clip(level - 1, 0, 1) * 0.6
         made = np.minimum(level, 1) ** 0.9 * base * (1 - shine) + shine
         out[mask, :3] = np.clip(made * 255 + 0.5, 0, 255).astype(np.uint8)
@@ -56,21 +83,42 @@ def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str]) -> Rgba:
 
 
 # --- making a kit from a painted fighter ----------------------------------------------------
-def save(drawings: dict[str, Drawing], folder: Path = FOLDER) -> None:
+def save(drawings: dict[str, Drawing], physique: Physique) -> None:
     """Store painted poses, trimmed, with a map of their parts. Needs scipy."""
+    folder = FOLDER / physique.name
     folder.mkdir(parents=True, exist_ok=True)
     notes = {}
     for name, d in drawings.items():
+        d = replace(d, image=_one_piece(d.image))
         ys, xs = np.nonzero(d.image[..., 3])
         top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        Image.fromarray(d.image[top:bottom, left:right]).save(
+        Image.fromarray(_one_piece(d.image[top:bottom, left:right])).save(
             folder / f"{name}.webp", quality=90, method=6)
-        Image.fromarray(find_parts(d)[top:bottom, left:right]).save(
+        limbs = trace_parts(d, physique)
+        parts = find_parts(d) if not physique.creature else find_clothes(d, limbs, physique)
+        Image.fromarray((parts | limbs << 4)[top:bottom, left:right]).save(
             folder / f"{name}.png", optimize=True)
         notes[name] = {
             "ground": [float(d.ground[0] - left), float(d.ground[1] - top)], "scale": d.scale,
             "joints": {k: [round(float(c), 4) for c in v] for k, v in d.joints.items()}}
     (folder / "poses.json").write_text(json.dumps(notes, indent=0), "utf-8")
+
+
+def _one_piece(image: Rgba) -> Rgba:
+    """Drop what the model drew away from the fighter."""
+    from scipy import ndimage
+
+    step = 3  # a thread one pixel wide does not hold a hand
+    small = np.asarray(Image.fromarray(image[..., 3]).reduce(step)) > 40
+    marks, count = ndimage.label(small)
+    if count < 2:
+        return image
+    sizes = np.asarray(ndimage.sum_labels(small, marks, range(count + 1)))
+    others = small & (marks != int(sizes.argmax()))
+    drop = np.repeat(np.repeat(others, step, 0), step, 1)[: image.shape[0], : image.shape[1]]
+    out = image.copy()
+    out[ndimage.binary_dilation(drop, iterations=2)] = 0
+    return out
 
 
 def _distance(x: np.ndarray, y: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -88,10 +136,12 @@ def find_parts(drawing: Drawing) -> np.ndarray:
     red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     top, low = rgb.max(-1), rgb.min(-1)
     vivid = (top - low) / np.maximum(top, 1e-3)
-    cloth = (blue >= red) & (blue > green) & (vivid > 0.42)
+    cloth = (blue >= red) & (blue > green) & (vivid > 0.42) & (top < 0.62)  # not blue-white hair
+    faded = (blue >= red) & (blue >= green - 0.01) & (vivid > 0.15) & (top < 0.5)
+    cloth = np.asarray(ndimage.binary_propagation(cloth, mask=cloth | faded))
     warm = (red > green) & (green >= blue * 0.8) & (vivid > 0.12) & (top > 0.2)
     belt = warm & (vivid > 0.62) & (top > 0.3)
-    pale = ~cloth & ~warm & (vivid <= 0.42) & (top > 0.42)
+    pale = ~cloth & ~warm & ((vivid <= 0.42) | (blue >= red) & (top >= 0.62)) & (top > 0.42)
     h, w = pale.shape
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
 
@@ -120,6 +170,59 @@ def find_parts(drawing: Drawing) -> np.ndarray:
     for name, mask in (("skin", warm & ~belt), ("wraps", pale & ~hair), ("cloth", cloth),
                        ("hair", _large(hair, ndimage)), ("belt", belt)):
         out[mask & solid] = PARTS.index(name)
+    return out
+
+
+def find_clothes(drawing: Drawing, limbs: np.ndarray, physique: Physique) -> np.ndarray:
+    """The trousers and the belt of a creature. The rest keeps the colours it was painted in."""
+    from scipy import ndimage
+
+    rgb = drawing.image[..., :3].astype(np.float32) / 255
+    red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    vivid = (rgb.max(-1) - rgb.min(-1)) / np.maximum(rgb.max(-1), 1e-3)
+    h, w = limbs.shape
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    unit = drawing.scale
+
+    def spot(name: str) -> np.ndarray:
+        point = drawing.joints[name]
+        return np.array([drawing.ground[0] + point[0] * unit, drawing.ground[1] - point[1] * unit],
+                        dtype=np.float32)
+
+    legs = limbs == 1 + LIMBS.index("legs")
+    waist = (spot("hip_r") + spot("hip_l")) / 2
+    near = np.hypot(x - waist[0], y - waist[1])
+    low = legs | (near < 0.16 * unit)
+    coat = parse_hex(physique.hide)
+    cold = coat[2] >= coat[0]  # black fur is a little blue
+    sure, maybe = (0.6, 0.46) if cold else (0.42, 0.12)
+    cloth = (blue >= red) & (blue > green) & (vivid > sure) & low
+    pale = (blue >= red) & (blue >= green - 0.01) & (vivid > maybe) & low  # its lights and shadows
+    between = np.zeros(limbs.shape, bool)  # from the thigh to the shin there is nothing but trousers
+    for side in "rl":
+        knee = spot(f"knee_{side}")
+        thigh = float(np.hypot(*(spot(f"hip_{side}") - knee)))
+        between |= np.hypot(x - knee[0], y - knee[1]) < 0.7 * thigh
+    for side in "rl":
+        ankle = spot(f"ankle_{side}")
+        between &= np.hypot(x - ankle[0], y - ankle[1]) > 0.13 * unit
+    orange = (red > green * 1.3) & (vivid > 0.5)
+    region = cloth | pale | (legs & between & ~orange)
+    if cold:  # the shadows of the fur are as blue as the trousers, but darker
+        arms = [2 + LIMBS.index(n) for n in ("arm_near", "arm_far")]
+        arm = np.isin(rough_parts(drawing, physique), arms)
+        lit = rgb.max(-1) > np.where(vivid > 0.66, 0.2, 0.3)
+        deep = (vivid > 0.85) & (blue > 0.13) & (y > waist[1] + 0.06 * unit)  # the far trouser leg
+        region = (region & (lit | (legs & ~arm))) | deep
+        cloth &= region
+    cloth = ndimage.binary_propagation(cloth, mask=region)
+    golden = 1.62 if coat[0] > coat[2] * 1.5 else 1.12  # golden fur is not a belt
+    belt = ((red > green * golden) & (green > blue) & (vivid > (0.7 if golden > 1.5 else 0.55))
+            & (red > 0.25) & (near < 0.3 * unit))
+    out = np.zeros(limbs.shape, np.uint8)
+    out[_large(cloth, ndimage)] = PARTS.index("cloth")
+    out[_large(belt, ndimage)] = PARTS.index("belt")
+    out[drawing.image[..., 3] == 0] = 0
     return out
 
 

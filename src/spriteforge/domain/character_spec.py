@@ -10,7 +10,7 @@ from spriteforge.domain.view_spec import ViewSpec
 
 Style = Literal["pixel_art", "flat", "anime", "painted"]
 RigKind = Literal["humanoid", "slime", "ghost", "bat", "quadruped"]
-Hair = Literal["none", "short", "long", "spiky", "ponytail"]
+Hair = Literal["none", "short", "long", "spiky", "ponytail", "topknot"]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",

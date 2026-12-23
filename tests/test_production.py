@@ -28,8 +28,11 @@ from spriteforge.compiler.graph import affected
 from spriteforge.config import Settings
 from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
+from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.keyposes import KEY_POSES
 from spriteforge.fighter.kit import FOLDER, PARTS, dye
+from spriteforge.fighter.physique import DEFAULT, PHYSIQUES
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
@@ -255,8 +258,10 @@ def test_painted_fighter_without_a_model(tmp_path: Path) -> None:
 
 
 def test_painted_poses_have_no_loose_pieces() -> None:
-    poses = sorted(FOLDER.glob("*.webp"))
-    assert len(poses) == 52
+    ready = {p.name for p in FOLDER.iterdir()}
+    assert ready <= set(PHYSIQUES) and DEFAULT in ready
+    poses = sorted(FOLDER.glob("*/*.webp"))
+    assert len(poses) == len(KEY_POSES) * len(ready)
     for path in poses:
         with Image.open(path) as image:
             solid = image.getchannel("A").reduce(3).point(lambda a: 255 if a > 40 else 0)
@@ -265,7 +270,25 @@ def test_painted_poses_have_no_loose_pieces() -> None:
         start = next(i for i, a in enumerate(body.tobytes()) if a)
         ImageDraw.floodfill(body, (start % body.width, start // body.width), 100)
         loose = body.tobytes().count(255)
-        assert loose < 5, f"{path.stem}: {loose}"
+        assert loose < 5, f"{path.parent.name}/{path.stem}: {loose}"
+
+
+def test_body_and_height_come_from_the_character(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=f"{CARD}\nCorpo: gigante\nAltura: 2,20 m", character_id="titan")
+    made.canon.approve("titan")
+    tall = made.forge.generate(made.animation_request("titan", mode="CONSISTENT")).metadata
+    small = made.forge.generate(made.animation_request(
+        "titan", mode="CONSISTENT", physique="baixinho", stature=0.7)).metadata
+
+    def size(meta: Any) -> int:
+        idle = next(f for f in meta.frames if f.animation == "fight_idle")
+        assert idle.bbox
+        return int(idle.bbox[3] - idle.bbox[1])
+
+    assert size(tall) > 1.5 * size(small)
+    with pytest.raises(ValueError, match="físico desconhecido"):
+        made.forge.generate(GenerationRequest(task="fighter", prompt="x", physique="nada"))
 
 
 def test_dye_keeps_light_and_leaves_other_parts() -> None:
@@ -280,11 +303,12 @@ def test_dye_keeps_light_and_leaves_other_parts() -> None:
 # --- queue --------------------------------------------------------------------------------
 def test_priority_timeout_and_retry(tmp_path: Path) -> None:
     order: list[str] = []
-    gate, fail = threading.Event(), {"bad"}
+    gate, busy, fail = threading.Event(), threading.Event(), {"bad"}
 
     def handler(job: Job, progress: Any, cancelled: Any) -> str:
         name = str(getattr(job.request, "character_id", ""))
         if name == "first":
+            busy.set()
             gate.wait(5)
         while name == "slow":
             cancelled()
@@ -307,6 +331,7 @@ def test_priority_timeout_and_retry(tmp_path: Path) -> None:
         raise AssertionError("job did not finish")
 
     submit("first")
+    assert busy.wait(5)  # the others have to arrive while the worker is taken
     low, high = submit("low"), submit("high", priority=5)
     gate.set()
     wait(low)

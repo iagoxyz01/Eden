@@ -27,6 +27,8 @@ _HAIR = {
     "ponytail": [(.98, .3), (1.0, .8), (.6, 1.25), (0, 1.38), (-.7, 1.2), (-1.3, 1.35), (-2.3, .6),
                  (-2.7, -1.0), (-1.9, -.1), (-1.2, .6), (-.95, -.5), (-.5, -.2), (-.25, .35),
                  (.35, .5), (.65, .25)],
+    "topknot": [(.95, .5), (.8, 1.0), (.25, 1.2), (.35, 1.85), (-.05, 2.15), (-.45, 1.85),
+                (-.35, 1.2), (-.95, .85), (-1.12, .1), (-.95, -.5), (-.5, -.1), (-.2, .5), (.4, .65)],
 }
 
 
@@ -42,6 +44,7 @@ def _unit(v: Vec) -> Vec:
 def draw_mannequin(
     image: Image.Image, joints: Mapping[str, Vec], floor: tuple[float, float], scale: float,
     materials: Mapping[str, str], outfit: str = "gi", hair: str = "spiky", bulk: float = 1.0,
+    head_size: float = 0.135, belly: float = 0.0, beard: bool = False, thick_neck: float = 0.0,
 ) -> None:
     pen = ImageDraw.Draw(image)
     colour = {k: parse_hex(v) for k, v in materials.items()}
@@ -96,10 +99,16 @@ def draw_mannequin(
     chest = neck + (hip - neck) * 0.28
     capsule(chest, hip + (neck - hip) * 0.12, .085 * bulk, .066 * bulk, top, middle)
     capsule(neck + (chest - neck) * 0.3, chest, .055 * bulk, .085 * bulk, top, middle + .001, 0)
+    if belly:
+        paunch = hip + (neck - hip) * 0.3 + np.array([ahead * .025 * scale, 0])
+        capsule(paunch, paunch + 0.5, belly, belly, top, middle + .002)
     axis = _unit(neck - hip)
-    across, waist = np.array([-axis[1], axis[0]]), hip + axis * .055 * scale
-    capsule(waist - across * .05 * scale, waist + across * .05 * scale, .024, .024, belt,
-            middle + .012, 4)
+    standing = all(joints[f"knee_{s}"][1] < joints[f"hip_{s}"][1] - 0.08 for s in "rl")
+    above = .055 if standing else max(.055, .068 * bulk)  # a raised thigh hides the waist
+    across, waist = np.array([-axis[1], axis[0]]), hip + axis * above * scale
+    half = max(.05, belly * .8) * scale
+    capsule(waist - across * half, waist + across * half, .024, .024, belt,
+            middle + (.09 if standing else .012), 4)
 
     ears = [at[k] for k in ("ear_r", "ear_l") if k in at]
     ear = np.asarray(sum(ears) / len(ears))
@@ -107,20 +116,27 @@ def draw_mannequin(
     up, front = _unit(centre - neck), _unit(at["nose"] - ear)
 
     def head() -> None:
-        r = .062 * scale
+        r = .062 * head_size / .135 * scale
         pen.line([tuple(neck), tuple(centre)], fill=_dark(skin), width=int(.05 * scale))
         (x, y) = centre
         for grow, tone in ((4, ink), (0, skin)):
             pen.ellipse([x - r * 1.05 - grow, y - r * 1.1 - grow, x + r * 1.05 + grow,
                          y + r * 1.15 + grow], fill=tone)
-        if hair not in _HAIR:
-            return
         aside = np.array([-up[1], up[0]])
         aside = aside if aside @ front >= 0 else -aside
+        if beard:
+            pen.polygon([tuple(centre + aside * x * r + up * y * r) for x, y in
+                         ((-.4, -.5), (.95, -.35), (1.0, -1.1), (.45, -1.9), (-.2, -1.2))],
+                        fill=colour["hair"], outline=ink, width=4)
+        if hair not in _HAIR:
+            return
         outline = [tuple(centre + aside * x * r * 1.25 + up * (y * 1.25 - 0.1) * r)
                    for x, y in _HAIR[hair]]
         pen.polygon(outline, fill=colour["hair"], outline=ink, width=4)
 
-    parts.append((middle + .06 if up[1] < 0.2 else middle - .01, head))
+    if thick_neck:
+        capsule(neck + (hip - neck) * 0.12, centre - front * .01 * scale, thick_neck, .042, top,
+                middle + .003)
+    parts.append((middle + .06 if up[1] < 0.2 else middle + .004 if thick_neck else middle - .01, head))
     for _, paint in sorted(parts, key=lambda part: part[0]):
         paint()

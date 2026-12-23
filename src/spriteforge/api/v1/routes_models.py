@@ -14,6 +14,9 @@ from spriteforge.domain.genres import GENRES, Genre, get_genre
 from spriteforge.domain.metadata import Task
 from spriteforge.domain.tileset_spec import Material, TileLayout
 from spriteforge.domain.view_spec import Direction, ViewKind
+from spriteforge.fighter import kit
+from spriteforge.fighter.gear import GEAR
+from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.licenses import load_registry
 from spriteforge.pixel.grid import GRID_SIZES
 
@@ -35,6 +38,11 @@ def capabilities(forge: Forge) -> Capabilities:
         tile_layouts=list(get_args(TileLayout)), pixel_grids=list(GRID_SIZES),
         equipment={"weapon": list(get_args(Weapon)), "off_hand": list(get_args(OffHand)),
                    "headgear": list(get_args(Headgear))},
+        gear=[{"name": g.name, "label": g.label, "kind": "weapon" if g.weapon else g.kind}
+              for g in GEAR.values() if g.ready],
+        physiques=[{"name": p.name, "label": p.label, "height": p.height,
+                    "creature": p.creature, "ready": kit.ready(p.name)}
+                   for p in PHYSIQUES.values()],
         backends=list_backends(forge.settings),
         limits={"max_upload_bytes": forge.settings.max_upload_bytes, "max_size": 1024})
 

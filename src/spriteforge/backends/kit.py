@@ -8,6 +8,7 @@ from PIL import Image
 
 from spriteforge.backends.base import BackendRequest, BackendUnavailable, GenerationBackend
 from spriteforge.fighter.kit import FOLDER
+from spriteforge.fighter.physique import DEFAULT
 
 
 class KitBackend(GenerationBackend):
@@ -17,7 +18,7 @@ class KitBackend(GenerationBackend):
     capabilities: ClassVar[frozenset[str]] = frozenset({"fighter"})
 
     def availability(self) -> tuple[bool, str]:
-        return (FOLDER / "poses.json").is_file(), "ready (one painted fighter, any colours)"
+        return (FOLDER / DEFAULT / "poses.json").is_file(), "ready (painted fighters, any colours)"
 
     def generate(self, request: BackendRequest) -> Image.Image:
         raise BackendUnavailable("the kit only makes fighters")

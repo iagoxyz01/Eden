@@ -1,0 +1,460 @@
+"""Bodies made of parts from several painted fighters, such as a lion with one gorilla arm.
+
+Every fighter is painted in the same key poses, over the same kind of skeleton. So a part cut from
+one drawing fits the same part of another drawing once their joints are lined up.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from typing import Literal, get_args
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+from spriteforge.fighter.assemble import Drawing
+from spriteforge.fighter.keyposes import LEGS_ONLY
+from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
+from spriteforge.pixel.color import parse_hex
+from spriteforge.render.raster import Vec
+from spriteforge.storage.images import Rgba
+
+Part = Literal["head", "arm_near", "arm_far", "legs"]
+PARTS: tuple[Part, ...] = get_args(Part)
+STANDING = {"idle", *LEGS_ONLY}
+TORSO = "torso"
+# Where a part hangs, and the joint that shows how large the body around it is.
+_HUNG = {"head": "neck", "arm_near": "shoulder", "arm_far": "shoulder", "legs": "hip_r"}
+
+
+# --- which pixel belongs to which part --------------------------------------------------------
+def _capsules(joints: Mapping[str, Vec], physique: Physique) -> list[tuple[float, str, Vec, Vec, float]]:
+    """Depth, part, both ends and radius of every piece of the body, as in the mannequin."""
+    bulk, size = physique.body.bulk, physique.body.head / 0.135
+    at = {k: np.asarray(v[:2]) for k, v in joints.items()}
+    depth = {k: float(v[2]) for k, v in joints.items()}
+    hip = (at["hip_r"] + at["hip_l"]) / 2
+    middle = (depth["hip_r"] + depth["hip_l"]) / 2 + 0.02
+    out = []
+    near = near_side(joints)
+    for side in "rl":
+        a, b, c = (at[f"{j}_{side}"] for j in ("hip", "knee", "ankle"))
+        z = (depth[f"knee_{side}"] + depth[f"hip_{side}"]) / 2
+        toes = c + _unit(c - b) * 0.05
+        out += [(z, "legs", a, b, .066 * bulk), (z + .001, "legs", b, toes, .056 * bulk)]
+        a, b, c = (at[f"{j}_{side}"] for j in ("shoulder", "elbow", "wrist"))
+        part = "arm_near" if side == near else "arm_far"
+        z = (depth[f"elbow_{side}"] + depth[f"shoulder_{side}"]) / 2 + (.05 if side == near else -.05)
+        fist = c + _unit(c - b) * 0.055
+        out += [(z, part, a, b, .046 * bulk), (z + .01, part, b, fist, .044 * bulk)]
+    neck = at["neck"]
+    chest = neck + (hip - neck) * 0.2
+    out.append((middle, TORSO, chest, hip, .088 * bulk + physique.belly * 0.4))
+    ears = [at[k] for k in ("ear_r", "ear_l") if k in at]
+    head = np.asarray(sum(ears) / len(ears)) if ears else at["nose"]
+    out.append((middle + .02, "head", head, at["nose"], .062 * size))
+    if physique.neck:
+        back = head - _unit(at["nose"] - head) * 0.01
+        out += [(middle + .001, TORSO, neck + (hip - neck) * 0.12, (neck + back) / 2, physique.neck),
+                (middle + .002, TORSO, (neck + back) / 2, back, (physique.neck + .035) / 2)]
+    if physique.snout:
+        tip = at["nose"] + _unit(at["nose"] - head) * physique.snout
+        out.append((middle + .021, "head", at["nose"], tip, .036 * size))
+    return sorted(out, key=lambda c: c[0])
+
+
+def near_side(joints: Mapping[str, Vec]) -> str:
+    """The side of the body that faces the viewer."""
+    return "r" if joints["shoulder_r"][2] > joints["shoulder_l"][2] else "l"
+
+
+def _unit(v: Vec) -> Vec:
+    return np.asarray(v / max(float(np.linalg.norm(v)), 1e-6))
+
+
+def rough_parts(
+    drawing: Drawing, physique: Physique, without: str = "", grow: float = 1.0,
+) -> np.ndarray:
+    """The body pieces as flat shapes: 0 is empty, 1 the torso, then PARTS. Front pieces win."""
+    h, w = drawing.image.shape[:2]
+    out = Image.new("L", (w, h))
+    pen = ImageDraw.Draw(out)
+    names = [TORSO, *PARTS]
+    for _, part, a, b, radius in _capsules(drawing.joints, physique):  # from the back to the front
+        if part == without:
+            continue
+        r, value = radius * drawing.scale * grow, names.index(part) + 1
+        ends = [_spot(drawing, a), _spot(drawing, b)]
+        pen.line(ends, fill=value, width=max(1, round(r * 2)))
+        for x, y in ends:
+            pen.ellipse([x - r, y - r, x + r, y + r], fill=value)
+    return np.asarray(out)
+
+
+def part_map(drawing: Drawing, physique: Physique) -> np.ndarray:
+    """The part of every pixel. 0 is the torso, then PARTS. Kits bring a careful map with them."""
+    if drawing.limbs is not None:
+        return drawing.limbs
+    rough = rough_parts(drawing, physique)
+    labels, known = rough.copy(), rough > 0
+    for _ in range(max(rough.shape)):  # the nearest piece takes what lies outside of all of them
+        if known.all():
+            break
+        for axis, move in ((0, 2), (0, -2), (1, 2), (1, -2)):
+            near, sure = np.roll(labels, move, axis), np.roll(known, move, axis)
+            take = ~known & sure
+            labels = np.where(take, near, labels)
+            known |= take
+    return np.asarray(np.maximum(labels, 1) - 1)
+
+
+def trace_parts(drawing: Drawing, physique: Physique) -> np.ndarray:
+    """A careful part map that follows the drawn outlines. Needs scipy, so kits store the result.
+
+    Every pixel goes to the piece of the body that it reaches most cheaply from the middle of that
+    piece, and crossing an outline costs a lot.
+    """
+    from scipy import ndimage, sparse
+    from scipy.sparse.csgraph import dijkstra
+
+    step = 2
+    image = drawing.image[::step, ::step].astype(np.float32)
+    solid = image[..., 3] > 40
+    h, w = solid.shape
+    soft = ndimage.gaussian_filter(image[..., :3], (0.7, 0.7, 0))
+    edge = sum(np.hypot(ndimage.sobel(soft[..., c], 0), ndimage.sobel(soft[..., c], 1))
+               for c in range(3))
+    cost = 1 + 25 * np.clip(np.asarray(edge) / 900, 0, 1)
+    thin, wide = (rough_parts(drawing, physique, grow=g)[::step, ::step] for g in (0.45, 0.8))
+    arms = [PARTS.index(p) + 2 for p in ("arm_near", "arm_far")]
+    seeds = np.where((wide == arms[0]) | ((thin == 0) & (wide == arms[1])), wide, thin) * solid
+    index = np.arange(h * w).reshape(h, w)
+    rows, cols, prices = [], [], []
+    for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])):
+        ok = solid[a] & solid[b]
+        rows.append(index[a][ok])
+        cols.append(index[b][ok])
+        prices.append(((cost[a] + cost[b]) / 2)[ok])
+    graph = sparse.coo_matrix(
+        (np.concatenate(prices), (np.concatenate(rows), np.concatenate(cols))), (h * w, h * w)).tocsr()
+    labels = np.zeros(h * w, np.uint8)
+    best = np.full(h * w, np.inf)
+    for value in np.unique(seeds[seeds > 0]):
+        reach = dijkstra(graph, directed=False, indices=index[seeds == value], min_only=True)
+        reach *= 1.7 if value == 1 else 1  # an arm in front of the chest is the rule
+        take = reach < best
+        labels[take], best[take] = value, reach[take]
+    small = np.maximum(labels, 1).reshape(h, w)
+    reach_of_arm = 1.8 if physique.body.bulk < 1.2 else 1.12
+    around = rough_parts(drawing, physique, grow=reach_of_arm)[::step, ::step] == arms[0]
+    behind = rough_parts(drawing, physique, without="arm_near", grow=1.3)[::step, ::step]
+    stray = (small == arms[0]) & ~around & (behind > 0)  # an arm does not spread over the belly
+    small[stray] = behind[stray]
+    if physique.creature:  # its arms are bare, so blue trousers and an orange belt are not arms
+        red, green, blue = (image[..., c] / 255 for c in range(3))
+        vivid = 1 - image[..., :3].min(-1) / np.maximum(image[..., :3].max(-1), 1)
+        y, x = np.mgrid[0:h, 0:w] * step
+        waist = np.mean([_spot(drawing, drawing.joints[k]) for k in ("hip_r", "hip_l")], 0)
+        near = np.hypot(x - waist[0], y - waist[1]) < 0.2 * drawing.scale
+        coat = parse_hex(physique.hide)
+        cloth = (blue > red + 0.04) & (blue > green) & (vivid > 0.42)
+        if coat[2] >= coat[0]:  # the shadows of black fur are blue too
+            cloth &= (vivid > 0.62) & (blue > 0.25) & (rough_parts(
+                drawing, physique, without="arm_near", grow=1.4)[::step, ::step]
+                == PARTS.index("legs") + 2)
+        belt = (red > green * 1.35) & (vivid > 0.62) & (red > 0.3) & near
+        small[np.isin(small, arms) & (cloth | belt) & solid] = PARTS.index("legs") + 2
+    small = ndimage.median_filter(small, 5)
+    for value in np.unique(small):  # a part is one piece, so a tooth far from an arm is not arm
+        pieces, count = ndimage.label((small == value) & solid)
+        if count > 1:
+            sizes = np.asarray(ndimage.sum_labels(solid, pieces, range(count + 1)))
+            sizes[0] = 0
+            least = 0.2 * sizes.max() if value in arms else 60
+            loose = (sizes[pieces] < least) & (pieces > 0)
+            others = (small != value) & solid
+            near_by = ndimage.distance_transform_edt(
+                ~others, return_distances=False, return_indices=True)
+            small[loose] = small[tuple(near_by)][loose]
+    where = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    small = small[tuple(where)] - 1  # the soft rim belongs to what it surrounds
+    full = drawing.image.shape[:2]
+    return np.asarray(np.repeat(np.repeat(small, step, 0), step, 1)[: full[0], : full[1]], np.uint8)
+
+
+def _spot(drawing: Drawing, point: Vec) -> tuple[float, float]:
+    return (drawing.ground[0] + float(point[0]) * drawing.scale,
+            drawing.ground[1] - float(point[1]) * drawing.scale)
+
+
+# --- putting a body together ------------------------------------------------------------------
+def graft(
+    base: Drawing, physique: Physique, donors: Mapping[Part, tuple[Drawing, Physique]]
+) -> Drawing:
+    """Replace parts of a drawing by the same parts of other drawings in the same pose."""
+    names = [TORSO, *PARTS]
+    labels = part_map(base, physique)
+    margin = 160  # a donor's part can be longer than the original
+    h, w = base.image.shape[:2]
+    size = (w + 2 * margin, h + 2 * margin)
+    ground = (base.ground[0] + margin, base.ground[1] + margin)
+    order = _order(base, physique)
+    layers: dict[str, Image.Image] = {}
+    joints = dict(base.joints)
+    for part in order:
+        if part in donors:
+            donor, other = donors[part]  # type: ignore[index]
+            layers[part] = _donated(donor, other, part, base, ground, size, joints)
+            continue
+        own = base.image.copy()
+        own[labels != names.index(part)] = 0
+        for gone in donors:  # what the removed part was hiding
+            hidden = (labels == names.index(gone)) & (
+                rough_parts(base, physique, without=gone) == names.index(part) + 1)
+            if part != gone and hidden.any():
+                own = _fill(own, hidden & (base.image[..., 3] > 0), base)
+        layer = Image.new("RGBA", size)
+        layer.paste(Image.fromarray(own), (margin, margin))
+        layers[part] = layer
+    canvas = Image.new("RGBA", size)
+    for part in order:
+        canvas.alpha_composite(layers[part])
+    box = canvas.getchannel("A").getbbox() or (0, 0, *size)
+    return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
+                   base.scale, joints)
+
+
+def _order(drawing: Drawing, physique: Physique) -> list[str]:
+    """Parts from the back to the front."""
+    depth: dict[str, list[float]] = {}
+    for z, part, *_ in _capsules(drawing.joints, physique):
+        depth.setdefault(part, []).append(z)
+    depth["arm_far"] = [-9.0]
+    depth["arm_near"] = [9.0]
+    return sorted(depth, key=lambda part: sum(depth[part]) / len(depth[part]))
+
+
+def _donated(
+    donor: Drawing, physique: Physique, part: str, base: Drawing, ground: tuple[float, float],
+    size: tuple[int, int], joints: dict[str, Vec],
+) -> Image.Image:
+    """One part of another fighter, moved so that it hangs from the same joint."""
+    image = cut_part(donor.image, part_map(donor, physique) == [TORSO, *PARTS].index(part))
+    hung = _HUNG[part]
+    here = there = hung
+    if part.startswith("arm"):
+        near = part == "arm_near"
+        side, other = near_side(base.joints), near_side(donor.joints)
+        flip = {"r": "l", "l": "r"}
+        here = f"shoulder_{side if near else flip[side]}"
+        there = f"shoulder_{other if near else flip[other]}"
+        for joint in ("elbow", "wrist"):
+            joints[here.replace("shoulder", joint)] = (
+                donor.joints[there.replace("shoulder", joint)] - donor.joints[there]
+                + base.joints[here])
+    zoom = base.scale / donor.scale
+    ax, ay = _spot(donor, donor.joints[there])
+    bx = ground[0] + float(base.joints[here][0]) * base.scale
+    by = ground[1] - float(base.joints[here][1]) * base.scale
+    pre = image.astype(np.float32)
+    pre[..., :3] *= pre[..., 3:] / 255
+    moved = Image.fromarray(pre.round().astype(np.uint8)).transform(
+        size, Image.Transform.AFFINE,
+        (1 / zoom, 0, ax - bx / zoom, 0, 1 / zoom, ay - by / zoom), Image.Resampling.BICUBIC)
+    a = np.asarray(moved, np.float32)
+    a = np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0), a[..., 3]])
+    return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
+def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
+    """Take a part out with a smooth edge, and ink the cut as if it had been drawn that way."""
+    soft = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(3))
+    share = np.asarray(soft, np.float32) / 255
+    inner = np.asarray(Image.fromarray(image[..., 3]).filter(ImageFilter.MinFilter(9))) > 200
+    out = image.astype(np.float32)
+    ink = np.clip((0.78 - share) / 0.12, 0, 1) * inner  # only where the drawing goes on
+    out[..., :3] *= 1 - 0.85 * ink[..., None]
+    out[..., 3] *= np.clip((share - 0.45) / 0.2, 0, 1)
+    return np.asarray(out.round(), dtype=np.uint8)
+
+
+def _fill(own: Rgba, holes: np.ndarray, base: Drawing) -> Rgba:
+    """Paint what a removed part was hiding with the colours around it."""
+    out = own.copy()
+    known = own[..., 3] > 200
+    if not known.any():
+        return out
+    colour = np.where(known[..., None], own[..., :3], 0).astype(np.float32)
+    weight = known.astype(np.float32)
+    for reach in (4, 12, 36, 108):  # grow the known colours outwards, closest first
+        if not (holes & (weight == 0)).any():
+            break
+        blurred = _box(np.dstack([colour, weight]), reach)
+        new = (weight == 0) & (blurred[..., 3] > 1e-4)
+        colour[new] = blurred[new, :3] / blurred[new, 3:]
+        weight[new] = 1
+    done = holes & (weight > 0)
+    out[done, :3] = colour[done].clip(0, 255).round()
+    out[done, 3] = base.image[done, 3]
+    return out
+
+
+def _box(a: np.ndarray, reach: int) -> np.ndarray:
+    """A box blur of every channel."""
+    for axis in (0, 1):
+        total = np.cumsum(a, axis, dtype=np.float64)
+        n = a.shape[axis]
+        high, low = np.minimum(np.arange(n) + reach, n - 1), np.arange(n) - reach - 1
+        a = np.take(total, high, axis) - np.where(
+            (low >= 0).reshape([-1 if i == axis else 1 for i in range(3)]),
+            np.take(total, np.maximum(low, 0), axis), 0)
+    return np.asarray(a, dtype=np.float32)
+
+
+def combine(
+    body: Physique, parts: Mapping[Part, str], load: Callable[[str], dict[str, Drawing]]
+) -> dict[str, Drawing]:
+    """Every pose of a body with some of its parts taken from other painted fighters."""
+    base = load(body.name)
+    donors = {part: (load(name), PHYSIQUES[name]) for part, name in parts.items() if name != body.name}
+    if not donors:
+        return base
+
+    def lender(pose: str, part: Part, who: Physique) -> str:
+        return who.arm_from if part.startswith("arm") and who.arm_from and pose in STANDING else pose
+
+    return {pose: graft(drawing, body, {part: (kit[lender(pose, part, who)], who)
+                                        for part, (kit, who) in donors.items()})
+            for pose, drawing in base.items()}
+
+
+# --- reading the text -------------------------------------------------------------------------
+_NOUNS: tuple[tuple[str, str], ...] = (
+    ("arms", r"bracos|arms"), ("arm", r"braco|arm"), ("head", r"cabeca|rosto|head"),
+    ("legs", r"pernas?|legs?"), ("body", r"corpo|tronco|body|torso"))
+_ENDS = r"[,;.]|\b(?:e|and|com|with|" + "|".join(p for _, p in _NOUNS) + r")\b"
+
+
+def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
+    """The body and the parts that a text such as "corpo de leão e um braço de gorila" asks for.
+
+    The last value is the text without them, so that a gorilla arm does not make a gorilla.
+    """
+    text = plain(prompt)
+    rest = text
+    body: str | None = None
+    found: dict[Part, str] = {}
+    known = {p.name: p.asked_by for p in PHYSIQUES.values() if p.asked_by}
+    for match in re.finditer(r"\b(?:" + "|".join(p for _, p in _NOUNS) + r")\b", text):
+        noun = next(n for n, p in _NOUNS if re.fullmatch(p, match.group()))
+        after = re.split(_ENDS, re.sub(r"^\s*,\s*(?=d[eoa]\b)", " ", text[match.end():]))[0]
+        before = " ".join(re.split(r"[,;.]", text[:match.start()])[-1].split()[-2:])
+        name, words = next(
+            ((n, m.group()) for n, w in known.items() if (m := re.search(rf"\b(?:{w})\b", after))),
+            (None, ""))
+        if not name:  # "gorilla arm"
+            name, words = next(
+                ((n, m.group()) for n, w in known.items() if PHYSIQUES[n].creature
+                 and (m := re.search(rf"\b(?:{w})$", before))), (None, ""))
+        if not name:
+            continue
+        rest = rest.replace(words, " ", 1)
+        if noun == "body":
+            body = name
+        elif noun == "head":
+            found["head"] = name
+        elif noun == "legs":
+            found["legs"] = name
+        elif noun == "arms":
+            found["arm_near"] = found["arm_far"] = name
+        elif "arm_near" in found or "esquerdo" in after or "left" in before:
+            found["arm_far"] = name
+        else:
+            found["arm_near"] = name
+    return body, found, rest
+
+
+def draw_parts(drawing: Drawing, physique: Physique) -> Image.Image:
+    """A picture of the part map, to check a drawing by eye."""
+    colours = np.array([[70, 90, 200], [240, 200, 60], [230, 80, 60], [150, 60, 180], [60, 170, 90]],
+                       np.uint8)
+    shown = colours[part_map(drawing, physique)] // 2 + drawing.image[..., :3] // 2
+    out = Image.fromarray(np.dstack([shown, drawing.image[..., 3]]))
+    pen = ImageDraw.Draw(out)
+    for _, _, a, b, _ in _capsules(drawing.joints, physique):
+        pen.line([_spot(drawing, a), _spot(drawing, b)], fill="white", width=3)
+    return out
+
+
+def turned_head(
+    reference: Drawing, physique: Physique, joints: Mapping[str, Vec], ground: tuple[float, float],
+    scale: float, size: tuple[int, int],
+) -> Rgba:
+    """The head of the reference on an empty picture, where another pose has its head.
+
+    A head that never changes is what makes a character recognisable.
+    """
+    def look(at: Mapping[str, Vec]) -> float:
+        ears = [at[k][:2] for k in ("ear_r", "ear_l") if k in at]
+        way = at["nose"][:2] - sum(ears) / len(ears)
+        return math.atan2(float(way[1]), float(way[0]))
+
+    def middle(at: Mapping[str, Vec]) -> Vec:
+        return np.asarray(at["neck"][:2] * 0.35 + at["nose"][:2] * 0.65)
+
+    turn = look(joints) - look(reference.joints)
+    head = part_map(reference, physique) == PARTS.index("head") + 1
+    if physique.creature and not physique.mane:  # a thick neck stays with the body
+        neck, nose = (np.array(_spot(reference, reference.joints[k])) for k in ("neck", "nose"))
+        y, x = np.mgrid[0:head.shape[0], 0:head.shape[1]]
+        head = head & ((x - neck[0]) * (nose - neck)[0] + (y - neck[1]) * (nose - neck)[1]
+                       > 0.015 * reference.scale * float(np.hypot(*(nose - neck))))
+    art = cut_part(reference.image, head).astype(np.float32)
+    art[..., :3] *= art[..., 3:] / 255
+    spot = middle(joints)
+    to = np.array([ground[0] + spot[0] * scale, ground[1] - spot[1] * scale])
+    at = np.array(_spot(reference, middle(reference.joints)))
+    zoom = scale / reference.scale
+    c, s = math.cos(turn) / zoom, math.sin(turn) / zoom
+    inverse = np.array([[c, -s], [s, c]])
+    start = at - inverse @ to
+    moved = np.asarray(Image.fromarray(art.round().astype(np.uint8)).transform(
+        size, Image.Transform.AFFINE,
+        (inverse[0, 0], inverse[0, 1], start[0], inverse[1, 0], inverse[1, 1], start[1]),
+        Image.Resampling.BICUBIC), np.float32)
+    alpha = moved[..., 3:]
+    rgb = np.where(alpha > 0, moved[..., :3] * 255 / np.maximum(alpha, 1), 0)
+    return np.asarray(np.concatenate([rgb, alpha], -1).clip(0, 255).round(), dtype=np.uint8)
+
+
+def covered(
+    joints: Mapping[str, Vec], ground: tuple[float, float], scale: float, size: tuple[int, int],
+    physique: Physique,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Where the arms of a pose cover its head, and where any part of the body but the head is."""
+    empty = Drawing(np.zeros((size[1], size[0], 4), np.uint8), ground, scale, dict(joints))
+    front = np.isin(rough_parts(empty, physique, grow=1.15),
+                    [PARTS.index(p) + 2 for p in ("arm_near", "arm_far")])
+    return np.asarray(front), np.asarray(rough_parts(empty, physique, without="head", grow=1.2) > 0)
+
+
+def snapped(drawing: Drawing, physique: Physique) -> Drawing:
+    """Move the joints onto the drawn body, because a model may place a pose beside its skeleton."""
+    step = 8
+    solid = drawing.image[::step, ::step, 3] > 128
+    shape = rough_parts(drawing, physique)[::step, ::step] > 0
+    reach = round(0.24 * drawing.scale / step)
+    pad = np.pad(solid, reach)
+    h, w = shape.shape
+    best, found = -1.0, (0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            here = pad[reach + dy: reach + dy + h, reach + dx: reach + dx + w]
+            score = float((here & shape).sum()) - 0.4 * math.hypot(dx, dy)
+            if score > best:
+                best, found = score, (dx, dy)
+    move = np.array([found[0], -found[1], 0]) * step / drawing.scale
+    return replace(drawing, joints={k: v + move[: len(v)] for k, v in drawing.joints.items()})

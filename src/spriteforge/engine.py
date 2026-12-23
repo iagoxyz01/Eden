@@ -33,10 +33,12 @@ from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import kit
-from spriteforge.fighter.assemble import Assembler
-from spriteforge.fighter.clips import FIGHT_CLIPS
-from spriteforge.fighter.keyposes import adult
+from spriteforge.fighter.assemble import Assembler, Drawing
+from spriteforge.fighter.clips import CLAWED, FIGHT_CLIPS, moves_of
+from spriteforge.fighter.gear import GEAR, equip, gear_of
+from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
+from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stature_of
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
@@ -60,6 +62,7 @@ log = logging.getLogger("spriteforge")
 Progress = Callable[[float, str], None]
 Region = Literal["frame", "bbox", "mask", "layer"]
 FIGHTER_BODY = 256  # height in pixels of a standing painted fighter
+UNKNOWN = "O texto não cita um tipo de personagem conhecido; usei um humanoide comum."
 
 
 class Cancelled(Exception):
@@ -147,8 +150,7 @@ class SpriteForge:
         self.workspace.save_character(spec)
         warnings = []
         if design.unmatched:
-            warnings.append(
-                "O texto não cita um tipo de personagem conhecido; usei um humanoide comum.")
+            warnings.append(UNKNOWN)
         return spec, warnings
 
     def edit_equipment(self, character_id: str, **changes: Any) -> CharacterSpec:
@@ -271,6 +273,10 @@ class SpriteForge:
 
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""
+        if {request.physique or DEFAULT, *request.parts.values()} - set(PHYSIQUES):
+            raise ValueError(f"físico desconhecido; use um destes: {', '.join(PHYSIQUES)}")
+        if set(request.gear or ()) - set(GEAR):
+            raise ValueError(f"equipamento desconhecido; use um destes: {', '.join(GEAR)}")
         name = request.backend
         if name == "auto":  # the model when it is here, otherwise the fighter that comes along
             name = "anime" if create_backend("anime", self.settings).availability()[0] else "kit"
@@ -288,25 +294,59 @@ class SpriteForge:
             style="anime", view="side", backend=name, overwrite=True, genre="luta")
         if spec.appearance.rig != "humanoid":
             raise ValueError("fighters need a humanoid body")
-        if spec.equipment.weapon != "none":
-            warnings.append("Os lutadores anime ainda lutam sem armas; a arma do texto foi ignorada.")
-            spec.equipment = Equipment(headgear=spec.equipment.headgear)
-        spec.body = adult(spec.body.bulk)
+        asked = gear_of(request.prompt) if request.gear is None else request.gear
+        gear = [g for g in asked if g in GEAR and GEAR[g].ready]
+        if spec.equipment.weapon != "none" and not any(GEAR[g].weapon for g in gear):
+            warnings.append("Ainda não há desenho anime dessa arma; o lutador luta sem ela. Armas "
+                            "prontas: " + ", ".join(g.label.lower() for g in GEAR.values()
+                                                    if g.weapon and g.ready) + ".")
+        spec.equipment = Equipment(headgear=spec.equipment.headgear)
+        body, parts, rest = parts_of(request.prompt)
+        body = request.physique or body
+        physique = PHYSIQUES[body] if body else physique_of(rest)
+        parts = {**parts, **request.parts}
+        if physique.name != DEFAULT or parts:  # the text did name a body
+            warnings = [w for w in warnings if w != UNKNOWN]
+        stature = request.stature or stature_of(rest, physique)
+        spec.body = physique.body
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
         if name == "kit":
+            drawn = physique.name
+            if not kit.ready(drawn) and not physique.creature:
+                drawn = DEFAULT
+                warnings.append(f"O físico {physique.label.lower()} ainda não tem desenhos próprios; "
+                                "usei o atlético nessa altura.")
+            missing = {n for n in (drawn, *parts.values()) if not kit.ready(n)}
+            if missing:
+                raise BackendUnavailable(
+                    f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
             warnings.append(
-                "Lutador que vem pronto, com as cores do seu personagem. O corte de cabelo e o modelo "
-                "da roupa não mudam; para desenhos novos use o motor anime.")
+                f"Lutador que vem pronto ({physique.label.lower()}), com as cores do seu personagem. O "
+                "corte de cabelo e a roupa são os desse físico; para desenhos novos use o motor anime.")
+            spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
-            drawings = kit.paint(spec.appearance.materials)
+            drawings = kit.paint(spec.appearance.materials, drawn, parts)
         else:
             refiner = Refiner(backend, self.workspace.cache, request)
-            drawings = FighterPainter(backend, spec, spec.seed, refiner.run).paint(step)
+
+            def draw(which: str) -> dict[str, Drawing]:
+                who = PHYSIQUES[which]
+                made = FighterPainter(
+                    backend, spec.model_copy(update={"body": who.body}), spec.seed, refiner.run, who
+                ).paint(step)
+                for drawing in made.values() if parts else ():
+                    drawing.limbs = trace_parts(drawing, who)
+                return made
+
+            drawings = combine(physique, parts, draw)
         step(0.88, "Montando as animações")
-        made = Assembler(drawings, FIGHTER_BODY, spec.appearance.materials["glow"])
+        tall = round(FIGHTER_BODY * stature)
+        drawings, clips = equip(drawings, moves_of(physique.name), gear, physique)
+        made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
+                         claws=physique.name in CLAWED)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
-        spec.body_scale = round(FIGHTER_BODY / made.height, 3)
+        spec.body_scale = round(tall / made.height, 3)
         frames = made.frames()
         spec.anchors = frames[0].anchors
         self.workspace.save_character(spec)

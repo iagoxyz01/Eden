@@ -7,17 +7,22 @@ from typing import ClassVar
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from spriteforge.backends import registry
 from spriteforge.backends.base import BackendRequest, GenerationBackend
+from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import clips
-from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS
+from spriteforge.fighter import clips, gear
+from spriteforge.fighter.assemble import Assembler, Drawing
+from spriteforge.fighter.gear import gear_of
+from spriteforge.fighter.hybrid import _capsules, _spot, graft, parts_of
+from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
+from spriteforge.fighter.physique import PHYSIQUES, physique_of, stature_of
 from spriteforge.storage.images import read_image
 
 
@@ -39,7 +44,7 @@ class TracingBackend(GenerationBackend):
 
 def test_tables_agree() -> None:
     sheeted = [p for sheet in SHEETS for p in sheet]
-    assert sorted(sheeted) == sorted(KEY_POSES)
+    assert sorted([*sheeted, "idle"]) == sorted(KEY_POSES)  # the idle pose is the reference itself
     assert clips.drawings() <= set(KEY_POSES) and set(WORDS) <= set(KEY_POSES)
     known = set(get_genre("luta").animations)
     assert set(clips.FIGHT_CLIPS) <= known
@@ -64,6 +69,17 @@ def test_cut_out_removes_backdrop_and_shadow() -> None:
     ("#e0802f", "orange"), ("#6d4527", "brown"), ("#3fb9c6", "aqua"), ("#868a96", "grey")])
 def test_colour_names(value: str, name: str) -> None:
     assert colour_name(value) == name
+
+
+@pytest.mark.parametrize(("text", "body", "stature"), [
+    ("lutador de karatê", "atletico", 1.0), ("lutadora de cabelo azul", "feminino", 0.94),
+    ("sumô vermelho", "pesado", 1.04), ("velho mestre", "baixinho", 0.72),
+    ("gigante de 2,10 m", "gigante", 1.18), ("lutador magro", "alto", 1.14),
+    ("gordo baixinho", "pesado", 0.832), ("lutador com soco baixo e salto alto", "atletico", 1.0),
+    ("cabelo curto, short hair", "atletico", 1.0)])
+def test_body_from_text(text: str, body: str, stature: float) -> None:
+    found = physique_of(text)
+    assert (found.name, stature_of(text, found)) == (body, stature)
 
 
 def test_fighter_end_to_end(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,3 +128,62 @@ def test_import_package(forge: SpriteForge, tmp_path: Path, knight: str) -> None
     with pytest.raises(ValueError, match="invalid path"):
         third.import_zip(buffer.getvalue())
     assert not (tmp_path / "evil.png").exists() and not third.list_assets()
+
+
+def test_parts_and_gear_from_text() -> None:
+    text = "um personagem com um braço de gorila, o outro braço de crovodilo, e o corpo, de um leao"
+    body, parts, rest = parts_of(text)
+    assert body == "leao" and parts == {"arm_near": "gorila", "arm_far": "crocodilo"}
+    assert "gorila" not in rest
+    assert parts_of("lutador com cabeça de tubarão")[:2] == (None, {"head": "tubarao"})
+    assert gear_of("samurai com asas de dragão e rabo") == ["katana", "asa_dragao", "cauda_leao"]
+    assert gear_of("karateca de azul") == [] and gear_of("ninja sem arma") == []
+
+
+def _figure(colour: tuple[int, int, int]) -> Drawing:
+    """The mannequin in one flat colour."""
+    spec = CharacterSpec(id="k", prompt="k", seed=1)
+    joints = joints_of(spec, "idle")
+    image = Image.new("RGBA", (400, 620))
+    pen = ImageDraw.Draw(image)
+    flat = Drawing(np.zeros((620, 400, 4), np.uint8), (200.0, 590.0), 512, joints)
+    for _, _, a, b, radius in _capsules(joints, PHYSIQUES["atletico"]):
+        r = radius * 512
+        ends = [_spot(flat, a), _spot(flat, b)]
+        pen.line(ends, fill=colour, width=round(2 * r))
+        for x, y in ends:
+            pen.ellipse([x - r, y - r, x + r, y + r], fill=colour)
+    return Drawing(np.asarray(image), flat.ground, flat.scale, joints)
+
+
+def test_graft_takes_only_the_asked_part() -> None:
+    who = PHYSIQUES["atletico"]
+    red, blue = _figure((200, 20, 20)), _figure((20, 20, 200))
+    made = graft(red, who, {"arm_far": (blue, who)})
+    solid = made.image[made.image[..., 3] > 200]
+    share = float((solid[:, 2] > solid[:, 0]).mean())
+    assert 0.02 < share < 0.3
+    hand = _spot(made, made.joints["wrist_l"])
+    assert made.image[round(hand[1]), round(hand[0]), 2] > 100
+    head = _spot(made, made.joints["nose"])
+    assert made.image[round(head[1]), round(head[0]), 0] > 100
+
+
+def test_gear_changes_the_moves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gear, "FOLDER", tmp_path)
+    Image.new("RGBA", (300, 30), "white").save(tmp_path / "lanca.webp", lossless=True)
+    (tmp_path / "gear.json").write_text('{"lanca": {"y": 0.5}}', "utf-8")
+    gear._art.cache_clear()
+    gear._note.cache_clear()
+    clip = clips.Clip([clips.Step("idle", 80), clips.Step("idle", 80, phase="active", trail="wrist_r")],
+                      strike="wrist_r")
+    drawings = {"idle": _figure((200, 20, 20))}
+    bare = Assembler(drawings, 200, clips={"heavy_punch": clip}).frames()
+    worn, moves = gear.equip(drawings, {"heavy_punch": clip}, ["lanca"], PHYSIQUES["atletico"])
+    armed = Assembler(worn, 200, clips=moves).frames()
+    gear._art.cache_clear()
+    gear._note.cache_clear()
+    one, two = bare[1].hitbox, armed[1].hitbox
+    assert one and two
+    assert (two[3] - two[1]) > (one[3] - one[1]) + 40  # the box follows the whole spear
+    assert armed[0].image.shape[0] > bare[0].image.shape[0]

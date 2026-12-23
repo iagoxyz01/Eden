@@ -1,6 +1,6 @@
 // The studio: dashboard, characters from card to engine, job queue and settings.
 // Every action here is a call to the public /v1 API.
-import { $, api, el, fileUrl, follow, learn, name, say, send } from "./lib.js";
+import { $, api, el, fileUrl, follow, learn, name, physiquePicker, say, send } from "./lib.js";
 import { Lab, compare } from "./lab.js";
 
 const STEPS = [["criar", "Criar"], ["revisar", "Revisar"], ["animar", "Animar"], ["combate", "Combate"], ["exportar", "Exportar"]];
@@ -288,7 +288,7 @@ function generator(self, done) {
   const neural = caps.backends.find((b) => b.name === "anime");
   const modes = [
     ["CONSISTENT", "Lutador anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
-      : "Lutador já pintado, com 53 movimentos, nas cores da sua ficha. O corte de cabelo e o modelo da roupa são sempre os mesmos."],
+      : `Lutador já pintado, com 53 movimentos, em ${caps.physiques.filter((p) => p.ready).length} corpos que podem ser misturados e nas cores da sua ficha. O corte de cabelo e a roupa são os do corpo.`],
     ["PRODUCTION", "Desenho por esqueleto", "Qualquer personagem, arma, estilo e tipo de jogo, com traço mais simples."],
     ["FAST", "Prévia", "O mesmo do anterior, com menos passos nos modelos neurais."]];
   const radios = modes.map(([key, title, text], i) => el("label.check", { style: "align-items:start" },
@@ -314,13 +314,19 @@ function generator(self, done) {
   const options = el("div", { hidden: true, style: "display:grid;gap:14px" },
     el("div.row", {}, el("label", {}, "Tipo de jogo", genre), el("label", {}, "Estilo", style), el("label", {}, "Tamanho", size)),
     el("details", {}, el("summary", {}, "Animações", count), boxes));
-  for (const radio of radios) radio.onchange = () => { options.hidden = $("input", radio).value === "CONSISTENT"; };
+  const picker = physiquePicker(caps);
+  const looks = el("div", { style: "display:grid;gap:12px" }, picker.fields);
+  for (const radio of radios) radio.onchange = () => {
+    options.hidden = $("input", radio).value === "CONSISTENT";
+    looks.hidden = !options.hidden;
+  };
   const go = button("Gerar animações", async (node) => {
     const animations = [...boxes.querySelectorAll("input:checked")].map((b) => b.value);
     const mode = $("input[name=mode]:checked", node.closest("section")).value;
     if (mode !== "CONSISTENT" && !animations.length) throw new Error("Escolha pelo menos uma animação");
     await follow(await api(`/characters/${self.id}/animations`, {
       animations: mode === "CONSISTENT" ? null : animations, mode, genre: genre.value, style: style.value, size: size.value ? Number(size.value) : null,
+      ...(mode === "CONSISTENT" ? picker.values() : {}),
     }), (job) => { node.textContent = `${Math.round(job.progress * 100)}% ${job.message || "Na fila"}`; });
     node.textContent = "Montando o pacote";
     await follow(await api(`/characters/${self.id}/compile`, {}));
@@ -330,7 +336,7 @@ function generator(self, done) {
   return el("section.plate", {}, el("h2", {}, "Gerar"),
     self.spec.status !== "locked" && el("p.note", {}, "Aprove a identidade na etapa Revisar antes de gerar."),
     el("div", { style: "display:grid;gap:10px" }, radios),
-    options, el("div.bar", {}, go));
+    looks, options, el("div.bar", {}, go));
 }
 
 async function openLab(self, body, options) {

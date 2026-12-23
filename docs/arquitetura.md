@@ -50,7 +50,7 @@ e `spriteforge asset pending ID` mostra o que uma mudança invalida e o que pode
 |---|---|
 | `PRODUCTION` | Desenha sobre um esqueleto, com corpo e tamanho iguais em todos os quadros. |
 | `FAST` | O mesmo caminho com menos passos nos motores neurais. Sem motor neural, o resultado é igual ao de produção. |
-| `CONSISTENT` | Lutador anime. Com o motor `anime`, pinta cada pose ao lado de uma referência. Sem ele, usa o motor `kit`: 52 poses já pintadas, nas cores da ficha. |
+| `CONSISTENT` | Lutador anime. Com o motor `anime`, pinta cada pose ao lado de uma referência. Sem ele, usa o motor `kit`: 57 poses já pintadas por corpo, nas cores da ficha. Partes de corpos diferentes e armas são montadas sobre o mesmo esqueleto (`hybrid.py`, `gear.py`). |
 
 ## Novo adaptador
 
