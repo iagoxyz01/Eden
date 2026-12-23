@@ -49,7 +49,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if foreign and request.method not in ("GET", "HEAD"):
             return JSONResponse({"detail": "cross-origin requests are refused"}, 403)
         size = request.headers.get("content-length", "0")
-        limit = Settings.max_upload_bytes * 2
+        packages = request.url.path == "/api/v1/assets/import"
+        limit = Settings.max_upload_bytes * (20 if packages else 2)
         if not size.isdigit() or int(size) > limit:
             return JSONResponse({"detail": "request body is too large"}, 413)
         return await call_next(request)

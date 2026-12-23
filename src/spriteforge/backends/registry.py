@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spriteforge.backends.anime import AnimeBackend
 from spriteforge.backends.base import BackendUnavailable, GenerationBackend
 from spriteforge.backends.diffusers_common import (
     INSTALL_HINT,
@@ -20,7 +21,8 @@ from spriteforge.licenses import check_license
 
 BACKENDS: dict[str, type[GenerationBackend]] = {
     c.name: c for c in (
-        ProceduralBackend, MockBackend, SDXLBackend, SD15Backend, FluxBackend, QwenImageBackend)
+        ProceduralBackend, MockBackend, AnimeBackend, SDXLBackend, SD15Backend, FluxBackend,
+        QwenImageBackend)
 }
 _LOADED: dict[tuple[str, str | None, str | None, bool], GenerationBackend] = {}
 
@@ -83,6 +85,12 @@ def download_models(name: str, settings: Settings, extras: bool = True) -> list[
     from huggingface_hub import snapshot_download
 
     check_license(cls.default_model, settings.strict_license_mode)
+    if issubclass(cls, AnimeBackend):
+        done = []
+        for repo, wanted in cls.downloads.items():
+            check_license(repo, settings.strict_license_mode)
+            done.append(snapshot_download(repo, allow_patterns=wanted))
+        return done
     patterns = ["*.json", "*.txt", "*.model", "*/*.safetensors", "README.md", "LICENSE*"]
     ignore = ["*.fp16.*", "*.non_ema.*", "*lora*", "*.bin", "*.ckpt"]
     done = [snapshot_download(cls.default_model, allow_patterns=patterns, ignore_patterns=ignore)]

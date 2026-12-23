@@ -3,26 +3,63 @@
 from __future__ import annotations
 
 import base64
+import io
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PIL import Image
 
 from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.domain.base import canonical_json
 from spriteforge.domain.character_spec import CharacterSpec
-from spriteforge.domain.metadata import AssetMetadata
+from spriteforge.domain.metadata import AssetMetadata, FrameMetadata
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
 
+SHEET_WIDTH = 3072
+Place = tuple[int, int, int, int, int, int]  # x, y, w, h on the image; trimmed left and top
 TEMPLATE = Path(__file__).parents[2] / "api" / "static" / "arena.html"
 SCENES = {"luta": ("por do sol", "wood"), "tiro": ("deserto", "sand"),
           "briga_de_rua": ("noite", "stone"), "acao": ("caverna", "stone")}
 
 
-def _data_url(data: bytes) -> str:
-    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+def _data_url(data: bytes, kind: str = "png") -> str:
+    return f"data:image/{kind};base64," + base64.b64encode(data).decode("ascii")
+
+
+def _compact(sheet: bytes, frames: list[FrameMetadata]) -> tuple[str, list[Place]]:
+    """Repack a smooth sheet without its empty margins and repeated drawings, as WebP.
+
+    Returns the image and the place of every frame on it.
+    """
+    full = Image.open(io.BytesIO(sheet)).convert("RGBA")
+    cuts: list[tuple[int, Image.Image, int, int]] = []
+    owner: dict[bytes, int] = {}
+    same = []
+    for f in frames:
+        cell = full.crop((f.x, f.y, f.x + f.w, f.y + f.h))
+        left, top, right, bottom = cell.getchannel("A").getbbox() or (0, 0, 1, 1)
+        cell = cell.crop((left, top, right, bottom))
+        key = cell.tobytes() + bytes(str((left, top, cell.size)), "ascii")
+        if key not in owner:
+            owner[key] = len(cuts)
+            cuts.append((len(cuts), cell, left, top))
+        same.append(owner[key])
+    places: dict[int, Place] = {}
+    x = y = row = 0
+    for i, cell, left, top in sorted(cuts, key=lambda c: -c[1].height):
+        if x + cell.width > SHEET_WIDTH:
+            x, y, row = 0, y + row + 2, 0
+        places[i] = (x, y, cell.width, cell.height, left, top)
+        x, row = x + cell.width + 2, max(row, cell.height)
+    packed = Image.new("RGBA", (SHEET_WIDTH, y + row))
+    for i, cell, _, _ in cuts:
+        packed.paste(cell, places[i][:2])
+    out = io.BytesIO()
+    packed.save(out, "WEBP", quality=90, method=4)
+    return _data_url(out.getvalue(), "webp"), [places[i] for i in same]
 
 
 def _label(name: str) -> list[str]:
@@ -41,7 +78,11 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes]]) -> st
             raise ValueError("only a character animation can be played")
         side = spec.view.kind == "side"
         theme, floor = SCENES.get(spec.genre or "", ("floresta", "grass"))
-        images[f"sheet{n}"] = _data_url(sheet)
+        if spec.style == "pixel_art":
+            images[f"sheet{n}"] = _data_url(sheet)
+            places = [(f.x, f.y, f.w, f.h, 0, 0) for f in meta.frames]
+        else:
+            images[f"sheet{n}"], places = _compact(sheet, meta.frames)
         if f"floor_{floor}" not in images:
             tile = material_texture(floor, 32, 1)
             opaque = np.full((*tile.shape[:2], 1), 255, dtype=np.uint8)
@@ -52,20 +93,21 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes]]) -> st
         characters.append({
             "title": meta.prompt or spec.id, "sheet": f"sheet{n}", "floor": f"floor_{floor}",
             "layers": layers, "side": side, "size": spec.height,
+            "smooth": spec.style != "pixel_art",
             "labels": {f.animation: _label(f.animation) for f in meta.frames},
             "frames": [{
-                "a": f.animation, "d": f.direction, "i": f.index, "x": f.x, "y": f.y, "w": f.w,
+                "a": f.animation, "d": f.direction, "i": f.index, "at": at, "w": f.w,
                 "h": f.h, "px": f.pivot[0], "py": f.pivot[1], "ms": f.duration_ms, "loop": f.loop,
                 "s": f.phase, "hurt": f.hurtbox or f.bbox, "hit": f.hitbox,
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
                       if k in ("hand_r", "hand_l", "weapon_tip")},
-            } for f in meta.frames]})
+            } for f, at in zip(meta.frames, places, strict=True)]})
     data = canonical_json({"characters": characters, "images": images}).replace("<", "\\u003c")
     return TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)
 
 
 def _scene(images: dict[str, str], theme: str, size: int) -> list[str]:
-    height = round(size * 1.55)
+    height = min(round(size * 1.55), 198)
     names = []
     name, values, _ = find_theme(theme)
     layer: Rgba

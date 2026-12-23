@@ -288,6 +288,11 @@ $("#character").onsubmit = (event) => {
       await show(state.made[0]);
       return;
     }
+    if ($("#backend").value === "anime") {
+      if (!genre || genre.name !== "luta") throw new Error("O motor anime cria lutadores: escolha o tipo de jogo Luta");
+      await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed }]);
+      return;
+    }
     const animations = [...form.querySelectorAll("[name=animation]:checked")].map((c) => c.value);
     if (!animations.length) throw new Error("Escolha pelo menos uma animação");
     const size = Number(form.size.value);
@@ -364,6 +369,16 @@ document.querySelectorAll("[role=tab]").forEach((tab) => {
       $(`#${t.dataset.tab}`).hidden = t !== tab;
     });
   };
+});
+$("#import input").onchange = (event) => guarded(async () => {
+  const body = new FormData();
+  body.append("file", event.target.files[0]);
+  event.target.value = "";
+  const response = await fetch("/api/v1/assets/import", { method: "POST", body });
+  const made = await response.json();
+  if (!response.ok) throw new Error(`Não consegui importar: ${made.detail}`);
+  await loadGallery();
+  await show(made.asset_id);
 });
 $("#delete").onclick = () => guarded(() => remove([state.asset.asset_id]));
 $("#select").onclick = () => picking(!state.picking);

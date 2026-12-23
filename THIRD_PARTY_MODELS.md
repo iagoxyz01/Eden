@@ -7,6 +7,8 @@ A lista usada pelo programa é `MODEL_LICENSES.json`; esta página resume o que 
 |---|---|---|---|
 | `procedural` | nenhum, desenho por código | Apache-2.0 | permitido |
 | `sdxl` | SDXL Base 1.0 | CreativeML Open RAIL++-M | permitido, com restrições de uso |
+| `anime` | Animagine XL 4.0, com SDXL-Lightning | CreativeML Open RAIL++-M | permitido, com restrições de uso |
+| `anime` | sdxl-vae-fp16-fix | MIT | permitido |
 | `sd15` | Stable Diffusion 1.5 | CreativeML Open RAIL-M | permitido, com restrições de uso |
 | `flux` | FLUX.1 Schnell | Apache-2.0 | permitido; a página pede aceite antes do download |
 | `flux` | FLUX.1 Dev | não comercial | **recusado** |

@@ -80,6 +80,15 @@ def list_assets(forge: Forge, limit: int = 50) -> list[dict[str, Any]]:
     return [forge.summary(a.asset_id) for a in assets]
 
 
+@router.post("/assets/import", status_code=status.HTTP_201_CREATED, tags=["assets"])
+def import_asset(file: UploadFile, forge: Forge) -> dict[str, Any]:
+    """Add a package that another SpriteForge made."""
+    try:
+        return forge.summary(forge.workspace.import_zip(file.file.read()))
+    except zipfile.BadZipFile as error:
+        raise ValueError("this file is not a .zip package") from error
+
+
 @router.get("/assets/{asset_id}", tags=["assets"])
 def read_asset(asset_id: str, forge: Forge) -> AssetMetadata:
     return forge.workspace.load_metadata(asset_id)

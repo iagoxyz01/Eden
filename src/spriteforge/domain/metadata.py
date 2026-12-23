@@ -13,7 +13,7 @@ from spriteforge.domain.tileset_spec import TilesetSpec
 from spriteforge.domain.view_spec import Direction, ViewKind
 
 Task = Literal[
-    "model_sheet", "character_sprite", "character_animation", "object", "vfx", "ui",
+    "model_sheet", "character_sprite", "character_animation", "fighter", "object", "vfx", "ui",
     "tileset", "background",
 ]
 Box = tuple[int, int, int, int]

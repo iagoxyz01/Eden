@@ -39,7 +39,7 @@ app.add_typer(dataset_app, name="dataset")
 
 _settings = Settings()
 Size = Annotated[int, typer.Option(help="Lado da imagem em pixels.")]
-Backend = Annotated[str, typer.Option(help="auto, procedural, sdxl, sd15, flux, qwen ou mock.")]
+Backend = Annotated[str, typer.Option(help="auto, procedural, anime, sdxl, sd15, flux, qwen ou mock.")]
 Seed = Annotated[int | None, typer.Option(help="Semente; vazia = derivada do personagem.")]
 Style = Annotated[str, typer.Option(help="pixel_art, flat, anime ou painted.")]
 View = Annotated[str, typer.Option(help="topdown, side, isometric ou overhead.")]
@@ -137,7 +137,7 @@ def models_list() -> None:
 
 @models_app.command("download")
 def models_download(
-    name: Annotated[str, typer.Argument(help="sdxl, sd15, flux ou qwen.")],
+    name: Annotated[str, typer.Argument(help="anime, sdxl, sd15, flux ou qwen.")],
     extras: Annotated[bool, typer.Option(help="Incluir ControlNet e IP-Adapter.")] = True,
 ) -> None:
     """Baixar os pesos de um modelo (vários gigabytes) para o cache do Hugging Face."""
@@ -214,6 +214,27 @@ def _genre(text: str) -> str:
     if not found:
         raise ValueError(f"tipo de jogo desconhecido; use um destes: {', '.join(GENRES)}")
     return found.name
+
+
+@app.command()
+def fighter(
+    prompt: str, seed: Annotated[int, typer.Option(help="Mude para ter outro lutador.")] = 1,
+) -> None:
+    """Criar um lutador anime completo com IA (precisa do modelo anime)."""
+    request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend="anime")
+
+    def show(fraction: float, message: str) -> None:
+        typer.echo(f"{fraction:4.0%}  {message}")
+
+    _show(_forge().generate(request, show))
+
+
+@app.command("import")
+def import_pack(files: Annotated[list[Path], typer.Argument(help="Pacotes .zip.")]) -> None:
+    """Trazer pacotes criados em outro computador ou no Colab."""
+    workspace = _forge().workspace
+    for path in files:
+        typer.secho(f"OK  {workspace.import_zip(path.read_bytes())}", fg="green")
 
 
 @app.command("genres")

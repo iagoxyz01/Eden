@@ -90,6 +90,28 @@ ajuste-as no seu jogo. O personagem olha para a direita; vire a imagem no motor 
 Em cada pacote, o corpo é ajustado para todos os golpes caberem na tela. Por isso, crie o personagem já com
 o tipo de jogo certo.
 
+## Lutador anime com IA
+
+Este modo usa um modelo neural de anime (Animagine XL 4.0) para pintar 52 poses-chave do mesmo lutador e
+monta com elas os golpes, com antecipação, impacto, rastros e energia.
+
+```bash
+python -m pip install -e ".[ml]"
+spriteforge models download anime
+spriteforge fighter "lutador de karatê azul com cabelo branco espetado"
+```
+
+- No estúdio, escolha o motor **anime** e o tipo de jogo **Luta**.
+- Precisa de uma GPU NVIDIA ou de um processador de servidor. Sem isso, use o
+  [Colab](notebooks/spriteforge_colab.ipynb), baixe o `.zip` e abra no seu computador com
+  **Importar pacote** ou `spriteforge import arquivo.zip`.
+- O personagem é original. O projeto não copia nem treina com a arte de jogos comerciais.
+
+## Apagar e recuperar
+
+No estúdio, use **Apagar** em um sprite ou **Selecionar** para apagar vários; **Desfazer** traz de volta.
+No terminal: `spriteforge delete ID`, `spriteforge restore ID` e `spriteforge empty-trash`, que apaga de vez.
+
 ## Como a consistência funciona
 
 Pedir cada quadro separado a um modelo de imagem faz o personagem mudar a cada quadro. Aqui, o texto vira
@@ -201,6 +223,7 @@ padrão do PyPI para Windows usa só o processador. Nada é baixado sem o comand
 
 | Backend | Meta de VRAM | Licença |
 |---|---|---|
+| `anime` | 12 GB | CreativeML Open RAIL++-M |
 | `sd15` | 4 GB | CreativeML Open RAIL-M |
 | `sdxl` | 8 GB | CreativeML Open RAIL++-M |
 | `flux` | 24 GB | Apache-2.0 |
@@ -254,6 +277,8 @@ spriteforge benchmark --calibrate
   a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU
   é hoje o mais consistente. `sdxl` e `flux` só rodaram com pesos aleatórios minúsculos, e IP-Adapter e
   Qwen-Image não foram executados.
+- Os lutadores anime saem virados para um lado só, sem armas, e ainda não dá para refazer só um quadro.
+  Eles foram testados em processador de servidor, não em GPU nem no Colab.
 - Slime, fantasma, morcego e lobo não têm braços: eles reagem aos golpes, mas não dão socos e chutes.
 - O importador da Unity e as imagens Docker ainda não foram executados.
 - Não há treino de LoRA; arquivos `.safetensors` prontos podem ser listados em `lora_paths`.

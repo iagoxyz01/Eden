@@ -99,7 +99,7 @@ class Refiner:
             return self.request.steps
         return max(1, round(self.backend.default_steps * STEPS_FACTOR[self.request.profile]))
 
-    def _run(self, call: BackendRequest) -> Rgba:
+    def run(self, call: BackendRequest) -> Rgba:
         """Generate, or reuse the cached image when every input is identical."""
         def digest(image: Image.Image | None) -> str | None:
             return None if image is None else sha256_bytes(
@@ -202,7 +202,7 @@ class Refiner:
             if clip.mode == "generative_motion":
                 cells = self._motion(call, canvas, guides, columns, cw, ch)
             else:
-                sheet = self._run(call)
+                sheet = self.run(call)
                 cells = [sheet[i // columns * ch: (i // columns + 1) * ch,
                                i % columns * cw: (i % columns + 1) * cw]
                          for i in range(len(group))]
@@ -251,7 +251,7 @@ class Refiner:
             pose = Image.new("RGB", size)
             PoseConditioner(drawn.joints).draw(pose)
             call.controlnets = [ControlNetConditioner(self.backend.pose_controlnet, pose, 0.5)]
-        return self._finish(self._run(call), drawn.rendered.rgba, spec)
+        return self._finish(self.run(call), drawn.rendered.rgba, spec)
 
     # --- standalone images --------------------------------------------------------------
     def refine_image(
@@ -271,7 +271,7 @@ class Refiner:
         drawn = guide(zoom) if guide else None
         if drawn is not None:
             call.init_image = flatten(drawn)
-        large = self._run(call)
+        large = self.run(call)
         if drawn is not None:
             large[..., 3] = drawn[..., 3]
         elif not background:

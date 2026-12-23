@@ -32,6 +32,10 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
+from spriteforge.fighter.assemble import Assembler
+from spriteforge.fighter.clips import FIGHT_CLIPS
+from spriteforge.fighter.keyposes import adult
+from spriteforge.fighter.painter import FighterPainter
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
@@ -54,6 +58,7 @@ from spriteforge.validation.report import validate_frames, validate_tiles
 log = logging.getLogger("spriteforge")
 Progress = Callable[[float, str], None]
 Region = Literal["frame", "bbox", "mask", "layer"]
+FIGHTER_BODY = 256  # height in pixels of a standing painted fighter
 
 
 class Cancelled(Exception):
@@ -233,6 +238,8 @@ class SpriteForge:
             progress(fraction, message)
 
         step(0.0, "Preparando")
+        if request.task == "fighter":
+            return self._fighter(request, step)
         spec = None
         name = request.backend
         model_id = revision = None
@@ -259,6 +266,48 @@ class SpriteForge:
         result = self._save(draft, request, backend, torch_based)
         log.info("%s in %.2fs", result.asset_id, time.perf_counter() - started)
         progress(1.0, "Pronto")
+        return result
+
+    def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
+        """Paint a new fighter's key poses with a neural model and time them into every move."""
+        name = "anime" if request.backend == "auto" else request.backend
+        backend = create_backend(name, self.settings)
+        if "fighter" not in backend.capabilities:
+            raise BackendUnavailable(f"{name} cannot paint fighters; use the 'anime' backend")
+        for extra in backend.auxiliary_models():
+            check_license(extra, self.settings.strict_license_mode)
+        ready, reason = backend.availability()
+        if not ready:
+            raise BackendUnavailable(f"{backend.name}: {reason}")
+        ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
+        spec, warnings = self.create_character(
+            request.prompt, character_id=ident, seed=request.seed, width=128, height=128,
+            style="anime", view="side", backend=name, overwrite=True, genre="luta")
+        if spec.appearance.rig != "humanoid":
+            raise ValueError("fighters need a humanoid body")
+        if spec.equipment.weapon != "none":
+            warnings.append("Os lutadores anime ainda lutam sem armas; a arma do texto foi ignorada.")
+            spec.equipment = Equipment(headgear=spec.equipment.headgear)
+        spec.body = adult(spec.body.bulk)
+        torch_based = not backend.model_id.startswith("spriteforge/")
+        apply_profile(request.profile, spec.seed, torch_based)
+        refiner = Refiner(backend, self.workspace.cache, request)
+        drawings = FighterPainter(backend, spec, spec.seed, refiner.run).paint(step)
+        step(0.88, "Montando as animações")
+        made = Assembler(drawings, FIGHTER_BODY, spec.appearance.materials["glow"])
+        spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
+        spec.body_scale = round(FIGHTER_BODY / made.height, 3)
+        frames = made.frames()
+        spec.anchors = frames[0].anchors
+        self.workspace.save_character(spec)
+        done = request.model_copy(update={
+            "task": "character_animation", "character_id": spec.id, "style": "anime", "view": "side",
+            "width": spec.width, "height": spec.height, "animations": list(FIGHT_CLIPS)})
+        result = self._save(Draft(
+            frames=frames, name=slugify(f"{spec.id}_anime"), style="anime", width=spec.width,
+            height=spec.height, seed=spec.seed, binary=False, prompt=spec.prompt, warnings=warnings,
+            spec=spec, references=[frames[0].image]), done, backend, torch_based)
+        step(1.0, "Pronto")
         return result
 
     @staticmethod
@@ -518,6 +567,8 @@ class SpriteForge:
         meta, draft = self._reload(asset_id)
         if draft.spec is None:
             raise ValueError("selective regeneration works on character assets")
+        if meta.backend == "anime":
+            raise ValueError("a painted fighter cannot be redone in parts yet; create it again")
         old_spec = draft.spec
         spec = self.workspace.load_character(old_spec.id)
         if (spec.width, spec.height) != (old_spec.width, old_spec.height):

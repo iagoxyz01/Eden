@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import shutil
+import zipfile
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -18,6 +20,7 @@ from spriteforge.storage.images import Rgba, png_bytes, read_image
 from spriteforge.storage.paths import check_id, safe_join
 
 log = logging.getLogger("spriteforge")
+PACKAGE_TYPES = {".png", ".gif", ".json", ".tres", ".tscn"}
 Model = TypeVar("Model", bound=BaseModel)
 
 
@@ -103,6 +106,32 @@ class Workspace:
         found = (self.root / "artifacts").glob("*/metadata.json")
         ordered = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
         return _readable(AssetMetadata, ordered)
+
+    def import_zip(self, data: bytes, max_bytes: int = 300 * 2**20) -> str:
+        """Add an asset from the .zip that the studio downloads. Returns its id."""
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            entries = [e for e in archive.infolist() if not e.is_dir()]
+            if sum(e.file_size for e in entries) > max_bytes or len(entries) > 5000:
+                raise ValueError("the package is too large")
+            found = [e.filename for e in entries if e.filename.split("/")[1:] == ["metadata.json"]]
+            if len(found) != 1:
+                raise ValueError("this .zip is not a SpriteForge package")
+            meta = AssetMetadata.model_validate_json(archive.read(found[0]))
+            folder, prefix = self.asset_dir(meta.asset_id), found[0].rpartition("/")[0] + "/"
+            spec = None
+            if meta.character_id:
+                spec = CharacterSpec.model_validate_json(archive.read(prefix + "character.json"))
+            if folder.exists():
+                return meta.asset_id
+            targets = [(e, safe_join(folder, e.filename.removeprefix(prefix))) for e in entries]
+            if any(t.suffix.lower() not in PACKAGE_TYPES for _, t in targets):
+                raise ValueError("the package has a file type that is not allowed")
+            for entry, target in targets:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(entry))
+        if spec and not self.character_exists(spec.id):
+            self.save_character(spec)
+        return meta.asset_id
 
     # --- deleting ---------------------------------------------------------------------
     def _move(self, kind: str, ident: str, *, restore: bool = False) -> bool:
