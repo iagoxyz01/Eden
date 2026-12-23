@@ -286,14 +286,16 @@ const groups = () => {
 function generator(self, done) {
   const games = caps.genres.filter((g) => g.animations.length);
   const neural = caps.backends.find((b) => b.name === "anime");
-  const modes = [["PRODUCTION", "Produção", "Desenha sobre um esqueleto. O corpo fica igual em todos os quadros."],
-    ["FAST", "Rápido", "Prévia com menos passos."],
-    ["CONSISTENT", "Anime pintado", neural?.ready ? "Pinta cada pose ao lado de uma referência." : "Precisa do modelo anime, que não está neste computador."]];
+  const modes = [
+    ["CONSISTENT", "Lutador anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
+      : "Lutador já pintado, com 53 movimentos, nas cores da sua ficha. O corte de cabelo e o modelo da roupa são sempre os mesmos."],
+    ["PRODUCTION", "Desenho por esqueleto", "Qualquer personagem, arma, estilo e tipo de jogo, com traço mais simples."],
+    ["FAST", "Prévia", "O mesmo do anterior, com menos passos nos modelos neurais."]];
   const radios = modes.map(([key, title, text], i) => el("label.check", { style: "align-items:start" },
-    el("input", { type: "radio", name: "mode", value: key, checked: !i, disabled: key === "CONSISTENT" && !neural?.ready }),
+    el("input", { type: "radio", name: "mode", value: key, checked: !i}),
     el("span", {}, el("strong", {}, title), el("br"), el("span.soft", {}, text))));
   const genre = el("select", {}, games.map((g) => new Option(g.title, g.name)));
-  const style = el("select", {}, [["anime", "Anime"], ["pixel_art", "Pixel art"], ["flat", "Flat"], ["painted", "Pintura"]].map(([v, t]) => new Option(t, v)));
+  const style = el("select", {}, [["pixel_art", "Pixel art"], ["anime", "Anime"], ["flat", "Flat"], ["painted", "Pintura"]].map(([v, t]) => new Option(t, v)));
   const size = el("select", {}, new Option("Do jogo", ""), ...[64, 96, 128, 192, 256].map((s) => new Option(`${s} px`, s)));
   const boxes = el("div", { style: "display:grid;gap:12px;max-height:300px;overflow:auto;margin-top:8px" });
   const count = el("span.soft");
@@ -309,10 +311,14 @@ function generator(self, done) {
   genre.onchange = fill;
   boxes.onchange = tell;
   fill();
+  const options = el("div", { hidden: true, style: "display:grid;gap:14px" },
+    el("div.row", {}, el("label", {}, "Tipo de jogo", genre), el("label", {}, "Estilo", style), el("label", {}, "Tamanho", size)),
+    el("details", {}, el("summary", {}, "Animações", count), boxes));
+  for (const radio of radios) radio.onchange = () => { options.hidden = $("input", radio).value === "CONSISTENT"; };
   const go = button("Gerar animações", async (node) => {
     const animations = [...boxes.querySelectorAll("input:checked")].map((b) => b.value);
     const mode = $("input[name=mode]:checked", node.closest("section")).value;
-    if (!animations.length) throw new Error("Escolha pelo menos uma animação");
+    if (mode !== "CONSISTENT" && !animations.length) throw new Error("Escolha pelo menos uma animação");
     await follow(await api(`/characters/${self.id}/animations`, {
       animations: mode === "CONSISTENT" ? null : animations, mode, genre: genre.value, style: style.value, size: size.value ? Number(size.value) : null,
     }), (job) => { node.textContent = `${Math.round(job.progress * 100)}% ${job.message || "Na fila"}`; });
@@ -324,8 +330,7 @@ function generator(self, done) {
   return el("section.plate", {}, el("h2", {}, "Gerar"),
     self.spec.status !== "locked" && el("p.note", {}, "Aprove a identidade na etapa Revisar antes de gerar."),
     el("div", { style: "display:grid;gap:10px" }, radios),
-    el("div.row", {}, el("label", {}, "Tipo de jogo", genre), el("label", {}, "Estilo", style), el("label", {}, "Tamanho", size)),
-    el("details", {}, el("summary", {}, "Animações", count), boxes), el("div.bar", {}, go));
+    options, el("div.bar", {}, go));
 }
 
 async function openLab(self, body, options) {
@@ -350,7 +355,7 @@ async function stepAnimate(self, body) {
   if (ready) {
     const lab = await openLab(self, body, {});
     body.append(el("div.bar", {},
-      self.own && button("Refazer esta animação", async (node) => {
+      self.own && lab.manifest.recipe.mode !== "CONSISTENT" && button("Refazer esta animação", async (node) => {
         if (lab.kind !== "clip") throw new Error("Escolha uma animação");
         await follow(await api(`/characters/${id}/animations/${lab.move}/regenerate`, {}), (j) => { node.textContent = `Refazendo ${Math.round(j.progress * 100)}%`; });
         await follow(await api(`/characters/${id}/compile`, {}));
@@ -440,7 +445,7 @@ async function queue() {
 
 async function settings() {
   const system = await api("/system");
-  const rows = caps.backends.filter((b) => b.name !== "mock").map((b) => el("tr", {}, el("td", {}, b.name === "procedural" ? "Desenho por código" : b.name),
+  const rows = caps.backends.filter((b) => b.name !== "mock").map((b) => el("tr", {}, el("td", {}, ({ procedural: "Desenho por código", kit: "Lutador anime pronto" })[b.name] || b.name),
     el(b.ready ? "td.good" : "td.soft", {}, b.ready ? "Pronto" : b.reason || "Não instalado"), el("td.soft", {}, b.neural ? "rede neural" : "sem placa de vídeo")));
   view.replaceChildren(el("h1", {}, "Ajustes"),
     el("div.two", {},

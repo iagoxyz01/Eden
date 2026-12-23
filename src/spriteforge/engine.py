@@ -32,6 +32,7 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
+from spriteforge.fighter import kit
 from spriteforge.fighter.assemble import Assembler
 from spriteforge.fighter.clips import FIGHT_CLIPS
 from spriteforge.fighter.keyposes import adult
@@ -270,7 +271,9 @@ class SpriteForge:
 
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""
-        name = "anime" if request.backend == "auto" else request.backend
+        name = request.backend
+        if name == "auto":  # the model when it is here, otherwise the fighter that comes along
+            name = "anime" if create_backend("anime", self.settings).availability()[0] else "kit"
         backend = create_backend(name, self.settings)
         if "fighter" not in backend.capabilities:
             raise BackendUnavailable(f"{name} cannot paint fighters; use the 'anime' backend")
@@ -291,8 +294,15 @@ class SpriteForge:
         spec.body = adult(spec.body.bulk)
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
-        refiner = Refiner(backend, self.workspace.cache, request)
-        drawings = FighterPainter(backend, spec, spec.seed, refiner.run).paint(step)
+        if name == "kit":
+            warnings.append(
+                "Lutador que vem pronto, com as cores do seu personagem. O corte de cabelo e o modelo "
+                "da roupa não mudam; para desenhos novos use o motor anime.")
+            step(0.1, "Pintando as poses")
+            drawings = kit.paint(spec.appearance.materials)
+        else:
+            refiner = Refiner(backend, self.workspace.cache, request)
+            drawings = FighterPainter(backend, spec, spec.seed, refiner.run).paint(step)
         step(0.88, "Montando as animações")
         made = Assembler(drawings, FIGHTER_BODY, spec.appearance.materials["glow"])
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
@@ -570,7 +580,7 @@ class SpriteForge:
         meta, draft = self._reload(asset_id)
         if draft.spec is None:
             raise ValueError("selective regeneration works on character assets")
-        if meta.backend == "anime":
+        if meta.backend in ("anime", "kit"):
             raise ValueError("a painted fighter cannot be redone in parts yet; create it again")
         old_spec = draft.spec
         spec = self.workspace.load_character(old_spec.id)

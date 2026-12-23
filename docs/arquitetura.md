@@ -50,7 +50,7 @@ e `spriteforge asset pending ID` mostra o que uma mudança invalida e o que pode
 |---|---|
 | `PRODUCTION` | Desenha sobre um esqueleto, com corpo e tamanho iguais em todos os quadros. |
 | `FAST` | O mesmo caminho com menos passos nos motores neurais. Sem motor neural, o resultado é igual ao de produção. |
-| `CONSISTENT` | Pinta cada pose ao lado de uma referência, com o motor `anime`. |
+| `CONSISTENT` | Lutador anime. Com o motor `anime`, pinta cada pose ao lado de uma referência. Sem ele, usa o motor `kit`: 52 poses já pintadas, nas cores da ficha. |
 
 ## Novo adaptador
 

@@ -219,9 +219,10 @@ def _genre(text: str) -> str:
 @app.command()
 def fighter(
     prompt: str, seed: Annotated[int, typer.Option(help="Mude para ter outro lutador.")] = 1,
+    backend: Annotated[str, typer.Option(help="auto, anime ou kit.")] = "auto",
 ) -> None:
-    """Criar um lutador anime completo com IA (precisa do modelo anime)."""
-    request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend="anime")
+    """Criar um lutador anime completo completo. Sem o modelo anime, usa o que vem pronto."""
+    request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend)
 
     def show(fraction: float, message: str) -> None:
         typer.echo(f"{fraction:4.0%}  {message}")

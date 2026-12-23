@@ -261,8 +261,8 @@ $("#character").onsubmit = (event) => {
       await show(state.made[0]);
       return;
     }
-    if ($("#backend").value === "anime") {
-      if (!genre || genre.name !== "luta") throw new Error("O motor anime cria lutadores: escolha o tipo de jogo Luta");
+    if (["anime", "kit"].includes($("#backend").value)) {
+      if (!genre || genre.name !== "luta") throw new Error("Este motor cria lutadores: escolha o tipo de jogo Luta");
       await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed }]);
       return;
     }
@@ -400,7 +400,7 @@ window.addEventListener("resize", draw);
     const ready = caps.backends.filter((b) => b.ready && b.name !== "mock");
     $("#backend").replaceChildren(
       new Option("Automático", "auto"),
-      ...ready.map((b) => new Option(b.neural ? `${b.name} (neural)` : "Sem GPU", b.name)));
+      ...ready.map((b) => new Option(b.neural ? `${b.name} (neural)` : b.name === "kit" ? "Lutador anime pronto" : "Desenho por código", b.name)));
     $("#engine").textContent = ready.some((b) => b.neural)
       ? "Modelos neurais disponíveis neste computador" : "Rodando sem placa de vídeo";
     await loadGallery();

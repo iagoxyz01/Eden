@@ -6,8 +6,8 @@
 <title>Arena de teste</title>
 <meta name="claude:search" content="A playable test arena for 2D game sprites. The player moves a pixel art character with the keyboard, attacks a training opponent, and can ask for any animation from a list. It looks like a small fighting or adventure game with a stage, health bars and a panel of moves. Also known as a character playground, training mode or sprite tester.">
 <style>
-:root { color-scheme: dark; --ground: #1d2b26; --panel: #263a33; --line: #45625a; --text: #eef3e6;
-  --soft: #b4c6ba; --accent: #f0b541; }
+:root { color-scheme: dark; --ground: #0c0b0d; --panel: #1d1a20; --line: #37313b; --text: #ece4d6;
+  --soft: #a89f9c; --accent: #cf9f45; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--text); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
@@ -18,11 +18,11 @@ select, button, input[type=search] { font: inherit; color: var(--text); backgrou
   border-radius: 6px; padding: .45rem .7rem; min-height: 44px; max-width: 100%; }
 button { cursor: pointer; text-align: left; }
 button:hover, button.on { border-color: var(--accent); }
-button.on { background: #4b4a2c; }
+button.on { background: #c3202f; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
-#stage { position: relative; background: #101a17; line-height: 0; }
+#stage { position: relative; background: #0c0b0d; line-height: 0; }
 canvas { width: 100%; image-rendering: pixelated; display: block; outline-offset: -4px; cursor: crosshair; }
 #life { position: absolute; inset: 3% 3% auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12%; line-height: 1.3; }
 #life div { font-weight: 650; text-shadow: 0 1px 3px #000; }
@@ -33,12 +33,12 @@ canvas { width: 100%; image-rendering: pixelated; display: block; outline-offset
 #combo { position: absolute; left: 3%; top: 18%; font-size: clamp(1.1rem, 3vw, 2rem); font-weight: 800; color: #fff3cf;
   text-shadow: 0 2px 4px #000; line-height: 1.2; }
 #focus { position: absolute; inset: auto 0 6%; margin: auto; width: max-content; line-height: 1.4; background: var(--accent);
-  color: #1d2b26; border-color: var(--accent); font-weight: 650; }
+  color: #0c0b0d; border-color: var(--accent); font-weight: 650; }
 #now { padding: .6rem 1rem; min-height: 3rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 #now b { color: var(--accent); }
 #keys { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; padding: .9rem 1rem; margin: 0; list-style: none; font-size: .94rem; }
 kbd { font: 600 .85rem/1 ui-monospace, Consolas, monospace; display: inline-block; padding: .35em .55em; margin-right: .3em;
-  background: var(--text); color: var(--ground); border-radius: 4px; border-bottom: 3px solid #9fb0a4; }
+  background: var(--text); color: var(--ground); border-radius: 4px; border-bottom: 3px solid #a89f9c; }
 aside { background: var(--panel); border-left: 1px solid var(--line); padding: 1rem; }
 aside > label { display: grid; margin-bottom: .75rem; }
 aside input[type=search] { background: var(--ground); width: 100%; }

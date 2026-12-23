@@ -352,12 +352,17 @@ class Compiler:
             subject="source_code", name="SpriteForge AI", license="Apache-2.0",
             url="https://github.com/iagoxyz01/Eden")]
         for model, terms in dict.fromkeys((s.meta.model, s.meta.model_license) for s in self.sources):
-            if model.startswith("spriteforge/"):
+            if model == "spriteforge/procedural":
                 entries.append(m.LicenseEntry(
                     subject="model_code", name=model, license="Apache-2.0",
                     note="Drawn by code. No model weights and no training data."))
                 continue
             entry = known.get(model, {})
+            if model == "spriteforge/fighter-kit":
+                entries.append(m.LicenseEntry(
+                    subject="generated_asset", name=model, license=terms,
+                    url=entry.get("license_url"), note=str(entry.get("restrictions", ""))))
+                continue
             entries += [
                 m.LicenseEntry(subject="model_code", name="diffusers", license="Apache-2.0",
                                url="https://github.com/huggingface/diffusers"),

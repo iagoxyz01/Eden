@@ -112,12 +112,12 @@ class Production:
         if mode == "CONSISTENT":
             if self.canon.exists(character_id) and self.canon.get(character_id).status != "locked":
                 raise NotApproved("aprove o personagem antes de gerar imagens")
-            chosen = "anime" if backend == "auto" else backend
-            if "fighter" not in create_backend(chosen, self.forge.settings).capabilities:
-                raise ValueError(f"the backend {chosen!r} has no CONSISTENT mode; use 'anime'")
+            if backend != "auto" and (
+                    "fighter" not in create_backend(backend, self.forge.settings).capabilities):
+                raise ValueError(f"the backend {backend!r} has no CONSISTENT mode; use 'anime' or 'kit'")
             return GenerationRequest(
                 task="fighter", character_id=character_id, prompt=self.spec(character_id).prompt,
-                backend=chosen)
+                backend=backend)
         spec = self.render_spec(character_id, **options)
         names = animations or (
             list(MINIMUM) if spec.genre == "luta" else list(get_genre(spec.genre or "luta").animations))
@@ -186,7 +186,7 @@ class Production:
         fights = any(f.hitbox for s in sources for f in s.meta.frames)
         extra = self.effects(character_id, sources[0].meta.style) if fights else []
         main = sources[0].meta
-        mode: Mode = "CONSISTENT" if main.backend == "anime" else (
+        mode: Mode = "CONSISTENT" if main.backend in ("anime", "kit") else (
             "FAST" if main.request.get("profile") == "fast" else "PRODUCTION")
         progress(0.4, "Montando os atlas")
         with span("compile", character=character_id):

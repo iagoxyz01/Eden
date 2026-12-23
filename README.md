@@ -3,9 +3,13 @@
 Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
 português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
 
+![Lutadores anime](docs/anime.gif)
+
+*O lutador anime que vem pronto, com as cores de três personagens. Funciona sem placa de vídeo.*
+
 ![Personagens gerados sem GPU](docs/showcase.gif)
 
-*Tudo nesta imagem saiu do modo sem GPU.*
+*Desenhados por código, sem modelo neural.*
 
 ![Golpes de um jogo de luta](docs/luta.gif)
 
@@ -67,7 +71,7 @@ spriteforge character import-card card.png --id heroi          # lê e mostra a 
 spriteforge character edit heroi hair="branco espetado"        # corrige
 spriteforge character research heroi "samurai"                 # opcional; nada entra sem "accept"
 spriteforge character approve heroi
-spriteforge character generate heroi --style anime             # model sheet, animações e pacote
+spriteforge character generate heroi --mode CONSISTENT         # lutador anime e pacote
 spriteforge asset validate heroi
 spriteforge asset export heroi --engine godot --out meu_jogo
 ```
@@ -117,18 +121,22 @@ o tipo de jogo certo.
 
 ## Lutador anime com IA
 
-Este modo usa um modelo neural de anime (Animagine XL 4.0) para pintar 52 poses-chave do mesmo lutador e
-monta com elas os golpes, com antecipação, impacto, rastros e energia.
+Há dois caminhos, com os mesmos 53 movimentos de luta, rastros e energia:
+
+| Motor | O que faz | Precisa de |
+|---|---|---|
+| `kit` | Um lutador já pintado, nas cores do seu personagem: pele, cabelo, roupa, faixa e luvas. O corte de cabelo e o modelo da roupa não mudam. | qualquer computador |
+| `anime` | Pinta um lutador novo com o Animagine XL 4.0, pose por pose. | GPU NVIDIA ou processador de servidor |
 
 ```bash
-python -m pip install -e ".[ml]"
-spriteforge models download anime
-spriteforge fighter "lutador de karatê azul com cabelo branco espetado"
+spriteforge fighter "lutador com quimono vermelho, cabelo preto e faixa preta"    # escolhe sozinho
+python -m pip install -e ".[ml]" && spriteforge models download anime             # para desenhos novos
+spriteforge fighter "lutadora de cabelo azul longo" --backend anime
 ```
 
-- No estúdio, escolha o motor **anime** e o tipo de jogo **Luta**.
-- Precisa de uma GPU NVIDIA ou de um processador de servidor. Sem isso, use o
-  [Colab](notebooks/spriteforge_colab.ipynb), baixe o `.zip` e abra no seu computador com
+- No estúdio, use **Animar > Lutador anime**, ou o motor **Lutador anime pronto** na Oficina com o tipo de
+  jogo **Luta**.
+- Sem GPU, o [Colab](notebooks/spriteforge_colab.ipynb) roda o motor `anime`: baixe o `.zip` e abra com
   **Importar pacote** ou `spriteforge import arquivo.zip`.
 - O personagem é original. O projeto não copia nem treina com a arte de jogos comerciais.
 

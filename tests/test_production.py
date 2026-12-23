@@ -29,6 +29,7 @@ from spriteforge.config import Settings
 from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.kit import PARTS, dye
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
@@ -237,6 +238,29 @@ def test_designer_numbers_reach_the_package(tmp_path: Path) -> None:
     assert made.canon.exists("kael")
     made.workspace.delete_character("kael")
     assert not made.canon.exists("kael") and not (tmp_path / "bundles" / "kael").exists()
+
+
+def test_painted_fighter_without_a_model(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD.replace("azul sem", "vermelho sem"), character_id="kael")
+    made.canon.approve("kael")
+    request = made.animation_request("kael", mode="CONSISTENT")
+    assert request.task == "fighter"
+    result = made.forge.generate(request)
+    assert result.metadata.backend == "kit" and len({f.animation for f in result.metadata.frames}) > 50
+    package = made.compile("kael")
+    assert package["animations"] > 50
+    recipe = made.bundle("kael").manifest.recipe
+    assert (recipe.mode, recipe.model) == ("CONSISTENT", "spriteforge/fighter-kit")
+
+
+def test_dye_keeps_light_and_leaves_other_parts() -> None:
+    image = np.zeros((1, 3, 4), np.uint8)
+    image[0] = [[20, 40, 90, 255], [10, 20, 45, 255], [5, 5, 5, 255]]
+    parts = np.array([[PARTS.index("cloth"), PARTS.index("cloth"), 0]], np.uint8)
+    out = dye(image, parts, {"cloth": "#ff0000"})
+    assert out[0, 0, 0] > out[0, 1, 0] > 0 and out[0, 0, 2] < 40
+    assert (out[0, 2] == image[0, 2]).all()
 
 
 # --- queue --------------------------------------------------------------------------------

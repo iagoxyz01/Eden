@@ -13,6 +13,7 @@ from spriteforge.backends.diffusers_common import (
     ml_installed,
 )
 from spriteforge.backends.flux import FluxBackend
+from spriteforge.backends.kit import KitBackend
 from spriteforge.backends.mock import MockBackend, ProceduralBackend
 from spriteforge.backends.qwen_image import QwenImageBackend
 from spriteforge.backends.sdxl import SD15Backend, SDXLBackend
@@ -21,7 +22,7 @@ from spriteforge.licenses import check_license
 
 BACKENDS: dict[str, type[GenerationBackend]] = {
     c.name: c for c in (
-        ProceduralBackend, MockBackend, AnimeBackend, SDXLBackend, SD15Backend, FluxBackend,
+        ProceduralBackend, MockBackend, KitBackend, AnimeBackend, SDXLBackend, SD15Backend, FluxBackend,
         QwenImageBackend)
 }
 _LOADED: dict[tuple[str, str | None, str | None, bool], GenerationBackend] = {}
