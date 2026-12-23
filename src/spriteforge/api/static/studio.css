@@ -42,6 +42,7 @@ legend { font-size: .9rem; color: var(--soft); padding: 0 0 .3rem; }
 #empty { background: var(--panel); color: var(--soft); }
 canvas, #sheet, #gallery img { image-rendering: pixelated; }
 #sheet { max-width: 100%; max-height: 100%; min-height: 70%; object-fit: contain; }
+#arena { background: var(--accent); color: var(--ink); border-color: var(--accent); font-weight: 650; }
 .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-top: .75rem; }
 #notes { margin: 0; padding-left: 1.2rem; color: var(--accent); }
 details { border-top: 1px solid var(--line); padding: .75rem 0; }

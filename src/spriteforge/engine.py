@@ -36,6 +36,7 @@ from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
+from spriteforge.packing.exporters.playtest import playtest_page
 from spriteforge.pixel.cleanup import dilate
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
@@ -44,7 +45,7 @@ from spriteforge.render.character import fit_body_scale, palette_for, render_cha
 from spriteforge.render.props import turns
 from spriteforge.reproducibility import apply_profile, environment
 from spriteforge.standalone import StandaloneResult, render_standalone
-from spriteforge.storage.artifacts import Workspace, write_json
+from spriteforge.storage.artifacts import NotFound, Workspace, write_json
 from spriteforge.storage.images import Rgba, read_image, write_png
 from spriteforge.storage.paths import safe_join
 from spriteforge.validation.metrics import clipped_pixels
@@ -601,6 +602,20 @@ class SpriteForge:
                 raise ValueError(f"layer must be one of: {', '.join(sorted(found))}")
             area = dilate(area)  # the outline belongs to the item
         return area
+
+    def playtest(self, asset_ids: list[str]) -> str:
+        """An HTML page that plays these character animations with the keyboard."""
+        items = []
+        for ident in asset_ids:
+            meta, folder = self.workspace.load_metadata(ident), self.workspace.asset_dir(ident)
+            if meta.task != "character_animation":
+                raise ValueError("only a character animation can be played")
+            spec = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
+            sheet = safe_join(folder, f"{meta.name}.png")
+            if not sheet.is_file():
+                raise NotFound(f"asset {ident!r} has no sheet")
+            items.append((meta, spec, sheet.read_bytes()))
+        return playtest_page(items)
 
     def summary(self, asset_id: str) -> dict[str, Any]:
         meta = self.workspace.load_metadata(asset_id)

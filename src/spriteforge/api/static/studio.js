@@ -121,6 +121,8 @@ async function show(id) {
   $("#empty").hidden = true;
   $("#viewer").hidden = false;
   $("#title").textContent = meta.prompt || meta.name;
+  $("#arena").hidden = meta.task !== "character_animation";
+  $("#arena").href = `/api/v1/assets/${id}/play`;
   $("#zip").href = `/api/v1/assets/${id}/zip`;
   $("#sheet").src = fileUrl(id, `${meta.name}.png`);
   $("#notes").replaceChildren(...meta.warnings.map((text) => {

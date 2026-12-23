@@ -135,6 +135,30 @@ avisa.
 - **Efeitos:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários:** floresta, noite, deserto, caverna, neve, pôr do sol.
 
+## Arena de teste
+
+No estúdio, abra uma animação de personagem e clique em **Testar no teclado**. A arena também sai em um
+arquivo HTML único, que abre sem internet e sem o servidor:
+
+```bash
+spriteforge play ID_DO_ASSET
+```
+
+| Tecla | Jogos de luta | Outros jogos |
+|---|---|---|
+| `A` `D` ou setas | andar | andar (`W` `S` também, na visão de cima) |
+| `W` ou espaço | pular | pular (na visão de lado) |
+| `S` | abaixar | abaixar (na visão de lado) |
+| `Shift` | investida | correr |
+| `F` | defender | defender |
+| `U` `I` `O` | socos fraco, médio e forte | |
+| `J` `K` `L` | chutes fraco, médio e forte | ataques; `J` repetido faz o combo |
+| `Q` | esquiva | rolar |
+| `1` a `9` | especiais | outros movimentos |
+
+A página mostra só as teclas que o personagem tem e um botão para cada movimento. O adversário pode ficar
+parado, defender ou atacar. Há câmera lenta, pausa, avanço quadro a quadro e a área de acerto de cada golpe.
+
 ## Linha de comando
 
 ```bash
@@ -146,6 +170,7 @@ spriteforge generate sprite "baú de madeira"
 spriteforge generate sprite "explosão" --kind vfx
 spriteforge generate sprite "floresta" --kind background --width 320 --height 180
 spriteforge generate tileset "grama sobre terra" --layout blob47
+spriteforge play ID_DO_ASSET                                   # arena de teste com teclado
 spriteforge validate ID_DO_ASSET
 spriteforge pack pasta/com/pngs --out atlas.png
 spriteforge serve --open

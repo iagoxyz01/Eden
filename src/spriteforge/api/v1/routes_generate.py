@@ -9,7 +9,7 @@ import zipfile
 from typing import Any
 
 from fastapi import APIRouter, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from spriteforge.api.deps import Forge
 from spriteforge.api.v1.schemas import (
@@ -85,6 +85,12 @@ def read_file(asset_id: str, path: str, forge: Forge) -> FileResponse:
     if not target.is_file():
         raise NotFound("file does not exist")
     return FileResponse(target, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/assets/{asset_id}/play", tags=["assets"])
+def play(asset_id: str, forge: Forge) -> HTMLResponse:
+    """The test arena: move the character with the keyboard."""
+    return HTMLResponse(forge.playtest([asset_id]))
 
 
 @router.get("/assets/{asset_id}/zip", tags=["assets"])

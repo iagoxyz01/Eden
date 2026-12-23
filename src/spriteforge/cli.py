@@ -324,6 +324,21 @@ def validate(asset_id: str) -> None:
 
 
 @app.command()
+def play(
+    asset_ids: Annotated[list[str], typer.Argument(help="Uma ou mais animações de personagem.")],
+    out: Annotated[Path, typer.Option(help="Página HTML de saída.")] = Path("arena.html"),
+    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Abrir agora.")] = True,
+) -> None:
+    """Criar a arena de teste, onde o personagem é movido pelo teclado."""
+    import webbrowser
+
+    out.write_text(_forge().playtest(asset_ids), "utf-8")
+    typer.echo(f"OK  {out}")
+    if open_browser:
+        webbrowser.open(out.resolve().as_uri())
+
+
+@app.command()
 def regenerate(
     asset_id: str,
     frames: Annotated[str, typer.Option(help="Nomes separados por vírgula, ou all.")],

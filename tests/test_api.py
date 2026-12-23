@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import threading
 import time
 import zipfile
@@ -57,6 +58,13 @@ def test_character_job_and_files(client: TestClient) -> None:
     assert client.post(f"{V1}/validate", json={"asset_id": asset}).json()["passed"]
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"{V1}/assets/{asset}/zip").content))
     assert any(n.endswith(".tres") for n in archive.namelist())
+    page = client.get(f"{V1}/assets/{asset}/play")
+    assert page.headers["content-type"].startswith("text/html")
+    data = json.loads(page.text.split('type="application/json">')[1].split("</script>")[0])
+    (character,) = data["characters"]
+    assert {f["a"] for f in character["frames"]} == set(character["labels"])
+    assert {character["sheet"], character["floor"], *character["layers"]} == set(data["images"])
+    assert client.get(f"{V1}/assets/none/play").status_code == 404
     assert client.get(f"{V1}/assets/{asset}/files/frames/idle_S_00.png").status_code == 200
     assert client.get(f"{V1}/assets").json()[0]["asset_id"] == asset
     mask = np.full((32, 32, 4), 255, np.uint8)
