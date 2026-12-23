@@ -28,7 +28,7 @@ português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o 
 # PowerShell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e .
+python -m pip install -e ".[cards]"
 spriteforge serve --open
 ```
 
@@ -36,7 +36,7 @@ spriteforge serve --open
 :: cmd.exe
 py -3.12 -m venv .venv
 .venv\Scripts\activate.bat
-python -m pip install -e .
+python -m pip install -e ".[cards]"
 spriteforge serve --open
 ```
 
@@ -44,11 +44,36 @@ spriteforge serve --open
 # Linux
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install -e ".[cards]"
 spriteforge serve --open
 ```
 
 </details>
+
+## Do Card ao personagem jogável
+
+No estúdio, solte um Card (PNG, JPG, WEBP, PDF, JSON ou texto) no **Painel**. As etapas são:
+
+1. **Revisar**: a ficha mostra cada atributo, de onde veio e a confiança. Corrija e aprove. Depois disso, a
+   identidade só muda com confirmação, e toda mudança pode ser desfeita.
+2. **Animar**: gere as animações e veja preparo, ativo, recuperação, áreas, efeitos e eventos na linha do tempo.
+3. **Combate**: arraste as áreas, mude tempos, dano e pausa no impacto.
+4. **Exportar**: baixe para Godot, Unity, Adam ou o pacote neutro em PNG e JSON.
+
+O mesmo caminho pelo terminal, sem abrir o estúdio:
+
+```bash
+spriteforge character import-card card.png --id heroi          # lê e mostra a ficha
+spriteforge character edit heroi hair="branco espetado"        # corrige
+spriteforge character research heroi "samurai"                 # opcional; nada entra sem "accept"
+spriteforge character approve heroi
+spriteforge character generate heroi --style anime             # model sheet, animações e pacote
+spriteforge asset validate heroi
+spriteforge asset export heroi --engine godot --out meu_jogo
+```
+
+Como as partes se encaixam: [`docs/arquitetura.md`](docs/arquitetura.md). Bibliotecas e licenças:
+[`docs/dependencias.md`](docs/dependencias.md).
 
 ## Tipos de jogo
 
@@ -159,7 +184,7 @@ avisa.
 
 ## Arena de teste
 
-No estúdio, abra uma animação de personagem e clique em **Testar no teclado**. A arena também sai em um
+No estúdio, abra um personagem e clique em **Jogar no teclado**. A arena também sai em um
 arquivo HTML único, que abre sem internet e sem o servidor:
 
 ```bash
@@ -238,12 +263,19 @@ referência. Licenças: [`THIRD_PARTY_MODELS.md`](THIRD_PARTY_MODELS.md).
 Com `spriteforge serve` rodando, a documentação interativa fica em <http://127.0.0.1:8000/docs>.
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/v1/characters -H "Content-Type: application/json" \
-  -d '{"id": "heroi", "prompt": "cavaleiro com capa vermelha"}'
-curl -X POST http://127.0.0.1:8000/api/v1/jobs -H "Content-Type: application/json" \
-  -d '{"task": "character_animation", "character_id": "heroi", "animations": ["walk"]}'
-curl http://127.0.0.1:8000/api/v1/jobs/ID_DO_JOB
+API=http://127.0.0.1:8000/v1
+curl -X POST $API/characters -H "Content-Type: application/json" -d '{"id": "heroi"}'
+curl -X POST $API/characters/heroi/sources -F file=@card.png
+curl -X POST $API/characters/heroi/analyze                     # responde com uma tarefa
+curl $API/jobs/ID_DA_TAREFA
+curl -X POST $API/characters/heroi/approve-spec -H "Content-Type: application/json" -d '{}'
+curl -X POST $API/characters/heroi/animations -H "Content-Type: application/json" -d '{"mode": "PRODUCTION"}'
+curl -X POST $API/characters/heroi/compile
+curl -o heroi.zip $API/characters/heroi/export/generic
 ```
+
+O progresso ao vivo sai em `/v1/events` (server-sent events), as métricas em `/v1/metrics` e os contratos em
+`/v1/contracts`. As rotas antigas de `/api/v1` continuam funcionando.
 
 A API não tem senha e atende só o próprio computador. Não a exponha na internet.
 
@@ -272,6 +304,10 @@ spriteforge benchmark --calibrate
 
 ## Limites conhecidos
 
+- O Card é lido por OCR, então ele precisa ter texto. Um Card só com desenho cria uma ficha vazia, com a
+  paleta, para você completar.
+- A pesquisa na web foi testada com respostas de exemplo, não com a Wikipedia ao vivo.
+- Dano, tempos e áreas de fábrica são um ponto de partida, não um jogo balanceado.
 - O projeto é experimental. Consistência perfeita não é garantida, principalmente com modelos neurais.
 - O `sd15` foi testado com os pesos reais, só no processador e com 6 passos. Ele manteve corpo e cores, mas
   a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU

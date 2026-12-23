@@ -17,7 +17,7 @@ if not defined PY (
 )
 if not exist ".venv\Scripts\python.exe" %PY% -m venv .venv || goto :failed
 ".venv\Scripts\python.exe" -m pip install --upgrade pip || goto :failed
-".venv\Scripts\python.exe" -m pip install -e . || goto :failed
+".venv\Scripts\python.exe" -m pip install -e ".[cards]" || goto :failed
 ".venv\Scripts\spriteforge.exe" doctor || goto :failed
 echo.
 echo Pronto. Abra iniciar.bat para usar.
