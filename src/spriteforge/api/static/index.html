@@ -89,6 +89,7 @@
         <button id="play" type="button">Pausar</button>
         <button id="toggle" type="button">Ver folha</button>
         <a id="arena" class="button" target="_blank" rel="noopener" hidden>Testar no teclado</a>
+        <button id="delete" class="danger" type="button">Apagar</button>
         <a id="zip" class="button" download>Baixar tudo (.zip)</a>
       </div>
       <h2 id="title"></h2>
@@ -106,7 +107,11 @@
       </details>
       <details><summary>Consistência</summary><table id="metrics"><tbody></tbody></table></details>
     </div>
-    <h2>Já criados</h2>
+    <div class="heading"><h2>Já criados</h2>
+      <button id="select" type="button" aria-pressed="false">Selecionar</button>
+      <button id="all" type="button" hidden>Marcar todos</button>
+      <button id="remove" class="danger" type="button" hidden disabled>Apagar</button></div>
+    <p id="undo" role="status" hidden><span></span> <button type="button">Desfazer</button></p>
     <div id="gallery"></div>
   </section>
 </main>

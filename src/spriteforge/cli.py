@@ -339,6 +339,33 @@ def play(
 
 
 @app.command()
+def delete(
+    asset_ids: Annotated[list[str], typer.Argument(help="Assets a apagar.")],
+) -> None:
+    """Mandar assets para a lixeira."""
+    workspace = _forge().workspace
+    for ident in asset_ids:
+        workspace.delete_asset(ident)
+        typer.echo(f"OK  {ident} foi para a lixeira")
+
+
+@app.command()
+def restore(asset_ids: Annotated[list[str], typer.Argument(help="Assets a trazer de volta.")]) -> None:
+    """Trazer assets de volta da lixeira."""
+    workspace = _forge().workspace
+    for ident in asset_ids:
+        workspace.restore_asset(ident)
+        typer.echo(f"OK  {ident} voltou")
+
+
+@app.command("empty-trash")
+def empty_trash() -> None:
+    """Esvaziar a lixeira. Isto não pode ser desfeito."""
+    typer.confirm("Apagar de vez tudo o que está na lixeira?", abort=True)
+    typer.echo(f"{_forge().workspace.empty_trash()} assets apagados de vez")
+
+
+@app.command()
 def regenerate(
     asset_id: str,
     frames: Annotated[str, typer.Option(help="Nomes separados por vírgula, ou all.")],

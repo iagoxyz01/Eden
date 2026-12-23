@@ -170,3 +170,24 @@ def test_genre_routes(client: TestClient) -> None:
     assert finish(client, wanted[1])["status"] == "succeeded"
     assert client.get(f"{V1}/genres/nada/requests").status_code == 422
     assert client.post(f"{V1}/characters", json={"prompt": "x", "genre": "nada"}).status_code == 422
+
+
+def test_delete_and_restore(client: TestClient) -> None:
+    client.post(f"{V1}/characters", json={"prompt": "mago", "id": "m", "width": 32, "height": 32})
+    job = {"task": "character_animation", "character_id": "m", "directions": ["S"]}
+    first = finish(client, {**job, "animations": ["idle"]})["asset_id"]
+    second = finish(client, {**job, "animations": ["walk"]})["asset_id"]
+
+    assert client.delete(f"{V1}/assets/{first}").status_code == 204
+    assert client.get(f"{V1}/assets/{first}").status_code == 404
+    assert client.get(f"{V1}/characters/m").status_code == 200  # the second asset still uses it
+    assert client.delete(f"{V1}/assets/{second}").status_code == 204
+    assert client.get(f"{V1}/characters/m").status_code == 404
+    assert client.get(f"{V1}/assets").json() == []
+
+    assert client.post(f"{V1}/assets/{second}/restore").json()["asset_id"] == second
+    assert client.get(f"{V1}/characters/m").status_code == 200
+    assert client.delete(f"{V1}/characters/m").json() == {"assets": 1}
+    assert client.delete(f"{V1}/trash").json() == {"removed": 2}
+    assert client.post(f"{V1}/assets/{second}/restore").status_code == 404
+    assert client.delete(f"{V1}/assets/{first}").status_code == 404

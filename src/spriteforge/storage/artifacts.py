@@ -1,9 +1,10 @@
-"""The workspace on disk: artifacts/, cache/, characters/, jobs/ and logs/."""
+"""The workspace on disk: artifacts/, cache/, characters/, jobs/, logs/ and trash/."""
 
 from __future__ import annotations
 
 import json
 import logging
+import shutil
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -43,7 +44,8 @@ def _readable(kind: type[Model], paths: list[Path]) -> list[Model]:
 class Workspace:
     def __init__(self, root: Path) -> None:
         self.root = root
-        for name in ("artifacts", "cache", "characters", "jobs", "logs"):
+        for name in ("artifacts", "cache", "characters", "jobs", "logs", "trash/artifacts",
+                     "trash/characters"):
             (root / name).mkdir(parents=True, exist_ok=True)
         self.cache = ImageCache(root / "cache")
 
@@ -101,5 +103,51 @@ class Workspace:
         found = (self.root / "artifacts").glob("*/metadata.json")
         ordered = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
         return _readable(AssetMetadata, ordered)
+
+    # --- deleting ---------------------------------------------------------------------
+    def _move(self, kind: str, ident: str, *, restore: bool = False) -> bool:
+        live = safe_join(self.root / kind, check_id(ident))
+        binned = safe_join(self.root / "trash" / kind, check_id(ident))
+        source, target = (binned, live) if restore else (live, binned)
+        if not source.is_dir():
+            return False
+        if target.exists():
+            if restore:  # something new took the name: keep it
+                return False
+            shutil.rmtree(target)
+        shutil.move(source, target)
+        return True
+
+    def delete_asset(self, asset_id: str) -> None:
+        """Move an asset to the trash, and its character too when nothing else uses it."""
+        character = self.load_metadata(asset_id).character_id
+        self._move("artifacts", asset_id)
+        if character and all(a.character_id != character for a in self.list_assets()):
+            self._move("characters", character)
+
+    def delete_character(self, character_id: str) -> int:
+        """Move a character and everything made from it to the trash."""
+        self.load_character(character_id)
+        mine = [a.asset_id for a in self.list_assets() if a.character_id == character_id]
+        for asset_id in mine:
+            self._move("artifacts", asset_id)
+        self._move("characters", character_id)
+        return len(mine)
+
+    def restore_asset(self, asset_id: str) -> None:
+        if not self._move("artifacts", asset_id, restore=True):
+            raise NotFound(f"asset {asset_id!r} is not in the trash")
+        character = self.load_metadata(asset_id).character_id
+        if character:
+            self._move("characters", character, restore=True)
+
+    def empty_trash(self) -> int:
+        """Remove for good. Returns how many assets were removed."""
+        count = 0
+        for kind in ("artifacts", "characters"):
+            for folder in (self.root / "trash" / kind).iterdir():
+                count += kind == "artifacts"
+                shutil.rmtree(folder)
+        return count
 
 

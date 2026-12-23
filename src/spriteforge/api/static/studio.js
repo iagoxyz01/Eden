@@ -225,9 +225,54 @@ async function loadGallery() {
     label.textContent = a.name.replaceAll("_", " ");
     button.title = label.textContent;
     button.append(image, label);
-    button.onclick = () => guarded(() => show(a.asset_id));
+    button.dataset.id = a.asset_id;
+    button.onclick = () => (state.picking ? pick(button) : guarded(() => show(a.asset_id)));
     return button;
   }));
+  $("#select").hidden = !assets.length;
+  if (!assets.length || state.picking) picking(false);
+}
+
+const picked = () => [...document.querySelectorAll("#gallery [aria-pressed=true]")];
+
+function pick(button, on = button.getAttribute("aria-pressed") !== "true") {
+  button.setAttribute("aria-pressed", String(on));
+  const count = picked().length;
+  $("#remove").disabled = !count;
+  $("#remove").textContent = count ? `Apagar ${count}` : "Apagar";
+}
+
+function picking(on) {
+  state.picking = on;
+  $("#select").textContent = on ? "Cancelar" : "Selecionar";
+  $("#select").setAttribute("aria-pressed", String(on));
+  $("#all").hidden = $("#remove").hidden = !on;
+  for (const button of $("#gallery").children) {
+    if (on) pick(button, false);
+    else button.removeAttribute("aria-pressed");
+  }
+}
+
+async function remove(ids) {
+  const gone = [];
+  try {
+    for (const id of ids) {
+      await api(`/assets/${id}`, undefined, "DELETE");
+      gone.push(id);
+    }
+  } finally {
+    state.gone = gone;
+    $("#undo").hidden = !gone.length;
+    $("#undo span").textContent = gone.length === 1 ? "1 item apagado." : `${gone.length} itens apagados.`;
+    if (state.asset && gone.includes(state.asset.asset_id)) {
+      state.view++;
+      state.asset = null;
+      state.frames = [];
+      $("#viewer").hidden = true;
+      $("#empty").hidden = false;
+    }
+    await loadGallery();
+  }
 }
 
 $("#character").onsubmit = (event) => {
@@ -319,6 +364,15 @@ document.querySelectorAll("[role=tab]").forEach((tab) => {
       $(`#${t.dataset.tab}`).hidden = t !== tab;
     });
   };
+});
+$("#delete").onclick = () => guarded(() => remove([state.asset.asset_id]));
+$("#select").onclick = () => picking(!state.picking);
+$("#all").onclick = () => [...$("#gallery").children].forEach((b) => pick(b, true));
+$("#remove").onclick = () => guarded(() => remove(picked().map((b) => b.dataset.id)));
+$("#undo button").onclick = () => guarded(async () => {
+  for (const id of [...state.gone].reverse()) await api(`/assets/${id}/restore`, undefined, "POST");
+  $("#undo").hidden = true;
+  await loadGallery();
 });
 $("#boxes input").onchange = draw;
 $("#clip").onchange = () => { showSheet(false); selectClip(); };

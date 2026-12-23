@@ -46,6 +46,12 @@ def read_character(character_id: str, forge: Forge) -> CharacterSpec:
     return forge.workspace.load_character(character_id)
 
 
+@router.delete("/characters/{character_id}", tags=["characters"])
+def delete_character(character_id: str, forge: Forge) -> dict[str, int]:
+    """Move a character and all of its assets to the trash."""
+    return {"assets": forge.workspace.delete_character(character_id)}
+
+
 @router.put("/characters/{character_id}/equipment", tags=["characters"])
 def edit_equipment(character_id: str, body: EquipmentEdit, forge: Forge) -> CharacterSpec:
     return forge.edit_equipment(character_id, **body.equipment.model_dump())
@@ -77,6 +83,24 @@ def list_assets(forge: Forge, limit: int = 50) -> list[dict[str, Any]]:
 @router.get("/assets/{asset_id}", tags=["assets"])
 def read_asset(asset_id: str, forge: Forge) -> AssetMetadata:
     return forge.workspace.load_metadata(asset_id)
+
+
+@router.delete("/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["assets"])
+def delete_asset(asset_id: str, forge: Forge) -> None:
+    """Move an asset to the trash. ``POST /assets/{asset_id}/restore`` brings it back."""
+    forge.workspace.delete_asset(asset_id)
+
+
+@router.post("/assets/{asset_id}/restore", tags=["assets"])
+def restore_asset(asset_id: str, forge: Forge) -> AssetMetadata:
+    forge.workspace.restore_asset(asset_id)
+    return forge.workspace.load_metadata(asset_id)
+
+
+@router.delete("/trash", tags=["assets"])
+def empty_trash(forge: Forge) -> dict[str, int]:
+    """Remove everything in the trash for good."""
+    return {"removed": forge.workspace.empty_trash()}
 
 
 @router.get("/assets/{asset_id}/files/{path:path}", tags=["assets"])
