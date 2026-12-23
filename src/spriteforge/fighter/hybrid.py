@@ -254,6 +254,9 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         foot = np.hypot(x - toes[0], y - toes[1])
         arms &= (foot > 0.09 * drawing.scale) | (
             np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands)) < foot)
+    if drawing.stuff is not None and not physique.creature:
+        torso = (labels == names.index(TORSO)) & (drawing.image[..., 3] > 0)
+        arms |= _bare_scraps(drawing, torso, labels == names.index("legs"), x, y)
     spread = Image.fromarray(arms.astype(np.uint8) * 255)
     wide, unsure = (np.asarray(spread.filter(ImageFilter.BoxBlur(r))) > 0 for r in (2, 7))
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
@@ -286,6 +289,23 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
     return out
+
+
+def _bare_scraps(drawing: Drawing, torso: np.ndarray, legs: np.ndarray, x: np.ndarray,
+                 y: np.ndarray) -> np.ndarray:
+    """Bits of an arm that were taken for a jacket: bare skin or bandage away from neck and feet."""
+    if drawing.stuff is None or not torso.any():
+        return np.zeros_like(torso)
+    skin, cloth, wraps = (MADE_OF.index(m) for m in ("skin", "cloth", "wraps"))
+    if (drawing.stuff[torso] == cloth).mean() < 0.5:  # a bare chest
+        return np.zeros_like(torso)
+
+    def away(joint: str, least: float) -> np.ndarray:
+        at = _spot(drawing, drawing.joints[joint])
+        return np.asarray(np.hypot(x - at[0], y - at[1]) > least * drawing.scale)
+
+    bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & away("neck", 0.09)
+    return np.asarray(bare & away("ankle_r", 0.16) & away("ankle_l", 0.16))
 
 
 def _order(drawing: Drawing, physique: Physique) -> list[str]:

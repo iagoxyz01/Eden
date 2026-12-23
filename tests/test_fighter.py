@@ -189,6 +189,18 @@ def athlete() -> dict[str, Drawing]:
     return kit.paint(COLOURS, "atletico", {})
 
 
+@pytest.mark.parametrize("body", ["atletico", "gigante", "gorila"])
+def test_the_fist_points_where_the_arm_does(body: str) -> None:
+    puppet = Puppet(kit.paint(COLOURS, body, {}), PHYSIQUES[body])
+    wrist = np.array([200.0, 200.0])
+    for angle in (0, 60, 90, 180, -90):
+        layer, _ = puppet.hand(wrist, angle)
+        y, x = np.nonzero(layer.pixels[..., 3] > 128)
+        way = np.array([np.cos(np.radians(angle)), -np.sin(np.radians(angle))])
+        ahead = (x + layer.x - wrist[0]) * way[0] + (y + layer.y - wrist[1]) * way[1]
+        assert ahead.max() > 2 * -ahead.min(), angle
+
+
 @pytest.mark.parametrize("weapon", sorted(arms.STYLES))
 def test_weapon_stays_in_the_hand(
     athlete: dict[str, Drawing], weapon: str, monkeypatch: pytest.MonkeyPatch,

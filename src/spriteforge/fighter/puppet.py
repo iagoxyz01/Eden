@@ -32,6 +32,7 @@ from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
 
 NEAR, FAR = PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1
+HEAD = PARTS.index("head") + 1
 # Poses with arms that nothing covers, from straight to folded.
 _NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "chamber_2", "backdash", "taunt")
 _FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
@@ -62,6 +63,7 @@ class Pieces:
     body: Rgba
     near: Rgba
     far: Rgba
+    head: Rgba
 
 
 class Bone(NamedTuple):
@@ -96,10 +98,12 @@ class Puppet:
             body = without_arms(drawing, self.physique, face)
             arms = [labels == part for part in (NEAR, FAR)]
             if drawing.stuff is not None:  # a scrap of the jacket does not move with the arm
-                scraps = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("cloth", "belt")])
+                scraps = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("cloth", "belt", "hair")])
+                if not self.physique.creature:  # nor does a chin that a fist is guarding
+                    scraps |= _chin(drawing)
                 arms = [mask & ~scraps for mask in arms]
-            self._pieces[pose] = Pieces(
-                body, *(_whole(cut_part(drawing.image, largest(mask))) for mask in arms))
+            near, far = (_whole(cut_part(drawing.image, largest(mask))) for mask in arms)
+            self._pieces[pose] = Pieces(body, near, far, cut_part(body, labels == HEAD))
         return self._pieces[pose]
 
     # --- in-between drawings ----------------------------------------------------------
@@ -212,6 +216,8 @@ class Puppet:
         if helper and both:
             layers.append(helper if self.twins else layers.pop(0 if not hold.behind else 1))
         layers += [self.arm(joints, near, True, ground, scale), hand]
+        if joints[f"elbow_{near}"][0] < joints[f"shoulder_{near}"][0] - half * 0.5:
+            layers.append(self._body(pose, joints, head=True))  # drawn back, it passes behind the chin
         return self._finish(layers, pose, joints, extra)
 
     def _finish(self, layers: list[Layer], pose: str, joints: dict[str, Vec], extra: bool) -> Drawing:
@@ -249,15 +255,16 @@ class Puppet:
         return chain(art, _spots(drawing.ground, drawing.scale, old),
                      _spots(drawing.ground, drawing.scale, new))
 
-    def _body(self, pose: str, joints: Mapping[str, Vec]) -> Layer:
-        """The body without its arms. Every pixel follows the bones that are close to it."""
-        drawing, art = self.drawings[pose], self.pieces(pose).body
+    def _body(self, pose: str, joints: Mapping[str, Vec], head: bool = False) -> Layer:
+        """The body without its arms, or its head. Every pixel follows the bones close to it."""
+        drawing, pieces = self.drawings[pose], self.pieces(pose)
+        art = pieces.head if head else pieces.body
         old, new = _bones(drawing.joints, self.physique), _bones(joints, self.physique)
         if all(np.allclose(a.start, b.start, atol=1e-4) and np.allclose(a.end, b.end, atol=1e-4)
                for a, b in zip(old, new, strict=True)):
             pre = art.astype(np.float32)
             pre[..., :3] *= pre[..., 3:] / 255
-            return Layer(pre, 0, 0, True)
+            return Layer(pre, 0, 0, not head)
         origin, scale, step, pad = drawing.ground, drawing.scale, 6, 72  # a coarse grid is enough
         size = (art.shape[1] + 2 * pad, art.shape[0] + 2 * pad)
         y, x = np.mgrid[0:size[1] + step:step, 0:size[0] + step:step].astype(np.float32) - pad
@@ -285,7 +292,7 @@ class Puppet:
         full = [np.asarray(Image.fromarray(m).transform(
             size, Image.Transform.AFFINE, (1 / step, 0, 0.5 - 0.5 / step, 0, 1 / step, 0.5 - 0.5 / step),
             Image.Resampling.BILINEAR)) for m in (sx, sy)]
-        return Layer(sample(art, full[0], full[1]), -pad, -pad, True)
+        return Layer(sample(art, full[0], full[1]), -pad, -pad, not head)
 
     # --- arms of other poses ----------------------------------------------------------
     def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
@@ -351,7 +358,7 @@ class Puppet:
             self._hand = _only_hand(self.pieces(self.grip).near, elbow, wrist, 0.02 * drawing.scale)
         art, wrist, heading, middle = self._hand
         turn = heading - math.radians(angle)  # y points down in a picture
-        c, s = math.cos(-turn), math.sin(-turn)
+        c, s = math.cos(turn), math.sin(turn)
         rotation = np.array([[c, -s], [s, c]])
         inverse = rotation.T
         start = wrist - inverse @ at
@@ -558,12 +565,25 @@ def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False)
                         found[0][1] * (1 - share) + found[1][1] * share), x0, y0)
 
 
+def _chin(drawing: Drawing) -> np.ndarray:
+    """The pixels that are closer to the mouth than to a hand."""
+    y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
+    at = _spots(drawing.ground, drawing.scale,
+                [drawing.joints[n] for n in ("nose", "wrist_r", "wrist_l", "elbow_r", "elbow_l")])
+    mouth, right, left, *elbows = at
+    hands = [w + (w - e) * 0.3 for w, e in zip((right, left), elbows, strict=True)]
+    nose = np.hypot(x - mouth[0], y - mouth[1] - 0.02 * drawing.scale)
+    near = np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands))
+    return np.asarray((nose < 0.07 * drawing.scale) & (near > 0.045 * drawing.scale))
+
+
 def _whole(limb: Rgba) -> Rgba:
     """A limb without specks that only a thread of ink held."""
     solid = np.asarray(Image.fromarray(limb[..., 3]).filter(ImageFilter.BoxBlur(2))) > 150
     core = np.asarray(Image.fromarray(largest(solid)).convert("L").filter(ImageFilter.BoxBlur(4))) > 0
     out = limb.copy()
     out[~core] = 0
+    out[~largest(out[..., 3] > 90)] = 0
     return out
 
 
@@ -584,6 +604,7 @@ def _only_hand(arm: Rgba, elbow: Vec, wrist: Vec, before: float) -> tuple[Rgba, 
     along = (x - wrist[0]) * way[0] + (y - wrist[1]) * way[1]
     out = arm.copy()
     out[..., 3] = (out[..., 3] * np.clip((along + before) / 3, 0, 1)).round()
+    out[~largest(out[..., 3] > 60)] = 0  # not the scraps around it
     ys, xs = np.nonzero(out[..., 3] > 60)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
     fist = (out[..., 3] > 128) & (along > before * 0.6)
