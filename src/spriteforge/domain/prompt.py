@@ -6,6 +6,7 @@ neural backends a body, an outfit and a palette to follow instead of a loose sen
 
 from __future__ import annotations
 
+import difflib
 import random
 import re
 from dataclasses import dataclass, field
@@ -65,6 +66,9 @@ ARCHETYPES: list[tuple[str, Preset]] = [
     (r"\blutador|karate|\bjudo|artes marciais|martial art|kung.?fu|taekwondo|\bfighter", {
         "outfit": "gi", "headgear": "headband", "cloth": "#e4e4ea", "pants": "#d4d4de",
         "bulk": 1.1}),
+    (r"samurai|\bronin", {
+        "outfit": "gi", "weapon": "sword", "hair": "ponytail", "cloth": "#8c2f3a",
+        "pants": "#34323f"}),
     (r"boxeador|boxer|pugilista|luta livre|wrestler", {
         "outfit": "bare", "pants": "#c23b3b", "bulk": 1.25, "hair": "none",
         "gloves": "#c23b3b"}),
@@ -155,6 +159,39 @@ HEAD_WORDS = [
 ]
 
 
+TWO_BLADES = [
+    (r"(?:duas|2|two|dual|twin) (?:\w+ )?(?:adagas?|facas?|daggers?|knives|knife)", "dagger"),
+    (r"(?:duas|2|two|dual|twin) (?:\w+ )?(?:espadas?|katanas?|laminas?|swords?|blades?)|"
+     r"espadas duplas|dual.?wield", "sword"),
+]
+# Common words that people mistype. Only unknown words are compared with them.
+VOCABULARY = [
+    "guerreiro", "guerreira", "cavaleiro", "samurai", "arqueiro", "arqueira", "feiticeiro",
+    "lutador", "lutadora", "boxeador", "capoeirista", "soldado", "astronauta", "pirata", "cowboy",
+    "fazendeiro", "ferreiro", "minerador", "princesa", "principe", "rainha", "esqueleto", "zumbi",
+    "goblin", "demonio", "fantasma", "morcego", "cachorro", "raposa", "barbaro", "viking", "espada",
+    "espadas", "machado", "martelo", "adaga", "lanca", "cajado", "escudo", "pistola", "fuzil",
+    "armadura", "capacete", "chapeu", "capuz", "cabelo", "mochila", "vermelho", "vermelha",
+    "amarelo", "amarela", "laranja", "marrom", "dourado", "dourada", "branco", "branca", "roxo",
+    "knight", "warrior", "wizard", "archer", "sword", "shield", "skeleton",
+]
+
+
+def fix_typos(text: str) -> str:
+    """Correct near misses such as 'gerreiro', leaving every word the rules already know."""
+    rules = [p for p, _ in ARCHETYPES]
+    rules += [p for group in (WEAPON_WORDS, OFF_WORDS, HEAD_WORDS, HAIR_WORDS) for p, _ in group]
+
+    def fix(match: re.Match[str]) -> str:
+        word = match.group()
+        known = len(word) < 5 or _color_at(word) or _slot_at(word)
+        if known or any(re.search(p, word) for p in rules):
+            return word
+        return next(iter(difflib.get_close_matches(word, VOCABULARY, 1, 0.87)), word)
+
+    return re.sub(r"[a-z]+", fix, normalise(text))
+
+
 @dataclass
 class Design:
     appearance: Appearance
@@ -229,7 +266,7 @@ def design_from_prompt(
 
     ``tall`` and ``weapon_hint`` come from a game genre and yield to what the text says.
     """
-    text = normalise(prompt)
+    text = fix_typos(prompt)
     rng = random.Random(seed)
     preset: Preset = {}
     matched = False
@@ -291,7 +328,10 @@ def design_from_prompt(
     if _denied("armas?|weapon|espada|sword", text):
         weapon = "none"
     off_hand = _pick(OFF_WORDS, text) or preset.get("off_hand", "none")
-    if _denied("escudo|shield", text) or weapon == "bow":
+    pair = _pick(TWO_BLADES, text)
+    if pair:
+        weapon = off_hand = pair
+    if (_denied("escudo|shield", text) and off_hand == "shield") or weapon == "bow":
         off_hand = "none"
     named = _pick(HEAD_WORDS, text)
     if named == "straw_hat" and preset.get("headgear") == "wizard_hat":

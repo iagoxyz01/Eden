@@ -124,10 +124,10 @@ Este modo não é uma rede neural: ele reconhece palavras e monta o desenho. Qua
 avisa.
 
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
-  fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, boxeador,
+  fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo.
-- **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, escudo, tocha,
+- **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
   arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,

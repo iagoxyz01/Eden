@@ -193,7 +193,10 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         if gear.weapon in ("axe", "hammer", "pickaxe"):
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
         add_weapon(s, gear.weapon, hand_r, grip)
-    if gear.off_hand != "none":
+    if gear.off_hand in ("sword", "dagger"):  # the second blade stays parallel to the first
+        level = p["arm_r"] + p["elbow_r"] + p["wrist"] - p["arm_l"] - p["elbow_l"]
+        add_weapon(s, gear.off_hand, hand_l, frame_l @ rot_z(16) @ rot_x(-level), layer="off_hand")
+    elif gear.off_hand != "none":
         add_off_hand(s, gear.off_hand, hand_l, frame_l, chest_frame)
 
     if p["charge"] > 0.02:

@@ -234,3 +234,10 @@ def test_cache_key_changes_with_every_input(tmp_path: Path) -> None:
 def test_direction_mirror_pairs() -> None:
     assert Direction.NE.mirrored is Direction.NW
     assert Direction.S.mirrored is Direction.S
+
+
+def test_a_file_from_another_version_does_not_hide_the_rest(forge: SpriteForge, knight: str) -> None:
+    other = forge.workspace.root / "characters" / "other" / "spec.json"
+    other.parent.mkdir()
+    other.write_text('{"id": "other", "field_from_the_future": 1}', "utf-8")
+    assert [c.id for c in forge.workspace.list_characters()] == [knight]

@@ -78,3 +78,13 @@ def test_specs_reject_bad_values() -> None:
 def test_slugify() -> None:
     assert slugify("Baú do Dragão!") == "bau_do_dragao"
     assert slugify("!!!", "x") == "x"
+
+
+@pytest.mark.parametrize("prompt, weapon, off_hand", [
+    ("gerreiro com duas espadas", "sword", "sword"), ("ninja com duas adagas", "dagger", "dagger"),
+    ("samurai with two swords", "sword", "sword"), ("cavalero com espda", "sword", "shield"),
+    ("cavaleiro sem escudo com duas espadas", "sword", "sword")])
+def test_two_blades_and_typos(prompt: str, weapon: str, off_hand: str) -> None:
+    design = design_from_prompt(prompt, 1)
+    assert not design.unmatched
+    assert (design.equipment.weapon, design.equipment.off_hand) == (weapon, off_hand)

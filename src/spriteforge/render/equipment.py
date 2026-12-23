@@ -14,9 +14,8 @@ WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40}
 
 def add_weapon(
     s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None,
-    flash: float = 0.0,
+    flash: float = 0.0, layer: str = "weapon",
 ) -> None:
-    layer = "weapon"
 
     def at(x: float, y: float, z: float = 0.0) -> Vec:
         return hand + f @ vec(x, -y, z)
