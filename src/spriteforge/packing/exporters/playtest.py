@@ -19,6 +19,7 @@ from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
 
 SHEET_WIDTH = 3072
+STAGES = Path(__file__).parents[2] / "api" / "static" / "stages"
 Place = tuple[int, int, int, int, int, int]  # x, y, w, h on the image; trimmed left and top
 TEMPLATE = Path(__file__).parents[2] / "api" / "static" / "arena.html"
 SCENES = {"luta": ("por do sol", "wood"), "tiro": ("deserto", "sand"),
@@ -87,12 +88,19 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes]]) -> st
             tile = material_texture(floor, 32, 1)
             opaque = np.full((*tile.shape[:2], 1), 255, dtype=np.uint8)
             images[f"floor_{floor}"] = _data_url(png_bytes(np.concatenate([tile, opaque], -1)))
+        # Painted canvases have room for the longest kick, so the scale comes from the body.
+        size = round(spec.height * spec.body_scale * 1.3) if spec.style == "anime" else spec.height
         layers = []
         if side:
-            layers = _scene(images, theme, spec.height)
+            layers = _scene(images, theme, size)
+        stage = STAGES / f"{spec.genre}.webp"
+        painted = side and spec.style == "anime" and stage.exists()
+        if painted:
+            images["stage"] = _data_url(stage.read_bytes(), "webp")
+            layers = ["stage"]
         characters.append({
             "title": meta.prompt or spec.id, "sheet": f"sheet{n}", "floor": f"floor_{floor}",
-            "layers": layers, "side": side, "size": spec.height,
+            "layers": layers, "painted": painted, "side": side, "size": size,
             "smooth": spec.style != "pixel_art",
             "labels": {f.animation: _label(f.animation) for f in meta.frames},
             "frames": [{

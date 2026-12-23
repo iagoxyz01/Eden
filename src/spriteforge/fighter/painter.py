@@ -29,7 +29,7 @@ STYLE = ("multiple views, full body, from side, anime coloring, cel shading, bol
 AVOID = ("multicolored clothes, two-tone, torn clothes, lowres, bad anatomy, bad hands, text, error, "
          "missing finger, extra digits, fewer digits, cropped, worst quality, low quality, signature, "
          "watermark, blurry, sketch, painterly, extra arms, extra legs, monochrome, drop shadow, "
-         "cast shadow, floor")
+         "cast shadow, floor, emblem, logo, print")
 OUTFITS = {
     "gi": "solid {cloth} sleeveless kimono, {cloth} shirt, {pants} pants, thin {cape} sash belt, "
           "barefoot",

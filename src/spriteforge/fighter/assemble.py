@@ -137,6 +137,10 @@ class Assembler:
             return None
         turn = math.atan2(a[0] * b[1] - a[1] * b[0], float(a @ b))
         start, ra, rb = math.atan2(a[1], a[0]), np.linalg.norm(a), np.linalg.norm(b)
+        wide = 1.0
+        if rb > 1.35 * ra and abs(turn) < 1.9:  # a thrust: the streak follows the arm
+            start, turn, wide = math.atan2(b[1], b[0]) - 0.1 * turn, 0.1 * turn, 1.5
+            ra = 0.2 * rb
         layer = Image.new("RGBA", now.image.size)
         pen = ImageDraw.Draw(layer)
         for share, tone, alpha in ((1.0, self.energy, 110), (0.62, (225, 240, 255), 190)):
@@ -146,7 +150,12 @@ class Assembler:
                 way = np.array([math.cos(angle), math.sin(angle)])
                 centre = c0 + (c1 - c0) * t
                 reach = ra + (rb - ra) * t
-                half = 0.05 * share * t**1.5 * unit
+                half = 0.05 * wide * share * t**1.5 * unit
+                if wide > 1:
+                    side_step = np.array([-way[1], way[0]]) * half * 1.5 * (1 - t**5)
+                    outer.append(tuple(centre + way * reach * 1.15 + side_step))
+                    inner.append(tuple(centre + way * reach * 1.15 - side_step))
+                    continue
                 outer.append(tuple(centre + way * (reach + half)))
                 inner.append(tuple(centre + way * (reach - half * 1.6)))
             pen.polygon(outer + inner[::-1], fill=(*tone, alpha))

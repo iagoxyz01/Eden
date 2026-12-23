@@ -25,15 +25,18 @@ def cut_out(rgb: NDArray[np.uint8]) -> Rgba:
     ratio = light / base
     tint = np.abs((a - light[..., None]) - (backdrop - base) * ratio[..., None]).max(-1)
     alike = (tint < 11) & (np.abs(ratio - 1) < 0.10)
-    labels, count = ndimage.label(alike)
+    labels, _ = ndimage.label(alike)
     touching = np.unique(np.concatenate([labels[0], labels[:, 0], labels[:, -1]]))
     outside = np.isin(labels, touching[touching > 0])
-    sizes = ndimage.sum(alike, labels, range(1, count + 1)) if count else []
-    for i, size in enumerate(sizes, 1):  # gaps between an arm and the body
-        if size > 60 and i not in touching:
-            hole = labels == i
-            if np.abs(a[hole].mean(0) - backdrop).max() < 13 and light[hole].std() < 9:
-                outside |= hole
+    # Gaps between an arm and the body: closed areas, which the model tints a little.
+    holes, count = ndimage.label((tint < 26) & (np.abs(ratio - 1) < 0.16) & ~outside)
+    for i, spot in enumerate(ndimage.find_objects(holes), 1):
+        hole = holes[spot] == i
+        if (hole.sum() > 60 and light[spot][hole].std() < 9 and tint[spot][hole].mean() < 22
+                and ratio[spot][hole].mean() < 1.03):
+            outside[spot] |= hole
+    halo = (tint < 11) & (np.abs(ratio - 1) < 0.18)  # the backdrop, slightly shaded by the model
+    outside = ndimage.binary_propagation(outside, mask=outside | halo)
     rows = np.nonzero(~outside)[0]
     if len(rows):
         low = np.zeros((h, w), dtype=bool)
