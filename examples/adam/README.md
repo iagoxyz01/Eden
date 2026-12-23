@@ -1,7 +1,14 @@
 # Usar na engine Adam
 
-Exporte o personagem com o adaptador `adam` e copie os arquivos para a pasta do jogo, a que tem `game.lua`.
-O módulo `NOME.lua` fica ao lado de `game.lua` e as imagens ficam em `assets/`.
+Monte o pacote do personagem e exporte para a pasta do jogo, a que tem `game.lua`:
+
+```bash
+spriteforge asset compile heroi
+spriteforge asset export heroi --engine adam --out ../adam-jogos/meu-jogo
+```
+
+O módulo `heroi.lua` fica ao lado de `game.lua` e as imagens ficam em `assets/`. Exportar de novo substitui
+esses arquivos. Com `--out heroi.zip`, sai um `.zip` para extrair na pasta do jogo.
 
 ```lua
 -- game.lua
