@@ -1,0 +1,339 @@
+"""The public asset API, mounted at /v1: card, review, approval, generation, package, export.
+
+An engine editor, the studio and the command line use these same routes. Slow work answers at
+once with a job.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+from fastapi import APIRouter, Response, UploadFile, status
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
+from pydantic import Field
+
+from spriteforge.adapters import ADAPTERS
+from spriteforge.api.deps import Factory, Forge, Queue
+from spriteforge.api.v1.schemas import Strict
+from spriteforge.compiler.bundle import Mode
+from spriteforge.compiler.gameplay import Tuning
+from spriteforge.compiler.graph import GRAPH, changes
+from spriteforge.contracts.models import (
+    AssetManifest,
+    CharacterSpec,
+    CharacterSpecSupplement,
+    Value,
+)
+from spriteforge.contracts.schemas import CONTRACTS, json_schema
+from spriteforge.domain.base import SAFE_ID
+from spriteforge.domain.character_spec import Style
+from spriteforge.intelligence.canon import KNOWN, card_image
+from spriteforge.jobs.queue import CharacterTask, Job, JobQueue
+from spriteforge.observability import METRICS
+from spriteforge.storage.artifacts import NotFound
+from spriteforge.storage.images import ImageRejected
+from spriteforge.storage.paths import safe_join
+
+router = APIRouter()
+CREATED = status.HTTP_201_CREATED
+ACCEPTED = status.HTTP_202_ACCEPTED
+
+
+class NewCharacter(Strict):
+    name: str = Field(default="", max_length=120)
+    text: str = Field(default="", max_length=20_000, description="A description in free text")
+    spec: dict[str, Any] | None = Field(default=None, description="A CharacterSpec, or a JSON card")
+    id: str | None = Field(default=None, pattern=SAFE_ID)
+
+
+class Edit(Strict):
+    attributes: dict[str, Value | None] = Field(min_length=1)
+    unlock: bool = False
+
+
+class Approval(Strict):
+    locked: list[str] | None = Field(default=None, description="Empty: every visual attribute")
+
+
+class Query(Strict):
+    query: str = Field(default="", max_length=200)
+
+
+class Accept(Strict):
+    attributes: list[str] = Field(min_length=1, max_length=40)
+    unlock: bool = False
+
+
+class JobOptions(Strict):
+    priority: int = Field(default=0, ge=-10, le=10)
+    timeout_s: float | None = Field(default=None, gt=0, le=24 * 3600)
+
+
+class Look(JobOptions):
+    genre: str = Field(default="luta", max_length=40)
+    style: Style = "pixel_art"
+    backend: str = Field(default="auto", max_length=40)
+    size: int | None = Field(default=None, ge=32, le=512)
+
+    def options(self) -> dict[str, Any]:
+        return self.model_dump(include={"genre", "style", "backend", "size"})
+
+
+class Animate(Look):
+    animations: list[str] | None = Field(default=None, max_length=160)
+    mode: Mode = "PRODUCTION"
+
+
+# --- characters ---------------------------------------------------------------------------
+@router.post("/characters", status_code=CREATED, tags=["characters"])
+def create(body: NewCharacter, factory: Factory) -> CharacterSpec:
+    return factory.canon.create(name=body.name, text=body.text, data=body.spec, character_id=body.id)
+
+
+@router.get("/characters", tags=["characters"])
+def every_character(factory: Factory) -> list[dict[str, Any]]:
+    out = []
+    for spec in factory.canon.all():
+        folder = factory.workspace.character_dir(spec.stable_id)
+        out.append({
+            "character_id": spec.stable_id, "name": spec.name, "status": spec.status,
+            "revision": spec.revision, "updated_at": spec.updated_at,
+            "has_card": (folder / "references" / "card.png").is_file(),
+            "compiled": (folder / "compiled.json").is_file()})
+    known = {c["character_id"] for c in out}
+    for made in factory.workspace.list_characters():
+        if made.id not in known:
+            folder = factory.workspace.character_dir(made.id)
+            out.append({
+                "character_id": made.id, "name": made.prompt[:60] or made.id, "status": "locked",
+                "revision": made.version, "has_card": False,
+                "compiled": (folder / "compiled.json").is_file()})
+    return out
+
+
+@router.get("/characters/{character_id}", tags=["characters"])
+def read(character_id: str, factory: Factory) -> CharacterSpec:
+    return factory.spec(character_id)
+
+
+@router.patch("/characters/{character_id}", tags=["characters"])
+def edit(character_id: str, body: Edit, factory: Factory) -> CharacterSpec:
+    return factory.canon.edit(character_id, body.attributes, body.unlock)
+
+
+@router.post("/characters/{character_id}/sources", status_code=CREATED, tags=["characters"])
+def add_source(
+    character_id: str, file: UploadFile, forge: Forge, factory: Factory
+) -> CharacterSpec:
+    """A card or reference: PNG, JPG, WEBP, PDF, JSON or text."""
+    limit = forge.settings.max_upload_bytes
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        raise ImageRejected(f"file is larger than {limit} bytes")
+    return factory.canon.add_source(character_id, data, file.filename or "")
+
+
+@router.get("/characters/{character_id}/card", tags=["characters"])
+def card(character_id: str, factory: Factory) -> FileResponse:
+    return FileResponse(card_image(factory.workspace, character_id))
+
+
+@router.post("/characters/{character_id}/analyze", status_code=ACCEPTED, tags=["characters"])
+def analyze(character_id: str, factory: Factory, queue: Queue) -> Job:
+    factory.canon.get(character_id)
+    return queue.submit(CharacterTask(kind="analyze", character_id=character_id))
+
+
+@router.post("/characters/{character_id}/approve-spec", tags=["characters"])
+def approve_spec(character_id: str, body: Approval, factory: Factory) -> CharacterSpec:
+    return factory.canon.approve(character_id, body.locked)
+
+
+@router.post("/characters/{character_id}/unlock", tags=["characters"])
+def unlock(character_id: str, factory: Factory) -> CharacterSpec:
+    return factory.canon.unlock(character_id)
+
+
+@router.get("/characters/{character_id}/revisions", tags=["characters"])
+def revisions(character_id: str, factory: Factory) -> list[int]:
+    return factory.canon.revisions(character_id)
+
+
+@router.get("/characters/{character_id}/diff", tags=["characters"])
+def diff(character_id: str, old: int, new: int, factory: Factory) -> dict[str, list[str]]:
+    return changes(factory.canon.revision(character_id, old), factory.canon.revision(character_id, new))
+
+
+@router.post("/characters/{character_id}/undo", tags=["characters"])
+def undo(character_id: str, factory: Factory, revision: int | None = None) -> CharacterSpec:
+    """Bring back an earlier revision, by default the one before."""
+    return factory.canon.undo(character_id, revision)
+
+
+# --- research -----------------------------------------------------------------------------
+@router.post("/characters/{character_id}/research", status_code=ACCEPTED, tags=["research"])
+def research(character_id: str, body: Query, factory: Factory, queue: Queue) -> Job:
+    """Search the web. The findings stay apart until someone accepts them."""
+    factory.canon.get(character_id)
+    return queue.submit(CharacterTask(kind="research", character_id=character_id, query=body.query))
+
+
+@router.get("/characters/{character_id}/research", tags=["research"])
+def read_research(character_id: str, factory: Factory) -> CharacterSpecSupplement:
+    return factory.canon.supplement(character_id)
+
+
+@router.post("/characters/{character_id}/research/accept", tags=["research"])
+def accept_research(character_id: str, body: Accept, factory: Factory) -> CharacterSpec:
+    return factory.canon.accept(character_id, body.attributes, body.unlock)
+
+
+# --- generation ---------------------------------------------------------------------------
+@router.post("/characters/{character_id}/model-sheet", status_code=ACCEPTED, tags=["generation"])
+def model_sheet(character_id: str, body: Look, factory: Factory, queue: Queue) -> Job:
+    request = factory.model_sheet_request(character_id, **body.options())
+    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+
+
+@router.post("/characters/{character_id}/animations", status_code=ACCEPTED, tags=["generation"])
+def animate(character_id: str, body: Animate, factory: Factory, queue: Queue) -> Job:
+    request = factory.animation_request(character_id, body.animations, body.mode, **body.options())
+    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+
+
+@router.post("/characters/{character_id}/animations/{animation_id}/regenerate", tags=["generation"],
+             status_code=ACCEPTED)
+def regenerate_animation(
+    character_id: str, animation_id: str, body: JobOptions, factory: Factory, queue: Queue
+) -> Job:
+    """Redo one animation from the approved character. The others stay as they are."""
+    made = factory.workspace.load_character(character_id)
+    if made.style == "anime" and made.backend == "anime":
+        raise ValueError("a painted fighter cannot be redone in parts yet; create it again")
+    request = factory.animation_request(
+        character_id, [animation_id], genre=made.genre or "luta", style=made.style, size=made.width)
+    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+
+
+@router.get("/characters/{character_id}/assets", tags=["generation"])
+def assets(character_id: str, forge: Forge) -> list[dict[str, Any]]:
+    return [forge.summary(a.asset_id) for a in forge.workspace.list_assets()
+            if a.character_id == character_id]
+
+
+# --- combat data --------------------------------------------------------------------------
+@router.get("/characters/{character_id}/combat", tags=["combat"])
+def combat(character_id: str, factory: Factory) -> dict[str, Tuning]:
+    return factory.tunings(character_id)
+
+
+@router.put("/characters/{character_id}/combat/{animation}", tags=["combat"])
+def tune(character_id: str, animation: str, body: Tuning, factory: Factory) -> dict[str, Tuning]:
+    return factory.tune(character_id, animation, body)
+
+
+@router.delete("/characters/{character_id}/combat/{animation}", tags=["combat"])
+def reset(character_id: str, animation: str, factory: Factory) -> dict[str, Tuning]:
+    return factory.tune(character_id, animation, None)
+
+
+# --- package ------------------------------------------------------------------------------
+@router.post("/characters/{character_id}/compile", status_code=ACCEPTED, tags=["package"])
+def compile_character(character_id: str, factory: Factory, queue: Queue) -> Job:
+    factory.spec(character_id)
+    return queue.submit(CharacterTask(kind="compile", character_id=character_id))
+
+
+@router.post("/assets/{asset_id}/compile", status_code=ACCEPTED, tags=["package"])
+def compile_asset(asset_id: str, forge: Forge, queue: Queue) -> Job:
+    """Compile the package of the character that this asset belongs to."""
+    owner = forge.workspace.load_metadata(asset_id).character_id
+    if not owner:
+        raise ValueError("this asset does not belong to a character")
+    return queue.submit(CharacterTask(kind="compile", character_id=owner))
+
+
+@router.get("/characters/{character_id}/manifest", tags=["package"])
+def manifest(character_id: str, factory: Factory) -> AssetManifest:
+    return factory.bundle(character_id).manifest
+
+
+@router.get("/assets/{asset_id}/manifest", tags=["package"])
+def asset_manifest(asset_id: str, forge: Forge, factory: Factory) -> AssetManifest:
+    owner = forge.workspace.load_metadata(asset_id).character_id
+    if not owner:
+        raise ValueError("this asset does not belong to a character")
+    return factory.bundle(owner).manifest
+
+
+@router.get("/characters/{character_id}/bundle/{path:path}", tags=["package"])
+def bundle_file(character_id: str, path: str, factory: Factory) -> FileResponse:
+    factory.bundle(character_id)
+    target = safe_join(factory.workspace.root / "bundles" / character_id, path)
+    if not target.is_file():
+        raise NotFound("file does not exist")
+    return FileResponse(target, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/characters/{character_id}/validate", tags=["package"])
+def validate(character_id: str, factory: Factory) -> dict[str, Any]:
+    found = factory.validate(character_id)
+    return {"passed": not found, "problems": found}
+
+
+@router.get("/characters/{character_id}/pending", tags=["package"])
+def pending(character_id: str, factory: Factory) -> dict[str, Any]:
+    """What changed after the last package and which parts it invalidates."""
+    return factory.pending(character_id)
+
+
+@router.get("/characters/{character_id}/export/{adapter}", tags=["package"])
+def export(character_id: str, adapter: str, factory: Factory) -> Response:
+    data = factory.export(character_id, adapter).zip()
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="{character_id}_{adapter}.zip"'})
+
+
+# --- jobs, contracts and health -----------------------------------------------------------
+@router.delete("/jobs/{job_id}", tags=["jobs"])
+def cancel(job_id: str, queue: Queue) -> Job:
+    return queue.cancel(job_id)
+
+
+@router.get("/events", tags=["jobs"], response_class=StreamingResponse)
+def events(queue: Queue, job_id: str | None = None) -> StreamingResponse:
+    """Server-sent events with CloudEvents inside, for one job or for all of them."""
+    if job_id:
+        queue.get(job_id)
+    return StreamingResponse(_stream(queue, job_id), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache"})
+
+
+def _stream(queue: JobQueue, job_id: str | None) -> Iterator[str]:
+    yield ": connected\n\n"
+    for event in queue.events(job_id):
+        if event is None:
+            yield ": waiting\n\n"
+        else:
+            yield f"id: {event['id']}\nevent: job\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@router.get("/contracts", tags=["contracts"])
+def contracts() -> dict[str, Any]:
+    return {"contracts": list(CONTRACTS), "attributes": list(KNOWN),
+            "dependencies": {k: list(v) for k, v in GRAPH.items()},
+            "adapters": [{"name": a.name, "title": a.title, "verified": a.verified}
+                         for a in ADAPTERS.values()]}
+
+
+@router.get("/contracts/{name}", tags=["contracts"])
+def contract(name: str) -> dict[str, Any]:
+    return json_schema(name)
+
+
+@router.get("/metrics", tags=["health"], response_class=PlainTextResponse)
+def metrics() -> str:
+    return METRICS.text()
+

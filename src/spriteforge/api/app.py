@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,29 +14,34 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from spriteforge import __version__
-from spriteforge.api.v1 import routes_generate, routes_jobs, routes_models
+from spriteforge.api.v1 import routes_characters, routes_generate, routes_jobs, routes_models
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.config import Settings
 from spriteforge.engine import SpriteForge
+from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.jobs.queue import LocalJobQueue, QueueFull
 from spriteforge.jobs.worker import make_handler
 from spriteforge.licenses import LicenseError
+from spriteforge.observability import METRICS, correlation
+from spriteforge.production import NotApproved, Production
 from spriteforge.storage.artifacts import NotFound
 
 STATIC = Path(__file__).parent / "static"
 ERRORS: list[tuple[type[Exception], int]] = [
     (NotFound, 404), (FileExistsError, 409), (LicenseError, 403), (BackendUnavailable, 503),
-    (QueueFull, 429), (ValueError, 422), (KeyError, 422),
+    (QueueFull, 429), (Locked, 409), (NotApproved, 409), (ValueError, 422), (KeyError, 422),
 ]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, canon: Canon | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Created here, not at import time, so importing the module has no side effects.
         forge = SpriteForge(settings)
         app.state.forge = forge
-        app.state.queue = LocalJobQueue(forge.workspace.root / "jobs", make_handler(forge))
+        app.state.factory = Production(forge, canon)
+        app.state.queue = LocalJobQueue(
+            forge.workspace.root / "jobs", make_handler(forge, app.state.factory))
         yield
         app.state.queue.close()
 
@@ -49,11 +57,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if foreign and request.method not in ("GET", "HEAD"):
             return JSONResponse({"detail": "cross-origin requests are refused"}, 403)
         size = request.headers.get("content-length", "0")
-        packages = request.url.path == "/api/v1/assets/import"
+        packages = request.url.path.endswith("/assets/import")
         limit = Settings.max_upload_bytes * (20 if packages else 2)
         if not size.isdigit() or int(size) > limit:
             return JSONResponse({"detail": "request body is too large"}, 413)
-        return await call_next(request)
+        ident = request.headers.get("x-correlation-id", "")[:64]
+        if not re.fullmatch(r"[\w.-]+", ident):
+            ident = uuid.uuid4().hex[:16]
+        correlation.set(ident)
+        started = time.perf_counter()
+        response = await call_next(request)
+        route = getattr(request.scope.get("route"), "path", "static")
+        METRICS.count("spriteforge_http_requests_total", route=route, status=str(response.status_code))
+        METRICS.observe("spriteforge_http_seconds", time.perf_counter() - started, route=route)
+        response.headers["X-Correlation-ID"] = ident
+        return response
 
     def translate(code: int) -> Callable[[Request, Exception], Response]:
         def handler(_: Request, error: Exception) -> Response:
@@ -66,6 +84,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_exception_handler(kind, translate(code))
     for module in (routes_models, routes_jobs, routes_generate):
         app.include_router(module.router, prefix="/api/v1")
+    # The public API. Older routes answer there too, except where the character API replaces them.
+    app.include_router(routes_characters.router, prefix="/v1")
+    for module in (routes_models, routes_jobs, routes_generate):
+        app.include_router(module.router, prefix="/v1", include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/", include_in_schema=False)

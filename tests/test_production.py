@@ -1,0 +1,375 @@
+"""From a card to a character that an engine can play, without the studio."""
+
+from __future__ import annotations
+
+import io
+import json
+import threading
+import time
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from typer.testing import CliRunner
+
+from spriteforge.adapters import ADAPTERS
+from spriteforge.adapters.testbed import run
+from spriteforge.api.app import create_app
+from spriteforge.cli import app as cli
+from spriteforge.compiler.bundle import Bundle
+from spriteforge.compiler.check import check
+from spriteforge.compiler.gameplay import Tuning, to_ticks
+from spriteforge.compiler.graph import affected
+from spriteforge.config import Settings
+from spriteforge.contracts.models import CharacterSpec
+from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
+from spriteforge.engine import SpriteForge
+from spriteforge.intelligence.canon import Canon, Locked
+from spriteforge.intelligence.card import CardRejected, read_card
+from spriteforge.intelligence.ocr import Line, TextReader, join_rows
+from spriteforge.intelligence.web import Wikipedia
+from spriteforge.jobs.queue import CharacterTask, Job, JobStatus, LocalJobQueue
+from spriteforge.pixel.pipeline import Rgba
+from spriteforge.production import NotApproved, Production
+from spriteforge.storage.artifacts import NotFound
+
+CARD = """Nome: Kael Veyra
+Classe: lutador de karatê
+Cabelo: branco espetado
+Olhos: azuis
+Roupa: quimono azul sem mangas
+Arma: nenhuma
+"""
+MOVES = ["fight_idle", "light_punch", "heavy_kick", "special_projectile", "hit_high", "hit_heavy"]
+
+
+class FakeReader(TextReader):
+    name = "fake"
+
+    def available(self) -> tuple[bool, str]:
+        return True, "ready"
+
+    def read(self, image: Rgba) -> list[Line]:
+        return [Line(text, 0.9) for text in CARD.splitlines()]
+
+
+def encyclopedia(url: str) -> bytes:
+    page = {"title": "Samurai", "fullurl": "https://example.org/samurai", "index": 1,
+            "extract": "O samurai usa cabelo preto preso. A arma do samurai era a espada."}
+    return json.dumps({"query": {"pages": [page]}}).encode()
+
+
+def factory(home: Path) -> Production:
+    forge = SpriteForge(Settings(home=home))
+    return Production(
+        forge, Canon(forge.workspace, FakeReader(), Wikipedia(("pt",), encyclopedia)))
+
+
+def card_png() -> bytes:
+    out = io.BytesIO()
+    Image.fromarray(np.full((80, 60, 3), 200, np.uint8)).save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory: pytest.TempPathFactory) -> Production:
+    """One character, produced from a card once and only read by the tests."""
+    made = factory(tmp_path_factory.mktemp("made"))
+    made.canon.create(character_id="kael")
+    made.canon.add_source("kael", card_png(), "card.png")
+    made.canon.analyze("kael")
+    made.canon.approve("kael")
+    made.produce("kael", MOVES)
+    return made
+
+
+# --- contracts ----------------------------------------------------------------------------
+@pytest.mark.parametrize("name", list(CONTRACTS))
+def test_schemas_are_versioned(name: str) -> None:
+    schema = json_schema(name)
+    assert schema["$id"].startswith(f"spriteforge:{name}:")
+    assert "schema_version" in schema["properties"]
+
+
+def test_other_major_version_is_refused() -> None:
+    part = {"stable_id": "a"}
+    spec = CharacterSpec.model_validate({**part, "visual": part, "combat": part})
+    document = spec.model_dump(mode="json")
+    assert load("character-spec", document).stable_id == "a"
+    with pytest.raises(IncompatibleVersion):
+        load("character-spec", {**document, "schema_version": "99.0.0"})
+    assert problems("character-spec", {**document, "stable_id": 5})
+
+
+# --- cards --------------------------------------------------------------------------------
+def test_card_kinds_are_found_by_content() -> None:
+    assert read_card(CARD.encode(), "x.png").kind == "text"
+    assert read_card(b'{"name": "Kael"}').kind == "json"
+    assert read_card(card_png(), "x.pdf", FakeReader()).lines[0].text == "Nome: Kael Veyra"
+    for bad in (b"\x00\x01\x02", b"{broken", b"MZ\x90\x00\xff\xfe"):
+        with pytest.raises(CardRejected):
+            read_card(bad)
+
+
+def test_pieces_on_one_row_are_joined() -> None:
+    lines = join_rows([(10, 20, 60, 90, "azul", 0.8), (11, 21, 0, 50, "Roupa:", 0.9),
+                       (40, 50, 0, 50, "Fim", 1.0)])
+    assert [line.text for line in lines] == ["Roupa: azul", "Fim"]
+
+
+def test_card_becomes_a_draft_with_evidence(tmp_path: Path) -> None:
+    canon = factory(tmp_path).canon
+    canon.create(character_id="kael")
+    canon.add_source("kael", card_png(), "card.png")
+    spec = canon.analyze("kael")
+    assert spec.status == "draft" and spec.name == "Kael Veyra"
+    hair = spec.attributes()["hair"]
+    assert hair.value == "branco espetado" and hair.source == "card"
+    assert any(e.id == hair.evidence_id and "branco" in e.text for e in spec.evidence)
+
+
+def test_approved_attributes_need_confirmation(tmp_path: Path) -> None:
+    canon = factory(tmp_path).canon
+    canon.create(text=CARD, character_id="kael")
+    canon.approve("kael")
+    with pytest.raises(Locked):
+        canon.edit("kael", {"hair": "preto"})
+    assert canon.edit("kael", {"hair": "preto"}, unlock=True).attributes()["hair"].value == "preto"
+    first = canon.revisions("kael")[0]
+    canon.undo("kael")
+    assert canon.get("kael").attributes()["hair"].value == "branco espetado"
+    assert first in canon.revisions("kael")
+
+
+def test_research_stays_apart_until_accepted(tmp_path: Path) -> None:
+    canon = factory(tmp_path).canon
+    canon.create(text=CARD, character_id="kael")
+    before = canon.get("kael")
+    found = canon.research("kael", "samurai")
+    assert canon.get("kael") == before
+    assert {c.attribute for c in found.conflicts} >= {"weapon"}
+    assert all(e.url and e.text for e in found.evidence)
+    after = canon.accept("kael", ["weapon"])
+    assert after.attributes()["weapon"].source == "web"
+    assert after.attributes()["hair"] == before.attributes()["hair"]
+
+
+# --- compiler -----------------------------------------------------------------------------
+def test_ticks_do_not_drift() -> None:
+    assert sum(to_ticks([33] * 60)) == round(33 * 60 * 60 / 1000)
+
+
+def test_a_new_weapon_keeps_the_body() -> None:
+    redo = affected(["weapon"])
+    assert redo and set(affected(["personality"])).isdisjoint(redo)
+
+
+def test_generation_waits_for_approval(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    with pytest.raises(NotApproved):
+        made.animation_request("kael")
+    with pytest.raises(NotApproved):
+        made.compile("kael")
+    made.canon.approve("kael")
+    with pytest.raises(NotFound):
+        made.compile("kael")
+
+
+def test_package_is_complete_and_does_not_depend_on_an_engine(made: Production) -> None:
+    bundle = made.bundle("kael")
+    assert check(bundle) == []
+    names = set(bundle.files)
+    assert {"manifest.json", "state_machine.json", "physics/hitboxes.json",
+            "physics/hurtboxes.json", "license.json"} <= names, sorted(names)
+    assert not [n for n in names if n.endswith((".tres", ".tscn", ".cs", ".gd"))]
+    punch = bundle.animations()["light_punch"].gameplay
+    assert punch and punch.startup_frames and punch.active_frames and punch.recovery_frames
+    assert len(bundle.effects()) >= 2
+
+
+def test_compiling_again_writes_nothing(made: Production) -> None:
+    again = made.compile("kael")
+    assert again["written"] == 0 and again["kept"] > 10
+
+
+def test_damaged_packages_are_found(made: Production) -> None:
+    whole = made.bundle("kael").files
+    for path in ("physics/hitboxes.json", next(n for n in whole if n.endswith(".png"))):
+        assert check(Bundle({**whole, path: whole[path] + b" "}))
+        assert check(Bundle({k: v for k, v in whole.items() if k != path}))
+
+
+def test_testbed_plays_the_package(made: Production) -> None:
+    me, foe = run(made.bundle("kael"), {5: "input_light_punch"}, 60)
+    assert foe.health < 100 and me.health == 100
+    assert me.state == me.machine.initial
+
+
+@pytest.mark.parametrize("adapter", list(ADAPTERS))
+def test_adapters_only_translate(made: Production, adapter: str) -> None:
+    before = dict(made.bundle("kael").files)
+    files = made.export("kael", adapter).files
+    assert files and all(not n.startswith(("/", "..")) and "\\" not in n for n in files)
+    assert made.bundle("kael").files == before
+
+
+def test_designer_numbers_reach_the_package(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    made.produce("kael", ["fight_idle", "light_punch"])
+    made.tune("kael", "light_punch", Tuning(damage=42, hitstop_frames=9))
+    changed = made.compile("kael")
+    play = made.bundle("kael").animations()["light_punch"].gameplay
+    assert play and (play.damage, play.hitstop_frames) == (42, 9)
+    assert changed["written"] == 2  # this animation and the manifest
+    made.canon.edit("kael", {"weapon": "espada"}, unlock=True)
+    assert made.pending("kael")["changed"] == ["weapon"]
+    # Deleting the last sprite keeps the reviewed character; deleting the character takes all.
+    for asset in made.workspace.list_assets():
+        made.workspace.delete_asset(asset.asset_id)
+    assert made.canon.exists("kael")
+    made.workspace.delete_character("kael")
+    assert not made.canon.exists("kael") and not (tmp_path / "bundles" / "kael").exists()
+
+
+# --- queue --------------------------------------------------------------------------------
+def test_priority_timeout_and_retry(tmp_path: Path) -> None:
+    order: list[str] = []
+    gate, fail = threading.Event(), {"bad"}
+
+    def handler(job: Job, progress: Any, cancelled: Any) -> str:
+        name = str(getattr(job.request, "character_id", ""))
+        if name == "first":
+            gate.wait(5)
+        while name == "slow":
+            cancelled()
+            time.sleep(0.01)
+        order.append(name)
+        if name in fail:
+            raise ValueError("broken")
+        return name
+
+    queue = LocalJobQueue(tmp_path, handler)
+
+    def submit(name: str, **options: Any) -> Job:
+        return queue.submit(CharacterTask(kind="compile", character_id=name), **options)
+
+    def wait(job: Job) -> Job:
+        for _ in range(500):
+            if queue.get(job.id).finished_at:
+                return queue.get(job.id)
+            time.sleep(0.01)
+        raise AssertionError("job did not finish")
+
+    submit("first")
+    low, high = submit("low"), submit("high", priority=5)
+    gate.set()
+    wait(low)
+    assert order == ["first", "high", "low"] and queue.get(high.id).priority == 5
+    late = wait(submit("slow", timeout_s=0.05))
+    assert late.status is JobStatus.FAILED and "0.05" in str(late.error)
+    bad = wait(submit("bad"))
+    fail.clear()
+    assert bad.status is JobStatus.FAILED
+    assert queue.retry(bad.id).attempt == 2
+    again = wait(bad)
+    assert again.status is JobStatus.SUCCEEDED
+    seen = [e for e in queue.events(bad.id) if e]
+    assert seen[-1]["type"].endswith("succeeded") and seen[-1]["specversion"] == "1.0"
+    with pytest.raises(ValueError):
+        queue.retry(bad.id)
+    queue.close()
+
+
+# --- API and command line -----------------------------------------------------------------
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    made = factory(tmp_path)
+    with TestClient(create_app(Settings(home=tmp_path), made.canon)) as c:
+        yield c
+
+
+def finish(client: TestClient, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    response = client.post(f"/v1{path}", json=body or {})
+    assert response.status_code == 202, response.text
+    for _ in range(1200):
+        job = client.get(f"/v1/jobs/{response.json()['id']}").json()
+        if job["finished_at"]:
+            assert job["status"] == "succeeded", job
+            return dict(job)
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def test_card_to_playable_character_over_http(client: TestClient) -> None:
+    hero = "/v1/characters/kael"
+    assert client.post("/v1/characters", json={"id": "kael"}).status_code == 201
+    sent = client.post(f"{hero}/sources", files={"file": ("card.png", card_png())})
+    assert sent.status_code == 201
+    finish(client, "/characters/kael/analyze")
+    assert client.get(hero).json()["name"] == "Kael Veyra"
+    assert client.post(f"{hero}/animations", json={}).status_code == 409
+    assert client.post(f"{hero}/approve-spec", json={}).json()["status"] == "locked"
+    assert client.patch(hero, json={"attributes": {"hair": "preto"}}).status_code == 409
+    finish(client, "/characters/kael/model-sheet")
+    finish(client, "/characters/kael/animations", {"animations": MOVES[:2]})
+    tuned = client.put(f"{hero}/combat/light_punch", json={"damage": 30})
+    assert tuned.json()["light_punch"]["damage"] == 30
+    finish(client, "/characters/kael/compile")
+    first = client.get(f"{hero}/manifest").json()
+    assert client.get(f"{hero}/validate").json() == {"passed": True, "problems": []}
+    finish(client, "/characters/kael/animations/light_punch/regenerate")
+    assert finish(client, "/characters/kael/compile")["result"]["written"] == 1  # only the manifest
+    assert client.get(f"{hero}/manifest").json()["content_hash"] == first["content_hash"]
+    archive = client.get(f"{hero}/export/generic").content
+    names = zipfile.ZipFile(io.BytesIO(archive)).namelist()
+    assert any(n.endswith("manifest.json") for n in names)
+    text = client.get("/v1/metrics").text
+    assert "spriteforge_http_requests_total" in text and "Kael" not in text
+
+
+def test_http_errors_and_correlation(client: TestClient) -> None:
+    answer = client.get("/v1/characters/nobody", headers={"X-Correlation-ID": "abc-1"})
+    assert answer.status_code == 404 and answer.headers["x-correlation-id"] == "abc-1"
+    bad = client.get("/v1/health", headers={"X-Correlation-ID": "a b\tc"})
+    assert " " not in bad.headers["x-correlation-id"]
+    client.post("/v1/characters", json={"id": "a", "text": CARD})
+    sent = client.post("/v1/characters/a/sources", files={"file": ("a.png", b"\x00\x01")})
+    assert sent.status_code == 422
+    assert client.get("/v1/characters/a/manifest").status_code == 404
+    assert client.get("/v1/characters/a/export/nothing").status_code == 422
+    assert client.get("/v1/contracts/character-spec").json()["properties"]
+    assert "character-spec" in client.get("/v1/contracts").json()["contracts"]
+
+
+def test_command_line(tmp_path: Path) -> None:
+    home = ["--home", str(tmp_path / "home")]
+    card = tmp_path / "card.txt"
+    card.write_text(CARD, "utf-8")
+    runner = CliRunner()
+
+    def call(*words: str) -> str:
+        result = runner.invoke(cli, [*home, *words])
+        assert result.exit_code == 0, (words, result.output, result.exception)
+        return result.output
+
+    assert "Kael Veyra" in call("character", "import-card", str(card), "--id", "kael")
+    refused = runner.invoke(cli, [*home, "character", "generate", "kael"])
+    assert isinstance(refused.exception, NotApproved)
+    call("character", "approve", "kael")
+    call("character", "generate", "kael", "-a", "fight_idle,light_punch")
+    call("asset", "validate", "kael")
+    out = tmp_path / "out"
+    call("asset", "export", "kael", "--out", str(out))
+    call("asset", "validate", str(out))
+    next(out.rglob("hitboxes.json")).write_text("{}", "utf-8")
+    assert runner.invoke(cli, [*home, "asset", "validate", str(out)]).exit_code == 1
+    call("contracts", str(tmp_path / "schemas"))
+    assert len(list((tmp_path / "schemas").glob("*.json"))) == len(CONTRACTS)

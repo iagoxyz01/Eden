@@ -48,7 +48,7 @@ class Workspace:
     def __init__(self, root: Path) -> None:
         self.root = root
         for name in ("artifacts", "cache", "characters", "jobs", "logs", "trash/artifacts",
-                     "trash/characters"):
+                     "trash/characters", "bundles", "trash/bundles"):
             (root / name).mkdir(parents=True, exist_ok=True)
         self.cache = ImageCache(root / "cache")
 
@@ -151,16 +151,23 @@ class Workspace:
         """Move an asset to the trash, and its character too when nothing else uses it."""
         character = self.load_metadata(asset_id).character_id
         self._move("artifacts", asset_id)
-        if character and all(a.character_id != character for a in self.list_assets()):
+        used = any(a.character_id == character for a in self.list_assets())
+        if character and not used and not self._has_canon(character):
             self._move("characters", character)
+
+    def _has_canon(self, character_id: str) -> bool:
+        """A reviewed character is work of its own and stays when its last sprite goes."""
+        return (self.character_dir(character_id) / "canon.json").is_file()
 
     def delete_character(self, character_id: str) -> int:
         """Move a character and everything made from it to the trash."""
-        self.load_character(character_id)
+        if not self._has_canon(character_id):
+            self.load_character(character_id)
         mine = [a.asset_id for a in self.list_assets() if a.character_id == character_id]
         for asset_id in mine:
             self._move("artifacts", asset_id)
         self._move("characters", character_id)
+        self._move("bundles", character_id)
         return len(mine)
 
     def restore_asset(self, asset_id: str) -> None:
@@ -173,7 +180,7 @@ class Workspace:
     def empty_trash(self) -> int:
         """Remove for good. Returns how many assets were removed."""
         count = 0
-        for kind in ("artifacts", "characters"):
+        for kind in ("artifacts", "characters", "bundles"):
             for folder in (self.root / "trash" / kind).iterdir():
                 count += kind == "artifacts"
                 shutil.rmtree(folder)

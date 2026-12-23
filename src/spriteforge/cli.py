@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 import typer
 
-from spriteforge import __version__
+from spriteforge import __version__, cli_production
 from spriteforge.animation.poses import BUILTIN, CORE, describe
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.backends.registry import choose_backend, download_models, list_backends
@@ -23,6 +23,8 @@ from spriteforge.domain.metadata import GenerationRequest, GenerationResult, Val
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.licenses import LicenseError
+from spriteforge.observability import use_json_logs
+from spriteforge.production import Production
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import read_image
 
@@ -201,12 +203,21 @@ def character_equip(
 
 @character_app.command("approve")
 def character_approve(
-    asset_id: str,
+    ident: Annotated[str, typer.Argument(help="Personagem revisado, ou um model sheet dele.")],
+    only: Annotated[str | None, typer.Option(help="Travar só estes atributos (com vírgulas).")] = None,
     relock_palette: Annotated[bool, typer.Option(help="Extrair a paleta deste sheet.")] = False,
 ) -> None:
-    """Usar um model sheet como referência oficial do personagem."""
-    spec = _forge().approve_references(asset_id, relock_palette)
+    """Aprovar a identidade de um personagem, ou um model sheet como referência oficial."""
+    factory = _factory()
+    if factory.canon.exists(ident):
+        cli_production.show(factory.canon.approve(ident, only.split(",") if only else None))
+        return
+    spec = factory.forge.approve_references(ident, relock_palette)
     typer.echo(f"OK  {spec.id}: {len(spec.reference_hashes)} referências")
+
+
+def _factory() -> Production:
+    return Production(_forge())
 
 
 def _genre(text: str) -> str:
@@ -453,6 +464,7 @@ def pack(
 def serve(
     host: Annotated[str, typer.Option()] = "127.0.0.1", port: Annotated[int, typer.Option()] = 8000,
     open_browser: Annotated[bool, typer.Option("--open", help="Abrir o navegador.")] = False,
+    json_logs: Annotated[bool, typer.Option(help="Registros em JSON, com id de correlação.")] = False,
 ) -> None:
     """Abrir a API e o estúdio no navegador."""
     import threading
@@ -462,6 +474,8 @@ def serve(
 
     from spriteforge.api.app import create_app
 
+    if json_logs:
+        use_json_logs()
     if host not in ("127.0.0.1", "localhost", "::1"):
         typer.secho("Aviso: a API não tem senha. Qualquer pessoa na rede poderá usá-la.", fg="yellow")
     if open_browser:
@@ -504,6 +518,9 @@ def dataset_check(
     typer.echo(f"{len(entries)} itens, {len(problems)} problemas")
     if problems:
         raise typer.Exit(1)
+
+
+cli_production.register(app, character_app, _factory)
 
 
 def run() -> None:

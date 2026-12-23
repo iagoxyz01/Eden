@@ -168,10 +168,12 @@ class Compiler:
         self.canon = self.canon.model_copy(deep=True)
         self.canon.combat.animations = sorted(self.hurtboxes)
         self._json("character.json", self.canon, "identity_card", "model_sheet")
-        self._json("state_machine.json", states.build(self.ident, clips, loops), "state_machine")
+        self._json("state_machine.json", states.build(
+            self.ident, dict(sorted(clips.items())), loops), "state_machine")
         for kind, tracks in (("hitbox", self.hitboxes), ("hurtbox", self.hurtboxes)):
             self._json(f"physics/{kind}es.json", m.BoxSheet.model_validate({
-                "stable_id": f"{self.ident}:{kind}", "kind": kind, "animations": tracks}), f"{kind}es")
+                "stable_id": f"{self.ident}:{kind}", "kind": kind,
+                "animations": dict(sorted(tracks.items()))}), f"{kind}es")
         self._pictures()
         self._json("license.json", self._license())
         self._manifest()
@@ -179,7 +181,10 @@ class Compiler:
 
     def _json(self, path: str, value: m.Contract, *needs: str) -> None:
         if value.stable_id != self.canon.stable_id:
-            value = value.model_copy(update={"created_at": self.stamp, "updated_at": self.stamp})
+            # Parts carry the date of the character, so that a new build of the same part is the
+            # same file. The manifest carries the date of the newest picture.
+            day = self.stamp if path == "manifest.json" else self.canon.updated_at
+            value = value.model_copy(update={"created_at": day, "updated_at": day})
         text = json.dumps(value.model_dump(mode="json"), indent=1, ensure_ascii=False)
         self._file(path, text.encode(), *needs)
 
@@ -325,7 +330,9 @@ class Compiler:
 
     def _pictures(self) -> None:
         first = next(s for s in self.sources if s.meta.task != "vfx")
-        image = first.frame(first.meta.frames[0])
+        calm = next(((s, f) for s in self.sources for f in s.meta.frames if f.animation == self.idle),
+                    (first, first.meta.frames[0]))
+        image = calm[0].frame(calm[1])
         if self.sheet:
             sheet = safe_join(self.sheet.folder, f"{self.sheet.meta.name}.png")
             self._file("references/canonical.png", sheet.read_bytes(), "model_sheet")
@@ -334,7 +341,7 @@ class Compiler:
         ys, xs = np.nonzero(image[..., 3])
         top, left, right = int(ys.min()), int(xs.min()), int(xs.max()) + 1
         side = max(8, (int(ys.max()) + 1 - top) // 2)
-        head = first.meta.frames[0].anchors.get("head")
+        head = calm[1].anchors.get("head")
         middle = int(head.x) if head else (left + right) // 2
         x = max(0, min(middle - side // 2, image.shape[1] - side))
         self._file("thumbnails/portrait.png", png_bytes(image[top:top + side, x:x + side]), "portrait")

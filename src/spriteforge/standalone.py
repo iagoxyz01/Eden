@@ -119,6 +119,7 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
 
 def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
     kind, colour, loop, known = find_effect(request.prompt)
+    colour = request.colour or colour
     count = request.frames or 8
     binary = request.style == "pixel_art"
     images = effect_frames(kind, colour, request.width, request.height, count, seed, binary)

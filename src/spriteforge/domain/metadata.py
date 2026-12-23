@@ -47,6 +47,7 @@ class GenerationRequest(SpecModel):
     consistency_profile: Literal["strict", "relaxed"] = "strict"
     refine_strength: float = Field(default=0.55, ge=0.05, le=1.0)
     steps: int | None = Field(default=None, ge=1, le=150)
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", description="Effects")
     tileset: TilesetSpec | None = None
     output: OutputOptions = Field(default_factory=OutputOptions)
 

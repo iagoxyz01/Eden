@@ -1,0 +1,242 @@
+"""The road from an approved character to a package for an engine.
+
+    canon (approved) -> render spec -> model sheet -> animations -> bundle -> adapter
+
+The CLI, the API and the job worker all call this module, so nothing works only on a screen.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from spriteforge.adapters import get_adapter
+from spriteforge.backends.registry import create_backend
+from spriteforge.compiler.bundle import (
+    Bundle,
+    Compiler,
+    Mode,
+    Source,
+    canon_from,
+    open_source,
+    store,
+    stored,
+)
+from spriteforge.compiler.check import check
+from spriteforge.compiler.gameplay import Tuning, tunings
+from spriteforge.compiler.graph import changes
+from spriteforge.contracts import models as m
+from spriteforge.domain.character_spec import CharacterSpec as RenderSpec
+from spriteforge.domain.character_spec import Style
+from spriteforge.domain.genres import get_genre
+from spriteforge.domain.metadata import GenerationRequest, GenerationResult
+from spriteforge.engine import Progress, SpriteForge
+from spriteforge.intelligence.canon import Canon, identity_hash
+from spriteforge.observability import span
+from spriteforge.storage.artifacts import NotFound, write_json
+
+MINIMUM = (
+    "fight_idle", "fight_forward", "fight_back", "fight_dash", "fight_backdash", "fight_crouch",
+    "fight_crouch_idle", "fight_jump", "fight_jump_forward", "fight_jump_back", "fight_land",
+    "block_high", "block_low", "light_punch", "medium_punch", "heavy_punch", "light_kick",
+    "medium_kick", "heavy_kick", "crouch_light_punch", "sweep", "air_punch", "air_kick", "grab", "throw",
+    "special_projectile", "special_uppercut", "special_spin_kick", "super_beam", "hit_high", "hit_low",
+    "hit_heavy", "hit_air", "knockdown", "lying", "get_up", "victory", "ko",
+)
+
+
+class NotApproved(ValueError):
+    """Expensive work waits for a person to approve the character."""
+
+
+class BrokenBundle(ValueError):
+    pass
+
+
+class Production:
+    def __init__(self, forge: SpriteForge, canon: Canon | None = None) -> None:
+        self.forge = forge
+        self.workspace = forge.workspace
+        self.canon = canon or Canon(forge.workspace)
+
+    def _file(self, character_id: str, name: str) -> Path:
+        return self.workspace.character_dir(character_id) / name
+
+    # --- character --------------------------------------------------------------------
+    def spec(self, character_id: str) -> m.CharacterSpec:
+        """The canon, or one derived from a character that was made straight from a prompt."""
+        if self.canon.exists(character_id):
+            return self.canon.get(character_id)
+        return canon_from(self.workspace.load_character(character_id))
+
+    def render_spec(
+        self, character_id: str, *, genre: str = "luta", style: Style = "pixel_art",
+        backend: str = "auto", size: int | None = None,
+    ) -> RenderSpec:
+        """The body that the generator draws. It is redone only when the approved canon changed."""
+        if not self.canon.exists(character_id):
+            return self.workspace.load_character(character_id)
+        spec = self.canon.get(character_id)
+        if spec.status != "locked":
+            raise NotApproved("aprove o personagem antes de gerar imagens")
+        note = self._file(character_id, "render.json")
+        game = get_genre(genre)
+        side = size or game.size
+        wanted = {"identity": identity_hash(spec), "genre": genre, "style": style, "size": side}
+        if note.is_file() and json.loads(note.read_text("utf-8")) == wanted and (
+                self.workspace.character_exists(character_id)):
+            return self.workspace.load_character(character_id)
+        made, _ = self.forge.create_character(
+            spec.prompt, character_id=character_id, width=side, height=side,
+            style=style, view=game.view, directions=list(game.directions), backend=backend,
+            overwrite=True, genre=genre)
+        write_json(note, wanted)
+        return made
+
+    # --- requests ---------------------------------------------------------------------
+    def model_sheet_request(self, character_id: str, **options: Any) -> GenerationRequest:
+        """Front, three-quarter, side and back views of the approved character."""
+        self.render_spec(character_id, **options)
+        return GenerationRequest.model_validate({
+            "task": "model_sheet", "character_id": character_id,
+            "directions": ["S", "SE", "E", "NE", "N"], "backend": options.get("backend", "auto")})
+
+    def animation_request(
+        self, character_id: str, animations: list[str] | None = None, mode: Mode = "PRODUCTION",
+        **options: Any,
+    ) -> GenerationRequest:
+        """PRODUCTION draws over a rig, CONSISTENT paints beside a reference, FAST does the first
+        with fewer steps."""
+        backend = str(options.get("backend", "auto"))
+        if mode == "CONSISTENT":
+            if self.canon.exists(character_id) and self.canon.get(character_id).status != "locked":
+                raise NotApproved("aprove o personagem antes de gerar imagens")
+            chosen = "anime" if backend == "auto" else backend
+            if "fighter" not in create_backend(chosen, self.forge.settings).capabilities:
+                raise ValueError(f"the backend {chosen!r} has no CONSISTENT mode; use 'anime'")
+            return GenerationRequest(
+                task="fighter", character_id=character_id, prompt=self.spec(character_id).prompt,
+                backend=chosen)
+        spec = self.render_spec(character_id, **options)
+        names = animations or (
+            list(MINIMUM) if spec.genre == "luta" else list(get_genre(spec.genre or "luta").animations))
+        return GenerationRequest(
+            task="character_animation", character_id=character_id, animations=names, backend=backend,
+            profile="fast" if mode == "FAST" else "balanced")
+
+    # --- combat data ------------------------------------------------------------------
+    def tunings(self, character_id: str) -> dict[str, Tuning]:
+        path = self._file(character_id, "combat.json")
+        return tunings(json.loads(path.read_text("utf-8"))) if path.is_file() else {}
+
+    def tune(self, character_id: str, animation: str, tuning: Tuning | None) -> dict[str, Tuning]:
+        """Save the designer's numbers for one animation; ``None`` goes back to the default."""
+        self.spec(character_id)
+        saved = self.tunings(character_id)
+        if tuning is None:
+            saved.pop(animation, None)
+        else:
+            saved[animation] = tuning
+        write_json(self._file(character_id, "combat.json"),
+                   {k: v.model_dump(mode="json", exclude_none=True) for k, v in saved.items()})
+        return saved
+
+    # --- packages ---------------------------------------------------------------------
+    def sources(self, character_id: str) -> tuple[list[Source], Source | None]:
+        """The newest version of every animation, and the newest model sheet."""
+        mine = [a for a in self.workspace.list_assets() if a.character_id == character_id]
+        taken: set[str] = set()
+        out: list[Source] = []
+        style = next((a.style for a in mine if a.task == "character_animation"), None)
+        for meta in mine:  # newest first
+            if meta.task != "character_animation" or meta.style != style:
+                continue
+            new = {f.animation for f in meta.frames} - taken
+            if new:
+                source = open_source(self.workspace, meta.asset_id)
+                source.meta = meta.model_copy(update={
+                    "frames": [f for f in meta.frames if f.animation in new]})
+                out.append(source)
+                taken |= new
+        sheet = next((a for a in mine if a.task == "model_sheet"), None)
+        return out, open_source(self.workspace, sheet.asset_id) if sheet else None
+
+    def effects(self, character_id: str, style: Style) -> list[Source]:
+        """Impact and projectile, as reusable effects in the colour of the character's energy."""
+        spec = self.workspace.load_character(character_id)
+        glow = spec.appearance.materials.get("glow", "#7fe3ff")
+        side = 64 if style == "pixel_art" else 192
+        out = []
+        for prompt in ("impacto", "projétil de energia"):
+            made = self.forge.generate(GenerationRequest(
+                task="vfx", prompt=prompt, width=side, height=side, style=style, seed=spec.seed,
+                colour=glow))
+            out.append(open_source(self.workspace, made.asset_id))
+        return out
+
+    def compile(self, character_id: str, progress: Progress = lambda f, t: None) -> dict[str, Any]:
+        spec = self.spec(character_id)
+        if spec.status != "locked":
+            raise NotApproved("aprove o personagem antes de montar o pacote")
+        sources, sheet = self.sources(character_id)
+        if not sources:
+            raise NotFound("gere pelo menos uma animação antes de montar o pacote")
+        progress(0.2, "Preparando os efeitos")
+        fights = any(f.hitbox for s in sources for f in s.meta.frames)
+        extra = self.effects(character_id, sources[0].meta.style) if fights else []
+        main = sources[0].meta
+        mode: Mode = "CONSISTENT" if main.backend == "anime" else (
+            "FAST" if main.request.get("profile") == "fast" else "PRODUCTION")
+        progress(0.4, "Montando os atlas")
+        with span("compile", character=character_id):
+            bundle = Compiler(
+                spec, [*sources, *extra], self.tunings(character_id), sheet, mode).build()
+        progress(0.9, "Conferindo o pacote")
+        found = check(bundle)
+        if found:
+            raise BrokenBundle("; ".join(found[:8]))
+        changed = store(self.workspace, bundle, character_id)
+        write_json(self._file(character_id, "compiled.json"), {"revision": spec.revision})
+        manifest = bundle.manifest
+        return {
+            "character_id": character_id, "content_hash": manifest.content_hash,
+            "animations": len(manifest.animations), "vfx": len(manifest.vfx),
+            "bytes": sum(f.bytes for f in manifest.files),
+            **{k: len(v) for k, v in changed.items()}}
+
+    def bundle(self, character_id: str) -> Bundle:
+        return stored(self.workspace, character_id)
+
+    def validate(self, character_id: str) -> list[str]:
+        return check(self.bundle(character_id))
+
+    def export(self, character_id: str, adapter: str) -> Bundle:
+        """The files for one engine, in a container that can become a folder or a .zip."""
+        chosen = get_adapter(adapter)
+        bundle = self.bundle(character_id)
+        found = check(bundle)
+        if found:
+            raise BrokenBundle("; ".join(found[:8]))
+        return Bundle(chosen.export(bundle))
+
+    def pending(self, character_id: str) -> dict[str, Any]:
+        """What changed since the package was compiled, and which parts that touches."""
+        spec = self.canon.get(character_id)
+        path = self._file(character_id, "compiled.json")
+        if not path.is_file():
+            return {"compiled": None, "changed": [], "invalidate": [], "preserve": []}
+        number = json.loads(path.read_text("utf-8"))["revision"]
+        return {"compiled": number, **changes(self.canon.revision(character_id, number), spec)}
+
+    # --- one call ---------------------------------------------------------------------
+    def produce(
+        self, character_id: str, animations: list[str] | None = None, mode: Mode = "PRODUCTION",
+        progress: Progress = lambda f, t: None, **options: Any,
+    ) -> dict[str, Any]:
+        """Model sheet, animations and package for an approved character."""
+        if mode != "CONSISTENT":
+            self.forge.generate(self.model_sheet_request(character_id, **options))
+        made: GenerationResult = self.forge.generate(
+            self.animation_request(character_id, animations, mode, **options), progress)
+        return {"asset_id": made.asset_id, **self.compile(character_id)}
