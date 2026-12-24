@@ -152,7 +152,8 @@ def main() -> None:
             assert page.locator("#screen").get_attribute("data-backdrop") == "isometric"
             page.locator("#pivot-toggle input").check()
             page.locator("#toggle").click()
-            assert page.locator("#sheet").is_visible()
+            page.locator("#sheet").wait_for(state="visible")
+            page.wait_for_function('document.querySelector("#sheet").naturalWidth > 0')
             page.locator("#toggle").click()
             assert page.locator("#canvas").is_visible()
             assert page.locator("#arena").is_visible()
@@ -192,9 +193,14 @@ def main() -> None:
             page.locator("#zoom").select_option("fit")
             page.evaluate("window.scrollTo(0,0)")
             if os.environ.get("EDEN_SCREENSHOT"):
+                page.locator('[data-tab="character"]').click()
+                page.locator("#character [name=genre]").select_option("rpg")
+                page.evaluate("window.scrollTo(0,0)")
                 page.screenshot(path=os.environ["EDEN_SCREENSHOT"], full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(100)
+            if os.environ.get("EDEN_SCREENSHOT"):
+                page.screenshot(path="sprite-lab-mobile.png", full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
             browser.close()

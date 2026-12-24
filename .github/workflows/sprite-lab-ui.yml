@@ -23,3 +23,11 @@ jobs:
       - run: python -m pip install pillow playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/ui/sprite_lab_smoke.py
+        env:
+          EDEN_SCREENSHOT: sprite-lab-desktop.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sprite-lab-preview
+          path: sprite-lab-*.png
+          if-no-files-found: ignore
