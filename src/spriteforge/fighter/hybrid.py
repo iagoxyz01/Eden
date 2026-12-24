@@ -652,7 +652,7 @@ def _fill(own: Rgba, holes: np.ndarray, base: Drawing, solid: bool = False) -> R
     for reach in (4, 12, 36, 108):  # grow the known colours outwards, closest first
         if not (holes & (weight == 0)).any():
             break
-        blurred = _box(np.dstack([colour, weight]), reach)
+        blurred = box_mean(np.dstack([colour, weight]), reach)
         new = (weight == 0) & (blurred[..., 3] > 1e-4)
         colour[new] = blurred[new, :3] / blurred[new, 3:]
         weight[new] = 1
@@ -662,7 +662,7 @@ def _fill(own: Rgba, holes: np.ndarray, base: Drawing, solid: bool = False) -> R
     return out
 
 
-def _box(a: np.ndarray, reach: int) -> np.ndarray:
+def box_mean(a: np.ndarray, reach: int) -> np.ndarray:
     """A box blur of every channel."""
     for axis in (0, 1):
         total = np.cumsum(a, axis, dtype=np.float64)

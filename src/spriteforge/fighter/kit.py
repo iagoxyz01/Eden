@@ -18,7 +18,7 @@ from PIL import Image, ImageFilter
 from spriteforge.fighter import heads
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
-from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
+from spriteforge.fighter.hybrid import Part, box_mean, combine, rough_parts, trace_parts
 from spriteforge.fighter.masks import grow, shrink, waist_of
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
 from spriteforge.pixel.color import parse_hex
@@ -172,8 +172,23 @@ def even_legs(image: Rgba, stuff: np.ndarray, limbs: np.ndarray, scale: float) -
             new = np.interp(old, (0, ink, tone, 1), (0, ink, goal, 1))
             gain[here] = np.maximum(gain[here], 1 + (new / old - 1) * share[here])
     out = image.copy()
-    out[legs, :3] = np.clip(image[legs, :3] * gain[legs][:, None] + 0.5, 0, 255).astype(np.uint8)
+    # Much more light would also show the squares that the compression left in the dark.
+    rgb = image[..., :3].astype(np.float32)
+    calm = _calm(rgb, legs & (gain > 1.2))
+    share = (np.clip((gain - 1.25) / 0.6, 0, 1) * 0.9)[legs][:, None]
+    out[legs, :3] = np.clip(
+        (rgb[legs] * (1 - share) + calm[legs] * share) * gain[legs][:, None] + 0.5, 0, 255
+    ).astype(np.uint8)
     return out
+
+
+def _calm(rgb: np.ndarray, inside: np.ndarray) -> np.ndarray:
+    """The mean of the pixels around, but only of those inside."""
+    layers = np.dstack([rgb * inside[..., None], inside]).astype(np.float32)
+    around = box_mean(box_mean(layers, 3), 2)
+    count = around[..., 3]
+    mean = around[..., :3] / np.maximum(count, 1e-3)[..., None]
+    return np.asarray(np.where((count > 0.01)[..., None], mean, rgb))
 
 
 def _odd(pixels: float) -> int:
