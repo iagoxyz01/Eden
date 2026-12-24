@@ -308,7 +308,8 @@ mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista e
 ## Arena de teste
 
 No estúdio, abra um personagem e clique em **Jogar no teclado**. A arena também sai em um
-arquivo HTML único, que abre sem internet e sem o servidor:
+arquivo HTML único, que abre sem internet e sem o servidor. Nos lutadores anime, a lista **Cenário** troca o lugar da
+luta por um dos cenários da IA (cidade com chuva, floresta, deserto, neve, caverna, castelo), com profundidade:
 
 ```bash
 spriteforge play ID_DO_ASSET

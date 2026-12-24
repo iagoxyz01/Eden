@@ -150,6 +150,10 @@ def test_fighter_end_to_end(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch)
     assert abs(rows.max() + 1 - meta.frames[0].pivot[1]) <= 2  # the soles stand on the pivot
     page = forge.playtest([result.asset_id])
     assert "data:image/webp" in page
+    data = json.loads(page.split('<script id="data" type="application/json">')[1].split("</script>")[0])
+    city = next(a for a in data["arenas"] if a["title"] == "Cidade com chuva")
+    assert 0.6 < city["ground"] < 0.95 and city["layers"][-1]["tiled"]  # the rain falls in a loop
+    assert all(layer["image"] in data["images"] for a in data["arenas"] for layer in a["layers"])
 
 
 def test_import_package(forge: SpriteForge, tmp_path: Path, knight: str) -> None:
