@@ -1,7 +1,15 @@
 {
+ "anel": {
+  "height": 465,
+  "width": 339
+ },
  "arbusto": {
   "width": 512,
   "height": 321
+ },
+ "armadura": {
+  "height": 482,
+  "width": 452
  },
  "arvore": {
   "width": 416,
@@ -42,6 +50,10 @@
  "bomba": {
   "height": 484,
   "width": 424
+ },
+ "bota": {
+  "height": 484,
+  "width": 413
  },
  "caixa": {
   "height": 452,
@@ -129,6 +141,10 @@
   "height": 640,
   "ground": 590
  },
+ "cinto": {
+  "height": 162,
+  "width": 510
+ },
  "cogumelo": {
   "height": 460,
   "width": 475
@@ -140,6 +156,10 @@
  "coracao": {
   "height": 384,
   "width": 424
+ },
+ "coroa": {
+  "height": 428,
+  "width": 440
  },
  "deserto_far": {
   "width": 1536,
@@ -191,6 +211,10 @@
   "height": 483,
   "width": 341
  },
+ "manopla": {
+  "height": 471,
+  "width": 320
+ },
  "mar_far": {
   "width": 1536,
   "height": 640
@@ -225,9 +249,17 @@
   "height": 640,
   "ground": 592
  },
+ "ombreira": {
+  "height": 367,
+  "width": 398
+ },
  "pedra": {
   "height": 329,
   "width": 446
+ },
+ "peitoral": {
+  "height": 474,
+  "width": 396
  },
  "pinheiro": {
   "width": 306,
