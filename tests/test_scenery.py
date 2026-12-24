@@ -17,11 +17,7 @@ def ask(forge: SpriteForge, task: str, prompt: str, w: int = 128, h: int = 128, 
         task=task, prompt=prompt, width=w, height=h, style="anime", seed=3, **more))  # type: ignore[arg-type]
 
 
-def need(*names: str) -> None:
-    """The pieces are painted in rounds: what is not in the program yet cannot be tested."""
-    missing = [n for n in names if n not in index()]
-    if missing:
-        pytest.skip(f"not painted yet: {', '.join(missing)}")
+ARMS = [t for t in objects.THINGS if t.turn is not None]
 
 
 def seam(image: np.ndarray) -> float:
@@ -36,6 +32,8 @@ def test_every_piece_is_whole_and_known() -> None:
     assert {p.stem for p in FOLDER.glob("*.webp")} == set(known)
     used = {t.name for t in objects.THINGS} | {n for p in scene.PLACES for n in p.pieces}
     used |= {n for n, _, _ in terrain.GROUNDS}
+    used -= {t.name for t in ARMS}  # drawings of the fighters
+    assert not used - set(known), "a piece that is missing"
     assert not {n for n in known if not n.startswith("tex_")} - used, "a piece that nothing uses"
     for name, facts in known.items():
         image = piece(name)
@@ -76,7 +74,6 @@ def test_element_and_colour_change_an_effect() -> None:
     ("uma caverna", "caverna", "dia"), ("vulcão", "vulcao", "sombrio"),
     ("cemitério", "cemiterio", "noite")])
 def test_places_and_hours(prompt: str, place: str, hour: str) -> None:
-    need(*next(p for p in scene.PLACES if p.name == place).pieces)
     found = scene.find_place(prompt)
     assert found and found.name == place
     assert scene.find_hour(normalise(prompt), found).name == hour
@@ -118,8 +115,6 @@ def test_sky_and_weather_wrap() -> None:
     ("baú de madeira", "bau"), ("carro azul", "carro"), ("espada com rubi", "espada"),
     ("nave espacial", "nave"), ("bola de futebol", "bola_futebol"), ("ícone de poção", "pocao")])
 def test_objects_are_read_from_the_text(prompt: str, name: str) -> None:
-    if next(t for t in objects.THINGS if t.name == name).turn is None:
-        need(name)
     found = objects.find(prompt)
     assert found and found.name == name
 
@@ -129,9 +124,6 @@ def test_objects_in_a_scene_have_their_own_colours() -> None:
     assert [(t.name, bool(c)) for t, c in named] == [
         ("carro", True), ("espada", True), ("barril", False)]
     assert named[0][1] != named[1][1]
-
-
-ARMS = [t for t in objects.THINGS if t.turn is not None]
 
 
 @pytest.mark.parametrize("thing", ARMS, ids=lambda t: t.name)
@@ -185,14 +177,8 @@ def test_platform_pieces_join(forge: SpriteForge) -> None:
     assert (right[..., 3] > 0).any()
 
 
-def side_materials() -> set[str]:
-    return {m for m in terrain.MATERIALS if terrain.MATERIALS[m] in index()}
-
-
 @pytest.mark.parametrize("material", list(terrain.MATERIALS))
 def test_side_tiles_join(forge: SpriteForge, material: str) -> None:
-    if material not in side_materials():
-        pytest.skip("not painted yet")
     size = 32
     result = ask(forge, "tileset", "", size, size, view="side", tileset={
         "material": material, "base": None, "tile_size": size, "seed": 2})

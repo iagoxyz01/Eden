@@ -3,8 +3,7 @@
 Peça com o estilo `anime` no estúdio (**Oficina > Objeto e cena** e **Oficina > Tiles**), no terminal ou na API.
 Nada disto precisa de placa de vídeo.
 
-As peças são pintadas em rodadas. Esta página lista só o que já está no programa. O que ainda não foi pintado sai no
-desenho antigo, feito por código, com aviso.
+Esta página lista só o que já está no programa.
 
 ## Cenários
 
@@ -42,12 +41,14 @@ O JSON do atlas e o `metadata.json` trazem o campo `scene`, com o que a engine p
 A cor do texto troca a cor da parte principal: "carro azul", "poção verde", "casa roxa". Com a palavra **ícone**, o
 objeto vem em uma moldura de inventário.
 
-- **Objetos:** baú, barril, caixa, casa, árvore, pinheiro, cogumelo, fogueira, poção, moeda, gema, chave.
-- **Veículos:** carro.
+- **Objetos:** baú, barril, caixa, casa, torre, árvore, pinheiro, arbusto, cogumelo, pedra, fogueira, tocha, placa,
+  bandeira, poção, moeda, gema, chave, coração, troféu, bomba, granada, canhão, espinhos, cone, asteroide, bola de
+  futebol e de basquete.
+- **Veículos:** carro, moto, caminhão, tanque, avião, barco, nave, disco voador, míssil.
 - **Armas:** espada, katana, machado, martelo, adaga, tridente, lança, foice, clava, cajado, bastão, arco, escopeta,
-  fuzil, pistola. São os mesmos desenhos que os lutadores seguram.
+  fuzil, pistola. São os mesmos desenhos que os lutadores seguram. E ainda escudo e elmo.
 
-Os objetos foram pintados de um lado só. Para 4 ou 8 direções, o programa usa o modelo 3D desenhado por código.
+Os objetos têm um lado só. Para 4 ou 8 direções, o programa usa o modelo 3D desenhado por código.
 Um objeto fora da lista também usa o desenho por código, com aviso.
 
 ## Plataformas e tiles
@@ -66,7 +67,9 @@ uma cor muda os tons: "explosão de gelo", "portal verde". Os efeitos em ciclo v
 
 ## De onde vêm as peças
 
-As peças em `src/spriteforge/data/scenery` foram pintadas para este projeto com o Animagine XL 4.0 e o LoRA
-SDXL-Lightning, sobre guias desenhados por código. Nenhuma imagem de jogo existente foi usada. Os pesos não estão no
+As peças em `src/spriteforge/data/scenery` foram feitas para este projeto. Os cenários, a casa, as árvores e o
+arbusto foram pintados com o Animagine XL 4.0 e o LoRA SDXL-Lightning, sobre guias desenhados por código. A rua, os
+veículos e os outros objetos foram desenhados por código, com o traço das armas dos lutadores, porque a pintura
+desses saía com restos e formas quebradas. Nenhuma imagem de jogo existente foi usada. Os pesos não estão no
 repositório. Um lugar novo precisa de até três peças (`NOME_far`, `NOME_mid` e um chão), uma entrada no `index.json` e
 uma linha em `PLACES`, em `scenery/scene.py`.

@@ -1,23 +1,63 @@
 {
+ "arbusto": {
+  "width": 512,
+  "height": 321
+ },
  "arvore": {
   "width": 416,
   "height": 512
  },
+ "asteroide": {
+  "height": 448,
+  "width": 454
+ },
+ "aviao": {
+  "height": 382,
+  "width": 500
+ },
+ "bandeira": {
+  "height": 494,
+  "width": 369
+ },
+ "barco": {
+  "height": 471,
+  "width": 473
+ },
  "barril": {
-  "width": 390,
-  "height": 512
+  "height": 463,
+  "width": 402
  },
  "bau": {
-  "width": 512,
-  "height": 436
+  "height": 418,
+  "width": 465
+ },
+ "bola_basquete": {
+  "height": 463,
+  "width": 463
+ },
+ "bola_futebol": {
+  "height": 463,
+  "width": 463
+ },
+ "bomba": {
+  "height": 484,
+  "width": 424
  },
  "caixa": {
-  "width": 512,
-  "height": 460
+  "height": 452,
+  "width": 452
+ },
+ "caminhao": {
+  "height": 314,
+  "width": 503
+ },
+ "canhao": {
+  "height": 378,
+  "width": 453
  },
  "carro": {
-  "width": 512,
-  "height": 182
+  "height": 236,
+  "width": 498
  },
  "casa": {
   "width": 512,
@@ -77,8 +117,8 @@
   "ground": 96
  },
  "chave": {
-  "width": 255,
-  "height": 512
+  "height": 510,
+  "width": 242
  },
  "cidade_far": {
   "width": 1536,
@@ -90,8 +130,16 @@
   "ground": 590
  },
  "cogumelo": {
-  "width": 465,
-  "height": 512
+  "height": 460,
+  "width": 475
+ },
+ "cone": {
+  "height": 455,
+  "width": 411
+ },
+ "coracao": {
+  "height": 384,
+  "width": 424
  },
  "deserto_far": {
   "width": 1536,
@@ -102,9 +150,25 @@
   "height": 640,
   "ground": 592
  },
+ "disco_voador": {
+  "height": 318,
+  "width": 500
+ },
+ "elmo": {
+  "height": 456,
+  "width": 453
+ },
+ "escudo": {
+  "height": 490,
+  "width": 399
+ },
  "espaco_far": {
   "width": 1536,
   "height": 640
+ },
+ "espinhos": {
+  "height": 321,
+  "width": 494
  },
  "floresta_far": {
   "width": 1536,
@@ -116,12 +180,16 @@
   "ground": 592
  },
  "fogueira": {
-  "width": 427,
-  "height": 512
+  "height": 471,
+  "width": 504
  },
  "gema": {
-  "width": 457,
-  "height": 507
+  "height": 411,
+  "width": 446
+ },
+ "granada": {
+  "height": 483,
+  "width": 341
  },
  "mar_far": {
   "width": 1536,
@@ -132,9 +200,21 @@
   "height": 640,
   "ground": 592
  },
+ "missil": {
+  "height": 222,
+  "width": 511
+ },
  "moeda": {
-  "width": 485,
-  "height": 502
+  "height": 483,
+  "width": 462
+ },
+ "moto": {
+  "height": 361,
+  "width": 473
+ },
+ "nave": {
+  "height": 390,
+  "width": 501
  },
  "neve_far": {
   "width": 1536,
@@ -145,13 +225,21 @@
   "height": 640,
   "ground": 592
  },
+ "pedra": {
+  "height": 329,
+  "width": 446
+ },
  "pinheiro": {
   "width": 306,
   "height": 512
  },
+ "placa": {
+  "height": 434,
+  "width": 414
+ },
  "pocao": {
-  "width": 323,
-  "height": 512
+  "height": 498,
+  "width": 371
  },
  "praia_far": {
   "width": 1536,
@@ -167,6 +255,10 @@
   "height": 640,
   "ground": 592
  },
+ "tanque": {
+  "height": 389,
+  "width": 493
+ },
  "templo_far": {
   "width": 1536,
   "height": 640
@@ -175,6 +267,18 @@
   "width": 1536,
   "height": 640,
   "ground": 592
+ },
+ "tocha": {
+  "height": 504,
+  "width": 213
+ },
+ "torre": {
+  "height": 443,
+  "width": 284
+ },
+ "trofeu": {
+  "height": 482,
+  "width": 482
  },
  "vila_mid": {
   "width": 1536,
