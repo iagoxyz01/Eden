@@ -1,5 +1,9 @@
 # SpriteForge AI
 
+> **Handoff (24/12/2026):** ChatGPT/OpenAI contribuiu para o EDEN Sprite Lab enquanto
+> Claude estava temporariamente indisponível. Escopo exclusivo Eden: **não alterar Adam**.
+> Consulte [AGENTS.md](AGENTS.md) e o [guia do laboratório](docs/sprite-lab.md).
+
 Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
 português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
 
@@ -215,10 +219,12 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo, demônio, dragão, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
+  gorila, crocodilo, lobo, demônio, dragão, robô, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
   compridos, com 58 poses próprias. Corrida, boxe, muay thai e agarrões ainda usam a pose mais próxima.
+- **Robô:** "robô", "androide" e parecidos têm um corpo só deles, de placas de metal e visor azul, com 74 poses
+  próprias. O braço, a cabeça ou as pernas dele também servem em outros corpos ("leão com braço de robô").
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.

@@ -66,11 +66,12 @@ def read_card(
     elif kind == "text":
         card.lines = _plain(data.decode("utf-8-sig"))
     elif kind == "pdf":
-        _read_pdf(card, data, max_pixels)
+        extracted = _read_pdf(card, data, max_pixels)
+        _text_from_pdf(card, extracted, reader)
     else:
         card.pages = [read_image(data, max_pixels)]
         card.data = _embedded(data)
-    if kind in ("image", "pdf") and not card.lines and not card.data:
+    if kind == "image" and not card.data:
         _read_pixels(card, reader)
     return card
 
@@ -98,7 +99,7 @@ def _embedded(data: bytes) -> dict[str, Any] | None:
         return None
 
 
-def _read_pdf(card: Card, data: bytes, max_pixels: int) -> None:
+def _read_pdf(card: Card, data: bytes, max_pixels: int) -> list[list[Line]]:
     try:
         import pypdfium2 as pdfium
     except ImportError:
@@ -107,6 +108,7 @@ def _read_pdf(card: Card, data: bytes, max_pixels: int) -> None:
         document = pdfium.PdfDocument(data)
     except pdfium.PdfiumError as error:
         raise CardRejected(f"the PDF could not be opened: {error}") from error
+    extracted = []
     try:
         if len(document) > MAX_PAGES:
             card.warnings.append(f"O PDF tem {len(document)} páginas; li as {MAX_PAGES} primeiras.")
@@ -116,9 +118,30 @@ def _read_pdf(card: Card, data: bytes, max_pixels: int) -> None:
             scale = min(PDF_SCALE, (max_pixels / max(width * height, 1)) ** 0.5)
             image = page.render(scale=scale).to_pil().convert("RGBA")
             card.pages.append(np.asarray(image).copy())
-            card.lines += _plain(page.get_textpage().get_text_range())
+            extracted.append(_plain(page.get_textpage().get_text_range()))
     finally:
         document.close()
+    return extracted
+
+
+def _text_from_pdf(card: Card, extracted: list[list[Line]], reader: TextReader | None) -> None:
+    """A PDF may mix selectable text and scanned pages; OCR only the latter, in page order."""
+    missing = [i for i, lines in enumerate(extracted) if not lines]
+    ready = bool(missing and reader is not None and reader.available()[0])
+    for i, lines in enumerate(extracted):
+        if lines:
+            card.lines.extend(lines)
+        elif ready and reader is not None:
+            try:
+                card.lines.extend(reader.read(card.pages[i]))
+            except RuntimeError as error:
+                raise ImageRejected(f"the text reader failed on PDF page {i + 1}: {error}") from error
+    if missing and not ready:
+        pages = ", ".join(str(i + 1) for i in missing)
+        card.warnings.append(f"PDF: páginas sem texto extraível ({pages}); instale o OCR "
+                             'com pip install -e ".[cards]" ou preencha os campos na revisão.')
+    if not card.lines:
+        card.warnings.append("Não encontrei texto no Card. Preencha os campos na revisão.")
 
 
 def _read_pixels(card: Card, reader: TextReader | None) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import shutil
 import time
 from collections.abc import Callable, Collection
@@ -138,6 +139,7 @@ class Take:
     backend: GenerationBackend
     torch_based: bool
     painted: Painted
+    tall: int  # height of the body in pixels
 
 
 class SpriteForge:
@@ -218,6 +220,11 @@ class SpriteForge:
             raise ValueError("only a model_sheet asset can be approved")
         spec = self.workspace.load_character(meta.character_id)
         folder = self.workspace.asset_dir(asset_id)
+        drawn = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
+        ignored = {"version", "reference_hashes"}
+        if drawn.model_dump(exclude=ignored) != spec.model_dump(exclude=ignored):
+            raise ValueError(
+                "a ficha de renderização mudou; gere uma model sheet atual antes de aprovar")
         images = [read_image(folder / "frames" / f"{f.name}.png") for f in meta.frames]
         hashes = [self.workspace.add_reference(spec.id, im) for im in images]
         large = folder / "reference_hd.png"
@@ -359,7 +366,12 @@ class SpriteForge:
         if not ready:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
-        text = outfit.fuller(request.prompt)
+        # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
+        # Wolves in the plural are what the fighter hunts or leads, and "chamada Loba" is a name.
+        text = re.sub(r"\s+(?:de|of)\s+(?:lobos|wolves)\b", "",
+                      outfit.fuller(request.prompt), flags=re.IGNORECASE)
+        text = re.sub(r"(?<!cauda de )(?<!rabo de )(?<!chamado )(?<!chamada )\blob[oa]\b|\bwolf\b",
+                      "lobisomem", text, flags=re.IGNORECASE)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
             style="anime", view="side", backend=name, overwrite=True, genre="luta",
@@ -537,13 +549,14 @@ class SpriteForge:
         made = Assembler(drawings, tall, own["glow"], clips, claws=physique.name in CLAWED,
                          element=talents.element, strands=strands)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
-        spec.body_scale = round(tall / made.height, 3)
+        # A stooping gorilla is lower than the body standing up, so a move alone may need a lower canvas.
+        spec.body_scale = min(0.95, round(tall / made.height, 3))
         frames = made.frames()
         for frame in frames:
             frame.image = sweep_crumbs(frame.image)
         spec.anchors = frames[0].anchors
         self.workspace.save_character(spec)
-        return Take(spec, frames, names, warnings, backend, torch_based, sofar)
+        return Take(spec, frames, names, warnings, backend, torch_based, sofar, tall)
 
     @staticmethod
     def _draft_from(r: StandaloneResult) -> Draft:

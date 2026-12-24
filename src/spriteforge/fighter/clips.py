@@ -438,10 +438,9 @@ EXTRA_CLIPS: dict[str, Clip] = {
         [*_FLIP, *_FLIP], [_s("jump_down", 45, 0, .05), _s("crouch", 45), _BACK], "knee_r", False),
     "claw_rake": _strike(
         [_s("strong_1", 45, -.02, hold=_arms((130, .85)))],
-        [_s("fierce_3", 40, .06, hold=_arms((-20, .97))), _s("fierce_3", 40, .07,
-                                                            hold=_arms((-55, .9), (75, .85))),
-         _s("jab", 40, .10, hold=_arms((-100, .7), (-10, .95)), trail=_LEAD),
-         _s("jab", 80, .10, hold=_arms((-110, .7), (-35, .92)))],
+        [_s("fierce_3", 40, .06, hold=_arms((-20, .97))),
+         _s("fierce_3", 40, .07, hold=_arms((-55, .9))),
+         _s("fierce_2", 40, .10, trail=_LEAD), _s("fierce_3", 80, .11)],
         [_s("strong_2", 50, .04), _BACK], _FIST),
     "claw_rise": _strike(
         [_s("upper_1", 60, sy=.96, hold=_arms((-130, .9), (-110, .8)))],
@@ -621,7 +620,8 @@ def in_tempo(clip: Clip, tempo: float) -> Clip:
 
 
 # --- in-between drawings ------------------------------------------------------------------------
-_ROUND = {"spin_1", "spin_2", "spin_3", "spin_4", "tuck", "lying"}  # these turn or roll instead
+# These turn or roll instead; in "win" the back shows and the arm goes up past the face.
+_ROUND = {"spin_1", "spin_2", "spin_3", "spin_4", "tuck", "lying", "win"}
 _FROM_STAND = {"strong_1", "fierce_1", "upper_1", "chamber", "ball_1", "dash", "hit_high"}
 _SHARES: dict[str, tuple[tuple[float, int], ...]] = {
     "start": ((0.5, 24),), "hit": ((0.55, 20),), "next": ((0.5, 20),), "back": ((0.4, 26), (0.78, 28)),

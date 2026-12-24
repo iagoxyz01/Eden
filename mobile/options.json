@@ -1,0 +1,204 @@
+{
+ "colours": [
+  {"id": "preto", "m": "preto", "f": "preta", "hex": "#34323f"},
+  {"id": "branco", "m": "branco", "f": "branca", "hex": "#e4e4ea"},
+  {"id": "cinza", "m": "cinza", "f": "cinza", "hex": "#868a96"},
+  {"id": "vermelho", "m": "vermelho", "f": "vermelha", "hex": "#c23b3b"},
+  {"id": "laranja", "m": "laranja", "f": "laranja", "hex": "#e0802f"},
+  {"id": "amarelo", "m": "amarelo", "f": "amarela", "hex": "#e3bd3a"},
+  {"id": "verde", "m": "verde", "f": "verde", "hex": "#3f9a4a"},
+  {"id": "ciano", "m": "turquesa", "f": "turquesa", "hex": "#35b0a4"},
+  {"id": "azul", "m": "azul", "f": "azul", "hex": "#3a68c4"},
+  {"id": "roxo", "m": "roxo", "f": "roxa", "hex": "#7d48b5"},
+  {"id": "rosa", "m": "rosa", "f": "rosa", "hex": "#e07aa8"},
+  {"id": "marrom", "m": "marrom", "f": "marrom", "hex": "#80532f"},
+  {"id": "dourado", "m": "dourado", "f": "dourada", "hex": "#e0ac35"},
+  {"id": "prateado", "m": "prateado", "f": "prateada", "hex": "#b3bcca"}
+ ],
+ "groups": [
+  {"id": "body", "tab": "Corpo", "name": "Corpo", "need": true, "options": [
+   {"id": "atletico", "name": "Atlético", "words": "lutador atlético"},
+   {"id": "feminino", "name": "Mulher ágil", "words": "lutadora ágil"},
+   {"id": "gigante", "name": "Gigante", "words": "lutador gigante"},
+   {"id": "pesado", "name": "Pesado", "words": "lutador pesado"},
+   {"id": "baixinho", "name": "Baixinho", "words": "lutador baixinho"},
+   {"id": "alto", "name": "Alto e magro", "words": "lutador alto"},
+   {"id": "demonio", "name": "Demônio", "words": "demônio", "kind": "beast"},
+   {"id": "gorila", "name": "Gorila", "words": "gorila", "kind": "beast"},
+   {"id": "leao", "name": "Leão", "words": "leão", "kind": "beast"},
+   {"id": "crocodilo", "name": "Crocodilo", "words": "crocodilo", "kind": "beast"},
+   {"id": "lobo", "name": "Lobo", "words": "lobisomem", "kind": "beast"},
+   {"id": "robo", "name": "Robô", "words": "robô", "kind": "beast"}
+  ]},
+  {"id": "arm_near", "tab": "Corpo", "name": "Um braço de", "after": true, "options": [
+   {"id": "gorila", "name": "Gorila", "words": "um braço de gorila", "not": ["gorila"]},
+   {"id": "leao", "name": "Leão", "words": "um braço de leão", "not": ["leao"]},
+   {"id": "crocodilo", "name": "Crocodilo", "words": "um braço de crocodilo", "not": ["crocodilo"]},
+   {"id": "robo", "name": "Robô", "words": "um braço de robô", "not": ["robo"]}
+  ]},
+  {"id": "arm_far", "tab": "Corpo", "name": "O outro braço de", "after": true, "options": [
+   {"id": "gorila", "name": "Gorila", "words": "outro braço de gorila", "not": ["gorila"]},
+   {"id": "leao", "name": "Leão", "words": "outro braço de leão", "not": ["leao"]},
+   {"id": "crocodilo", "name": "Crocodilo", "words": "outro braço de crocodilo", "not": ["crocodilo"]},
+   {"id": "robo", "name": "Robô", "words": "outro braço de robô", "not": ["robo"]}
+  ]},
+  {"id": "skin", "tab": "Corpo", "name": "Pele", "options": [
+   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo", "lobo", "robo"]}
+  ]},
+  {"id": "hair", "people": true, "tab": "Cabeça", "name": "Cabelo", "crop": "head", "options": [
+   {"id": "careca", "name": "Careca", "words": "careca", "bodies": ["atletico", "gigante"]},
+   {"id": "moicano", "name": "Moicano", "words": "moicano", "bodies": ["atletico", "gigante"]},
+   {"id": "longo", "name": "Comprido", "words": "cabelo comprido", "bodies": ["atletico", "feminino", "gigante"]},
+   {"id": "topete", "name": "Topete", "words": "topete", "bodies": ["atletico"]},
+   {"id": "dreads", "name": "Dreads", "words": "dreads", "bodies": ["atletico"]},
+   {"id": "afro", "name": "Black power", "words": "black power", "bodies": ["atletico"]},
+   {"id": "coque", "name": "Coque samurai", "words": "coque", "bodies": ["atletico"]},
+   {"id": "bandana", "name": "Faixa na testa", "words": "faixa na testa", "bodies": ["atletico"]},
+   {"id": "kasa", "name": "Chapéu de palha", "words": "chapéu de palha", "bodies": ["atletico"]},
+   {"id": "ninja", "name": "Traje ninja", "words": "ninja", "bodies": ["atletico"], "crop": ""},
+   {"id": "chiquinhas", "name": "Maria-chiquinha", "words": "maria-chiquinha", "bodies": ["feminino"]},
+   {"id": "coques", "name": "Dois coques", "words": "dois coques", "bodies": ["feminino"]},
+   {"id": "tranca", "name": "Trança", "words": "trança", "bodies": ["feminino"]},
+   {"id": "chanel", "name": "Chanel", "words": "cabelo chanel", "bodies": ["feminino"]}
+  ]},
+  {"id": "hair_colour", "people": true, "tab": "Cabeça", "name": "Cor do cabelo", "options": [
+   {"id": "preto", "name": "Preto", "words": "cabelo preto", "hex": "#34323f"},
+   {"id": "castanho", "name": "Castanho", "words": "cabelo castanho", "hex": "#6d4527"},
+   {"id": "loiro", "name": "Loiro", "words": "cabelo loiro", "hex": "#e8c65a"},
+   {"id": "ruivo", "name": "Ruivo", "words": "cabelo ruivo", "hex": "#c2562a"},
+   {"id": "branco", "name": "Branco", "words": "cabelo branco", "hex": "#e4e4ea"},
+   {"id": "azul", "name": "Azul", "words": "cabelo azul", "hex": "#3a68c4"},
+   {"id": "rosa", "name": "Rosa", "words": "cabelo rosa", "hex": "#e07aa8"},
+   {"id": "roxo", "name": "Roxo", "words": "cabelo roxo", "hex": "#7d48b5"},
+   {"id": "verde", "name": "Verde", "words": "cabelo verde", "hex": "#3f9a4a"}
+  ]},
+  {"id": "head", "people": true, "tab": "Cabeça", "name": "Na cabeça e no rosto", "many": true, "crop": "head", "options": [
+   {"id": "elmo", "name": "Elmo", "words": "elmo"},
+   {"id": "coroa", "name": "Coroa", "words": "coroa"},
+   {"id": "chifres", "name": "Chifres", "words": "chifres"},
+   {"id": "orelhas", "name": "Orelhas pontudas", "words": "orelhas pontudas"},
+   {"id": "chapeu", "name": "Chapéu", "words": "chapéu de aba larga"},
+   {"id": "chapeu_mago", "name": "Chapéu pontudo", "words": "chapéu pontudo"},
+   {"id": "bone", "name": "Boné", "words": "boné"},
+   {"id": "oculos", "name": "Óculos", "words": "óculos", "not": ["baixinho"]},
+   {"id": "tapa_olho", "name": "Tapa-olho", "words": "tapa-olho", "not": ["baixinho"]},
+   {"id": "mascara", "name": "Máscara inteira", "words": "máscara inteira"},
+   {"id": "mascara_olhos", "name": "Máscara nos olhos", "words": "máscara nos olhos"},
+   {"id": "barba", "name": "Barba", "words": "barba", "not": ["baixinho", "gigante"]},
+   {"id": "bigode", "name": "Bigode", "words": "bigode", "not": ["baixinho", "gigante"]},
+   {"id": "cicatriz", "name": "Cicatriz", "words": "cicatriz"}
+  ]},
+  {"id": "outfit", "people": true, "tab": "Roupa", "name": "Roupa de cima", "colour": "Cor da roupa", "plain": {"words": "roupa", "g": "f"}, "options": [
+   {"id": "armadura", "name": "Armadura", "words": "armadura", "g": "f"},
+   {"id": "terno", "name": "Terno", "words": "terno", "g": "m"},
+   {"id": "jaqueta", "name": "Jaqueta", "words": "jaqueta", "g": "f"},
+   {"id": "camiseta", "name": "Camiseta", "words": "camiseta", "g": "f"},
+   {"id": "moletom", "name": "Moletom", "words": "moletom", "g": "m"},
+   {"id": "colete", "name": "Colete", "words": "colete", "g": "m"},
+   {"id": "farda", "name": "Farda", "words": "farda", "g": "f"},
+   {"id": "seguranca", "name": "Segurança", "words": "roupa de segurança", "g": "m"},
+   {"id": "jaleco", "name": "Jaleco", "words": "jaleco", "g": "m"},
+   {"id": "batina", "name": "Batina", "words": "batina", "g": "f"},
+   {"id": "macacao", "name": "Macacão", "words": "macacão", "g": "m"},
+   {"id": "vestido", "name": "Vestido", "words": "vestido", "g": "m"},
+   {"id": "tunica", "name": "Túnica longa", "words": "túnica longa", "g": "f"},
+   {"id": "sem_camisa", "name": "Sem camisa", "words": "sem camisa", "not": ["feminino"]}
+  ]},
+  {"id": "legs", "tab": "Roupa", "name": "Pernas", "colour": "Cor das pernas", "plain": {"words": "calça", "g": "f"}, "options": [
+   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]},
+   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo", "robo"]}
+  ]},
+  {"id": "back", "tab": "Roupa", "name": "Capa e cachecol", "colour": "Cor da capa", "options": [
+   {"id": "capa", "name": "Capa", "words": "capa", "g": "f"},
+   {"id": "cachecol", "name": "Cachecol", "words": "cachecol", "g": "m"}
+  ]},
+  {"id": "extras", "people": true, "tab": "Roupa", "name": "Acessórios", "many": true, "options": [
+   {"id": "luvas", "name": "Luvas", "words": "luvas"},
+   {"id": "mangas", "name": "Mangas compridas", "words": "mangas compridas"},
+   {"id": "botas", "name": "Botas", "words": "botas"},
+   {"id": "colar", "name": "Colar", "words": "colar", "not": ["baixinho"]},
+   {"id": "mochila", "name": "Mochila", "words": "mochila"},
+   {"id": "tatuagem", "name": "Tatuagem", "words": "tatuagem"}
+  ]},
+  {"id": "weapon", "tab": "Arma", "name": "Arma", "options": [
+   {"id": "katana", "name": "Katana", "words": "katana", "art": "katana"},
+   {"id": "espada", "name": "Espada", "words": "espada", "art": "espada"},
+   {"id": "duas_espadas", "name": "Duas espadas", "words": "duas espadas", "art": "espada*2"},
+   {"id": "machado", "name": "Machado", "words": "machado", "art": "machado"},
+   {"id": "martelo", "name": "Martelo", "words": "martelo", "art": "martelo"},
+   {"id": "lanca", "name": "Lança", "words": "lança", "art": "lanca"},
+   {"id": "tridente", "name": "Tridente", "words": "tridente", "art": "tridente"},
+   {"id": "foice", "name": "Foice", "words": "foice", "art": "foice"},
+   {"id": "bastao", "name": "Bastão", "words": "bastão", "art": "bastao"},
+   {"id": "cajado", "name": "Cajado", "words": "cajado", "art": "cajado"},
+   {"id": "clava", "name": "Clava", "words": "clava", "art": "clava"},
+   {"id": "adaga", "name": "Adaga", "words": "adaga", "art": "adaga"},
+   {"id": "duas_adagas", "name": "Duas adagas", "words": "duas adagas", "art": "adaga*2"},
+   {"id": "arco", "name": "Arco e flecha", "words": "arco e flecha", "art": ""},
+   {"id": "pistola", "name": "Pistola", "words": "pistola", "art": "pistola"},
+   {"id": "duas_pistolas", "name": "Duas pistolas", "words": "duas pistolas", "art": "pistola*2"},
+   {"id": "fuzil", "name": "Fuzil", "words": "fuzil", "art": "fuzil"},
+   {"id": "escopeta", "name": "Escopeta", "words": "escopeta", "art": "escopeta"}
+  ]},
+  {"id": "power", "tab": "Poder", "name": "Elemento", "options": [
+   {"id": "fogo", "name": "Fogo", "words": "poder de fogo", "tones": true},
+   {"id": "gelo", "name": "Gelo", "words": "poder de gelo", "tones": true},
+   {"id": "raio", "name": "Raio", "words": "poder de raio", "tones": true},
+   {"id": "agua", "name": "Água", "words": "poder de água", "tones": true},
+   {"id": "vento", "name": "Vento", "words": "poder de vento", "tones": true},
+   {"id": "terra", "name": "Terra", "words": "poder de terra", "tones": true},
+   {"id": "veneno", "name": "Veneno", "words": "poder de veneno", "tones": true},
+   {"id": "sombra", "name": "Sombra", "words": "poder de sombra", "tones": true},
+   {"id": "luz", "name": "Luz", "words": "poder de luz", "tones": true},
+   {"id": "sangue", "name": "Sangue", "words": "poder de sangue", "tones": true}
+  ]},
+  {"id": "style", "tab": "Poder", "name": "Estilo de luta", "options": [
+   {"id": "boxe", "name": "Boxe", "words": "boxe"},
+   {"id": "muay_thai", "name": "Muay thai", "words": "muay thai"},
+   {"id": "chutes", "name": "Chutes", "words": "taekwondo"},
+   {"id": "capoeira", "name": "Capoeira", "words": "capoeira"},
+   {"id": "agarrao", "name": "Agarrão", "words": "lutador de agarrão"},
+   {"id": "kung_fu", "name": "Kung fu", "words": "kung fu"},
+   {"id": "selvagem", "name": "Selvagem", "words": "estilo selvagem"}
+  ]},
+  {"id": "more", "tab": "Poder", "name": "Asas, cauda e braços", "many": true, "options": [
+   {"id": "quatro_bracos", "name": "Quatro braços", "words": "quatro braços"},
+   {"id": "asa_dragao", "name": "Asas de dragão", "words": "asas de dragão"},
+   {"id": "asa_anjo", "name": "Asas de anjo", "words": "asas de anjo"},
+   {"id": "cauda_dragao", "name": "Cauda de dragão", "words": "cauda de dragão"},
+   {"id": "cauda_leao", "name": "Cauda de leão", "words": "cauda de leão"},
+   {"id": "cauda_raposa", "name": "Cauda de raposa", "words": "cauda de raposa"},
+   {"id": "cauda_escorpiao", "name": "Cauda de escorpião", "words": "cauda de escorpião"}
+  ]}
+ ],
+ "places": [
+  {"id": "castelo", "name": "Castelo", "words": "castelo à noite"},
+  {"id": "templo", "name": "Templo", "words": ""},
+  {"id": "cidade", "name": "Cidade", "words": "cidade à noite"},
+  {"id": "vulcao", "name": "Vulcão", "words": "vulcão"},
+  {"id": "cemiterio", "name": "Cemitério", "words": "cemitério"},
+  {"id": "ruinas", "name": "Ruínas", "words": "ruínas ao entardecer"},
+  {"id": "vila", "name": "Vila", "words": "vila ao entardecer"},
+  {"id": "praia", "name": "Praia", "words": "praia ao entardecer"},
+  {"id": "floresta", "name": "Floresta", "words": "floresta ao amanhecer"},
+  {"id": "caverna", "name": "Caverna", "words": "caverna de cristal"},
+  {"id": "neve", "name": "Neve", "words": "neve à noite"},
+  {"id": "deserto", "name": "Deserto", "words": "deserto ao entardecer"}
+ ],
+ "ideas": [
+  {"words": "Samurai de armadura vermelha com katana e poder de fogo"},
+  {"words": "Corpo de leão, um braço de gorila e o outro de crocodilo"},
+  {"words": "Ninja mulher de capa azul com poder de gelo"},
+  {"words": "Gigante barbudo de colete marrom com martelo de guerra"},
+  {"words": "Velho mestre baixinho de kimono branco e bastão"},
+  {"words": "Lutador de sumô de short azul com poder de raio"},
+  {"words": "Cavaleiro de armadura prateada com espada e capa vermelha"},
+  {"words": "Crocodilo de calça verde com lança"}
+ ]
+}

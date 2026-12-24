@@ -2,66 +2,112 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eden, forja de personagens</title>
-<meta name="claude:search" content="Sprite character generator for 2D fighting games, in Portuguese. A person writes a description, and the page paints the fighter and plays its moves on a dark gothic stage with a red moon, with frame by frame control, onion skin, hit boxes and sheets to download. The generator runs inside the browser.">
+<meta name="claude:search" content="Sprite character generator for 2D fighting games, in Portuguese. A dark gothic workshop: a builder with pictures for body, head, clothes, weapon and power, a stage with painted places, a timeline with startup, active and recovery frames, a list of moves to draw, and a gallery. The generator runs inside the browser.">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-view="studio">
 <header>
   <h1>Eden</h1>
+  <p id="where">Forja de personagens</p>
   <p id="engine" role="status">Abrindo o gerador</p>
+  <progress id="load" max="1" value="0" aria-label="Carregando o gerador"></progress>
 </header>
-<progress id="load" max="1" value="0" aria-label="Carregando o gerador"></progress>
 
 <main>
-  <section id="view" aria-label="Personagem">
-    <canvas id="stage" role="img" aria-label="Animação do personagem"></canvas>
-    <p id="caption"></p>
-    <p id="busy" hidden></p>
+  <section id="forge" aria-label="Criar personagem">
+    <div id="ways" role="tablist" aria-label="Modo de criar">
+      <button role="tab" id="way-build" aria-controls="build">Montar</button>
+      <button role="tab" id="way-write" aria-controls="write">Escrever</button>
+      <button role="tab" id="way-gallery" aria-controls="gallery">Galeria</button>
+    </div>
+    <div class="scroll">
+      <div id="build" role="tabpanel" aria-labelledby="way-build">
+        <div id="steps" role="tablist" aria-label="Partes do personagem"></div>
+        <div id="groups"></div>
+      </div>
+      <div id="write" role="tabpanel" aria-labelledby="way-write" hidden>
+        <label for="prompt">Descreva o personagem</label>
+        <textarea id="prompt" rows="5" maxlength="600" placeholder="Corpo, roupa, cores, arma e poder"></textarea>
+        <h2>Ideias prontas</h2>
+        <div id="ideas"></div>
+      </div>
+      <div id="gallery" role="tabpanel" aria-labelledby="way-gallery" hidden>
+        <p id="none" class="soft">Os personagens que você criar ficam guardados aqui, neste aparelho.</p>
+        <div id="made"></div>
+      </div>
+    </div>
+    <footer>
+      <p id="wish" aria-live="polite"></p>
+      <button id="reset">Limpar</button>
+      <button id="make" class="primary" disabled>Criar personagem</button>
+    </footer>
   </section>
 
-  <div id="transport">
-    <button id="back" aria-label="Quadro anterior"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 5 9 12l10 7z"/></svg></button>
-    <button id="play" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
-    <button id="next" aria-label="Próximo quadro"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 5l10 7-10 7z"/></svg></button>
-    <label>Velocidade <select id="speed"><option value="1">normal</option><option value="0.5">metade</option><option value="0.25">um quarto</option></select></label>
-  </div>
-  <div id="looks">
-    <button id="onion" aria-pressed="false">Quadros vizinhos</button>
-    <button id="boxes" aria-pressed="false">Áreas de golpe</button>
-    <button id="plain" aria-pressed="false">Fundo claro</button>
-  </div>
-
-  <section id="ask">
-    <label for="prompt">Descreva o personagem</label>
-    <textarea id="prompt" rows="3" maxlength="600" placeholder="Corpo, roupa, cores, arma e poder"></textarea>
-    <button id="make" class="primary" disabled>Criar personagem</button>
-    <div id="ideas" aria-label="Ideias de personagem"></div>
-  </section>
-
-  <section id="sheet">
-    <h2>Quadros deste golpe</h2>
-    <div id="frames"></div>
-    <div id="save" hidden>
-      <button id="png">Baixar folha PNG</button>
-      <button id="json">Baixar dados JSON</button>
+  <section id="studio" aria-label="Palco">
+    <div id="view">
+      <canvas id="stage" role="img" aria-label="Animação do personagem"></canvas>
+      <div id="caption"><strong id="title"></strong><span id="facts"></span></div>
+      <p id="busy" role="status" hidden></p>
+    </div>
+    <div id="tools">
+      <div id="transport">
+        <button id="back" aria-label="Quadro anterior" title="Quadro anterior (seta para a esquerda)"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 5 9 12l10 7z"/></svg></button>
+        <button id="play" aria-label="Pausar" title="Tocar ou pausar (espaço)"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+        <button id="next" aria-label="Próximo quadro" title="Próximo quadro (seta para a direita)"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 5l10 7-10 7z"/></svg></button>
+      </div>
+      <label>Velocidade <select id="speed"><option value="1">Normal</option><option value="0.5">Metade</option><option value="0.25">Um quarto</option><option value="0.1">Um décimo</option></select></label>
+      <label>Cenário <select id="place"></select></label>
+      <label>Zoom <select id="zoom"><option value="1">Inteiro</option><option value="1.6">Perto</option><option value="2.6">Detalhe</option></select></label>
+      <div id="looks">
+        <button id="onion" aria-pressed="false" title="Mostra o quadro anterior e o próximo por baixo">Quadros vizinhos</button>
+        <button id="boxes" aria-pressed="false" title="Azul: onde ele pode ser atingido. Amarelo: onde ele acerta.">Áreas de golpe</button>
+        <button id="turn" aria-pressed="false">Virar</button>
+      </div>
+    </div>
+    <div id="timeline">
+      <div id="phases"></div>
+      <div id="bar" aria-hidden="true"><div id="spans"></div><i id="head"></i></div>
+      <div id="frames" aria-label="Quadros deste golpe"></div>
+      <div id="save" hidden>
+        <button id="png">Folha PNG</button>
+        <button id="json">Dados JSON</button>
+        <button id="all">Todos os golpes prontos (ZIP)</button>
+        <p id="saved" class="soft" role="status"></p>
+      </div>
     </div>
   </section>
 
-  <section>
-    <h2>Golpes do personagem</h2>
-    <p class="soft">Toque em um golpe para a IA desenhar.</p>
-    <div id="moves"></div>
+  <section id="list" aria-label="Golpes">
+    <div id="about-moves">
+      <h2>Golpes <span id="count"></span></h2>
+      <button id="every" disabled>Gerar todos</button>
+      <input id="find" type="search" placeholder="Procurar golpe" aria-label="Procurar golpe">
+    </div>
+    <div class="scroll">
+      <p id="empty" class="soft">Crie um personagem para ver os golpes dele. Depois, toque em um golpe para a IA desenhar.</p>
+      <div id="moves"></div>
+      <details id="read" hidden>
+        <summary>O que a IA entendeu</summary>
+        <ul id="said"></ul>
+      </details>
+      <details>
+        <summary>Sobre o gerador</summary>
+        <p class="soft">É o mesmo gerador do estúdio, rodando dentro do seu navegador. Ele monta e pinta cada quadro a partir de poses já pintadas, com as roupas, cores, armas e poderes que você escolhe. Corpos prontos: <span id="bodies"></span>, e braços misturados entre eles.</p>
+      </details>
+    </div>
   </section>
-
-  <section id="read" hidden>
-    <h2>O que a IA leu no seu texto</h2>
-    <ul id="said"></ul>
-  </section>
-
-  <p class="soft" id="about">Este é o mesmo gerador do estúdio, rodando dentro do seu navegador. Ele monta e pinta cada quadro a partir de poses já pintadas, com as roupas, cores, armas e poderes do seu texto. Corpos prontos: atlético, mulher ágil, gigante, pesado, baixinho, gorila, leão e crocodilo, e partes deles misturadas. Lobo, dragão, robô, esqueleto e golem ainda não têm desenhos.</p>
 </main>
+
+<nav id="views" aria-label="Partes da página">
+  <button data-to="forge"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Criar</button>
+  <button data-to="studio"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM3 20h18"/></svg>Palco</button>
+  <button data-to="list"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Golpes</button>
+</nav>
+<script src="zip.js"></script>
+<script src="stage.js"></script>
+<script src="forge.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

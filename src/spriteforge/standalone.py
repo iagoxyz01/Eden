@@ -24,7 +24,7 @@ from spriteforge.render.effects import effect_frames, find_effect
 from spriteforge.render.props import build_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
-from spriteforge.scenery import effects, objects, scene, terrain
+from spriteforge.scenery import effects, interface, objects, scene, terrain
 from spriteforge.storage.images import Rgba
 from spriteforge.tiles.builder import build_tileset
 from spriteforge.tiles.seamless import make_seamless
@@ -184,6 +184,16 @@ def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stan
 
 
 def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
+    if _is_painted(request, refiner):
+        icon = objects.is_icon(request.prompt) and _painted_object(request, seed)
+        if icon:
+            return icon
+        drawn = interface.frames(request.prompt, request.width, request.height)
+        if drawn:
+            shape = interface.find(request.prompt) or "ui"
+            return _result(request, seed, [
+                SpriteFrame(f"{shape}_{state}", im, (0.0, 0.0), animation=shape, index=i, seed=seed)
+                for i, (state, im) in enumerate(drawn)], request.prompt, binary=False)
     kind, colour, known = find_ui(request.prompt)
     frames = [SpriteFrame(f"{kind}_{state}", im, (0.0, 0.0), animation=kind, index=i, seed=seed)
               for i, (state, im) in enumerate(ui_frames(kind, colour, request.width, request.height))]

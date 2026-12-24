@@ -22,6 +22,7 @@ BLUE: Hues = ((190, 250),)
 PAINT: Hues = ((209, 250),)  # blue paint, not the glass beside it
 GREEN: Hues = ((75, 170),)
 WOOD: Hues = ((8, 33),)
+LEATHER: Hues = ((5, 31),)  # not the brass beside it
 GOLD: Hues = ((28, 62),)
 ANY: Hues = ((0, 360),)
 
@@ -90,6 +91,16 @@ THINGS: tuple[Thing, ...] = (
     Thing("escopeta", r"escopeta|espingarda|shotgun", ANY, 0.08, "arma", True, turn=0),
     Thing("fuzil", r"\brifle|fuzil|fuzis|metralhadora|machine gun", ANY, 0.08, "arma", True, turn=0),
     Thing("pistola", r"pistola|revolver|pistol|handgun|\bgun\b", ANY, 0.06, "arma", True, turn=0),
+    Thing("peitoral", r"\bpeitora\w*|breastplate|chestplate|couraca", ANY, 0.17, "arma", steel=True),
+    Thing("ombreira", r"\bombreiras?\b|pauldron|shoulder (?:plate|guard|armou?r)",
+          ANY, 0.09, "arma", steel=True),
+    Thing("manopla", r"\bmanoplas?\b|\bluvas?\b(?! de boxe)|gauntlet|(?<!boxing )\bgloves?\b",
+          ANY, 0.1, "arma", steel=True),
+    Thing("bota", r"\bbotas?\b|\bgrevas?\b|\bboots?\b|greaves?\b", ANY, 0.13, "arma", steel=True),
+    Thing("armadura", r"\barmaduras?\b|\barmou?rs?\b", ANY, 0.3, "arma", steel=True),
+    Thing("cinto", r"\bcintos?\b|\bcinturao|\bbelts?\b", LEATHER, 0.05, "arma"),
+    Thing("coroa", r"\bcoroas?\b|\bcrowns?\b", RED, 0.06),
+    Thing("anel", r"\banel\b|\baneis\b|(?<!boxing )\brings?\b", RED, 0.05),
     Thing("escudo", r"\bescudos?\b|\bshield", BLUE, 0.14, "arma"),
     Thing("elmo", r"\belmos?\b|capacete|helmet", RED, 0.1, "arma"),
 )

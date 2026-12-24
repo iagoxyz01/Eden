@@ -185,7 +185,11 @@ class LocalJobQueue(JobQueue):
 
     def _recover(self) -> None:
         for path in self.folder.glob("*.json"):
-            job = Job.model_validate_json(path.read_text("utf-8"))
+            try:
+                job = Job.model_validate_json(path.read_text("utf-8"))
+            except (OSError, ValueError):
+                log.warning("unreadable job record kept on disk: %s", path)
+                continue
             if job.status not in FINAL:
                 job.status, job.stage = JobStatus.FAILED, Stage.FAILED
                 job.error = "interrupted by a restart; retry it to continue"
@@ -239,7 +243,10 @@ class LocalJobQueue(JobQueue):
         paths = sorted(self.folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         for path in paths[:limit]:
             if path.stem not in found:
-                found[path.stem] = Job.model_validate_json(path.read_text("utf-8"))
+                try:
+                    found[path.stem] = Job.model_validate_json(path.read_text("utf-8"))
+                except (OSError, ValueError):
+                    log.warning("unreadable job record kept on disk: %s", path)
         return sorted(found.values(), key=lambda j: j.created_at, reverse=True)[:limit]
 
     def cancel(self, job_id: str) -> Job:
@@ -353,6 +360,8 @@ class LocalJobQueue(JobQueue):
         token = correlation.set(job.correlation_id)
         try:
             outcome = self.handler(job, progress, is_cancelled)
+            if is_cancelled():
+                raise JobCancelled
         except JobCancelled:
             self._finish(job, JobStatus.CANCELLED)
         except JobTimeout:

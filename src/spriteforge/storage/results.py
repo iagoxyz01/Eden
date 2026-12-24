@@ -12,7 +12,8 @@ from spriteforge.domain.base import sha256_json
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.storage.artifacts import NotFound
+from spriteforge.storage.artifacts import NotFound, write_text_atomic
+from spriteforge.storage.paths import safe_join
 
 
 @functools.cache
@@ -32,15 +33,19 @@ class ResultCache:
     def key(self, request: GenerationRequest) -> str:
         """Everything that decides the pixels. Take it before generating: that may edit the spec."""
         workspace, spec, backend = self.forge.workspace, None, request.backend
+        model = revision = None
         if request.task == "fighter":  # it makes its own character from the request
             if backend == "auto":
                 painter = create_backend("anime", self.forge.settings)
                 backend = "anime" if painter.availability()[0] else "kit"
         elif request.character_id:
-            spec = workspace.load_character(request.character_id).model_dump(
-                mode="json", exclude={"version"})
+            saved = workspace.load_character(request.character_id)
+            spec = saved.model_dump(mode="json", exclude={"version"})
+            if backend == "auto":
+                backend, model, revision = saved.backend, saved.model_id, saved.model_revision
+        chosen = create_backend(backend, self.forge.settings, model, revision)
         return sha256_json({"build": build_id(), "request": request.model_dump(mode="json"),
-                            "backend": backend, "spec": spec})
+                            "backend": [chosen.name, chosen.model_id, chosen.revision], "spec": spec})
 
     def _path(self, key: str) -> Path:
         return self.root / key[:2] / f"{key}.txt"
@@ -50,20 +55,46 @@ class ResultCache:
         path = self._path(key)
         if not path.is_file():
             return None
-        asset_id = path.read_text("utf-8")
         workspace = self.forge.workspace
         try:
-            workspace.load_metadata(asset_id)
-        except (NotFound, ValueError):  # deleted, or written by another version
+            asset_id = path.read_text("utf-8")
+            meta = workspace.load_metadata(asset_id)
+            folder = workspace.asset_dir(asset_id)
+            task = "character_animation" if request.task == "fighter" else request.task
+            if (not meta.frames or meta.asset_id != asset_id or meta.task != task
+                    or (request.character_id and meta.character_id != request.character_id)):
+                return None
+            expected = [f"frames/{frame.name}.png" for frame in meta.frames]
+            expected += [effect.image for frame in meta.frames for effect in frame.effects]
+            if request.output.spritesheet:
+                expected.append(f"{meta.name}.png")
+                if request.output.atlas_json:
+                    expected.append(f"{meta.name}.json")
+                if request.output.unity:
+                    expected.append(f"{meta.name}.unity.json")
+            if meta.character_id:
+                expected.append("character.json")
+            for relative in expected:
+                file = safe_join(folder, relative)
+                if not file.is_file() or file.stat().st_size == 0:
+                    return None
+            spec = None
+            if meta.character_id:
+                spec = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
+                if spec.id != meta.character_id or spec.identity_hash() != meta.character_hash:
+                    return None
+            if request.task == "fighter" and spec:  # the character must match the sheet in use
+                if workspace.character_exists(spec.id):
+                    current = workspace.load_character(spec.id)
+                    if current.model_dump(exclude={"version"}) != spec.model_dump(exclude={"version"}):
+                        spec.version = max(current.version + 1, spec.version)
+                        workspace.save_character(spec)
+                else:
+                    workspace.save_character(spec)
+            os.utime(folder / "metadata.json")
+            return asset_id
+        except (NotFound, OSError, ValueError):  # missing, incomplete or incompatible: draw again
             return None
-        folder = workspace.asset_dir(asset_id)
-        if request.task == "fighter":  # the character has to match the sheet that is in use
-            spec = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
-            workspace.save_character(spec)
-        os.utime(folder / "metadata.json")
-        return asset_id
 
     def put(self, key: str, asset_id: str) -> None:
-        path = self._path(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(asset_id, "utf-8")
+        write_text_atomic(self._path(key), asset_id)

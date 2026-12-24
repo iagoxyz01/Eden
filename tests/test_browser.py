@@ -1,6 +1,7 @@
 """One move at a time, as the phone page makes them."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,8 +9,13 @@ import pytest
 from spriteforge.browser import NeedsBody, Studio
 from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import kit
+from spriteforge.fighter import heads, kit
+from spriteforge.fighter.gear import gear_of
+from spriteforge.fighter.physique import physique_of, plain
+from spriteforge.fighter.talents import told
+from spriteforge.scenery.scene import find_place
 
 ASKED = "velho mestre baixinho de kimono branco"
 
@@ -63,3 +69,49 @@ def test_a_body_that_is_not_here_yet_is_asked_for(tmp_path, monkeypatch):
     with pytest.raises(NeedsBody) as missing:
         Studio(tmp_path / "home").make(ASKED, ["fight_idle"])
     assert missing.value.body == "baixinho"
+
+
+def test_the_builder_offers_only_what_the_generator_reads():
+    page = json.loads((Path(__file__).parent.parent / "mobile" / "options.json").read_text("utf-8"))
+    groups = {g["id"]: g["options"] for g in page["groups"]}
+    drawn = {p.name for p in kit.FOLDER.iterdir() if p.is_dir()}
+    assert {b["id"] for b in groups["body"]} == drawn
+    words = {b["id"]: b["words"] for b in groups["body"]}
+    for body, asked in words.items():
+        assert physique_of(asked).name == body
+    for hair in groups["hair"]:
+        for body in hair["bodies"]:
+            assert heads.style_of(f"{words[body]}, {hair['words']}", body) == hair["id"]
+    for option in groups["weapon"] + groups["more"]:
+        assert gear_of(f"lutador, {option['words']}"), option["id"]
+        design = design_from_prompt(f"lutador, {option['words']}")
+        assert design.appearance.rig == "humanoid", option["id"]
+    for power in groups["power"]:
+        element = told(power["words"]).element
+        assert element and element.name == power["id"]
+    for style in groups["style"]:
+        assert told(style["words"]).school, style["id"]
+    for colour in page["colours"]:
+        assert "cloth" in read_colors(f"roupa {colour['f']}")[0], colour["id"]
+    for place in page["places"]:
+        assert not place["words"] or find_place(plain(place["words"]))
+
+
+def test_a_stooping_gorilla_fits_in_one_move(tmp_path):
+    notes = json.loads(Studio(tmp_path).make("gorila", ["fight_idle"])[0])
+    assert notes["body"] > max(f["h"] for f in notes["frames"])
+
+
+def test_a_plain_wolf_stands_on_two_legs(tmp_path):
+    take = SpriteForge(Settings(home=tmp_path)).fighter_take(
+        GenerationRequest(task="fighter", prompt="lobo com machado", backend="kit", seed=1),
+        only=["fight_idle"])
+    assert take.spec.appearance.rig == "humanoid"
+    assert any("lobo" in line.lower() for line in take.warnings)
+
+
+def test_a_hunter_of_wolves_is_a_person(tmp_path):
+    take = SpriteForge(Settings(home=tmp_path)).fighter_take(
+        GenerationRequest(task="fighter", prompt="caçador de lobos com espada", backend="kit", seed=1),
+        only=["fight_idle"])
+    assert not any("lobo" in line.lower() for line in take.warnings)

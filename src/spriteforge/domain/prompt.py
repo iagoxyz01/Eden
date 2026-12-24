@@ -142,7 +142,8 @@ ARCHETYPES: list[tuple[str, Preset]] = [
     (r"slime|gosma|geleca|gelatina", {"rig": "slime", "skin": "#58bb57"}),
     (r"fantasma|ghost|espirito|spirit|espectro", {"rig": "ghost", "skin": "#dbe6f4"}),
     (r"morcego|\bbat\b", {"rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
-    (r"\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|quadruped|javali", {
+    (r"(?<!cauda de )(?<!rabo de )(?:\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|"
+     r"quadruped|javali)", {
         "rig": "quadruped", "skin": "#7d8291"}),
 ]
 

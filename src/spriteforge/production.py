@@ -35,7 +35,7 @@ from spriteforge.domain.base import sha256_bytes
 from spriteforge.domain.character_spec import CharacterSpec as RenderSpec
 from spriteforge.domain.character_spec import Style
 from spriteforge.domain.genres import get_genre
-from spriteforge.domain.metadata import GenerationRequest, GenerationResult
+from spriteforge.domain.metadata import AssetMetadata, GenerationRequest, GenerationResult
 from spriteforge.engine import Progress, SpriteForge
 from spriteforge.fighter import heads
 from spriteforge.fighter.talents import Element, from_card, told
@@ -95,15 +95,25 @@ class Production:
         note = self._file(character_id, "render.json")
         game = get_genre(genre)
         side = size or game.size
+        chosen = create_backend(backend, self.forge.settings)
         wanted = {"identity": identity_hash(spec), "genre": genre, "style": style, "size": side}
-        if note.is_file() and json.loads(note.read_text("utf-8")) == wanted and (
-                self.workspace.character_exists(character_id)):
-            return self.workspace.load_character(character_id)
+        recipe = {"backend": chosen.name, "model": chosen.model_id, "revision": chosen.revision}
+        if note.is_file() and self.workspace.character_exists(character_id):
+            old = json.loads(note.read_text("utf-8"))
+            current = self.workspace.load_character(character_id)
+            # Upgrade old notes without discarding approved references when nothing changed.
+            if old in (wanted, {**wanted, **recipe}) and (
+                    current.backend, current.model_id, current.model_revision, current.genre,
+                    current.style, current.width, current.height, current.prompt
+            ) == (chosen.name, chosen.model_id, chosen.revision, genre, style, side, side, spec.prompt):
+                if old == wanted:
+                    write_json(note, {**wanted, **recipe})
+                return current
         made, _ = self.forge.create_character(
             spec.prompt, character_id=character_id, width=side, height=side,
-            style=style, view=game.view, directions=list(game.directions), backend=backend,
+            style=style, view=game.view, directions=list(game.directions), backend=chosen.name,
             overwrite=True, genre=genre)
-        write_json(note, wanted)
+        write_json(note, {**wanted, **recipe})
         return made
 
     # --- requests ---------------------------------------------------------------------
@@ -124,6 +134,11 @@ class Production:
         with fewer steps."""
         backend = str(options.get("backend", "auto"))
         if mode == "CONSISTENT":
+            if options.get("genre", "luta") != "luta":
+                raise ValueError("CONSISTENT é exclusivo para jogos de luta; use PRODUCTION ou FAST")
+            if animations is not None:
+                raise ValueError(
+                    "CONSISTENT gera um lutador completo; não aceita uma lista de movimentos")
             if self.canon.exists(character_id) and self.canon.get(character_id).status != "locked":
                 raise NotApproved("aprove o personagem antes de gerar imagens")
             if backend != "auto" and (
@@ -162,23 +177,81 @@ class Production:
         return saved
 
     # --- packages ---------------------------------------------------------------------
+    def _same_render(self, meta: AssetMetadata, current: RenderSpec) -> bool:
+        """Version counters alone do not change the pixels; a missing snapshot is not proof."""
+        if meta.character_hash == current.identity_hash():
+            return True
+        path = self.workspace.asset_dir(meta.asset_id) / "character.json"
+        try:
+            saved = RenderSpec.model_validate_json(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return False
+        ignored = {"version"}
+        if meta.task == "model_sheet":
+            # A sheet may have been approved as a reference *after* it was drawn.
+            ignored.add("reference_hashes")
+        return saved.model_dump(exclude=ignored) == current.model_dump(exclude=ignored)
+
+    def _last_drawn(self, drawn: list[AssetMetadata], prompt: str) -> RenderSpec | None:
+        """The body as it was in the newest animation, if that is still the approved character."""
+        newest = next((a for a in drawn if a.task == "character_animation"), None)
+        if newest is None:
+            return None
+        path = self.workspace.asset_dir(newest.asset_id) / "character.json"
+        try:
+            saved = RenderSpec.model_validate_json(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return saved if saved.prompt == prompt else None
+
+    @staticmethod
+    def _recipe(meta: AssetMetadata) -> tuple[Any, ...]:
+        return (meta.backend, meta.model, meta.model_revision, meta.style,
+                meta.width, meta.height, meta.alpha_policy)
+
     def sources(self, character_id: str) -> tuple[list[Source], Source | None]:
-        """The newest version of every animation, and the newest model sheet."""
-        mine = [a for a in self.workspace.list_assets() if a.character_id == character_id]
-        taken: set[str] = set()
+        """Collect only compatible drawings of the current body and rendering recipe."""
+        if not self.workspace.character_exists(character_id):
+            return [], None
+        current = self.workspace.load_character(character_id)
+        canon = self.canon.get(character_id) if self.canon.exists(character_id) else None
+        if canon and current.prompt != canon.prompt:
+            return [], None  # the approved character has changed, but has not been drawn
+        note = self._file(character_id, "render.json")
+        if (canon and current.backend not in ("anime", "kit") and note.is_file()
+                and json.loads(note.read_text("utf-8")).get("identity") != identity_hash(canon)):
+            return [], None
+        drawn = [a for a in self.workspace.list_assets() if a.character_id == character_id
+                 and a.task in ("character_animation", "model_sheet")]
+        mine = [a for a in drawn if self._same_render(a, current)]
+        if canon and not any(a.task == "character_animation" for a in mine):
+            # Another size or style was asked for and cancelled: the last drawings are still good.
+            before = self._last_drawn(drawn, canon.prompt)
+            mine = [a for a in drawn if before and self._same_render(a, before)]
+        first = next((a for a in mine if a.task == "character_animation"), None)
+        if first is None:
+            return [], None
+        taken: set[tuple[str, str]] = set()
         out: list[Source] = []
-        style = next((a.style for a in mine if a.task == "character_animation"), None)
         for meta in mine:  # newest first
-            if meta.task != "character_animation" or meta.style != style:
+            if meta.task != "character_animation" or self._recipe(meta) != self._recipe(first):
                 continue
-            new = {f.animation for f in meta.frames} - taken
+            if canon and meta.backend in ("anime", "kit"):
+                talents = from_card({k: a.value for k, a in canon.combat.attributes.items()})
+                if meta.request.get("talents") != talents:
+                    continue
+            new = {(f.animation, f.direction or "E") for f in meta.frames} - taken
             if new:
                 source = open_source(self.workspace, meta.asset_id)
                 source.meta = meta.model_copy(update={
-                    "frames": [f for f in meta.frames if f.animation in new]})
+                    "frames": [f for f in meta.frames if (f.animation, f.direction or "E") in new]})
                 out.append(source)
                 taken |= new
-        sheet = next((a for a in mine if a.task == "model_sheet"), None)
+            if meta.backend in ("anime", "kit"):
+                # A painted take has a common silhouette, timing and outfit. Never join takes.
+                break
+        sheet = next((a for a in mine if a.task == "model_sheet"
+                      and self._recipe(a) == self._recipe(first)), None)
         return out, open_source(self.workspace, sheet.asset_id) if sheet else None
 
     def effects(
@@ -203,7 +276,9 @@ class Production:
             raise NotApproved("aprove o personagem antes de montar o pacote")
         sources, sheet = self.sources(character_id)
         if not sources:
-            raise NotFound("gere pelo menos uma animação antes de montar o pacote")
+            raise NotFound(
+                "gere pelo menos uma animação com a ficha e configuração atuais "
+                "antes de montar o pacote")
         progress(0.2, "Preparando os efeitos")
         fights = any(f.hitbox for s in sources for f in s.meta.frames)
         said = sources[0].meta.request
@@ -318,12 +393,12 @@ class Production:
         if not sources:
             raise NotFound("gere pelo menos uma animação antes de refazer quadros")
         wanted: list[tuple[Source, list[str]]] = []
+        many = len({f.direction or "E" for source in sources for f in source.meta.frames}) > 1
         seen = False
         for source in sources:
             clips: dict[tuple[str, str], list[Any]] = {}
             for f in source.meta.frames:
                 clips.setdefault((f.animation, f.direction or "E"), []).append(f)
-            many = len({d for _, d in clips}) > 1
             names: list[str] = []
             for (name, direction), group in clips.items():
                 if animation not in (None, f"{name}_{direction}" if many else name):
