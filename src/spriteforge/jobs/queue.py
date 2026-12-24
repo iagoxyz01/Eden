@@ -56,9 +56,12 @@ FINAL = {JobStatus.SUCCEEDED, JobStatus.FAILED, JobStatus.CANCELLED}
 class CharacterTask(SpecModel):
     """Work on a character that is not a generation, but still too slow for a request."""
 
-    kind: Literal["analyze", "research", "compile"]
+    kind: Literal["analyze", "research", "compile", "repair"]
     character_id: str = Field(pattern=SAFE_ID)
     query: str = Field(default="", max_length=200)
+    animation: str | None = Field(default=None, max_length=96, description="Only for repair")
+    frames: list[int] = Field(default_factory=list, max_length=512, description="Only for repair")
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1, description="Only for repair")
 
 
 JobRequest = GenerationRequest | CharacterTask
@@ -76,6 +79,7 @@ class Job(BaseModel):
     priority: int = Field(default=0, ge=-10, le=10, description="Higher runs first")
     timeout_s: float | None = Field(default=None, gt=0, le=24 * 3600)
     attempt: int = 1
+    reuse: bool = Field(default=True, description="An equal request may answer with its old asset")
     correlation_id: str = ""
     progress: float = 0.0
     message: str = ""
@@ -104,6 +108,8 @@ Handler = Callable[[Job, Callable[[float, str], None], Callable[[], bool]], Outc
 def stage_of(request: JobRequest, fraction: float) -> Stage:
     """The engine reports fractions: guides until 0.35, painting until 0.8, then packing."""
     if isinstance(request, CharacterTask):
+        if request.kind == "repair":
+            return Stage.KEYFRAMES if fraction < 0.6 else Stage.COMPILING
         return Stage.COMPILING if request.kind == "compile" else Stage.ANALYZING
     if fraction >= 0.9:
         return Stage.COMPILING
@@ -130,7 +136,8 @@ class JobQueue(ABC):
 
     @abstractmethod
     def submit(
-        self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None) -> Job: ...
+        self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None,
+        reuse: bool = True) -> Job: ...
 
     @abstractmethod
     def get(self, job_id: str) -> Job: ...
@@ -208,11 +215,12 @@ class LocalJobQueue(JobQueue):
         return snapshot
 
     def submit(
-        self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None
+        self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None,
+        reuse: bool = True,
     ) -> Job:
         ident = uuid.uuid4().hex
         return self._enqueue(Job(
-            id=ident, request=request, priority=priority, timeout_s=timeout_s,
+            id=ident, request=request, priority=priority, timeout_s=timeout_s, reuse=reuse,
             correlation_id=correlation.get() or ident[:16]))
 
     def get(self, job_id: str) -> Job:
@@ -304,7 +312,8 @@ class LocalJobQueue(JobQueue):
                          JobStatus.CANCELLED: Stage.CANCELLED}[status]
             if status is JobStatus.SUCCEEDED:
                 job.progress = 1.0
-                if isinstance(job.request, CharacterTask) and job.request.kind != "compile":
+                kinds = ("analyze", "research")
+                if isinstance(job.request, CharacterTask) and job.request.kind in kinds:
                     job.stage = Stage.AWAITING_APPROVAL  # a person has to look at it now
             self.cancelled.discard(job.id)
             self._save(job)

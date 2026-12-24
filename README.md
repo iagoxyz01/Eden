@@ -141,8 +141,9 @@ Na tela **Exportar** você escolhe o formato (neutro, Godot, Unity ou Adam), mon
 personagens e baixa cada `.zip`. Cada pacote é conferido depois de montado.
 
 A tela **Integração** mostra como uma engine pede um personagem sem abrir o estúdio: exemplos em Python,
-HTTP e terminal, o SDK em um arquivo só (`GET /v1/sdk/python`), os contratos em JSON, um teste da ligação e
-os avisos ao vivo de `/v1/events`.
+C++, HTTP e terminal, os SDKs em um arquivo só (`GET /v1/sdk/python` e `GET /v1/sdk/cpp`), os contratos em
+JSON, um teste da ligação e os avisos ao vivo de `/v1/events`. O guia para quem programa a engine está em
+[docs/integracao.md](docs/integracao.md): versões, cancelamento, cache, troca de quadros e importação automática.
 
 ### Pesquisa de um personagem na web
 
@@ -296,8 +297,12 @@ avisa.
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
   arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,
   disco voador, avião, barco, míssil, canhão, asteroide, bolas, cone, troféu, espinhos, bandeira, torre, granada.
-- **Efeitos:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
-- **Cenários:** floresta, noite, deserto, caverna, neve, pôr do sol.
+- **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
+- **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol.
+
+No estilo **anime**, a floresta, sete objetos e a plataforma de grama saem de peças já pintadas, e os efeitos são desenhados com o
+mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em
+[Cenários, objetos e efeitos anime](docs/cenarios.md).
 
 ## Arena de teste
 
@@ -334,6 +339,10 @@ spriteforge generate sprite "baú de madeira"
 spriteforge generate sprite "explosão" --kind vfx
 spriteforge generate sprite "floresta" --kind background --width 320 --height 180
 spriteforge generate tileset "grama sobre terra" --layout blob47
+spriteforge generate sprite "floresta à noite com chuva" --kind background --style anime --width 960 --height 540
+spriteforge generate sprite "explosão de gelo" --kind vfx --style anime --size 256
+spriteforge generate sprite "plataforma de grama" --style anime --width 384 --height 110
+spriteforge generate tileset "grama" --style anime --view side --size 64    # para jogo de plataforma
 spriteforge play ID_DO_ASSET                                   # arena de teste com teclado
 spriteforge validate ID_DO_ASSET
 spriteforge pack pasta/com/pngs --out atlas.png
@@ -452,7 +461,8 @@ spriteforge benchmark --calibrate
   a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU
   é hoje o mais consistente. `sdxl` e `flux` só rodaram com pesos aleatórios minúsculos, e IP-Adapter e
   Qwen-Image não foram executados.
-- Os lutadores anime saem virados para um lado só, e ainda não dá para refazer só um quadro.
+- Os lutadores anime saem virados para um lado só, e refazer um quadro usa outro
+  desenho bom do mesmo golpe, não um novo.
   Eles foram testados em processador de servidor, não em GPU nem no Colab.
 - Slime, fantasma, morcego e lobo não têm braços: eles reagem aos golpes, mas não dão socos e chutes.
 - O importador da Unity e as imagens Docker ainda não foram executados.

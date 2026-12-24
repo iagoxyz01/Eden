@@ -100,7 +100,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("asa_anjo", "Asas de anjo", "wing", .62, 0, r"asas?|alad[oa]|anjo|angel|wings?|winged"),
     Gear("cauda_dragao", "Cauda de dragão", "tail", .6, 0,
          r"(?:cauda|rabo) de (?:dragao|crocodilo|jacare|lagarto|dinossauro)"),
-    Gear("cauda_leao", "Cauda de leão", "tail", .5, 0, r"(?:cauda|rabo)(?: de (?:leao|touro))?|tail"),
+    Gear("cauda_leao", "Cauda de leão", "tail", .5, 0,
+         r"(?:cauda|rabo)(?: de (?:leao|touro)|(?! de cavalo))|(?<!pony )(?<!pig )tail"),
     Gear("cauda_raposa", "Cauda de raposa", "tail", .5, 0, r"(?:cauda|rabo) de (?:raposa|lobo)|kitsune"),
     Gear("cauda_escorpiao", "Cauda de escorpião", "tail", .6, 0, r"(?:cauda|rabo) de escorpiao"),
 )}

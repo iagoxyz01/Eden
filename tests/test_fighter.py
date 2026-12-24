@@ -23,6 +23,7 @@ from spriteforge.fighter import (
     backpack,
     clips,
     clothes,
+    follow,
     gear,
     headgear,
     heads,
@@ -185,6 +186,7 @@ def test_parts_and_gear_from_text() -> None:
     assert parts_of(short)[:2] == (body, parts)
     assert parts_of("lutador com cabeça de tubarão")[:2] == (None, {"head": "tubarao"})
     assert gear_of("samurai com asas de dragão e rabo") == ["katana", "asa_dragao", "cauda_leao"]
+    assert gear_of("lutadora com rabo de cavalo") == [] and gear_of("girl with a pony tail") == []
     assert gear_of("karateca de azul") == [] and gear_of("ninja sem arma") == []
 
 
@@ -1114,7 +1116,7 @@ def test_shorts_leave_the_shin_bare_and_join_the_foot(body: str) -> None:
 
 def test_what_goes_without_saying_is_added_to_the_text() -> None:
     assert outfit.fuller("lutador de quimono azul") == "lutador de quimono azul"
-    assert outfit.fuller("rei velho").endswith("capa vermelha")
+    assert outfit.fuller("rei velho").endswith("capa vermelha, cabelo branco")
     assert "capa" not in outfit.fuller("rei sem capa").replace("sem capa", "")
     princess = skirt.asked(outfit.fuller("princesa loira"), "#ffffff")
     assert princess and princess.long > 1.5
@@ -1130,3 +1132,66 @@ def test_a_colour_that_belongs_to_nothing_leaves_the_named_clothes_alone() -> No
     made = design_from_prompt("punk de moicano verde e jaqueta preta", 1).appearance.materials
     named = read_colors("cabelo verde e roupa preta")[0]
     assert made["hair"] == named["hair"] and made["cloth"] == named["cloth"]
+
+
+def test_the_chest_of_a_creature_behind_its_arms_is_painted() -> None:
+    """An arm that moves away shows drawn muscles, and nothing where the painter saw nothing."""
+    from spriteforge.fighter.hybrid import without_arms
+
+    who = PHYSIQUES["crocodilo"]
+    drawing = kit.paint(design_from_prompt("lutador crocodilo").appearance.materials, "crocodilo",
+                        poses=["jab"])["jab"]
+    assert drawing.chest is not None
+    with_, plain = without_arms(drawing, who), without_arms(replace(drawing, chest=None), who)
+    assert (with_ != plain).any(-1).sum() > 2000
+    # Moved ground, as when the soles are put on the floor, keeps the paint on its place.
+    moved = replace(drawing, ground=(drawing.ground[0], drawing.ground[1] + 6.0),
+                    chest=(drawing.chest[0], (drawing.chest[1][0], drawing.chest[1][1] + 6.0)))
+    assert (without_arms(moved, who)[..., 3] > 0).sum() > 0.95 * (with_[..., 3] > 0).sum()
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho"])
+def test_no_leg_blinks_from_one_pose_to_the_next(body: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    white = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#f0f0f0", "cape": "#222222",
+             "pants": "#f0f0f0"}
+
+    def dark() -> int:
+        """Broad dark patches on the legs. Folds and lines vanish when they shrink."""
+        count = 0
+        for drawing in kit.paint(white, body).values():
+            assert drawing.limbs is not None and drawing.stuff is not None
+            legs = (drawing.limbs == 1 + kit.LIMBS.index("legs")) & (
+                drawing.stuff == MADE_OF.index("cloth"))
+            side = round(0.045 * drawing.scale) | 1
+            count += int(kit.shrink(legs & (drawing.image[..., 0] < 0.6 * 240), side).sum())
+        return count
+
+    evened = dark()
+    monkeypatch.setattr(kit, "even_legs", lambda image, *_: image)
+    assert evened < 0.03 * dark()
+
+
+def test_hair_stays_behind_and_swings_past() -> None:
+    strand = follow.hair((200, 30, 30))
+    path = [np.zeros(2), np.array([0.2, 0.0]), *[np.array([0.2, 0.0])] * 6]
+    ways = follow.lags(path, [60] * len(path), strand, loop=False)
+    assert not ways[0].any()
+    assert ways[1][0] < -0.02  # the head has gone and the hair is still coming
+    assert max(w[0] for w in ways[2:]) > 0.003  # and then it goes too far
+    assert all(np.hypot(*w) <= strand.most for w in ways)
+    assert not any(w.any() for w in follow.lags([np.ones(2)] * 5, [60] * 5, strand, loop=True))
+
+
+def test_only_the_hair_is_bent() -> None:
+    red = (200, 30, 30)
+    picture = Image.new("RGBA", (400, 400))
+    pen = ImageDraw.Draw(picture)
+    pen.rectangle([190, 100, 260, 390], fill=(40, 60, 200, 255))  # the body
+    pen.rectangle([40, 90, 190, 120], fill=(*red, 255))  # a long braid behind the head
+    before = np.asarray(picture).copy()
+    follow.bend(picture, (230, 110), 500, np.array([0.0, 0.04]), follow.hair(red))
+    after = np.asarray(picture)
+    assert (after[:, 230:] == before[:, 230:]).all()
+    end = [np.nonzero(a[:, 60, 3] > 128)[0].mean() for a in (before, after)]
+    root = [np.nonzero(a[:, 188, 3] > 128)[0].mean() for a in (before, after)]
+    assert end[1] - end[0] > 12 and abs(root[1] - root[0]) < 3

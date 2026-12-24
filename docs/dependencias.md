@@ -31,6 +31,11 @@ PyTorch, diffusers, transformers, accelerate, peft, safetensors, scipy e sentenc
 própria e só são baixados com `spriteforge models download`. Veja
 [`THIRD_PARTY_MODELS.md`](../THIRD_PARTY_MODELS.md).
 
+## Desenvolvimento: `pip install -e ".[dev]"`
+
+Entre as ferramentas de teste está o [lupa](https://github.com/scoder/lupa) (MIT), que roda em Lua 5.4 o módulo
+exportado para a Adam. O teste do SDK em C++ usa o `g++` ou o `clang++` da máquina e é pulado sem eles.
+
 ## Fontes do estúdio
 
 Grenze Gotisch, Barlow e Barlow Condensed, sob SIL Open Font License 1.1. Os textos das licenças estão em

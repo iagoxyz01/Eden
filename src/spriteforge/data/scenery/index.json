@@ -1,0 +1,44 @@
+{
+ "arvore": {
+  "height": 512,
+  "width": 416
+ },
+ "barril": {
+  "height": 512,
+  "width": 390
+ },
+ "bau": {
+  "height": 436,
+  "width": 512
+ },
+ "caixa": {
+  "height": 460,
+  "width": 512
+ },
+ "carro": {
+  "height": 207,
+  "width": 512
+ },
+ "casa": {
+  "height": 427,
+  "width": 512
+ },
+ "chao_grama": {
+  "ground": 98,
+  "height": 384,
+  "width": 1536
+ },
+ "floresta_far": {
+  "height": 640,
+  "width": 1536
+ },
+ "floresta_mid": {
+  "ground": 592,
+  "height": 640,
+  "width": 1536
+ },
+ "pocao": {
+  "height": 512,
+  "width": 315
+ }
+}

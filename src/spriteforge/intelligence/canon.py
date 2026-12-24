@@ -25,7 +25,14 @@ from spriteforge.contracts.schemas import load
 from spriteforge.domain.base import sha256_bytes, sha256_json
 from spriteforge.intelligence.card import Card, read_card
 from spriteforge.intelligence.look import look_of
-from spriteforge.intelligence.normalise import palette_of, prompt_from, read_data, read_lines
+from spriteforge.intelligence.normalise import (
+    is_sentence,
+    palette_of,
+    prompt_from,
+    prompt_from_sentence,
+    read_data,
+    read_lines,
+)
 from spriteforge.intelligence.ocr import RapidReader, TextReader
 from spriteforge.intelligence.web import SearchProvider, Wikipedia, conflicts, research
 from spriteforge.storage.artifacts import NotFound, Workspace, write_json
@@ -33,6 +40,7 @@ from spriteforge.storage.images import write_png
 from spriteforge.storage.paths import check_id, safe_join
 
 KNOWN = (*VISUAL, *PERSONAL)
+TYPED = "texto"  # the name of the source that holds a typed description
 
 
 class Locked(ValueError):
@@ -74,11 +82,22 @@ class Canon:
         spec.updated_at = spec.visual.updated_at = spec.combat.updated_at = now()
         names = spec.attributes()
         spec.name = str(names["name"].value)[:120] if "name" in names else spec.name
-        spec.prompt = prompt_from(names, spec.name)
+        text = self._description(spec)
+        spec.prompt = prompt_from_sentence(text, names) if is_sentence(text) else (
+            prompt_from(names, spec.name))
         document = CharacterSpec.model_validate(spec.model_dump()).model_dump(mode="json")
         write_json(folder / "revisions" / f"r{spec.revision:04d}.json", document)
         write_json(folder / "canon.json", document)
         return spec
+
+    def _description(self, spec: CharacterSpec) -> str:
+        """The text that the character was created with, if there was one."""
+        for source in spec.sources:
+            if source.kind == "text" and source.name == TYPED:
+                digest = source.content_hash.removeprefix("sha256:")
+                path = self.folder(spec.stable_id) / "sources" / digest
+                return path.read_text("utf-8") if path.is_file() else ""
+        return ""
 
     def revisions(self, character_id: str) -> list[int]:
         self.get(character_id)
@@ -116,7 +135,7 @@ class Canon:
         if text or data:
             raw = text.encode() if text else json.dumps(data).encode()
             kind = "text" if text else "json"
-            self._store(spec, raw, "texto" if text else "dados", kind, 1)
+            self._store(spec, raw, TYPED if text else "dados", kind, 1)
             self._merge(spec, *(read_lines(read_card(raw).lines, "text") if text
                                 else read_data(data or {}, "text")))
         if name:
@@ -229,7 +248,8 @@ class Canon:
         """Freeze the visual identity. By default every known visual attribute is locked."""
         spec = self.get(character_id)
         names = spec.attributes()
-        if not any(k in names for k in (*VISUAL, "archetype")):
+        known = any(k in names for k in (*VISUAL, "archetype"))
+        if not known and not is_sentence(self._description(spec)):
             raise ValueError("descreva a aparência ou o arquétipo antes de aprovar")
         chosen = locked if locked is not None else [k for k in VISUAL if k in names]
         missing = [k for k in chosen if k not in names]

@@ -187,6 +187,19 @@ def test_a_look_is_only_told_when_there_is_a_face() -> None:
     assert not look_of(gorilla.image).items()
 
 
+def test_a_typed_description_reaches_the_generator_whole(tmp_path: Path) -> None:
+    canon = factory(tmp_path).canon
+    text = "Lutadora de fogo com espada, braço de gorila e cabelo ruivo longo"
+    assert canon.create(text=text, character_id="a").prompt == text
+    assert canon.edit("a", {"hair": "azul curto"}).prompt == (
+        "lutadora de fogo com espada, braco de gorila e cabelo azul curto")
+    assert canon.edit("a", {"weapon": None}).prompt == (
+        "lutadora de fogo, braco de gorila e cabelo azul curto")
+    assert canon.edit("a", {"skin": "morena"}).prompt.endswith("cabelo azul curto, pele morena")
+    labelled = canon.create(text="Nome: Kael\nCabelo: branco\nArma: espada", character_id="b")
+    assert labelled.prompt == "cabelo branco, espada"
+
+
 def test_approved_attributes_need_confirmation(tmp_path: Path) -> None:
     canon = factory(tmp_path).canon
     canon.create(text=CARD, character_id="kael")
@@ -678,3 +691,20 @@ def test_a_long_combo_shares_its_damage() -> None:
     single = gameplay.gameplay(
         "heavy_punch", [("startup", 4), ("active", 3), ("recovery", 6)], gameplay.Tuning())
     assert combo and single and combo.damage * 10 == 30 and single.damage == 10
+
+
+@pytest.mark.parametrize(("text", "known"), [
+    ("mestre velho baixinho de roupa laranja com poder de fogo",
+     {"body_type": "baixinho", "outfit": "roupa laranja"}),
+    ("arqueira ruiva de capa verde", {"archetype": "arqueira ruiva", "outfit": "capa verde"}),
+    ("leão lutador de muay thai", {"archetype": "lutador", "species": "leao"}),
+    ("um braço de gorila e o corpo de leão", {}),
+])
+def test_any_description_can_be_approved_and_reaches_the_painter_whole(
+    tmp_path: Path, text: str, known: dict[str, str]
+) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=text, character_id="novo")
+    spec = made.canon.approve("novo")
+    assert spec.status == "locked" and spec.prompt == text
+    assert {k: v.value for k, v in spec.attributes().items()} == known

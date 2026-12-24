@@ -1,0 +1,68 @@
+# Cenários, objetos e efeitos anime
+
+Peça com o estilo `anime` no estúdio (**Oficina > Objeto e cena** e **Oficina > Tiles**), no terminal ou na API.
+Nada disto precisa de placa de vídeo.
+
+As peças são pintadas em rodadas. **Já estão no programa:** o cenário de floresta, o chão de grama e os objetos baú,
+barril, caixa, casa, árvore, poção e carro, além de todos os efeitos, horas e climas. O que ainda não foi pintado sai
+no desenho antigo, feito por código.
+
+## Cenários
+
+O texto escolhe o lugar, a hora, o clima e o que fica no chão: "floresta ao amanhecer com névoa, barril e baú".
+
+| Parte | O que ele entende |
+|---|---|
+| Lugar | floresta |
+| Hora | dia, amanhecer, entardecer, noite, nublado, sombrio |
+| Clima | chuva, neve caindo, pétalas, folhas, brasas, vaga-lumes, névoa |
+| Objetos | qualquer objeto da lista abaixo, em pé no chão |
+
+Cada camada é um PNG que se repete na horizontal sem emenda, mais larga que a tela. A imagem `cena` mostra o
+resultado montado. Outra `seed` muda a posição de tudo.
+
+O JSON do atlas e o `metadata.json` trazem o campo `scene`, com o que a engine precisa para mover as camadas:
+
+```json
+{
+  "place": "floresta", "hour": "noite", "ground_y": 432,
+  "layers": [
+    {"frame": "ceu", "parallax": 0.0, "repeat_x": true, "repeat_y": false, "scroll_px_per_second": [0.0, 0.0]},
+    {"frame": "chuva", "parallax": 1.2, "repeat_x": true, "repeat_y": true, "scroll_px_per_second": [-189.0, 1296.0]}
+  ]
+}
+```
+
+- As camadas vêm na ordem em que são desenhadas, do fundo para a frente.
+- `parallax` é a parte do movimento da câmera que a camada acompanha: 0 fica parada, 1 anda com o chão.
+- `scroll_px_per_second` é o movimento próprio da camada, com x para a direita e y para baixo.
+- `ground_y` é a altura em que os personagens pisam.
+
+## Objetos, armas e veículos
+
+A cor do texto troca a cor da parte principal: "carro azul", "poção verde", "casa roxa". Com a palavra **ícone**, o
+objeto vem em uma moldura de inventário.
+
+Os objetos foram pintados de um lado só. Para 4 ou 8 direções, o programa usa o modelo 3D desenhado por código.
+Um objeto fora da lista também usa o desenho por código, com aviso.
+
+## Plataformas e tiles
+
+"Plataforma de grama" devolve a plataforma inteira e três partes: `esquerda`, `meio` e `direita`. O meio se repete
+para qualquer comprimento. Material: grama.
+
+Um tileset com a vista **de lado** traz 47 peças com a superfície pintada onde não há nada em cima. Existe para
+grama e terra. A vista **de cima** continua com o desenho por código.
+
+## Efeitos
+
+Explosão, clarão de tiro, laser, tornado, portal, barreira, estacas de gelo e de pedra, respingo, projétil, aura,
+bloqueio, poeira, fumaça, raio, corte, cura, subir de nível, brilho, impacto, fogo e círculo mágico. Um elemento ou
+uma cor muda os tons: "explosão de gelo", "portal verde". Os efeitos em ciclo voltam ao primeiro quadro sem salto.
+
+## De onde vêm as peças
+
+As peças em `src/spriteforge/data/scenery` foram pintadas para este projeto com o Animagine XL 4.0 e o LoRA
+SDXL-Lightning, sobre guias desenhados por código. Nenhuma imagem de jogo existente foi usada. Os pesos não estão no
+repositório. Um lugar novo precisa de até três peças (`NOME_far`, `NOME_mid` e um chão), uma entrada no `index.json` e
+uma linha em `PLACES`, em `scenery/scene.py`.

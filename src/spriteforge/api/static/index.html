@@ -62,17 +62,26 @@
         <option value="object">Objeto ou arma</option><option value="vfx">Efeito animado</option>
         <option value="ui">Interface</option><option value="background">Cenário em camadas</option>
       </select></label>
+      <label>Estilo <select name="style"><option value="anime" selected>Anime</option>
+        <option value="pixel_art">Pixel art</option><option value="flat">Flat</option></select></label>
+      <div class="ideas" id="ideas" aria-label="Exemplos"></div>
       <label>Descreva <textarea name="prompt" rows="2" required maxlength="2000"
         placeholder="baú de madeira"></textarea></label>
       <div class="row">
-        <label>Largura <input name="width" type="number" value="64" min="8" max="1024"></label>
-        <label>Altura <input name="height" type="number" value="64" min="8" max="1024"></label>
+        <label>Largura <input name="width" type="number" value="256" min="8" max="1024"></label>
+        <label>Altura <input name="height" type="number" value="256" min="8" max="1024"></label>
         <label>Variação <input name="seed" type="number" value="1" min="0" max="4294967295"></label>
       </div>
       <button class="primary">Gerar</button>
     </form>
 
     <form id="tiles" hidden>
+      <div class="row">
+        <label>Estilo <select name="style"><option value="anime" selected>Anime</option>
+          <option value="pixel_art">Pixel art</option></select></label>
+        <label>Vista <select name="view"><option value="topdown">De cima</option>
+          <option value="side">De lado (plataforma)</option></select></label>
+      </div>
       <div class="row">
         <label>Terreno <select name="material"></select></label>
         <label>Sobre <select name="base"></select></label>
@@ -82,7 +91,7 @@
           <option value="wang16">16 peças (cantos)</option>
           <option value="seamless">Só a textura</option></select></label>
         <label>Tile <select name="tile_size"><option>16</option><option selected>32</option>
-          <option>48</option><option>64</option></select></label>
+          <option>48</option><option>64</option><option>128</option></select></label>
         <label>Variação <input name="seed" type="number" value="1" min="0" max="4294967295"></label>
       </div>
       <button class="primary">Gerar tileset</button>
