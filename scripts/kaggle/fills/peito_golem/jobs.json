@@ -1,0 +1,156 @@
+[
+ {
+  "name": "tronco_golem:idle-idle2-walk1",
+  "image": "idle-idle2-walk1.webp",
+  "mask": "idle-idle2-walk1_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:jab-strong_1-strong_2",
+  "image": "jab-strong_1-strong_2.webp",
+  "mask": "jab-strong_1-strong_2_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:fierce_1-fierce_2-fierce_3",
+  "image": "fierce_1-fierce_2-fierce_3.webp",
+  "mask": "fierce_1-fierce_2-fierce_3_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:ball_1-ball_2-throw",
+  "image": "ball_1-ball_2-throw.webp",
+  "mask": "ball_1-ball_2-throw_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:high_kick-side_kick-short",
+  "image": "high_kick-side_kick-short.webp",
+  "mask": "high_kick-side_kick-short_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:run1-run2-run3",
+  "image": "run1-run2-run3.webp",
+  "mask": "run1-run2-run3_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:fall_1-hit_high-hit_low",
+  "image": "fall_1-hit_high-hit_low.webp",
+  "mask": "fall_1-hit_high-hit_low_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:guard-guard_low-rise",
+  "image": "guard-guard_low-rise.webp",
+  "mask": "guard-guard_low-rise_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:upper_1-upper_2-dragon",
+  "image": "upper_1-upper_2-dragon.webp",
+  "mask": "upper_1-upper_2-dragon_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:dash-backdash-jump_up",
+  "image": "dash-backdash-jump_up.webp",
+  "mask": "dash-backdash-jump_up_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:crouch-jump_top-jump_down",
+  "image": "crouch-jump_top-jump_down.webp",
+  "mask": "crouch-jump_top-jump_down_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:run4-run5-run6",
+  "image": "run4-run5-run6.webp",
+  "mask": "run4-run5-run6_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:chamber-chamber_2-kick_end",
+  "image": "chamber-chamber_2-kick_end.webp",
+  "mask": "chamber-chamber_2-kick_end_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:axe_1-axe_2-knee",
+  "image": "axe_1-axe_2-knee.webp",
+  "mask": "axe_1-axe_2-knee_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:spin_1-spin_2-spin_3",
+  "image": "spin_1-spin_2-spin_3.webp",
+  "mask": "spin_1-spin_2-spin_3_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:low_jab-air_punch-air_kick",
+  "image": "low_jab-air_punch-air_kick.webp",
+  "mask": "low_jab-air_punch-air_kick_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:win-taunt-spin_4",
+  "image": "win-taunt-spin_4.webp",
+  "mask": "win-taunt-spin_4_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:low_kick-sweep",
+  "image": "low_kick-sweep.webp",
+  "mask": "low_kick-sweep_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:idle3-fall_2",
+  "image": "idle3-fall_2.webp",
+  "mask": "idle3-fall_2_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:box_dip-box_body-box_upper",
+  "image": "box_dip-box_body-box_upper.webp",
+  "mask": "box_dip-box_body-box_upper_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:thai_elbow-thai_knee-thai_kick",
+  "image": "thai_elbow-thai_knee-thai_kick.webp",
+  "mask": "thai_elbow-thai_knee-thai_kick_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ },
+ {
+  "name": "tronco_golem:grap_lift-grap_slam-grap_shoot",
+  "image": "grap_lift-grap_slam-grap_shoot.webp",
+  "mask": "grap_lift-grap_slam-grap_shoot_mask.webp",
+  "prompt": "golem, stone monster, bald, cracked grey rock skin, muscular, bare chest, stone chest, cracked rock plates, arms behind back, multiple views, upper body, from side, simple green background, anime coloring, cel shading, clean bold outlines, fighting game character, masterpiece",
+  "negative_prompt": "arms, hands, fists, fingers, clothes, shirt, blurry, gradient, smooth shading, text, signature, sketch, lowres, worst quality, human, fur, human skin, clothes"
+ }
+]
