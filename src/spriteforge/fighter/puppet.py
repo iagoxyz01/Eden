@@ -28,6 +28,7 @@ from spriteforge.fighter.hybrid import (
     without_arms,
 )
 from spriteforge.fighter.keyposes import TURNED
+from spriteforge.fighter.masks import grow, shrink
 from spriteforge.fighter.pairs import LowerPair, lower_pair
 from spriteforge.fighter.physique import PHYSIQUES, Physique
 from spriteforge.render.raster import Vec
@@ -776,11 +777,9 @@ def _touches(limb: Layer, body: Layer, scale: float) -> bool:
 
 def _without_slivers(art: Rgba, radius: int) -> Rgba:
     """An arm without the thin scraps of a neighbour that were cut out along with it."""
-    solid = Image.fromarray((art[..., 3] > 128).astype(np.uint8) * 255)
-    solid = solid.filter(ImageFilter.MinFilter(2 * radius + 1)).filter(
-        ImageFilter.MaxFilter(2 * radius + 5))
+    solid = shrink(art[..., 3] > 128, 2 * radius + 1)
     out = art.copy()
-    out[np.asarray(solid) == 0] = 0
+    out[~grow(solid, 2 * radius + 5)] = 0
     return out
 
 

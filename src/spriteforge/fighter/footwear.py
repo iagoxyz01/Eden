@@ -11,6 +11,7 @@ from PIL import Image, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
+from spriteforge.fighter.masks import closed, grow, odd, shrink
 
 _GAP, _CUFF, _SOLE = 17, 9, 6  # pixels of a drawing at scale 512
 
@@ -29,6 +30,8 @@ def boots(
     ink = legs & (drawing.stuff == MADE_OF.index("other"))
     bare |= ink & _grow(bare, 7 * scale)
     cloth = legs & (drawing.stuff == MADE_OF.index("cloth"))
+    belt = drawing.stuff == MADE_OF.index("belt")
+    core = _shrink(skin & ~_grow(belt, 27 * scale), 9 * scale)
     base = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
     light = drawing.image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
     lit = max(float(np.quantile(light[skin], 0.8)), 1.0)
@@ -40,10 +43,11 @@ def boots(
     away = [np.hypot(x - left, y - top) for left, top in ankles]
     first = away[0] <= away[1]
     for near in (first, ~first):
-        foot = bare & near & _grow(_shrink(bare, 7 * scale), 45 * scale)  # not a scrap by the sash
+        foot = bare & near & _grow(core, 45 * scale)  # not a scrap by the sash
+        foot &= np.minimum(*away) < 0.26 * drawing.scale
         if foot.sum() < 40:
             continue
-        whole = _closed(foot, _GAP * scale) & (foot | (image[..., 3] < 128))
+        whole = closed(foot, odd(_GAP * scale)) & (foot | (image[..., 3] < 128))
         weight = np.maximum(_blur((foot & skin) * 1.0, 5 * scale), 0.02)
         smooth = _blur(np.where(foot & skin, light, 0), 5 * scale) / weight
         level = np.clip(smooth / lit, 0.35, 1.08)
@@ -74,22 +78,12 @@ def boots(
 
 
 def _grow(mask: np.ndarray, size: float) -> np.ndarray:
-    side = max(3, int(size) | 1)
-    picture = Image.fromarray(np.pad(mask, side).astype(np.uint8) * 255)
-    return np.asarray(picture.filter(ImageFilter.MaxFilter(side)))[side:-side, side:-side] > 0
+    return grow(mask, odd(size))
 
 
 def _shrink(mask: np.ndarray, size: float) -> np.ndarray:
-    side = max(3, int(size) | 1)
-    picture = Image.fromarray(np.pad(mask, side).astype(np.uint8) * 255)
-    return np.asarray(picture.filter(ImageFilter.MinFilter(side)))[side:-side, side:-side] > 0
-
-
-def _closed(mask: np.ndarray, size: float) -> np.ndarray:
-    side = max(3, int(size) | 1)
-    picture = Image.fromarray(np.pad(mask, 2 * side).astype(np.uint8) * 255)
-    picture = picture.filter(ImageFilter.MaxFilter(side)).filter(ImageFilter.MinFilter(side))
-    return np.asarray(picture)[2 * side:-2 * side, 2 * side:-2 * side] > 0
+    side = odd(size)  # the edge of the picture is an edge of the foot
+    return shrink(np.pad(mask, side), side)[side:-side, side:-side]
 
 
 def _blur(values: np.ndarray, radius: float) -> np.ndarray:

@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.keyposes import LEGS_ONLY
+from spriteforge.fighter.masks import grow, shrink
 from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
@@ -276,9 +277,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     arms |= bare_scraps(drawing, physique, labels)
     if drawing.stuff is not None and not physique.creature:  # sleeveless: the jacket stays
         jacket = arms & (drawing.stuff == MADE_OF.index("cloth"))
-        cloth = Image.fromarray(jacket.astype(np.uint8) * 255)
-        clear = np.asarray(cloth.filter(ImageFilter.MinFilter(15)).filter(ImageFilter.MaxFilter(15))) > 0
-        arms &= ~clear
+        arms &= ~grow(shrink(jacket, 15), 15)
     spread = Image.fromarray(arms.astype(np.uint8) * 255)
     wide, unsure = (np.asarray(spread.filter(ImageFilter.BoxBlur(r))) > 0 for r in (2, 7))
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
@@ -293,10 +292,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         hidden = wide & solid & (under == value + 1)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
         if part != TORSO and physique.creature:  # only what the seen part goes around
-            seen = Image.fromarray((labels == value).astype(np.uint8) * 255)
             across = 2 * round(0.04 * drawing.scale) + 1
-            seen = seen.filter(ImageFilter.MaxFilter(across)).filter(ImageFilter.MinFilter(across))
-            hidden &= np.asarray(seen) > 0
+            hidden &= shrink(grow(labels == value, across), across)
         if part == "head" and physique.creature:  # a neck wears the hide of the nape, not the bare face
             nose = _spot(drawing, drawing.joints["nose"])
             nape = source & (np.hypot(x - nose[0], y - nose[1]) > 0.11 * drawing.scale)
@@ -379,12 +376,11 @@ def _close_shoulders(drawing: Drawing, physique: Physique, labels: np.ndarray, b
     stroke(ImageDraw.Draw(throat), neck, head + (neck - head) * 0.3, 0.034 * physique.body.bulk ** 0.5)
 
     empty = body[..., 3] < 128
-    whole = Image.fromarray((~empty).astype(np.uint8) * 255)  # notches in its sides are closed too
     notch = round(0.012 * scale) * 2 + 1
-    whole = whole.filter(ImageFilter.MaxFilter(notch)).filter(ImageFilter.MinFilter(notch))
+    whole = shrink(grow(~empty, notch), notch)  # notches in its sides are closed too
     y, x = np.mgrid[: labels.shape[0], : labels.shape[1]]
     below = (x - neck[0]) * up[0] + (y - neck[1]) * up[1] < -0.02 * scale ** 2
-    closed = (np.asarray(whole) > 0) & below & (labels != PARTS.index("head") + 1) & (
+    closed = whole & below & (labels != PARTS.index("head") + 1) & (
         _along(x, y, neck, hip) < 0.13 * physique.body.bulk ** 0.5 * scale)
     done = np.zeros(labels.shape, bool)
     solid = drawing.image[..., 3] > 200
@@ -534,8 +530,8 @@ def _with_whole_hands(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
         bare &= np.hypot(x - at[f"ankle_{side}"][0], y - at[f"ankle_{side}"][1]) > 0.2 * drawing.scale
     out, near = labels.copy(), near_side(drawing.joints)
     # the ends of a sash and the hide around them are no hands, even with an arm beside them
-    sash = Image.fromarray((drawing.stuff == MADE_OF.index("belt")).astype(np.uint8) * 255)
-    bare &= np.asarray(sash.filter(ImageFilter.MaxFilter(2 * round(0.012 * drawing.scale) + 1))) == 0
+    sash = drawing.stuff == MADE_OF.index("belt")
+    bare &= ~grow(sash, 2 * round(0.012 * drawing.scale) + 1)
     away = {side: _along(x, y, at[f"elbow_{side}"], at[f"wrist_{side}"]) for side in "rl"}
     bare &= np.minimum(away["r"], away["l"]) < 0.12 * drawing.scale
     if bare.sum() < 0.0004 * drawing.scale ** 2:
@@ -570,9 +566,7 @@ def _behind_the_near_arm(
         return np.asarray(flat) > 0
 
     before = [PARTS.index("arm_near") + 1, PARTS.index("head") + 1]
-    around = Image.fromarray(np.isin(labels, before).astype(np.uint8) * 255)
-    hidden = arm(r) & (image[..., 3] < 255) & (
-        np.asarray(around.filter(ImageFilter.MaxFilter(round(ink) * 4 + 1))) > 0)
+    hidden = arm(r) & (image[..., 3] < 255) & grow(np.isin(labels, before), round(ink) * 4 + 1)
     tone = donor.image[own][:, :3]
     light = tone.max(-1)
     colour = np.median(tone[light >= np.median(light)], 0) * 0.85  # it lies in the shade

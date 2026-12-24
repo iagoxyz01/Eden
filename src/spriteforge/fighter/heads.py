@@ -14,10 +14,11 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, turned_head
+from spriteforge.fighter.masks import grow
 from spriteforge.fighter.physique import Physique, plain
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_heads"
@@ -114,8 +115,7 @@ def _stuff_of(flags: np.ndarray) -> np.ndarray:
 
 
 def _near(mask: np.ndarray, reach: int) -> np.ndarray:
-    wide = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))
-    return np.asarray(wide) > 0
+    return grow(mask, 2 * reach + 1)
 
 
 def _looks_back(drawing: Drawing) -> bool:
