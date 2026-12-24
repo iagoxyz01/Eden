@@ -134,6 +134,15 @@ python -m pip install -e ".[ml]" && spriteforge models download anime           
 spriteforge fighter "lutadora de cabelo azul longo" --backend anime
 ```
 
+### Exportar e Integração
+
+Na tela **Exportar** você escolhe o formato (neutro, Godot, Unity ou Adam), monta os pacotes de todos os
+personagens e baixa cada `.zip`. Cada pacote é conferido depois de montado.
+
+A tela **Integração** mostra como uma engine pede um personagem sem abrir o estúdio: exemplos em Python,
+HTTP e terminal, o SDK em um arquivo só (`GET /v1/sdk/python`), os contratos em JSON, um teste da ligação e
+os avisos ao vivo de `/v1/events`.
+
 ### Acervo: consulta, referência e treino
 
 Na tela **Acervo** você guarda PDFs, imagens, folhas de sprites, JSON e textos, com origem, autor e licença. São

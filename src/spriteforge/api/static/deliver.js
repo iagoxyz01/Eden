@@ -49,11 +49,11 @@ export async function deliver(view, { adapters }) {
         for (const c of waiting) await compile(c);
         await again();
       }, "button.primary"))),
-    others.length > 0 && el("section", { style: "display:grid;gap:14px" }, el("h2", {}, "Objetos, efeitos e cenários"),
+    others.length ? el("section", { style: "display:grid;gap:14px" }, el("h2", {}, "Objetos, efeitos e cenários"),
       el("p.soft", {}, "Saem em PNG com o JSON dos quadros, e com os arquivos para Godot e Unity."),
       el("div.scroll", {}, el("table", {}, el("tbody", {}, others.map((a) => el("tr", {}, el("td", {}, (a.name || a.asset_id).slice(0, 70)),
         el("td.soft", {}, TASKS[a.task] || name(a.task)),
-        el("td", {}, el("a.button", { href: `/v1/assets/${a.asset_id}/zip`, download: "" }, "Baixar .zip")))))))));
+        el("td", {}, el("a.button", { href: `/v1/assets/${a.asset_id}/zip`, download: "" }, "Baixar .zip")))))))) : "");
 }
 
 const code = (text) => {
@@ -75,10 +75,10 @@ folder = forge.make(
 )`,
     HTTP: `curl -X POST ${home}/v1/characters -H "Content-Type: application/json" \\
      -d '{"id": "lutadora", "text": "lutadora de fogo com espada"}'
-curl -X POST ${home}/v1/characters/lutadora/approve-spec
+curl -X POST ${home}/v1/characters/lutadora/approve-spec -H "Content-Type: application/json" -d '{}'
 curl -X POST ${home}/v1/characters/lutadora/animations -H "Content-Type: application/json" -d '{"mode": "CONSISTENT"}'
 curl ${home}/v1/jobs/ID_DA_TAREFA          # progresso, até "succeeded"
-curl -X POST ${home}/v1/characters/lutadora/compile
+curl -X POST ${home}/v1/characters/lutadora/compile -H "Content-Type: application/json" -d '{}'
 curl -o lutadora.zip ${home}/v1/characters/lutadora/export/generic`,
     Terminal: `spriteforge fighter "lutadora de fogo com espada" --backend kit
 spriteforge play ID_DO_ASSET`,
@@ -134,5 +134,5 @@ spriteforge play ID_DO_ASSET`,
         el("section.plate", {}, el("h2", {}, "Ligação"), test, result),
         el("section.plate", {}, el("h2", {}, "Formatos"), adapters.map((a) => el("div", {}, el("h3", {}, a.title), el("p.soft", {}, a.verified)))),
         el("section.plate", {}, el("h2", {}, "Contratos"), el("p.soft", {}, "Cada arquivo do pacote segue um destes esquemas JSON."),
-          el("ul.links", {}, contracts.map((c) => el("li", {}, el("a", { href: `/v1/contracts/${c}`, target: "_blank", rel: "noopener" }, c)))))));
+          el("ul.links", {}, contracts.map((c) => el("li", {}, el("a", { href: `/v1/contracts/${c}`, target: "_blank", rel: "noopener" }, c))))))));
 }

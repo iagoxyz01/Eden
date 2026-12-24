@@ -175,7 +175,7 @@ button.cell[aria-pressed=true] { background: var(--bone); color: var(--pit); }
 .compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .compare canvas { width: 100%; background: var(--pit); display: block; }
 .engines { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
-.code { position: relative; }
+.code { position: relative; min-width: 0; } .two > div > div { min-width: 0; }
 .code pre { margin: 0; padding: 16px; overflow-x: auto; background: var(--pit); border: 1px solid var(--seam); font: .88rem/1.55 ui-monospace, Consolas, monospace; }
 .code button { position: absolute; right: 8px; top: 8px; }
 .log { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; font-size: .92rem; }

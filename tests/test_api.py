@@ -230,3 +230,13 @@ def test_collection_keeps_reading_apart_from_training(tmp_path: Path) -> None:
         assert http.delete(f"/v1/library/{art['id']}").status_code == 204
         assert [i["id"] for i in http.get("/v1/library").json()["items"]] == [book["id"]]
         assert http.get("/v1/library/lib_nada/file").status_code == 404
+
+
+def test_studio_serves_the_sdk_and_the_export_screens(tmp_path: Path) -> None:
+    with TestClient(create_app(Settings(home=tmp_path))) as http:
+        sdk = http.get("/v1/sdk/python")
+        assert sdk.status_code == 200 and "class SpriteForgeClient" in sdk.text
+        assert "spriteforge_client.py" in sdk.headers["content-disposition"]
+        page = http.get("/").text
+        assert "#/exportar" in page and "#/integracao" in page
+        assert "export async function integrate" in http.get("/static/deliver.js").text
