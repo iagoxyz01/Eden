@@ -167,14 +167,17 @@ girada ou espelhada.
 
 **Roupa por cima do desenho pronto.** O texto também veste o lutador, cada peça na cor que você pedir:
 
-- **No corpo:** luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado: a bota é desenhada sobre o pé, sem os dedos, com cano curto e sola.
+- **No corpo:** luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado
+  (a bota é desenhada sobre o pé, sem os dedos, com cano curto e sola).
   "Traje colado" ou "super-herói" dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos
   os quadros, mas não têm volume próprio.
+- **Capa:** pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
+  giros. É desenhada de novo em cada quadro. A faixa pode ter outra cor.
 - **Na cabeça:** chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
-Capa, vestido, armadura, elmo e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+Vestido, armadura, elmo e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com

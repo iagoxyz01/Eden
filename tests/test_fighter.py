@@ -607,7 +607,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, sem armadura") == ["capa"]
+    assert clothes.not_drawn("rei de capa vermelha e coroa, de cachecol, sem armadura") == ["cachecol"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -720,3 +720,36 @@ def test_a_boot_hides_the_toes(pose: str) -> None:
     above = slice(0, bare.image.shape[0] // 3)
     if pose != "high_kick":
         assert (shod.image[above] == bare.image[above]).all()
+
+
+def test_the_cloak_and_the_sash_keep_their_own_colours() -> None:
+    from spriteforge.fighter import cloak
+
+    asked, cape, sash = cloak.colours_of("rei de capa azul, roupa branca e faixa vermelha")
+    assert asked and cape and sash and cape != sash
+    assert cloak.colours_of("rei de capa azul") == (True, cape, None)
+    assert cloak.colours_of("lutador sem capa, faixa azul")[0] is False
+    assert cloak.colours_of("lutador capaz de voar")[0] is False
+
+
+def test_the_cloak_hangs_trails_and_never_goes_under_the_floor() -> None:
+    from spriteforge.fighter.clips import Clip, Step
+
+    drawings = kit.paint(COLOURS, "atletico")
+    moves = {p: Clip([Step(p, 60), Step(p, 60)]) for p in ("idle", "run2", "crouch", "lying")}
+    plain, a = gear.dress(drawings, moves, [], PHYSIQUES["atletico"])
+    worn, b = gear.dress(drawings, moves, [], PHYSIQUES["atletico"], cape="#00c040")
+
+    def green(pose: str):
+        made = worn[b[pose].steps[0].pose]
+        y, x = np.nonzero((made.image[..., 1] > made.image[..., 0].astype(int) + 40)
+                          & (made.image[..., 1] > made.image[..., 2].astype(int) + 40))
+        return (x - made.ground[0]) / made.scale, (made.ground[1] - y) / made.scale
+
+    still, running = green("idle"), green("run2")
+    assert len(still[0]) > 3000 and running[0].min() < still[0].min() - 0.1  # it trails
+    assert running[1].min() > 0.3 > still[1].min()
+    for pose in moves:
+        assert green(pose)[1].min() > -0.03
+        body = plain[a[pose].steps[0].pose]
+        assert worn[b[pose].steps[0].pose].scale == body.scale

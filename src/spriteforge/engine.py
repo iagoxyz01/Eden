@@ -33,7 +33,7 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
-from spriteforge.fighter import headgear, heads, kit
+from spriteforge.fighter import cloak, headgear, heads, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
@@ -326,6 +326,8 @@ class SpriteForge:
             warnings = [w for w in warnings if w != UNKNOWN]
         stature = request.stature or stature_of(rest, physique)
         spec.body = physique.body
+        cloaked, cape, sash = cloak.colours_of(request.prompt)
+        cape = (cape or spec.appearance.materials["cape"]) if cloaked else None
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
         if name == "kit":
@@ -339,6 +341,8 @@ class SpriteForge:
                 raise BackendUnavailable(
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
             named = read_colors(spec.prompt)[0]
+            if sash:
+                spec.appearance.materials["cape"] = sash
             pieces = {} if physique.creature else pieces_of(
                 request.prompt, spec.appearance.materials, named)
             own_head = not physique.creature and "head" not in parts
@@ -364,9 +368,9 @@ class SpriteForge:
             else:  # an animal has the head that it was painted with
                 left += [headgear.GEAR[n][0].lower() for n in on_head]
                 on_head = []
-            if pieces or on_head:
+            if pieces or on_head or cape:
                 warnings.append("Vestido com: " + ", ".join(
-                    [PIECES[p][0].lower() for p in pieces]
+                    ["capa"] * bool(cape) + [PIECES[p][0].lower() for p in pieces]
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
             if left:
                 warnings.append("Pedidos que o lutador pronto ainda não mostra: " + ", ".join(left)
@@ -390,7 +394,7 @@ class SpriteForge:
         drawings, clips = dress(
             drawings, moves_of(physique.name, school.moves if school else (),
                                school.instead if school else None, talents.names),
-            gear, physique, parts)
+            gear, physique, parts, cape)
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
