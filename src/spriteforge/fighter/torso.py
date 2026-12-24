@@ -25,8 +25,14 @@ _SKIN, _CLOTH = MADE_OF.index("skin"), MADE_OF.index("cloth")
 BODIES = ("atletico", "gigante", "pesado", "baixinho", "alto")
 
 
+_RING = r"boxeador|boxers?|pugilistas?|kickboxers?|muay ?thai"  # they fight like this, unless they dress
+_TOP = r"camis\w*|regata|roupa|jaqueta|quimono|kimono|colete|uniforme|shirt|top|traje|casaco"
+
+
 def asked(prompt: str) -> bool:
-    return bool(re.search(rf"\b(?:{_WORDS})\b", plain(prompt)))
+    text = plain(prompt)
+    return bool(re.search(rf"\b(?:{_WORDS})\b", text) or (
+        re.search(rf"\b(?:{_RING})\b", text) and not re.search(rf"\b(?:{_TOP})\b", text)))
 
 
 def bare(drawings: Mapping[str, Drawing], body: str = "") -> dict[str, Drawing]:

@@ -46,6 +46,7 @@ SLOTS = {
     "cinto": "cape", "belt": "cape",
     "robe": "cloth", "outfit": "cloth", "armadura": "armor", "armor": "armor",
     "armour": "armor", "calca": "pants", "pants": "pants", "trousers": "pants",
+    "short": "pants", "bermuda": "pants", "calcao": "pants", "calcoes": "pants",
     "bota": "boots", "boots": "boots", "sapat": "boots", "coturno": "boots",
     "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",

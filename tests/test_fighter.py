@@ -30,6 +30,7 @@ from spriteforge.fighter import (
     marks,
     outfit,
     pairs,
+    shorts,
     skirt,
 )
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
@@ -622,7 +623,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, com gravata, sem joias") == ["gravata"]
+    assert clothes.not_drawn("rei de capa vermelha e brincos") == ["brincos ou joias"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -1036,3 +1037,30 @@ def test_a_tie_hangs_on_the_chest_of_every_pose_but_the_back(body: str) -> None:
         assert tie.sum() > 40, pose
         same = np.isin(after[pose].stuff, [MADE_OF.index(m) for m in ("skin", "hair", "wraps")])
         assert (after[pose].image[same] == before[pose].image[same]).all(), pose
+
+
+@pytest.mark.parametrize("text", ["lutador de short", "boxeador", "lutadora de muay thai de bermuda"])
+def test_shorts_come_from_the_text(text: str) -> None:
+    assert shorts.asked(text)
+    assert not shorts.asked("boxeador de calça preta") and not shorts.asked("lutador sem short")
+    assert not shorts.asked("ninja de roupa curta")
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante", "pesado"])
+def test_shorts_leave_the_shin_bare_and_join_the_foot(body: str) -> None:
+    poses = ["idle", "walk3", "high_kick", "fierce_3"]
+    before = kit.paint(COLOURS, body, poses=poses)
+    after = shorts.wear({p: before[p] for p in poses}, COLOURS["skin"], body)
+    for pose in poses:
+        old, new = before[pose], after[pose]
+        assert new.image.shape == old.image.shape
+        for side in "rl":
+            knee, ankle = (new.joints[f"{j}_{side}"][:2] for j in ("knee", "ankle"))
+            x, y = knee * 0.35 + ankle * 0.65
+            row, col = round(new.ground[1] - y * new.scale), round(new.ground[0] + x * new.scale)
+            assert (new.stuff[row - 3:row + 4, col - 3:col + 4] == MADE_OF.index("skin")).any(), pose
+        above = (old.stuff == MADE_OF.index("skin")) & np.isin(old.limbs, [1, 2, 3])
+        above &= old.image[..., 3] == 255
+        assert (new.image[above] == old.image[above]).all(-1).mean() > 0.99, pose
+        cloth = [(d.stuff == MADE_OF.index("cloth")).sum() for d in (old, new)]
+        assert cloth[1] < cloth[0] * 0.85, pose

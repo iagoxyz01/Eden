@@ -1,0 +1,156 @@
+"""Shorts: the trousers end above the knee and the lower legs are drawn bare.
+
+Every painted fighter wears wide trousers, so the shin and the calf are drawn along the line from the
+knee to the ankle of each pose, in the light of the skin of that drawing. The foot stays the painted one.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import replace
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.hybrid import PARTS, largest
+from spriteforge.fighter.masks import grow
+from spriteforge.fighter.physique import plain
+
+WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|kickboxers?|muay ?thai|"
+         r"jogador[ae]?s? de (?:futebol|basquete|volei)|surfistas?|(?:soccer|basketball) players?")
+_NO = r"\b(?:sem|without|no) (?:\w+ )?"
+_LEGS = PARTS.index("legs") + 1
+_FINE = 4
+_WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "alto": 0.92}
+# From the knee to the ankle: the shin in front and the calf behind, in body heights.
+_SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
+_SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
+_CALF = (0.030, 0.031, 0.038, 0.048, 0.044, 0.030, 0.022, 0.023, 0.023)
+_CUT = 0.06  # the hem, as a share of the shin
+
+
+def asked(prompt: str) -> bool:
+    text = plain(prompt)
+    return bool(re.search(rf"\b(?:{WORDS})\b", text)) and not re.search(
+        rf"{_NO}(?:{WORDS})\b|\bcalcas?\b|\b(?:pants|trousers)\b", text)
+
+
+def wear(drawings: Mapping[str, Drawing], skin: str, body: str = "") -> dict[str, Drawing]:
+    """Every pose with bare shins. Shoes, if any, are already on."""
+    return {pose: _cut(d, skin, body) for pose, d in drawings.items()}
+
+
+def _cut(drawing: Drawing, skin: str, body: str) -> Drawing:
+    if drawing.stuff is None or drawing.limbs is None:
+        return drawing
+    scale, at = drawing.scale, drawing.joints
+    h, w = drawing.limbs.shape
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    x, y = (x - drawing.ground[0]) / scale, (drawing.ground[1] - y) / scale
+
+    def along(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        way = b - a
+        share = ((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1e-6)
+        near = np.clip(share, 0, 1)
+        return share, np.hypot(x - a[0] - near * way[0], y - a[1] - near * way[1])
+
+    spots = {s: [at[f"{j}_{s}"][:2] for j in ("hip", "knee", "ankle")] for s in "rl"}
+    shins = {s: along(k, a) for s, (_, k, a) in spots.items()}
+    thighs = [along(hip, k)[1] for hip, k, _ in spots.values()]
+    first = np.minimum(shins["r"][1], shins["l"][1])
+    belt = drawing.stuff == MADE_OF.index("belt")
+    cloth = drawing.stuff == MADE_OF.index("cloth")
+    ink = (drawing.stuff == 0) & ~grow(belt, 9)
+    share = np.where(shins["r"][1] <= shins["l"][1], shins["r"][0], shins["l"][0])
+    gone = (drawing.limbs == _LEGS) & (cloth | ink) & (share > _CUT) & (
+        first < np.minimum(*thighs) * 1.05)
+    gone |= (cloth | ink & np.isin(drawing.limbs, (0, _LEGS))) & (
+        share > 0.45) & (first < 0.12) & (np.minimum(*thighs) > 0.12)  # the wide end of a trouser leg
+    feet = (drawing.limbs == _LEGS) & (drawing.stuff == MADE_OF.index("skin"))
+    gone &= ~(ink & grow(feet, 7) & ~grow(cloth, 5))  # the outline of the foot
+    if gone.sum() < 60:
+        return drawing
+    image = drawing.image.copy()
+    image[gone] = 0
+    kept = cloth & (drawing.limbs == _LEGS) & ~gone & (image[..., 3] > 0)
+    hem = kept & grow(gone, 5)
+    image[hem, :3] = (image[hem, :3] * 0.3).astype(np.uint8)
+    base = np.array([int(skin[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+    behind = np.zeros((h, w, 4), np.float32)
+    depth = {s: float(at[f"knee_{s}"][2] + at[f"ankle_{s}"][2]) if len(at[f"knee_{s}"]) > 2 else 0.0
+             for s in "rl"}
+    free = feet.copy()  # each leg ends in a foot of its own
+    for side in sorted("rl", key=lambda s: float(
+            np.where(feet, np.hypot(x - spots[s][2][0], y - spots[s][2][1]), 9.0).min())):
+        ankle = _top_of_foot(free, spots[side][2], x, y)
+        free &= np.hypot(x - ankle[0], y - ankle[1]) > 0.13
+        spots[side][2] = ankle
+    order = sorted("rl", key=lambda s: depth[s])
+    for side in order:
+        _, knee, ankle = spots[side]
+        tone = 1.0 if side == order[1] else 0.8
+        leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0))
+        over = leg[..., 3:] / 255
+        behind = np.dstack([leg[..., :3] * over + behind[..., :3] * (1 - over),
+                            np.maximum(leg[..., 3], behind[..., 3])])
+    top = image[..., 3:].astype(np.float32) / 255
+    alpha = top[..., 0] * 255 + behind[..., 3] * (1 - top[..., 0])
+    rgb = image[..., :3] * top + behind[..., :3] * (1 - top)
+    made = np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8)
+    new = (behind[..., 3] > 128) & (image[..., 3] < 128)
+    stuff, limbs = drawing.stuff.copy(), drawing.limbs.copy()
+    stuff[gone], limbs[gone] = 0, 0
+    stuff[new], limbs[new] = MADE_OF.index("skin"), _LEGS
+    made[~largest(made[..., 3] > 0, 0.01)] = 0  # scraps of cloth that hung from nothing
+    return replace(drawing, image=made, stuff=stuff, limbs=limbs)
+
+
+def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Where the painted foot begins, because the joint may miss it a little."""
+    away = np.where(feet, np.hypot(x - ankle[0], y - ankle[1]), 9.0)
+    nearest = float(away.min())
+    if nearest > 0.26:
+        return ankle
+    close = away < nearest + 0.025
+    return np.array([float(x[close].mean()), float(y[close].mean())])
+
+
+def _shin(
+    drawing: Drawing, knee: np.ndarray, ankle: np.ndarray, base: np.ndarray, wide: float,
+) -> np.ndarray:
+    """One lower leg on an empty picture: the lit shin, the shade of the calf, and the ink around."""
+    h, w = drawing.image.shape[:2]
+    way = ankle - knee
+    long = max(float(np.hypot(*way)), 1e-6)
+    down = way / long
+    ahead = np.array([-down[1], down[0]])  # to the right of a leg that points down
+    if drawing.joints["nose"][0] < drawing.joints["neck"][0]:
+        ahead = -ahead
+
+    def spot(share: float, off: float) -> tuple[float, float]:
+        point = knee + way * share + ahead * off * wide
+        return ((drawing.ground[0] + float(point[0]) * drawing.scale) * _FINE,
+                (drawing.ground[1] - float(point[1]) * drawing.scale) * _FINE)
+
+    steps = np.linspace(_SHARE[0], _SHARE[-1], 28)
+    front = [spot(s, float(np.interp(s, _SHARE, _SHIN))) for s in steps]
+    back = [spot(s, -float(np.interp(s, _SHARE, _CALF))) for s in steps]
+    dark = [spot(s, -float(np.interp(s, _SHARE, _CALF)) * 0.35) for s in steps]
+    muscle = [spot(s, -float(np.interp(s, (0.12, 0.35, 0.62), (0.012, 0.004, 0.016))))
+              for s in np.linspace(0.12, 0.62, 12)]
+    layer = Image.new("RGBA", (w * _FINE, h * _FINE))
+    pen = ImageDraw.Draw(layer)
+    line = max(2, round(0.0052 * drawing.scale * _FINE))
+
+    def tone(light: float) -> tuple[int, int, int, int]:
+        r, g, b = (int(v) for v in np.clip(base * light, 0, 255))
+        return r, g, b, 255
+
+    pen.polygon([*front, *back[::-1]], fill=tone(1.0))
+    pen.polygon([*dark, *back[::-1]], fill=tone(0.8))
+    pen.line(muscle, fill=tone(0.55), width=max(2, line // 2), joint="curve")
+    for edge in (front, back):
+        pen.line(edge, fill=tone(0.2), width=line, joint="curve")
+    return np.asarray(layer.resize((w, h), Image.Resampling.BOX)).astype(np.float32)

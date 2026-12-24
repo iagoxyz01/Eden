@@ -42,6 +42,7 @@ from spriteforge.fighter import (
     kit,
     marks,
     outfit,
+    shorts,
     skirt,
     torso,
 )
@@ -374,8 +375,10 @@ class SpriteForge:
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
             colours = dict(spec.appearance.materials)
-            if shirtless and "pants" in named:
-                colours["cloth"] = named["pants"]  # what stays of the clothes is trousers
+            bare_shins = not (physique.creature or armoured or skirt.asked(
+                request.prompt, "#000000")) and shorts.asked(request.prompt)
+            if shirtless and ("pants" in named or bare_shins):
+                colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
             dress_or_skirt = None if physique.creature else skirt.asked(
                 request.prompt, spec.appearance.materials["cloth"])
             below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
@@ -385,6 +388,8 @@ class SpriteForge:
             if armoured:
                 pieces.setdefault("shoes", spec.appearance.materials["armor"])
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
+            if bare_shins:
+                drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
             drawings = skirt.wear(drawings, dress_or_skirt, painted)
             packed = not physique.creature and backpack.asked(request.prompt)
             left = not_drawn(request.prompt)
@@ -413,11 +418,12 @@ class SpriteForge:
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn)
             if any((pieces, worn.label, worn.front, worn.necklace, on_head, cloths, armoured, shirtless,
-                    drawn_on, dress_or_skirt, packed)):
+                    bare_shins, drawn_on, dress_or_skirt, packed)):
                 warnings.append("Vestido com: " + ", ".join(
                     ["armadura"] * armoured + [worn.label] * bool(worn.label)
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
-                    + ["calça, sem camisa"] * shirtless
+                    + ["sem camisa"] * shirtless
+                    + ["short"] * bare_shins
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + [PIECES[p][0].lower() for p in pieces]

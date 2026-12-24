@@ -22,7 +22,7 @@ from spriteforge.fighter.physique import plain
 from spriteforge.pixel.cleanup import Rgba
 
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
-_BARE_FEET = r"descalc[oa]s?|pes? descalcos?|barefoot"
+_BARE_FEET = r"muay ?thai|kickboxers?|surfistas?|judocas?|karatecas?|descalc[oa]s?|barefoot"
 _WHITE = "#e9e6df"
 _ARMS = [PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1]
 BACKS = {"spin_2", "spin_3"}  # but the woman turns one step later
@@ -57,6 +57,8 @@ KINDS = [
     Kind("jaqueta", r"jaquetas?|casacos?|sobretudos?|motoqueir[oa]s?|motociclistas?|jackets?|"
          r"(?<!lab )coats?|bikers?", None, front=("open",)),
     Kind("moletom", r"moletom|moletons|agasalhos?|hoodies?|sweaters?|sueter(?:es)?", None),
+    Kind("uniforme de jogo", r"jogador[ae]?s?|surfistas?|atletas?|(?:soccer|basketball) players?|"
+         r"athletes?", None, "#e8e8ec", boots="#2a2830", sleeves=None),
     Kind("camiseta", r"camisetas?|camisas?|regatas?|blusas?|t.?shirts?|shirts?|tank tops?", None,
          "#465a86", boots="#33292a", sleeves=None),
 ]
@@ -97,6 +99,8 @@ def asked(
     if kind.sleeves and not re.search(rf"{_NO}mangas?\b|regata|sleeveless", text):
         pieces.setdefault("sleeves", materials["cloth"] if kind.sleeves == "cloth" else materials.get(
             "shirt", kind.sleeves))
+    if not kind.sleeves and "gloves" not in named:
+        materials["gloves"] = materials["skin"]  # no bandage on the arms
     if kind.boots and not re.search(rf"\b(?:{_BARE_FEET})\b|{_NO}(?:botas?|sapatos?)\b", text):
         pieces.setdefault("shoes", materials["boots"] if "boots" in named else kind.boots)
     if says(TIE) and "tie" not in out.front:

@@ -40,7 +40,6 @@ _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask
 # What a text can ask for and the ready-made bodies cannot wear yet.
 _NOT_DRAWN = {
     "brincos ou joias": r"brincos?|joias?|pulseiras?|earrings?|bracelets?",
-    "pernas de fora": r"shorts?|bermudas?|calcao|calcoes",
 }
 
 

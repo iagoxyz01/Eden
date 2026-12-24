@@ -189,9 +189,11 @@ girada ou espelhada.
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
   pedido diz sempre vale mais: "policial descalço", "terno sem gravata", "cowboy de calça preta".
+- **Short ou bermuda:** a calça acaba no joelho e a canela aparece, desenhada em cada pose. Boxeador, muay thai e jogador já
+  vêm de short, e os lutadores de ringue vêm sem camisa quando o pedido não fala de uma.
 - **Colar:** de contas, em volta do pescoço, na cor pedida.
 
-Short, bermuda, brinco e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+Brinco, pulseira e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
