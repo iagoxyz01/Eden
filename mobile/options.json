@@ -26,7 +26,8 @@
    {"id": "demonio", "name": "Demônio", "words": "demônio", "kind": "beast"},
    {"id": "gorila", "name": "Gorila", "words": "gorila", "kind": "beast"},
    {"id": "leao", "name": "Leão", "words": "leão", "kind": "beast"},
-   {"id": "crocodilo", "name": "Crocodilo", "words": "crocodilo", "kind": "beast"}
+   {"id": "crocodilo", "name": "Crocodilo", "words": "crocodilo", "kind": "beast"},
+   {"id": "lobo", "name": "Lobo", "words": "lobisomem", "kind": "beast"}
   ]},
   {"id": "arm_near", "tab": "Corpo", "name": "Um braço de", "after": true, "options": [
    {"id": "gorila", "name": "Gorila", "words": "um braço de gorila", "not": ["gorila"]},
@@ -39,13 +40,13 @@
    {"id": "crocodilo", "name": "Crocodilo", "words": "outro braço de crocodilo", "not": ["crocodilo"]}
   ]},
   {"id": "skin", "tab": "Corpo", "name": "Pele", "options": [
-   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "gorila", "leao", "crocodilo"]},
-   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "gorila", "leao", "crocodilo"]},
-   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "gorila", "leao", "crocodilo"]},
-   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo"]},
-   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo"]},
-   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "gorila", "leao", "crocodilo"]},
-   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo"]}
+   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo", "lobo"]}
   ]},
   {"id": "hair", "people": true, "tab": "Cabeça", "name": "Cabelo", "crop": "head", "options": [
    {"id": "careca", "name": "Careca", "words": "careca", "bodies": ["atletico", "gigante"]},
@@ -107,8 +108,8 @@
    {"id": "sem_camisa", "name": "Sem camisa", "words": "sem camisa", "not": ["feminino"]}
   ]},
   {"id": "legs", "tab": "Roupa", "name": "Pernas", "colour": "Cor das pernas", "plain": {"words": "calça", "g": "f"}, "options": [
-   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "gorila", "leao", "crocodilo"]},
-   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "gorila", "leao", "crocodilo"]}
+   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]},
+   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "gorila", "leao", "crocodilo", "lobo"]}
   ]},
   {"id": "back", "tab": "Roupa", "name": "Capa e cachecol", "colour": "Cor da capa", "options": [
    {"id": "capa", "name": "Capa", "words": "capa", "g": "f"},
