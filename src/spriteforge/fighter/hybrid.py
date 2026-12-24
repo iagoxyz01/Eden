@@ -292,6 +292,11 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         value = names.index(part)
         hidden = wide & solid & (under == value + 1)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
+        if part != TORSO and physique.creature:  # only what the seen part goes around
+            seen = Image.fromarray((labels == value).astype(np.uint8) * 255)
+            across = 2 * round(0.04 * drawing.scale) + 1
+            seen = seen.filter(ImageFilter.MaxFilter(across)).filter(ImageFilter.MinFilter(across))
+            hidden &= np.asarray(seen) > 0
         if part == "head" and physique.creature:  # a neck wears the hide of the nape, not the bare face
             nose = _spot(drawing, drawing.joints["nose"])
             nape = source & (np.hypot(x - nose[0], y - nose[1]) > 0.11 * drawing.scale)
