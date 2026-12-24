@@ -631,3 +631,19 @@ def test_gloves_and_sleeves_cover_the_whole_arm_and_nothing_else(body):
 def test_a_demon_has_no_feathers():
     assert gear.gear_of("demônio vermelho com asas") == ["asa_dragao"]
     assert gear.gear_of("anjo com asas") == ["asa_anjo"]
+
+
+def test_a_mixed_body_keeps_its_sash_and_both_feet():
+    parts = {"arm_near": "gorila", "arm_far": "crocodilo"}
+    poses = ["upper_1", "win", "fall_2", "fall_3"]
+    lion, mixed = (kit.paint(COLOURS, "leao", p, poses=poses) for p in ({}, parts))
+    for pose in poses:
+        whole, new = lion[pose], mixed[pose]
+        dx, dy = (round(new.ground[i] - whole.ground[i]) for i in (0, 1))
+        here = np.isin(whole.limbs, [4]) & (whole.image[..., 3] > 200)
+        there = np.zeros(here.shape, bool)
+        ys, xs = np.nonzero(here)
+        there[ys, xs] = (new.image[ys + dy, xs + dx, :3].astype(int)
+                         - whole.image[ys, xs, :3] < 40).all(-1) & (new.image[ys + dy, xs + dx, 3] > 128)
+        behind = np.isin(new.limbs[ys + dy, xs + dx], [2, 3])  # an arm may hang before the legs
+        assert there[ys, xs][~behind].mean() > 0.97, pose

@@ -228,7 +228,10 @@ def graft(
                 source = own.copy()
                 if part == "legs" and base.stuff is not None:  # trousers, not feet
                     source[base.stuff != MADE_OF.index("cloth")] = 0
-                own[hidden] = _fill(source, hidden, base)[hidden]
+                made = _fill(source, hidden, base)
+                if part == TORSO and physique.creature:  # plain hide, without smears of ink and sash
+                    made[hidden, :3] = _calm(made[hidden, :3], own[labels == 0])
+                own[hidden] = made[hidden]
         layer = Image.new("RGBA", size)
         layer.paste(Image.fromarray(own), (margin, margin))
         layers[part] = layer
@@ -240,6 +243,17 @@ def graft(
     box = canvas.getchannel("A").getbbox() or (0, 0, *size)
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
                    base.scale, joints, map_[box[1]:box[3], box[0]:box[2]])
+
+
+def _calm(made: np.ndarray, body: np.ndarray) -> np.ndarray:
+    """Colours for a stretch that nobody drew: mostly the usual lit tone of the body around it."""
+    tones = body[body[:, 3] > 200][:, :3]
+    tones = tones[tones.max(-1) > 40]
+    if len(tones) < 100:
+        return made
+    light = tones.max(-1)
+    plain = np.median(tones[light >= np.quantile(light, 0.6)], 0)
+    return np.asarray((made * 0.25 + plain * 0.75).astype(np.uint8))
 
 
 def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None) -> Rgba:
@@ -469,9 +483,14 @@ def _donated(
 ) -> Image.Image:
     """One part of another fighter, moved so that it hangs from the same joint."""
     labels = part_map(donor, physique)
-    image = cut_part(donor.image, labels == [TORSO, *PARTS].index(part))
+    mask = labels == [TORSO, *PARTS].index(part)
+    if physique.creature and part.startswith("arm") and donor.stuff is not None:
+        mask &= ~np.isin(donor.stuff, [MADE_OF.index(m) for m in ("cloth", "belt")])  # a sash beside it
+    image = cut_part(donor.image, mask)
     if part == "arm_far":
         image = _behind_the_near_arm(donor, physique, labels, image)
+    elif part == "arm_near":
+        image[~largest(image[..., 3] > 0, 0.4)] = 0
     hung = _HUNG[part]
     here = there = hung
     if part.startswith("arm"):
@@ -509,9 +528,13 @@ def _with_whole_hands(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
     for side in "rl":
         bare &= np.hypot(x - at[f"ankle_{side}"][0], y - at[f"ankle_{side}"][1]) > 0.2 * drawing.scale
     out, near = labels.copy(), near_side(drawing.joints)
+    # the ends of a sash and the hide around them are no hands, even with an arm beside them
+    sash = Image.fromarray((drawing.stuff == MADE_OF.index("belt")).astype(np.uint8) * 255)
+    bare &= np.asarray(sash.filter(ImageFilter.MaxFilter(2 * round(0.012 * drawing.scale) + 1))) == 0
+    away = {side: _along(x, y, at[f"elbow_{side}"], at[f"wrist_{side}"]) for side in "rl"}
+    bare &= np.minimum(away["r"], away["l"]) < 0.12 * drawing.scale
     if bare.sum() < 0.0004 * drawing.scale ** 2:
         return labels
-    away = {side: _along(x, y, at[f"elbow_{side}"], at[f"wrist_{side}"]) for side in "rl"}
     wide = np.asarray(Image.fromarray(bare).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
     wide &= labels == PARTS.index("legs") + 1
     far = {"r": "l", "l": "r"}[near]
