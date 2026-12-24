@@ -73,6 +73,15 @@ folder = forge.make(
     adapter="generic",                   # ou ${adapters.filter((a) => a.name !== "generic").map((a) => a.name).join(", ")}
     on_progress=lambda job: print(job["progress"], job["message"]),
 )`,
+    "C++": `#include "spriteforge.hpp"          // C++17, um arquivo, sem dependências
+
+spriteforge::Client forge("${home}");
+auto done = forge.make("lutadora de fogo com espada", "lutadora", "meu-jogo", "adam",
+    [](const spriteforge::Json& job) {      // chamado a cada mudança
+      std::printf("%3.0f%%\\n", job["progress"].number() * 100);
+      return true;                          // false cancela
+    });
+forge.sync("lutadora", "meu-jogo", "adam"); // depois, traz só o que mudou`,
     HTTP: `curl -X POST ${home}/v1/characters -H "Content-Type: application/json" \\
      -d '{"id": "lutadora", "text": "lutadora de fogo com espada"}'
 curl -X POST ${home}/v1/characters/lutadora/approve-spec -H "Content-Type: application/json" -d '{}'
@@ -81,7 +90,8 @@ curl ${home}/v1/jobs/ID_DA_TAREFA          # progresso, até "succeeded"
 curl -X POST ${home}/v1/characters/lutadora/compile -H "Content-Type: application/json" -d '{}'
 curl -o lutadora.zip ${home}/v1/characters/lutadora/export/generic`,
     Terminal: `spriteforge fighter "lutadora de fogo com espada" --backend kit
-spriteforge play ID_DO_ASSET`,
+spriteforge play ID_DO_ASSET
+spriteforge asset sync ID_DO_PERSONAGEM --out meu-jogo --engine adam --watch   # importa cada mudança`,
   };
   const shown = el("div", {}, code(samples.Python));
   const tabs = el("div.tabs", { role: "tablist" }, Object.keys(samples).map((key) => {
@@ -127,7 +137,8 @@ spriteforge play ID_DO_ASSET`,
     el("p", {}, "A engine pede um personagem, acompanha o progresso e recebe os arquivos sem abrir esta tela. O endereço é ", el("b", {}, `${home}/v1`), "."),
     el("div.two", {},
       el("div", { style: "display:grid;gap:14px;min-width:0" }, el("h2", {}, "Pedir um personagem"), tabs, shown,
-        el("div.bar", {}, el("a.button", { href: "/v1/sdk/python", download: "spriteforge_client.py" }, "Baixar o SDK (um arquivo)"),
+        el("div.bar", {}, el("a.button", { href: "/v1/sdk/python", download: "spriteforge_client.py" }, "Baixar o SDK em Python"),
+          el("a.button", { href: "/v1/sdk/cpp", download: "spriteforge.hpp" }, "Baixar o SDK em C++"),
           el("a.button", { href: "/docs", target: "_blank", rel: "noopener" }, "Todas as rotas")),
         el("h2", {}, "Avisos ao vivo"), el("p.soft", {}, "O que a engine recebe em ", el("b", {}, "/v1/events"), " enquanto um personagem é desenhado."), log),
       el("div", { style: "display:grid;gap:18px" },

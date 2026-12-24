@@ -140,8 +140,9 @@ Na tela **Exportar** você escolhe o formato (neutro, Godot, Unity ou Adam), mon
 personagens e baixa cada `.zip`. Cada pacote é conferido depois de montado.
 
 A tela **Integração** mostra como uma engine pede um personagem sem abrir o estúdio: exemplos em Python,
-HTTP e terminal, o SDK em um arquivo só (`GET /v1/sdk/python`), os contratos em JSON, um teste da ligação e
-os avisos ao vivo de `/v1/events`.
+C++, HTTP e terminal, os SDKs em um arquivo só (`GET /v1/sdk/python` e `GET /v1/sdk/cpp`), os contratos em
+JSON, um teste da ligação e os avisos ao vivo de `/v1/events`. O guia para quem programa a engine está em
+[docs/integracao.md](docs/integracao.md): versões, cancelamento, cache, troca de quadros e importação automática.
 
 ### Pesquisa de um personagem na web
 
@@ -451,7 +452,8 @@ spriteforge benchmark --calibrate
   a espada e o escudo mudaram de forma entre os quadros da caminhada. Para animações longas, o modo sem GPU
   é hoje o mais consistente. `sdxl` e `flux` só rodaram com pesos aleatórios minúsculos, e IP-Adapter e
   Qwen-Image não foram executados.
-- Os lutadores anime saem virados para um lado só, e ainda não dá para refazer só um quadro.
+- Os lutadores anime saem virados para um lado só, e refazer um quadro usa outro
+  desenho bom do mesmo golpe, não um novo.
   Eles foram testados em processador de servidor, não em GPU nem no Colab.
 - Slime, fantasma, morcego e lobo não têm braços: eles reagem aos golpes, mas não dão socos e chutes.
 - O importador da Unity e as imagens Docker ainda não foram executados.

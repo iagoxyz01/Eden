@@ -21,6 +21,8 @@ Card (PNG, JPG, WEBP, PDF, JSON, texto)
 | Compilador | `compiler/` | Atlas, tempos em quadros de jogo, áreas, eventos, estados, licenças, hashes e conferência. |
 | Adaptadores | `adapters/` | Traduzem o pacote para Godot, Unity, Adam ou outra engine. Nunca mudam o conteúdo. |
 | Produção | `production.py` | O caminho completo, usado pela API, pela fila e pelo terminal. |
+| Versões | `compiler/versions.py` | Guarda as 20 últimas versões do pacote, sem repetir arquivos iguais. |
+| SDK | `client.py`, `sdk/spriteforge.hpp` | Python e C++17, cada um em um arquivo sem dependências. Veja [integracao.md](integracao.md). |
 | Fila | `jobs/` | Prioridade, limite de tempo, cancelar, tentar de novo e eventos ao vivo. |
 | Armazenamento | `storage/` | Pastas do projeto, cache por conteúdo e lixeira. |
 | Entradas | `api/`, `cli.py`, `cli_production.py` | HTTP, terminal e estúdio. |
@@ -74,7 +76,6 @@ pacote independente de engine. A mudança foi por adição:
 
 ## Ainda não existe
 
-- SDK separado. O contrato OpenAPI em `/openapi.json` já permite gerar um cliente.
 - Leitura do Card por um modelo que entende imagens. Hoje o texto é lido por OCR e as cores vêm da imagem;
   um Card só com desenho, sem texto, precisa que você preencha a ficha.
 - Vários trabalhadores ou várias máquinas. A fila roda uma tarefa por vez neste computador.

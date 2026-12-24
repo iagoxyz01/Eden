@@ -297,7 +297,8 @@ class FileEntry(SpecModel):
 class AssetManifest(Contract):
     """The contents list of a character bundle."""
 
-    bundle_version: int = Field(default=1, ge=1)
+    bundle_version: int = Field(
+        default=1, ge=1, description="Number of this package among those of the character")
     character_id: str
     content_hash: str
     character_spec_hash: str

@@ -1,0 +1,7 @@
+{
+  "title": "Teste do SpriteForge",
+  "screen": {"w": 960, "h": 540},
+  "bindings": {"soco": "J", "soco_forte": "K", "chute": "U", "chute_forte": "I", "poder": "L",
+               "poder2": "O", "super": "H", "defesa": "Left Ctrl", "rival": "T", "areas": "Y"},
+  "smooth": false
+}

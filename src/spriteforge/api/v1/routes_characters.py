@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Response, UploadFile, status
@@ -21,6 +22,7 @@ from spriteforge.api.v1.schemas import Strict
 from spriteforge.compiler.bundle import Mode
 from spriteforge.compiler.gameplay import Tuning
 from spriteforge.compiler.graph import GRAPH, changes
+from spriteforge.compiler.versions import PackageVersion
 from spriteforge.contracts.models import (
     AssetManifest,
     CharacterSpec,
@@ -28,7 +30,7 @@ from spriteforge.contracts.models import (
     Value,
 )
 from spriteforge.contracts.schemas import CONTRACTS, json_schema
-from spriteforge.domain.base import SAFE_ID
+from spriteforge.domain.base import SAFE_ID, sha256_bytes, sha256_json
 from spriteforge.domain.character_spec import Style
 from spriteforge.hardware import detect
 from spriteforge.intelligence.canon import KNOWN, card_image
@@ -78,11 +80,42 @@ class JobOptions(Strict):
     timeout_s: float | None = Field(default=None, gt=0, le=24 * 3600)
 
 
+class Repair(JobOptions):
+    animation: str | None = Field(
+        default=None, max_length=96, description="Id in the package. Empty: every animation")
+    frames: list[int] = Field(default_factory=list, max_length=512, description=(
+        "Positions in the frames of animation.json. Empty: those marked by the defect checker"))
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1)
+
+
+class History(Strict):
+    current: int | None = Field(description="Version in use; empty before the first compile")
+    versions: list[PackageVersion]
+
+
+class ExportedFile(Strict):
+    path: str
+    sha256: str
+    bytes: int
+
+
+class Delivery(Strict):
+    """What an engine has to have on disk, to download only what is different."""
+
+    character_id: str
+    adapter: str
+    version: int
+    delivery_hash: str = Field(description="Changes when any file does")
+    files: list[ExportedFile]
+
+
 class Look(JobOptions):
     genre: str = Field(default="luta", max_length=40)
     style: Style = "pixel_art"
     backend: str = Field(default="auto", max_length=40)
     size: int | None = Field(default=None, ge=32, le=512)
+    reuse: bool = Field(
+        default=True, description="An equal request answers with the asset that it made before")
 
     def options(self) -> dict[str, Any]:
         return self.model_dump(include={"genre", "style", "backend", "size"})
@@ -222,14 +255,16 @@ def accept_research(character_id: str, body: Accept, factory: Factory) -> Charac
 @router.post("/characters/{character_id}/model-sheet", status_code=ACCEPTED, tags=["generation"])
 def model_sheet(character_id: str, body: Look, factory: Factory, queue: Queue) -> Job:
     request = factory.model_sheet_request(character_id, **body.options())
-    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+    return queue.submit(
+        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse)
 
 
 @router.post("/characters/{character_id}/animations", status_code=ACCEPTED, tags=["generation"])
 def animate(character_id: str, body: Animate, factory: Factory, queue: Queue) -> Job:
     request = factory.animation_request(character_id, body.animations, body.mode, **body.model_dump(
         include={"physique", "stature", "parts", "gear", "head_style"}), **body.options())
-    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+    return queue.submit(
+        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse)
 
 
 @router.post("/characters/{character_id}/animations/{animation_id}/regenerate", tags=["generation"],
@@ -240,10 +275,22 @@ def regenerate_animation(
     """Redo one animation from the approved character. The others stay as they are."""
     made = factory.workspace.load_character(character_id)
     if made.backend in ("anime", "kit"):
-        raise ValueError("num lutador pintado, troque quadros em /v1/regenerate ou crie outro")
+        raise ValueError("num lutador pintado, troque quadros em .../repair ou crie outro")
     request = factory.animation_request(
         character_id, [animation_id], genre=made.genre or "luta", style=made.style, size=made.width)
-    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)
+    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s, reuse=False)
+
+
+@router.post("/characters/{character_id}/repair", status_code=ACCEPTED, tags=["generation"])
+def repair(character_id: str, body: Repair, factory: Factory, queue: Queue) -> Job:
+    """Redo some drawings and compile the next version of the package. The rest stays."""
+    factory.spec(character_id)
+    if body.frames and not body.animation:
+        raise ValueError("say which animation the frames belong to")
+    return queue.submit(
+        CharacterTask(kind="repair", character_id=character_id, animation=body.animation,
+                      frames=body.frames, seed=body.seed),
+        priority=body.priority, timeout_s=body.timeout_s)
 
 
 @router.get("/characters/{character_id}/assets", tags=["generation"])
@@ -319,10 +366,48 @@ def pending(character_id: str, factory: Factory) -> dict[str, Any]:
 
 
 @router.get("/characters/{character_id}/export/{adapter}", tags=["package"])
-def export(character_id: str, adapter: str, factory: Factory) -> Response:
-    data = factory.export(character_id, adapter).zip()
+def export(
+    character_id: str, adapter: str, factory: Factory, version: int | None = None
+) -> Response:
+    data = factory.export(character_id, adapter, version).zip()
     return Response(data, media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{character_id}_{adapter}.zip"'})
+
+
+@router.get("/characters/{character_id}/export/{adapter}/files", tags=["package"])
+def exported_files(
+    character_id: str, adapter: str, factory: Factory, version: int | None = None
+) -> Delivery:
+    """The list of exported files with their hashes, by default of the version in use."""
+    manifest, made = factory.delivery(character_id, adapter, version)
+    files = [ExportedFile(path=p, sha256=sha256_bytes(d), bytes=len(d))
+             for p, d in sorted(made.files.items())]
+    return Delivery(
+        character_id=character_id, adapter=adapter, version=manifest.bundle_version, files=files,
+        delivery_hash="sha256:" + sha256_json([[f.path, f.sha256] for f in files]))
+
+
+@router.get("/characters/{character_id}/export/{adapter}/files/{path:path}", tags=["package"])
+def exported_file(
+    character_id: str, adapter: str, path: str, factory: Factory, version: int | None = None
+) -> Response:
+    files = factory.export(character_id, adapter, version).files
+    if path not in files:
+        raise NotFound("file does not exist")
+    return Response(files[path], media_type="application/octet-stream",
+                    headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/characters/{character_id}/versions", tags=["package"])
+def versions(character_id: str, factory: Factory) -> History:
+    current, known = factory.versions(character_id)
+    return History(current=current, versions=known)
+
+
+@router.post("/characters/{character_id}/versions/{version}/use", tags=["package"])
+def use_version(character_id: str, version: int, factory: Factory) -> PackageVersion:
+    """Put an earlier package back in use, for example after a change that went wrong."""
+    return factory.use_version(character_id, version)
 
 
 # --- jobs, contracts and health -----------------------------------------------------------
@@ -366,6 +451,13 @@ def contract(name: str) -> dict[str, Any]:
 def sdk() -> FileResponse:
     """The Python SDK as one file without dependencies, to copy into another project."""
     return FileResponse(client.__file__, media_type="text/x-python", filename="spriteforge_client.py")
+
+
+@router.get("/sdk/cpp", tags=["contracts"])
+def sdk_cpp() -> FileResponse:
+    """The C++17 SDK as one header without dependencies."""
+    return FileResponse(Path(client.__file__).parent / "sdk" / "spriteforge.hpp",
+                        media_type="text/plain; charset=utf-8", filename="spriteforge.hpp")
 
 
 @router.get("/system", tags=["health"])
