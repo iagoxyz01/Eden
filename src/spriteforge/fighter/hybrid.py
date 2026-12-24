@@ -656,7 +656,7 @@ def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
 
 def _pinholes(mask: np.ndarray, side: int) -> np.ndarray:
     """The holes with the body all around them that are narrower than ``side``."""
-    sea = Image.fromarray(np.pad(mask, 1).astype(np.uint8) * 255)
+    sea = Image.fromarray(np.pad(mask, 1).astype(np.uint8) * 255).copy()  # else it is read-only
     ImageDraw.floodfill(sea, (0, 0), 128)
     inside: np.ndarray = np.asarray(sea)[1:-1, 1:-1] == 0
     return np.asarray(closed(mask, side) & inside)
