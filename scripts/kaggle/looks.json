@@ -1,0 +1,67 @@
+{
+ "golem": {
+  "who": "golem, stone monster, 1boy, bald, boulder head, stone face, heavy brow, square jaw, rough cracked rock skin, glowing blue eyes, stone fists, thick neck, orange sash",
+  "avoid": "human skin, shirt, jacket, hair, tail, two heads, smooth, box, helmet, armor, fat",
+  "swap": {
+   "topless, ": ""
+  },
+  "colours": {
+   "leather": "#f08c28"
+  },
+  "strength": {
+   "default": 0.7,
+   "chamber": 0.78,
+   "chamber_2": 0.78,
+   "kick_end": 0.78,
+   "knee": 0.78,
+   "low_kick": 0.75,
+   "sweep": 0.75,
+   "air_kick": 0.74,
+   "axe_2": 0.74
+  }
+ },
+ "esqueleto": {
+  "who": "skeleton, skull, ribcage, spine, bones, thin bone arms, bony hands, bony feet, undead, no humans, orange sash",
+  "avoid": "muscles, muscular, human skin, human face, shirt, jacket, hair, tail, two heads, fat",
+  "swap": {
+   "muscular, topless, ": "skeletal, ",
+   "barefoot": "skeletal feet"
+  },
+  "colours": {
+   "leather": "#f08c28"
+  },
+  "strength": {
+   "default": 0.7,
+   "chamber": 0.78,
+   "chamber_2": 0.78,
+   "kick_end": 0.78,
+   "knee": 0.78,
+   "low_kick": 0.75,
+   "sweep": 0.75,
+   "air_kick": 0.74,
+   "axe_2": 0.74
+  },
+  "bones": true
+ },
+ "robo": {
+  "who": "robot, humanoid robot, mecha, white metal armor, mechanical joints, glowing blue visor, orange sash, waist sash",
+  "swap": {
+   "muscular, topless, ": "android body, armor plates, ",
+   "barefoot, clenched hands": "robot feet, robot hands"
+  },
+  "colours": {
+   "leather": "#f08c28"
+  },
+  "strength": {
+   "default": 0.7,
+   "chamber": 0.78,
+   "chamber_2": 0.78,
+   "kick_end": 0.78,
+   "knee": 0.78,
+   "low_kick": 0.75,
+   "sweep": 0.75,
+   "air_kick": 0.74,
+   "axe_2": 0.74
+  }
+ }
+}
