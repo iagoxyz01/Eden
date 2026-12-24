@@ -504,6 +504,8 @@ class SpriteForge:
             return validate_tiles([(f.name, f.image) for f in draft.frames], draft.seamless), {}
         clips: dict[str, list[tuple[str, Rgba, tuple[float, float]]]] = {}
         looping = {}
+        hands = {f.name: [(a.x, a.y) for k, a in f.anchors.items() if k in ("hand_r", "hand_l")]
+                 for f in draft.frames if f.anchors}
         for f in draft.frames:
             clips.setdefault(f.clip, []).append((f.name, f.image, f.pivot))
             looping[f.clip] = f.loop
@@ -514,7 +516,8 @@ class SpriteForge:
         return validate_frames(
             clips, palette=draft.palette if draft.locked else None, binary=draft.binary,
             references=draft.references, looping=looping, check_clipping=draft.spec is not None,
-            area_limits=limits, painted=draft.spec is not None and draft.style == "anime")
+            area_limits=limits, painted=draft.spec is not None and draft.style == "anime",
+            hands=hands)
 
     def _save(
         self, draft: Draft, request: GenerationRequest, backend: GenerationBackend,

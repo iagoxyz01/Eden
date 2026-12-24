@@ -1,7 +1,8 @@
 """Find frames of a painted fighter that look broken, and clean what is safe to clean.
 
 These checks need no model. They notice a loose piece, a colour that no other drawing has and a
-silhouette that pops for a single frame. They can not tell whether a face is well drawn.
+silhouette that pops for a single frame. Where the skeleton is known, they also notice a hand that
+should be there and is not. They can not tell whether a face is well drawn.
 """
 
 from __future__ import annotations
@@ -20,8 +21,13 @@ LOOSE = 0.012  # share of the body that may float beside it: hair, a drop of an 
 STRANGE = 0.02  # share of the body in a colour that the other drawings do not have
 POP = 0.3  # how much larger or smaller one frame may be than both neighbours; a turn makes 0.25
 
-LABELS = {"loose": "pedaço solto", "colour": "mancha de cor", "pop": "tamanho pula"}
-METRICS = {"loose": "loose_part", "colour": "strange_colour", "pop": "size_pop"}
+LABELS = {"loose": "pedaço solto", "colour": "mancha de cor", "pop": "tamanho pula",
+          "limb": "mão ausente"}
+METRICS = {"loose": "loose_part", "colour": "strange_colour", "pop": "size_pop",
+           "limb": "missing_limb"}
+REACH = 0.07  # how far from its joint a hand may be drawn, as a share of the tallest silhouette
+
+Spots = list[tuple[float, float]]  # where the skeleton has the hands
 
 
 @dataclass(frozen=True)
@@ -112,8 +118,22 @@ def _colours(image: Rgba) -> NDArray[np.float64]:
     return np.asarray(np.bincount(kind, minlength=25) / len(kind))
 
 
-def find_defects(clips: dict[str, list[tuple[str, Rgba]]]) -> list[Defect]:
-    """Defects of every frame, worst first."""
+def missing_limb(mask: Mask, spots: Spots, reach: float) -> float:
+    """How far beyond ``reach`` the nearest drawn pixel of the worst hand is, in shares of ``reach``."""
+    worst = 0.0
+    size = int(3 * reach)
+    for x, y in spots:
+        left, top = max(0, int(x) - size), max(0, int(y) - size)
+        ys, xs = np.nonzero(mask[top:int(y) + size + 1, left:int(x) + size + 1])
+        apart = float(np.hypot(xs + left - x, ys + top - y).min()) if len(xs) else 3 * reach
+        worst = max(worst, apart / reach - 1)
+    return worst
+
+
+def find_defects(
+    clips: dict[str, list[tuple[str, Rgba]]], hands: dict[str, Spots] | None = None
+) -> list[Defect]:
+    """Defects of every frame, worst first. ``hands`` has the joints of a frame, by its name."""
     out: list[Defect] = []
     frames = [f for clip in clips.values() for f in clip]
     shares = {name: _colours(image) for name, image in frames}
@@ -127,6 +147,13 @@ def find_defects(clips: dict[str, list[tuple[str, Rgba]]]) -> list[Defect]:
         extra = float(odd.max())
         if extra > STRANGE:
             out.append(Defect(name, "colour", round(extra, 4)))
+    if hands:
+        rows = [np.nonzero(solid(image).any(1))[0] for _, image in frames]
+        tall = max((int(r[-1] - r[0]) for r in rows if len(r)), default=0)
+        for name, image in frames:
+            gone = missing_limb(solid(image), hands.get(name, []), REACH * max(tall, 1))
+            if gone > 0:
+                out.append(Defect(name, "limb", round(gone, 4)))
     for clip in clips.values():
         area = [float(solid(image[::2, ::2]).sum()) for _, image in clip]
         for i in range(1, len(area) - 1):

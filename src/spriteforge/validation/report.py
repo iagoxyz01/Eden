@@ -13,7 +13,7 @@ from spriteforge.domain.metadata import MetricResult, ValidationReport
 from spriteforge.pixel.palette import coverage, violation_rate
 from spriteforge.tiles.seamless import corner_error, seam_error
 from spriteforge.validation import metrics as m
-from spriteforge.validation.defects import METRICS, find_defects
+from spriteforge.validation.defects import METRICS, Spots, find_defects
 
 Rgba = NDArray[np.uint8]
 HIGHER_IS_BETTER = {"silhouette_iou", "identity_similarity", "palette_coverage"}
@@ -46,7 +46,7 @@ def validate_frames(
     palette: list[str] | None = None, binary: bool = True, references: list[Rgba] | None = None,
     looping: dict[str, bool] | None = None, check_clipping: bool = True,
     area_limits: tuple[float, float] | None = None, thresholds: Thresholds | None = None,
-    painted: bool = False,
+    painted: bool = False, hands: dict[str, Spots] | None = None,
 ) -> tuple[ValidationReport, dict[str, dict[str, float]]]:
     """Validate clips of ``(name, image, pivot)``. The worst clip decides each score.
 
@@ -97,7 +97,7 @@ def validate_frames(
         failed.extend(bad)
 
     if painted:
-        found = find_defects({k: [f[:2] for f in v] for k, v in clips.items()})
+        found = find_defects({k: [f[:2] for f in v] for k, v in clips.items()}, hands)
         for d in found:
             per_frame[d.frame][METRICS[d.kind]] = d.amount
         failed.extend(d.frame for d in found)

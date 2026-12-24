@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import ClassVar
 
@@ -386,6 +387,9 @@ def test_defects_are_found_and_crumbs_swept() -> None:
     clip = [clean] * 12 + [torn, clean, stained, clean, small, clean]
     found = defects.find_defects({"idle": [(str(i), image) for i, image in enumerate(clip)]})
     assert {(d.frame, d.kind) for d in found} == {("12", "loose"), ("14", "colour"), ("16", "pop")}
+    held = {"0": [(120.0, 100.0), (170.0, 100.0)], "1": [(120.0, 100.0), (215.0, 100.0)]}
+    found = defects.find_defects({"idle": [("0", clean), ("1", clean)]}, held)
+    assert [(d.frame, d.kind) for d in found] == [("1", "limb")]
 
 
 def test_pieces_are_labelled_like_a_flood_fill() -> None:
@@ -447,3 +451,20 @@ def test_transformation_burns_around_the_body() -> None:
     kinds = {n: [e.kind for f in frames if f.animation == n for e in f.effects] for n in moves}
     assert kinds["transform"].count("aura") > 12 and "flash" in kinds["transform"]
     assert not kinds["defeat"] and not kinds["thrown"]
+
+
+@pytest.mark.parametrize("body", sorted(p.name for p in kit.FOLDER.iterdir() if p.is_dir()))
+def test_every_joint_lies_on_its_drawing(body: str) -> None:
+    lost = []
+    for pose, note in json.loads((kit.FOLDER / body / "poses.json").read_text("utf-8")).items():
+        with Image.open(kit.FOLDER / body / f"{pose}.webp") as image:
+            alpha = np.asarray(image.convert("RGBA"))[..., 3]
+        (left, low), scale = note["ground"], note["scale"]
+        reach = round(0.05 * scale)
+        for joint, (x, y, *_) in note["joints"].items():
+            if joint.startswith(("wrist", "elbow", "knee", "ankle")):
+                at, down = round(left + x * scale), round(low - y * scale)
+                near = alpha[max(0, down - reach):max(0, down + reach + 1),
+                             max(0, at - reach):max(0, at + reach + 1)]
+                lost += [] if near.size and near.max() > 128 else [f"{pose}: {joint}"]
+    assert not lost

@@ -339,7 +339,7 @@ $("#tiles").onsubmit = (event) => {
   }));
 };
 
-const DEFECTS = { loose_part: "pedaço solto", strange_colour: "mancha de cor", size_pop: "tamanho pula" };
+const DEFECTS = { loose_part: "pedaço solto", strange_colour: "mancha de cor", size_pop: "tamanho pula", missing_limb: "mão ausente" };
 const METRICS = {
   alpha_leakage: "Pixels meio transparentes", palette_violation_rate: "Cores fora da paleta",
   palette_coverage: "Uso da paleta", clipped_pixels: "Pixels cortados na borda",
