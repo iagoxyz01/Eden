@@ -183,14 +183,19 @@ class Canon:
     def _portrait(self, spec: CharacterSpec, card: Card) -> None:
         if not card.pages:
             return
-        write_png(self.folder(spec.stable_id) / "references" / "card.png", card.pages[0])
+        looks = [look_of(page).items() for page in card.pages]
+        # A card may have a written cover and the drawing on a later page.
+        index = max(range(len(looks)), key=lambda i: len(looks[i]))
+        portrait = card.pages[index]
+        write_png(self.folder(spec.stable_id) / "references" / "card.png", portrait)
         if not spec.visual.palette:
-            spec.visual.palette = palette_of(card.pages[0])
-        seen = {name: value for name, value in look_of(card.pages[0]).items()
+            spec.visual.palette = palette_of(portrait)
+        seen = {name: value for name, value in looks[index]
                 if name not in spec.attributes()}  # what the card says in words is surer
         if not seen:
             return
-        proof = Evidence(id="look", source="inferred", text="Cores vistas na imagem do Card")
+        proof = Evidence(id="look", source="inferred",
+                         text=f"Cores vistas na imagem do Card, página {index + 1}")
         guesses = {name: Attribute(value=value, confidence=0.4, source="inferred", evidence_id=proof.id)
                    for name, value in seen.items()}
         self._merge(spec, guesses, [proof])

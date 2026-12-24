@@ -66,6 +66,20 @@ depende de pacotes estáveis, não de alterações na engine.
 Ainda falta congelar a receita de cada job na submissão, evitando que mudanças
 concorrentes de configuração entre a fila e a execução afetem pedidos pendentes.
 
+## Rodada 5 — cards com múltiplas páginas
+
+- PDFs mistos mantêm o texto extraível e tentam OCR nas páginas que não têm
+  texto extraível, na ordem original. Quando não há OCR, a revisão informa quais
+  páginas ficaram sem leitura.
+- Se o personagem está numa página posterior, a miniatura é escolhida pela
+  evidência visual disponível; o resultado continua sendo uma hipótese de cor,
+  e a página é indicada na evidência.
+- Limitação: não é um modelo de visão semântica; uma mesma página que mescla
+  texto extraível com palavras impressas na imagem ainda pode precisar de revisão.
+- Regressões: PDF misto com/sem OCR e retrato encontrado depois da capa.
+- Smoke local adicional: PDF real de três páginas (texto, imagem, texto),
+  com leitor OCR simulado, confirmou a ordem e aviso para a página sem OCR.
+
 ## Como trabalhar
 
 O workflow **Eden quick regression** executa os testes focados e smoke dos gêneros

@@ -5,6 +5,7 @@ on:
       - "src/spriteforge/production.py"
       - "src/spriteforge/engine.py"
       - "src/spriteforge/compiler/**"
+      - "src/spriteforge/intelligence/**"
       - "src/spriteforge/storage/**"
       - "src/spriteforge/jobs/**"
       - "src/spriteforge/api/v1/routes_characters.py"
@@ -37,6 +38,8 @@ jobs:
         run: >-
           python -m pytest -n 2 -q
           tests/test_eden_genres.py
+          tests/test_production.py::test_mixed_pdf_reads_scans_in_page_order
+          tests/test_production.py::test_card_uses_a_later_pdf_page_with_a_visible_character
           tests/test_production.py::test_render_recipe_changes_backend_without_reusing_the_old_spec
           tests/test_production.py::test_package_sources_stay_with_the_current_character_and_recipe
           tests/test_production.py::test_reference_approval_refuses_a_stale_model_sheet

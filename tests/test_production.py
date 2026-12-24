@@ -39,6 +39,7 @@ from spriteforge.fighter.hybrid import parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, STAND_INS
 from spriteforge.fighter.kit import FOLDER, MADE_OF, dye
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of
+from spriteforge.intelligence import card as cards
 from spriteforge.intelligence import prose, web
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
@@ -128,6 +129,23 @@ def test_card_kinds_are_found_by_content() -> None:
             read_card(bad)
 
 
+def test_mixed_pdf_reads_scans_in_page_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Reader(FakeReader):
+        def read(self, image: Rgba) -> list[Line]:
+            return [Line("Roupa: azul", 0.9)]
+
+    def mixed(card: cards.Card, data: bytes, max_pixels: int) -> list[list[Line]]:
+        card.pages = [np.zeros((8, 8, 4), np.uint8) for _ in range(3)]
+        return [[Line("Nome: Brisa", 1)], [], [Line("Arma: espada", 1)]]
+
+    monkeypatch.setattr(cards, "_read_pdf", mixed)
+    found = read_card(b"%PDF-1.7", "mixed.pdf", Reader())
+    assert [line.text for line in found.lines] == ["Nome: Brisa", "Roupa: azul", "Arma: espada"]
+    without_ocr = read_card(b"%PDF-1.7", "mixed.pdf")
+    assert [line.text for line in without_ocr.lines] == ["Nome: Brisa", "Arma: espada"]
+    assert any("páginas sem texto extraível (2)" in warning for warning in without_ocr.warnings)
+
+
 def test_pieces_on_one_row_are_joined() -> None:
     lines = join_rows([(10, 20, 60, 90, "azul", 0.8), (11, 21, 0, 50, "Roupa:", 0.9),
                        (40, 50, 0, 50, "Fim", 1.0)])
@@ -172,6 +190,24 @@ def test_colours_of_the_drawing_fill_what_the_card_does_not_say(tmp_path: Path) 
     assert (found["skin"].value, found["outfit"].value) == ("pele clara", "roupa verde")
     assert found["skin"].source == "inferred" and found["skin"].confidence < 0.5
     assert any("palpite" in w for w in spec.warnings)
+
+
+def test_card_uses_a_later_pdf_page_with_a_visible_character(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def mixed(card: cards.Card, data: bytes, max_pixels: int) -> list[list[Line]]:
+        card.pages = [np.full((80, 60, 4), 255, np.uint8), drawn_card()]
+        return [[Line("Nome: Brisa", 1)], [Line("Classe: lutadora", 1)]]
+
+    monkeypatch.setattr(cards, "_read_pdf", mixed)
+    made = factory(tmp_path)
+    made.canon.create(character_id="brisa")
+    made.canon.add_source("brisa", b"%PDF-1.7", "mixed.pdf")
+    spec = made.canon.analyze("brisa")
+    assert spec.attributes()["outfit"].value == "roupa verde"
+    assert any("página 2" in e.text and e.source == "inferred" for e in spec.evidence)
+    with Image.open(tmp_path / "characters" / "brisa" / "references" / "card.png") as image:
+        assert image.size == (800, 1000)
 
 
 def test_a_look_is_only_told_when_there_is_a_face() -> None:
