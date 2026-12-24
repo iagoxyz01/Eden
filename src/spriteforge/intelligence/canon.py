@@ -245,6 +245,34 @@ class Canon:
         write_json(self.folder(character_id) / "supplement.json", found.model_dump(mode="json"))
         return found
 
+    def look_up(self, query: str) -> CharacterSpecSupplement:
+        """Research on a name that is no character yet. ``adopt`` makes one of what a person chose."""
+        wanted = query.strip()
+        if not wanted:
+            raise ValueError("diga o que pesquisar")
+        ident = f"src_{uuid.uuid4().hex[:12]}"
+        blank = CharacterSpec(
+            stable_id=ident, name=wanted[:120], visual=VisualIdentitySpec(stable_id=f"{ident}:visual"),
+            combat=CombatSpec(stable_id=f"{ident}:combat"))
+        found = research(blank, wanted, self.provider)
+        write_json(self.workspace.root / "research" / f"{ident}.json", found.model_dump(mode="json"))
+        return found
+
+    def adopt(self, research_id: str, names: list[str], name: str = "") -> CharacterSpec:
+        """A new draft character with the chosen findings and their sources."""
+        path = safe_join(self.workspace.root / "research", f"{check_id(research_id)}.json")
+        if not path.is_file():
+            raise NotFound(f"research {research_id!r} does not exist")
+        found = CharacterSpecSupplement.model_validate_json(path.read_text("utf-8"))
+        missing = [n for n in names if n not in found.attributes]
+        if missing:
+            raise ValueError(f"the research has no {missing}")
+        spec = self.create(name=name.strip() or found.query[:120])
+        kept = found.model_copy(update={"character_id": spec.stable_id,
+                                        "stable_id": f"{spec.stable_id}:research"})
+        write_json(self.folder(spec.stable_id) / "supplement.json", kept.model_dump(mode="json"))
+        return self.accept(spec.stable_id, names)
+
     def supplement(self, character_id: str) -> CharacterSpecSupplement:
         path = self.folder(character_id) / "supplement.json"
         if not path.is_file():

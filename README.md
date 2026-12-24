@@ -143,6 +143,13 @@ A tela **Integração** mostra como uma engine pede um personagem sem abrir o es
 HTTP e terminal, o SDK em um arquivo só (`GET /v1/sdk/python`), os contratos em JSON, um teste da ligação e
 os avisos ao vivo de `/v1/events`.
 
+### Pesquisa de um personagem na web
+
+Na tela **Pesquisa** você digita um nome ou um tema. O programa lê a Wikipedia (português e inglês) e o
+Wikidata e separa aparência, equipamento, luta e história, cada item com a página de onde saiu. Você marca o que
+quer e ele cria uma ficha em rascunho, que ainda passa pela sua aprovação. Só texto é lido: nenhuma imagem é
+baixada nem entra em treino. Por programa: `POST /v1/research` e `POST /v1/research/{id}/character`.
+
 ### Acervo: consulta, referência e treino
 
 Na tela **Acervo** você guarda PDFs, imagens, folhas de sprites, JSON e textos, com origem, autor e licença. São
@@ -389,7 +396,7 @@ spriteforge benchmark --calibrate
 
 - O Card é lido por OCR, então ele precisa ter texto. Um Card só com desenho cria uma ficha vazia, com a
   paleta, para você completar.
-- A pesquisa na web foi testada com respostas de exemplo, não com a Wikipedia ao vivo.
+- A pesquisa na web lê a Wikipedia e o Wikidata por regras de palavras, sem modelo de linguagem: confira cada item antes de usar. Os testes automáticos usam respostas de exemplo.
 - Dano, tempos e áreas de fábrica são um ponto de partida, não um jogo balanceado.
 - O projeto é experimental. Consistência perfeita não é garantida, principalmente com modelos neurais.
 - O `sd15` foi testado com os pesos reais, só no processador e com 6 passos. Ele manteve corpo e cores, mas

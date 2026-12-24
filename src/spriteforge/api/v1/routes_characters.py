@@ -68,6 +68,11 @@ class Accept(Strict):
     unlock: bool = False
 
 
+class Adopt(Strict):
+    attributes: list[str] = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=120, description="Empty: what was searched for")
+
+
 class JobOptions(Strict):
     priority: int = Field(default=0, ge=-10, le=10)
     timeout_s: float | None = Field(default=None, gt=0, le=24 * 3600)
@@ -183,6 +188,18 @@ def undo(character_id: str, factory: Factory, revision: int | None = None) -> Ch
 
 
 # --- research -----------------------------------------------------------------------------
+@router.post("/research", tags=["research"])
+def look_up(body: Query, factory: Factory) -> CharacterSpecSupplement:
+    """Search the web for a name before any character exists."""
+    return factory.canon.look_up(body.query)
+
+
+@router.post("/research/{research_id}/character", status_code=CREATED, tags=["research"])
+def adopt(research_id: str, body: Adopt, factory: Factory) -> CharacterSpec:
+    """Make a draft character of the findings that a person chose."""
+    return factory.canon.adopt(research_id, body.attributes, body.name)
+
+
 @router.post("/characters/{character_id}/research", status_code=ACCEPTED, tags=["research"])
 def research(character_id: str, body: Query, factory: Factory, queue: Queue) -> Job:
     """Search the web. The findings stay apart until someone accepts them."""

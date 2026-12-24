@@ -27,6 +27,7 @@ from spriteforge.backends.base import BackendUnavailable
 from spriteforge.config import Settings
 from spriteforge.engine import SpriteForge
 from spriteforge.intelligence.canon import Canon, Locked
+from spriteforge.intelligence.web import SearchFailed
 from spriteforge.jobs.queue import LocalJobQueue, QueueFull
 from spriteforge.jobs.worker import make_handler
 from spriteforge.licenses import LicenseError
@@ -41,6 +42,7 @@ for _kind, _ending in (("image/webp", ".webp"), ("text/javascript", ".js"), ("te
 ERRORS: list[tuple[type[Exception], int]] = [
     (NotFound, 404), (FileExistsError, 409), (LicenseError, 403), (BackendUnavailable, 503),
     (QueueFull, 429), (Locked, 409), (NotApproved, 409), (ValueError, 422), (KeyError, 422),
+    (SearchFailed, 502),
 ]
 
 

@@ -58,6 +58,15 @@ class SpriteForgeClient:
                    f"multipart/form-data; boundary={mark}")
         return self._json("POST", f"/characters/{quote(character_id)}/analyze", {})
 
+    def research(self, name: str) -> Json:
+        """What the web says about a name. Nothing becomes a character until ``adopt``."""
+        return self._json("POST", "/research", {"query": name})
+
+    def adopt(self, research: Json, attributes: Sequence[str], name: str = "") -> Json:
+        """A draft character made of the findings that you chose."""
+        return self._json("POST", f"/research/{research['character_id']}/character",
+                          {"attributes": list(attributes), "name": name})
+
     def character(self, character_id: str) -> Json:
         return self._json("GET", f"/characters/{quote(character_id)}")
 

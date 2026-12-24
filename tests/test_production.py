@@ -10,6 +10,7 @@ import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import pytest
@@ -163,6 +164,44 @@ def test_research_stays_apart_until_accepted(tmp_path: Path) -> None:
     after = canon.accept("kael", ["weapon"])
     assert after.attributes()["weapon"].source == "web"
     assert after.attributes()["hair"] == before.attributes()["hair"]
+
+
+def library_of_names(url: str) -> bytes:
+    """Answers like Wikipedia and Wikidata for one made-up character."""
+    asked = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+    if asked["action"] == "wbgetentities":
+        if asked["props"] == "claims":
+            claim = {"mainsnak": {"datavalue": {"value": {"id": "Q9"}}}}
+            return json.dumps({"entities": {"Q7": {"claims": {"P1884": [claim]}}}}).encode()
+        return json.dumps({"entities": {"Q9": {"labels": {"pt": {"value": "cabelo ruivo"}}}}}).encode()
+    page = {"title": "Ryza Tanaka", "fullurl": "https://example.org/ryza", "index": 2,
+            "pageprops": {"wikibase_item": "Q7"}, "extract": "Ryza Tanaka nasceu em uma ilha."}
+    if "titles" in asked:
+        page["extract"] += ("\n== Luta ==\nEla treina capoeira e usa uma lança. "
+                            "É capaz de lançar bolas de fogo. Sua personalidade é calma.")
+        return json.dumps({"query": {"pages": [page]}}).encode()
+    other = {"title": "Ilha", "fullurl": "https://example.org/ilha", "index": 1,
+             "extract": "Na ilha há um cavaleiro com espada."}
+    return json.dumps({"query": {"pages": [other, page]}}).encode()
+
+
+def test_research_on_a_name_becomes_a_character(tmp_path: Path) -> None:
+    canon = factory(tmp_path).canon
+    canon.provider = Wikipedia(("pt",), library_of_names)
+    found = canon.look_up("Ryza")
+    got = {k: a.value for k, a in found.attributes.items()}
+    assert got["hair"] == "cabelo ruivo" and got["combat_style"] == "capoeira"
+    assert got["powers"] == ["Fogo"] and "lanca" in str(got["weapon"])
+    assert str(got["origin"]).startswith("Ryza Tanaka nasceu") and "calma" in str(got["personality"])
+    assert found.attributes["hair"].confidence > found.attributes["weapon"].confidence
+    assert not canon.all()  # nothing is a character before a person chooses
+
+    spec = canon.adopt(found.character_id, ["hair", "powers", "combat_style"], "Rubra")
+    assert spec.name == "Rubra" and spec.status == "draft"
+    assert set(spec.attributes()) == {"name", "hair", "powers", "combat_style"}
+    assert all(e.url for e in spec.evidence)
+    with pytest.raises(NotFound):
+        canon.adopt("src_nothing", ["hair"])
 
 
 # --- compiler -----------------------------------------------------------------------------
