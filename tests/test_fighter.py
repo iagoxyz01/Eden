@@ -468,3 +468,18 @@ def test_every_joint_lies_on_its_drawing(body: str) -> None:
                              max(0, at - reach):max(0, at + reach + 1)]
                 lost += [] if near.size and near.max() > 128 else [f"{pose}: {joint}"]
     assert not lost
+
+
+def test_a_lifted_knee_wears_the_trousers() -> None:
+    materials = {"skin": "#f0c8a0", "hair": "#e8e8f0", "cloth": "#c03030", "cape": "#e0c020"}
+    for body in ("atletico", "feminino", "gigante"):
+        for name, drawing in kit.paint(materials, body, trousers="#2050c0").items():
+            if name not in ("thai_knee", "tuck", "high_kick", "rise", "box_dip"):
+                continue
+            for side in "rl":
+                (hx, hy, _), (kx, ky, _) = drawing.joints[f"hip_{side}"], drawing.joints[f"knee_{side}"]
+                x = round(drawing.ground[0] + (hx + 2 * kx) / 3 * drawing.scale)
+                y = round(drawing.ground[1] - (hy + 2 * ky) / 3 * drawing.scale)
+                if drawing.stuff[y, x] == kit.MADE_OF.index("cloth"):
+                    red, _, blue, _ = drawing.image[y, x].astype(int)
+                    assert blue >= red, (body, name, side)

@@ -134,26 +134,33 @@ def _described(f: SpriteFrame, x: int, y: int, cut: Box | None = None) -> FrameM
         seed=f.seed, mirrored_from=f.mirrored_from)
 
 
+def shelves(sizes: list[tuple[int, int]]) -> tuple[list[tuple[int, int]], tuple[int, int]]:
+    """Set boxes of ``(w, h)`` in rows, the tallest first. Their corners, and the size of the sheet."""
+    area = sum((w + 2) * (h + 2) for w, h in sizes)
+    side = min(MAX_SIDE, max(math.ceil(math.sqrt(area) * 1.03), max(w for w, _ in sizes)))
+    spots = [(0, 0)] * len(sizes)
+    x = y = row = wide = 0
+    for i in sorted(range(len(sizes)), key=lambda i: -sizes[i][1]):
+        w, h = sizes[i]
+        if x + w > side:
+            x, y, row = 0, y + row + 2, 0
+        spots[i] = (x, y)
+        wide = max(wide, x + w)
+        x, row = x + w + 2, max(row, h)
+    if y + row > 16384:
+        raise ValueError(f"atlas would be {side}x{y + row}; split the request")
+    return spots, (wide, y + row)
+
+
 def _pack_trimmed(frames: list[SpriteFrame]) -> tuple[Rgba, list[FrameMetadata]]:
-    """Shelves of trimmed pictures, the tallest first."""
+    """Shelves of trimmed pictures."""
     keys = [_digest(f) for f in frames]
     first = dict(zip(reversed(keys), reversed(frames), strict=True))
     boxes = {k: Image.fromarray(f.image).getchannel("A").getbbox() or (0, 0, 1, 1)
              for k, f in first.items()}
-    area = sum((b[2] - b[0] + 2) * (b[3] - b[1] + 2) for b in boxes.values())
-    side = min(MAX_SIDE, max(math.ceil(math.sqrt(area) * 1.03 / 256) * 256,
-                             max(b[2] - b[0] for b in boxes.values())))
-    places: dict[bytes, tuple[int, int]] = {}
-    x = y = row = 0
-    for k, b in sorted(boxes.items(), key=lambda item: item[1][1] - item[1][3]):
-        w, h = b[2] - b[0], b[3] - b[1]
-        if x + w > side:
-            x, y, row = 0, y + row + 2, 0
-        places[k] = (x, y)
-        x, row = x + w + 2, max(row, h)
-    if y + row > 16384:
-        raise ValueError(f"atlas would be {side}x{y + row}; split the request")
-    sheet = np.zeros((y + row, side, 4), dtype=np.uint8)
+    spots, (width, height) = shelves([(b[2] - b[0], b[3] - b[1]) for b in boxes.values()])
+    places = dict(zip(boxes, spots, strict=True))
+    sheet = np.zeros((height, width, 4), dtype=np.uint8)
     for k, (left, top) in places.items():
         x0, y0, x1, y1 = boxes[k]
         sheet[top: top + y1 - y0, left: left + x1 - x0] = first[k].image[y0:y1, x0:x1]

@@ -71,26 +71,40 @@ def _load(
             parts = np.asarray(map_)
             stuff = parts & 15
             joints = {k: np.array(v) for k, v in note["joints"].items()}
-            legs = _below_belt(stuff.shape, joints, note) | (parts >> 4 == LIMBS.index("legs") + 1)
+            legs = None
+            if "trousers" in colours:
+                legs = _trousers(parts, joints, note) & (stuff == MADE_OF.index("cloth"))
             out[name] = Drawing(
-                dye(np.asarray(image.convert("RGBA")), stuff, colours,
-                    legs & (stuff == MADE_OF.index("cloth"))),
+                dye(np.asarray(image.convert("RGBA")), stuff, colours, legs),
                 tuple(note["ground"]), note["scale"],
                 joints, parts >> 4,
                 stuff=stuff)
     return out
 
 
-def _below_belt(
-    shape: tuple[int, ...], joints: dict[str, np.ndarray], note: dict[str, Any]
-) -> np.ndarray:
-    """The side of the hips where the legs are."""
-    hips = (joints["hip_r"] + joints["hip_l"]) / 2
-    spine = (joints["neck"] - hips)[:2]
-    y, x = np.mgrid[: shape[0], : shape[1]]
-    across = (x - note["ground"][0]) / note["scale"] - hips[0]
-    up = (note["ground"][1] - y) / note["scale"] - hips[1]
-    return np.asarray(across * spine[0] + up * spine[1] < 0.03 * float(np.hypot(*spine)))
+def _trousers(parts: np.ndarray, joints: dict[str, np.ndarray], note: dict[str, Any]) -> np.ndarray:
+    """What lies below the sash or on a thigh, also on one that is lifted before the chest."""
+    hips = ((joints["hip_r"] + joints["hip_l"]) / 2)[:2]
+    neck = joints["neck"][:2]
+    long = max(float(np.hypot(*(neck - hips))), 1e-6)
+    spine = (neck - hips) / long
+    y, x = np.mgrid[: parts.shape[0], : parts.shape[1]].astype(np.float32)
+    x, y = (x - note["ground"][0]) / note["scale"], (note["ground"][1] - y) / note["scale"]
+    up = (x - hips[0]) * spine[0] + (y - hips[1]) * spine[1]
+    aside = np.abs((y - hips[1]) * spine[0] - (x - hips[0]) * spine[1])
+    sash = up[(parts & 15 == MADE_OF.index("belt")) & (aside < 0.12) & (up > 0) & (up < 0.5 * long)]
+    waist = float(np.median(sash)) if len(sash) > 50 else 0.03 * long
+
+    def away(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        way = b - a
+        share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1e-6), 0, 1)
+        return np.asarray(np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1]))
+
+    chest = away(hips + spine * waist, neck) / 0.09
+    thigh = np.minimum(*(np.minimum(away(joints[f"hip_{s}"][:2], joints[f"knee_{s}"][:2]),
+                                    away(joints[f"knee_{s}"][:2], joints[f"ankle_{s}"][:2]))
+                         for s in "rl")) / 0.06
+    return np.asarray((up < waist) | (thigh < chest) | (parts >> 4 == LIMBS.index("legs") + 1))
 
 
 def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarray | None = None) -> Rgba:

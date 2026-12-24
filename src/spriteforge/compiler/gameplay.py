@@ -41,6 +41,8 @@ HOP = {"fight_jump": 0.62, "fight_jump_forward": 0.62, "fight_jump_back": 0.62, 
        "special_uppercut": 0.75, "special_spin_kick": 0.2, **clips.LEAP}
 _HEAVY = re.compile(r"heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe|throw|slam|hammer|"
                     r"stomp|clap|quake|leaping|reap|torpedo|charge|pounce|flip|knee|rush|roll|hundred|dance|wheel")
+# Every drawing of these that hits is a hit of its own.
+MULTI = re.compile(r"barrage|spin|beam|flurry|super_combo|hundred|rush_combo|double_kick")
 _LIGHT = re.compile(r"light|jab")
 _CANCELS = ["special_projectile", "special_uppercut", "special_spin_kick", "special_rush"]
 
@@ -89,6 +91,9 @@ def gameplay(
     heavy, light = bool(_HEAVY.search(name)), bool(_LIGHT.search(name))
     damage = 10 if heavy else 4 if light else 7
     damage = 20 if "super" in name else 13 if "special" in name else damage
+    if MULTI.search(name):  # the whole move takes half as much again, shared by its hits
+        hits = sum(1 for p, _ in phases if p == "active")
+        damage = max(1, round(1.5 * damage / hits))
     windows = tuning.cancel_windows
     if windows is None:
         windows = [] if heavy else [Window(start=startup, end=startup + active, into=_CANCELS)]

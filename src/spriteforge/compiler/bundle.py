@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 import shutil
 import zipfile
 from collections.abc import Sequence
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
+from PIL import Image
 
 from spriteforge import __version__
 from spriteforge.compiler import gameplay, states
@@ -30,12 +30,12 @@ from spriteforge.intelligence.canon import identity_hash
 from spriteforge.intelligence.normalise import read_lines
 from spriteforge.intelligence.ocr import Line
 from spriteforge.licenses import load_registry
+from spriteforge.packing.atlas import shelves
 from spriteforge.storage.artifacts import NotFound, Workspace
 from spriteforge.storage.images import Rgba, png_bytes, read_image
 from spriteforge.storage.paths import check_id, safe_join
 
 PIPELINE = f"spriteforge-{__version__}"
-_MULTI = re.compile(r"barrage|spin|beam|flurry|super_combo|hundred|rush_combo|double_kick")
 Mode = Literal["FAST", "CONSISTENT", "PRODUCTION"]
 
 
@@ -194,23 +194,26 @@ class Compiler:
 
     def _atlas(
         self, folder: str, ident: str, images: list[Rgba], pixel_art: bool, need: str
-    ) -> tuple[m.AtlasRef, list[m.Rect], tuple[int, int]]:
-        """Trim the clip to the area it uses, and store equal drawings once."""
-        alpha = np.max([im[..., 3] for im in images], 0)
-        ys, xs = np.nonzero(alpha)
-        x0, y0, x1, y1 = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1) if len(
-            xs) else (0, 0, 1, 1)
-        w, h = x1 - x0, y1 - y0
-        unique: dict[bytes, int] = {}
-        order = [unique.setdefault(im[y0:y1, x0:x1].tobytes(), len(unique)) for im in images]
-        columns = max(1, min(len(unique), 4096 // (w + 2)))
-        rows = -(-len(unique) // columns)
-        sheet = np.zeros((rows * (h + 2) - 2, columns * (w + 2) - 2, 4), dtype=np.uint8)
-        spots = {}
-        for raw, i in unique.items():
-            x, y = i % columns * (w + 2), i // columns * (h + 2)
-            sheet[y:y + h, x:x + w] = np.frombuffer(raw, np.uint8).reshape(h, w, 4)
-            spots[i] = (x, y, w, h)
+    ) -> tuple[m.AtlasRef, list[m.Rect], list[tuple[int, int]]]:
+        """Trim every drawing to what it shows, store equal ones once and set them in rows.
+
+        Returns the place of each frame in the atlas and where its corner was in the canvas.
+        """
+        unique: dict[tuple[bytes, int], int] = {}
+        order, corners = [], []
+        parts: list[Rgba] = []
+        for image in images:
+            left, top, right, low = Image.fromarray(image[..., 3]).getbbox() or (0, 0, 1, 1)
+            part = image[top:low, left:right]
+            corners.append((left, top))
+            order.append(unique.setdefault((part.tobytes(), part.shape[1]), len(unique)))
+            if len(parts) < len(unique):
+                parts.append(part)
+        places, (wide, tall) = shelves([(p.shape[1], p.shape[0]) for p in parts])
+        spots = [(x, y, p.shape[1], p.shape[0]) for (x, y), p in zip(places, parts, strict=True)]
+        sheet = np.zeros((tall, wide, 4), dtype=np.uint8)
+        for part, (x, y, w, h) in zip(parts, spots, strict=True):
+            sheet[y:y + h, x:x + w] = part
         data = png_bytes(sheet)
         self._file(f"{folder}/atlas.png", data, need)
         regions = [spots[i] for i in order]
@@ -219,7 +222,7 @@ class Compiler:
             stable_id=atlas_id, image="atlas.png", width=sheet.shape[1], height=sheet.shape[0],
             pixel_art=pixel_art, content_hash=f"sha256:{sha256_bytes(data)}",
             regions={f"{ident}_{i:02d}": r for i, r in enumerate(regions)}), need)
-        return m.AtlasRef(asset_id=atlas_id, image="atlas.png"), regions, (x0, y0)
+        return m.AtlasRef(asset_id=atlas_id, image="atlas.png"), regions, corners
 
     def _animation(
         self, source: Source, ident: str, name: str, direction: str, frames: list[FrameMetadata]
@@ -227,7 +230,7 @@ class Compiler:
         tuning = self.tunings.get(name, gameplay.Tuning())
         folder = f"animations/{ident}"
         images = [source.frame(f) for f in frames]
-        atlas, regions, (dx, dy) = self._atlas(
+        atlas, regions, corners = self._atlas(
             folder, ident, images, source.meta.style == "pixel_art", "sprites")
         ticks = gameplay.to_ticks([f.duration_ms for f in frames])
         if tuning.ticks:
@@ -239,7 +242,8 @@ class Compiler:
         phases = [(f.phase, t) for f, t in zip(frames, ticks, strict=True)]
         play = gameplay.gameplay(name, phases, tuning)
         hits = tuning.hitboxes if tuning.hitboxes is not None else _tracks(
-            f"{ident}_hit", [f.hitbox for f in frames], frames, starts, ticks, bool(_MULTI.search(name)))
+            f"{ident}_hit", [f.hitbox for f in frames], frames, starts, ticks,
+            bool(gameplay.MULTI.search(name)))
         hurts = tuning.hurtboxes if tuning.hurtboxes is not None else _tracks(
             f"{ident}_hurt", [f.hurtbox or f.bbox for f in frames], frames, starts, ticks)
         self.hitboxes[ident], self.hurtboxes[ident] = hits, hurts
@@ -269,7 +273,8 @@ class Compiler:
                 frame=start, duration=tick, region=region, duration_ms=f.duration_ms, phase=f.phase,
                 pivot=(round(f.pivot[0] - dx, 2), round(f.pivot[1] - dy, 2)),
                 anchors={k: (round(a.x - dx, 2), round(a.y - dy, 2)) for k, a in f.anchors.items()})
-                for f, start, tick, region in zip(frames, starts, ticks, regions, strict=True)],
+                for f, start, tick, region, (dx, dy) in zip(
+                    frames, starts, ticks, regions, corners, strict=True)],
             root_motion=gameplay.root_motion(name, total, body, tuning), gameplay=play,
             feel=gameplay.feel(name, play), events=sorted(events, key=lambda e: e.frame),
             transitions=[] if frames[0].loop else [
@@ -320,12 +325,13 @@ class Compiler:
         loop: bool, behind: bool, pixel_art: bool,
     ) -> None:
         folder = f"vfx/{ident}"
-        atlas, regions, (dx, dy) = self._atlas(folder, ident, images, pixel_art, "vfx")
+        atlas, regions, corners = self._atlas(folder, ident, images, pixel_art, "vfx")
         self._json(f"{folder}/vfx.json", m.VFXSpec(
             stable_id=f"{self.ident}:vfx:{ident}", vfx_id=ident, duration_frames=sum(ticks), loop=loop,
             behind=behind, atlas=atlas, frames=[m.AnimationFrame(
                 frame=sum(ticks[:i]), duration=t, region=r, pivot=(p[0] - dx, p[1] - dy))
-                for i, (t, r, p) in enumerate(zip(ticks, regions, pivots, strict=True))]), "vfx")
+                for i, (t, r, p, (dx, dy)) in enumerate(
+                    zip(ticks, regions, pivots, corners, strict=True))]), "vfx")
         self.effects.append(ident)
 
     def _pictures(self) -> None:

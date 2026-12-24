@@ -104,7 +104,10 @@ func _effect(id: String) -> void:
 	sprite.sprite_frames = $Effects.sprite_frames
 	sprite.animation = id
 	sprite.centered = false
-	sprite.offset = Vector2(-data.vfx[id].pivot[0], -data.vfx[id].pivot[1])
+	var pivots: Array = data.vfx[id].pivots
+	var place := func(): sprite.offset = Vector2(-pivots[sprite.frame][0], -pivots[sprite.frame][1])
+	place.call()
+	sprite.frame_changed.connect(place)
 	sprite.z_index = -1 if data.vfx[id].behind else 1
 	add_child(sprite)
 	sprite.animation_finished.connect(sprite.queue_free)
@@ -157,7 +160,8 @@ class GodotAdapter(Adapter):
                 "gameplay": c.gameplay and c.gameplay.model_dump(mode="json"),
                 "root_motion": c.root_motion, "hitboxes": hits.get(n, []),
                 "hurtboxes": hurts.get(n, [])} for n, c in clips.items()},
-            "vfx": {n: {"pivot": v.frames[0].pivot, "behind": v.behind} for n, v in effects.items()}}
+            "vfx": {n: {"pivots": [f.pivot for f in v.frames], "behind": v.behind}
+                    for n, v in effects.items()}}
         out[f"{root}/character_data.json"] = json.dumps(data, indent=1).encode()
         out[f"{root}/body.tres"] = _resource("animations", clips).encode()
         out[f"{root}/effects.tres"] = _resource("vfx", effects).encode()

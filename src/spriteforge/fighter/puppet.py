@@ -383,7 +383,7 @@ class Puppet:
     # --- arms of other poses ----------------------------------------------------------
     def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
             scale: float, hand: bool = False, tidy: bool = False) -> Layer:
-        """An arm from the pose whose elbow is bent the most alike, with or without its own hand."""
+        """An arm from the pose whose elbow is bent the most alike, with or without a hand."""
         goal = [joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist")]
         bend = _bend(goal)
 
@@ -404,9 +404,14 @@ class Puppet:
         art = _slim(art, source, 0.075 * self.physique.body.bulk * drawing.scale)
         if tidy:
             art = _without_slivers(art, round(0.014 * drawing.scale))
-        if not hand:
+        if not hand or self.twins:
             art = _cut_beyond(art, source, 0.012 * drawing.scale)
-        layer = chain(art, source, _spots(ground, scale, goal), flip=bend * _bend(bones(best)) < 0)
+        spots = _spots(ground, scale, goal)
+        layer = chain(art, source, spots, flip=bend * _bend(bones(best)) < 0)
+        if hand and self.twins:  # drawn hands lie before a chin or a chest; this one is always whole
+            way = spots[2] - spots[1]
+            fist, _ = self.hand(spots[2], math.degrees(math.atan2(-way[1], way[0])))
+            layer = _over(layer, fist)
         if not lit:
             layer.pixels[..., :3] *= _FAR_LIGHT
         return layer
@@ -626,8 +631,9 @@ def _bones(joints: Mapping[str, Vec], physique: Physique) -> list[Bone]:
         lifted = min(max((ankle[1] - 0.06) / 0.08, 0.0), 1.0)
         toes = np.array([1.0, 0.0]) * (1 - lifted) + np.array([-shin[1], shin[0]]) * lifted
         toes = toes / max(float(np.hypot(*toes)), 1e-6)
+        sole = ankle + (np.array([0.0, -1.0]) * (1 - lifted) + shin * lifted) * 0.035
         out += [Bone(hip, knee, .06 * bulk), Bone(knee, ankle, .05 * bulk),
-                Bone(ankle, ankle + toes * 0.08, .035)]
+                Bone(sole, sole + toes * 0.09, .05 * max(bulk, 1))]
     return out
 
 
@@ -683,6 +689,20 @@ def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False)
     share = share * share * (3 - 2 * share)
     return Layer(sample(art, found[0][0] * (1 - share) + found[1][0] * share,
                         found[0][1] * (1 - share) + found[1][1] * share), x0, y0)
+
+
+def _over(below: Layer, above: Layer) -> Layer:
+    """Two layers as one."""
+    x0, y0 = min(below.x, above.x), min(below.y, above.y)
+    x1 = max(layer.x + layer.pixels.shape[1] for layer in (below, above))
+    y1 = max(layer.y + layer.pixels.shape[0] for layer in (below, above))
+    out = np.zeros((y1 - y0, x1 - x0, 4), np.float32)
+    for layer in (below, above):
+        h, w = layer.pixels.shape[:2]
+        spot = out[layer.y - y0:layer.y - y0 + h, layer.x - x0:layer.x - x0 + w]
+        spot *= 1 - layer.pixels[..., 3:] / 255
+        spot += layer.pixels
+    return Layer(out, x0, y0)
 
 
 def _chin(drawing: Drawing) -> np.ndarray:

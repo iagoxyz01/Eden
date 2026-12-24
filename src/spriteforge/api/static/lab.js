@@ -178,8 +178,7 @@ export class Lab {
     const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
     if (this.canvas.width !== Math.round(w * ratio)) this.canvas.width = Math.round(w * ratio);
     if (this.canvas.height !== Math.round(h * ratio)) this.canvas.height = Math.round(h * ratio);
-    const f = this.model.frames[0];
-    const tall = this.kind === "vfx" ? f.region[3] * 1.5 : this.manifestHeight();
+    const tall = this.kind === "vfx" ? Math.max(...this.model.frames.map((p) => p.region[3])) * 1.5 : this.manifestHeight();
     let zoom = (h * 0.62) / tall;
     if (this.art.pixel) zoom = Math.max(1, Math.round(zoom));
     return { pen, ratio, w, h, zoom, x: w * (this.kind === "vfx" ? 0.5 : 0.42), y: this.kind === "vfx" ? h / 2 : h * 0.86 };

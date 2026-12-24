@@ -507,3 +507,24 @@ def test_anatomy_lab_shows_any_mix_and_writes_it_down(tmp_path: Path) -> None:
             found, borrowed, rest = parts_of(in_words(body, parts, ask))
             assert (found or physique_of(rest).name) == body
             assert borrowed == {k: v for k, v in parts.items() if v != body}
+
+
+def test_atlas_holds_only_what_the_drawings_show() -> None:
+    from spriteforge.packing.atlas import shelves
+
+    sizes = [(30, 80), (90, 20), (40, 60), (25, 25), (60, 78)]
+    spots, (wide, tall) = shelves(sizes)
+    seen = np.zeros((tall, wide), int)
+    for (x, y), (w, h) in zip(spots, sizes, strict=True):
+        seen[y:y + h, x:x + w] += 1
+    assert seen.max() == 1 and seen.sum() == sum(w * h for w, h in sizes)
+
+
+def test_a_long_combo_shares_its_damage() -> None:
+    from spriteforge.compiler import gameplay
+
+    combo = gameplay.gameplay(
+        "super_combo", [("startup", 4), *[("active", 3)] * 10, ("recovery", 6)], gameplay.Tuning())
+    single = gameplay.gameplay(
+        "heavy_punch", [("startup", 4), ("active", 3), ("recovery", 6)], gameplay.Tuning())
+    assert combo and single and combo.damage * 10 == 30 and single.damage == 10

@@ -62,13 +62,15 @@ def check(bundle: Bundle) -> list[str]:
                 bad.append(f"{base}: {error}")
                 continue
             height, width = sheet.shape[:2]
+            widest, tallest = (max(f.region[i] for f in clip.frames) for i in (2, 3))
             for f in clip.frames:
                 x, y, w, h = f.region
                 if x < 0 or y < 0 or w < 1 or h < 1 or x + w > width or y + h > height:
                     bad.append(f"{base}: tick {f.frame} is outside the atlas")
                 elif folder == "animations" and not np.any(sheet[y:y + h, x:x + w, 3]):
                     bad.append(f"{base}: tick {f.frame} is empty")
-                near = -w <= f.pivot[0] <= 2 * w and -h <= f.pivot[1] <= 2 * h
+                near = (-widest <= f.pivot[0] <= 2 * widest
+                        and -tallest <= f.pivot[1] <= 2 * tallest)
                 if folder == "animations" and not near:
                     bad.append(f"{base}: tick {f.frame} has a pivot far from the drawing")
     for name, spec in bundle.animations().items():
