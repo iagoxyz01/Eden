@@ -367,8 +367,11 @@ class SpriteForge:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
         # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
-        text = re.sub(r"(?<!cauda de )(?<!rabo de )\blob[oa]\b|\bwolf\b", "lobisomem",
+        # Wolves in the plural are what the fighter hunts or leads, and "chamada Loba" is a name.
+        text = re.sub(r"\s+(?:de|of)\s+(?:lobos|wolves)\b", "",
                       outfit.fuller(request.prompt), flags=re.IGNORECASE)
+        text = re.sub(r"(?<!cauda de )(?<!rabo de )(?<!chamado )(?<!chamada )\blob[oa]\b|\bwolf\b",
+                      "lobisomem", text, flags=re.IGNORECASE)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
             style="anime", view="side", backend=name, overwrite=True, genre="luta",

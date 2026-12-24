@@ -108,3 +108,10 @@ def test_a_plain_wolf_stands_on_two_legs(tmp_path):
         only=["fight_idle"])
     assert take.spec.appearance.rig == "humanoid"
     assert any("lobo" in line.lower() for line in take.warnings)
+
+
+def test_a_hunter_of_wolves_is_a_person(tmp_path):
+    take = SpriteForge(Settings(home=tmp_path)).fighter_take(
+        GenerationRequest(task="fighter", prompt="caçador de lobos com espada", backend="kit", seed=1),
+        only=["fight_idle"])
+    assert not any("lobo" in line.lower() for line in take.warnings)
