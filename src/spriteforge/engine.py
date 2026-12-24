@@ -39,6 +39,7 @@ from spriteforge.fighter import (
     cloak,
     headgear,
     heads,
+    hide,
     kit,
     marks,
     outfit,
@@ -49,7 +50,7 @@ from spriteforge.fighter import (
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
-from spriteforge.fighter.gear import GEAR, dress, gear_of
+from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
@@ -334,8 +335,11 @@ class SpriteForge:
         physique = PHYSIQUES[body] if body else physique_of(rest)
         parts = {**parts, **request.parts}
         horns: list[str] = []
-        if name == "kit" and not kit.ready(physique.name):
-            physique, horns = stand_in(physique, rest)
+        if name == "kit" and not (request.physique and kit.ready(physique.name)):
+            physique, horns = stand_in(physique, rest, kit.ready(physique.name))
+        if request.gear is None:
+            gear = born_with(physique.name, request.prompt, gear)
+        scales = hide.asked(request.prompt, physique) if name == "kit" else None
         if physique.name != DEFAULT or parts:  # the text did name a body
             warnings = [w for w in warnings if w != UNKNOWN]
         stature = request.stature or stature_of(rest, physique)
@@ -367,6 +371,8 @@ class SpriteForge:
             own_head = not physique.creature and "head" not in parts
             head = heads.chosen(drawn, text, request.head_style) if own_head else None
             on_head = list(dict.fromkeys([*horns, *headgear.gear_of(text)]))
+            if physique.name in hide.BODIES:  # it has horns of its own
+                on_head = [n for n in on_head if n != "chifres"]
             hides_hair = ("mask" in pieces or "elmo" in on_head) and not head and not request.head_style
             if hides_hair and "careca" in heads.styles(drawn):
                 head = "careca"  # a full mask or a helmet leaves no hair outside
@@ -387,6 +393,7 @@ class SpriteForge:
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
             below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
             painted = drawings = kit.paint(colours, drawn, parts, below, head=head)
+            drawings = hide.wear(drawings, scales, parts)
             if shirtless:
                 drawings = torso.bare(drawings, drawn)
             if armoured:
@@ -457,7 +464,7 @@ class SpriteForge:
         drawings, clips = dress(
             drawings, moves_of(physique.name, school.moves if school else (),
                                school.instead if school else None, talents.names),
-            gear, physique, parts, cloths)
+            gear, physique, parts, cloths, scales)
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,

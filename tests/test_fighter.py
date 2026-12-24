@@ -26,6 +26,7 @@ from spriteforge.fighter import (
     gear,
     headgear,
     heads,
+    hide,
     kit,
     marks,
     outfit,
@@ -735,13 +736,46 @@ def test_horns_rise_above_the_head_and_no_arm_is_covered():
         assert heads_[1] > heads_[0], pose
 
 
-def test_a_demon_is_a_person_with_horns_until_it_has_its_own_drawings():
-    assert not kit.ready("demonio")  # when it is, this stand-in can go
-    who, extra = stand_in(PHYSIQUES["demonio"], "mulher demônio vermelha")
+def test_a_demon_has_a_body_of_its_own_but_a_she_demon_is_a_woman_with_horns():
+    demon = PHYSIQUES["demonio"]
+    assert kit.ready("demonio")
+    who, extra = stand_in(demon, "mulher demônio vermelha", drawn=True)
     assert (who.name, extra) == ("feminino", ["chifres"])
-    who, extra = stand_in(PHYSIQUES["demonio"], "demônio gigante")
-    assert (who.name, extra) == ("gigante", ["chifres"])
+    assert stand_in(demon, "demônio gigante", drawn=True) == (demon, [])
     assert stand_in(PHYSIQUES["robo"], "robô") == (PHYSIQUES["robo"], [])
+
+
+@pytest.mark.parametrize(("body", "text", "worn"), [
+    ("demonio", "demônio", ["cauda_demonio"]), ("demonio", "demônio sem cauda", []),
+    ("demonio", "demônio com asas e lança", ["lanca", "asa_dragao", "cauda_demonio"]),
+    ("dragao", "dragão", ["asa_dragao", "cauda_dragao_rubra"]),
+    ("dragao", "dragão sem asas", ["cauda_dragao_rubra"]),
+    ("dragao", "dragão com cauda de escorpião", ["cauda_escorpiao", "asa_dragao"]),
+    ("leao", "leão", [])])
+def test_wings_and_tails_that_a_body_is_born_with(body, text, worn):
+    assert gear.born_with(body, text, gear.gear_of(text)) == worn
+
+
+@pytest.mark.parametrize(("body", "text", "colour"), [
+    ("demonio", "demônio azul", "#3a68c4"), ("demonio", "demônio com calça verde", None),
+    ("demonio", "demônio vermelho", None), ("dragao", "dragão verde com asas", "#3f9a4a"),
+    ("leao", "leão azul", None)])
+def test_the_colour_of_a_hide_comes_from_the_text(body, text, colour):
+    assert hide.asked(text, PHYSIQUES[body]) == colour
+
+
+def test_a_blue_demon_keeps_its_horns_its_clothes_and_a_borrowed_arm():
+    parts = {"arm_far": "leao"}
+    red = {"idle": kit.paint(COLOURS, "demonio", parts, poses=["idle"])["idle"]}
+    blue = hide.wear(red, "#3a68c4", parts)["idle"]
+    old, new = red["idle"].image.astype(int), blue.image.astype(int)
+    changed = np.abs(old - new).max(-1) > 40
+    skin = (old[..., 0] > 150) & (old[..., 1] < 70) & (old[..., 2] < 80)
+    limbs = red["idle"].limbs
+    assert changed[skin & (limbs == 2)].mean() > 0.95  # its own arm
+    assert not changed[limbs == 3].any()  # the arm of a lion
+    assert not changed[old[..., :3].max(-1) < 24].any()  # ink and horns
+    assert (blue.image[..., 3] == red["idle"].image[..., 3]).all()
 
 
 @pytest.mark.parametrize("pose", ["idle", "high_kick", "sweep"])

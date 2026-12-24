@@ -58,5 +58,11 @@
  },
  "cajado": {
   "y": 0.5
+ },
+ "cauda_dragao_rubra": {
+  "y": 0.488
+ },
+ "cauda_demonio": {
+  "y": 0.298
  }
 }
