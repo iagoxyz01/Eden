@@ -118,11 +118,11 @@ def wear(
     colours = {**_COLOURS, "skin": materials["skin"], "metal": materials.get("armor", "#a9b4c6"),
                "trim": materials["cape"]}
     round_the_head = [s for name in names if name not in _ON_THE_FACE for s in GEAR[name][2]]
-    return {pose: _with(drawing, round_the_head if _looks_away(drawing) else shapes, colours, body,
+    return {pose: _with(drawing, round_the_head if looks_away(drawing) else shapes, colours, body,
                         pose) for pose, drawing in drawings.items()}
 
 
-def _looks_away(drawing: Drawing) -> bool:
+def looks_away(drawing: Drawing) -> bool:
     """Only hair where the face would be."""
     if drawing.stuff is None or drawing.limbs is None:
         return False
@@ -144,7 +144,7 @@ def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray
     nose, ear = at["nose"][:2], np.asarray(sum(ears) / len(ears))
     ahead = (nose - ear) / max(float(np.hypot(*(nose - ear))), 1e-6)
     away = _EYES.get(body, _EYES[""])
-    guess = nose + ahead * away[0] + _up(ahead) * away[1]
+    guess = nose + ahead * away[0] + up_of(ahead) * away[1]
     y, x = np.mgrid[: drawing.limbs.shape[0], : drawing.limbs.shape[1]].astype(np.float32)
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
     white = (drawing.limbs == _HEAD) & (drawing.stuff == 0) & (
@@ -157,7 +157,7 @@ def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray
     return None if pose in _BACKS else (guess, ahead)
 
 
-def _up(ahead: np.ndarray) -> np.ndarray:
+def up_of(ahead: np.ndarray) -> np.ndarray:
     sign = 1.0 if ahead[0] >= 0 else -1.0
     return np.array([-sign * float(ahead[1]), sign * float(ahead[0])])
 
@@ -170,7 +170,7 @@ def _with(
         return drawing
     eye, ahead = seen
     assert drawing.limbs is not None and drawing.stuff is not None
-    up = _up(ahead)
+    up = up_of(ahead)
     margin = round(0.2 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(drawing.image, (*pad, (0, 0))), np.pad(drawing.limbs, pad),

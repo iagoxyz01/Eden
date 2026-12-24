@@ -18,7 +18,7 @@ from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, clothes, gear, headgear, heads, kit, pairs
+from spriteforge.fighter import arms, clips, clothes, gear, headgear, heads, kit, marks, pairs
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
@@ -608,7 +608,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, com tatuagem, sem armadura") == ["tatuagem"]
+    assert clothes.not_drawn("rei de capa vermelha e coroa, com mochila, sem armadura") == ["mochila"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -824,3 +824,27 @@ def test_glasses_stay_off_the_back_of_a_head() -> None:
     assert not np.array_equal(worn["idle"].image, painted["idle"].image)
     crowned = headgear.wear(painted, ["coroa"], COLOURS, "pesado")
     assert not np.array_equal(crowned["spin_3"].image, painted["spin_3"].image)
+
+
+def test_marks_come_from_the_text() -> None:
+    assert marks.asked("pirata de barba preta com cicatriz e tatuagem") == [
+        "barba", "cicatriz", "tatuagem"]
+    assert marks.asked("lutador sem barba") == []
+    assert marks.asked("gigante barbudo", "gigante") == []  # he is painted with one
+    white = marks.beard_colour("cabelo preto e barba branca", "#101010")
+    assert int(white[1:3], 16) > 200
+    assert marks.beard_colour("cabelo preto, barbudo", "#101010") == "#101010"
+
+
+@pytest.mark.parametrize("body", ["atletico", "pesado"])
+def test_marks_stay_on_the_skin(body: str) -> None:
+    painted = kit.paint(COLOURS, body, poses=["idle", "fierce_3", "dash"])
+    for pose, new in marks.wear(painted, ["barba", "tatuagem"], "#5a3420", body).items():
+        old = painted[pose]
+        changed = (new.image != old.image).any(-1)
+        assert np.array_equal(new.image[..., 3], old.image[..., 3])
+        assert set(np.unique(old.stuff[changed])) <= {0, 1}, "clothes and hair keep their paint"
+        beard = (new.stuff == 2) & (old.stuff != 2)
+        arms = changed & np.isin(old.limbs, (2, 3))
+        assert beard.sum() > 150 and not (beard & (old.limbs != 1)).any()
+        assert arms.sum() > 150 and (arms | beard).sum() > 0.9 * changed.sum()

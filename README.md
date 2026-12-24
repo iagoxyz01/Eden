@@ -171,6 +171,8 @@ girada ou espelhada.
   (a bota é desenhada sobre o pé, sem os dedos, com cano curto e sola).
   "Traje colado" ou "super-herói" dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos
   os quadros, mas não têm volume próprio.
+- **Marcas na pele:** barba e bigode (na cor do cabelo ou em outra, como "barba branca"), cicatriz no olho e tatuagem
+  nos braços. A tatuagem acompanha o braço em todos os quadros.
 - **Sem camisa:** "sem camisa", "bárbaro" ou "sumô" tira a parte de cima e desenha peitoral, abdômen e costas (só nos
   corpos masculinos).
 - **Armadura:** peitoral, ombreiras, braçadeiras, caneleiras e botas de metal, de qualquer cor ("armadura dourada"). "Cavaleiro"
@@ -181,7 +183,7 @@ girada ou espelhada.
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
-Vestido, tatuagem, cicatriz, mochila e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+Vestido, mochila e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
