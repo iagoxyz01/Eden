@@ -12,7 +12,7 @@ O texto escolhe o lugar, a hora, o clima e o que fica no chão: "floresta ao ama
 
 | Parte | O que ele entende |
 |---|---|
-| Lugar | floresta, cidade, deserto, neve, caverna, castelo |
+| Lugar | floresta, cidade, deserto, neve, caverna, castelo, templo japonês, praia, vulcão, vila, cemitério, ruínas, fundo do mar, espaço |
 | Hora | dia, amanhecer, entardecer, noite, nublado, sombrio. À noite, janelas e chamas ficam acesas |
 | Clima | chuva, neve caindo, pétalas, folhas, brasas, vaga-lumes, névoa |
 | Objetos | qualquer objeto da lista abaixo, em pé no chão e cada um com a sua cor: "carro azul e barril" |
@@ -53,10 +53,10 @@ Um objeto fora da lista também usa o desenho por código, com aviso.
 ## Plataformas e tiles
 
 "Plataforma de grama" devolve a plataforma inteira e três partes: `esquerda`, `meio` e `direita`. O meio se repete
-para qualquer comprimento. Materiais: grama, areia, neve, pedra, rocha e rua.
+para qualquer comprimento. Materiais: grama, areia, neve, madeira, pedra, rocha e rua.
 
 Um tileset com a vista **de lado** traz 47 peças com a superfície pintada onde não há nada em cima. Existe para
-grama, terra, areia, neve, pedra, tijolo e lava. A vista **de cima** continua com o desenho por código.
+grama, terra, areia, neve, madeira, pedra, tijolo e lava. A vista **de cima** continua com o desenho por código.
 
 ## Efeitos
 

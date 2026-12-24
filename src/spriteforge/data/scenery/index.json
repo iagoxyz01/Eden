@@ -36,6 +36,11 @@
   "height": 640,
   "ground": 592
  },
+ "cemiterio_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
  "chao_areia": {
   "width": 1536,
   "height": 384,
@@ -45,6 +50,11 @@
   "width": 1536,
   "height": 384,
   "ground": 98
+ },
+ "chao_madeira": {
+  "width": 1536,
+  "height": 384,
+  "ground": 108
  },
  "chao_neve": {
   "width": 1536,
@@ -92,6 +102,10 @@
   "height": 640,
   "ground": 592
  },
+ "espaco_far": {
+  "width": 1536,
+  "height": 640
+ },
  "floresta_far": {
   "width": 1536,
   "height": 640
@@ -108,6 +122,15 @@
  "gema": {
   "width": 457,
   "height": 507
+ },
+ "mar_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "mar_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
  },
  "moeda": {
   "width": 485,
@@ -130,8 +153,41 @@
   "width": 323,
   "height": 512
  },
+ "praia_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "praia_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
+ "ruinas_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
  "templo_far": {
   "width": 1536,
   "height": 640
+ },
+ "templo_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
+ "vila_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
+ "vulcao_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "vulcao_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
  }
 }

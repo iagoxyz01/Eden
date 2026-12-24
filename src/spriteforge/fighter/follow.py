@@ -114,6 +114,13 @@ def _field(
     y, x = np.mgrid[: small.shape[0], : small.shape[1]].astype(np.float32)
     far = np.hypot(x - root[0], y - root[1]) / unit
     like &= far < strand.long + 0.22
+    held_on = like & (far < 0.8 * strand.long)
+    while True:  # a crystal as pale as white hair is not hair: a strand begins near its root
+        more = grow(held_on, 5) & like
+        if more.sum() == held_on.sum():
+            break
+        held_on = more
+    like = held_on
     if like.sum() < 12:
         return None
     ramp = np.clip((far - strand.still) / (strand.long - strand.still), 0, 1)

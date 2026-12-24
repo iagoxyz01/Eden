@@ -27,6 +27,7 @@ from spriteforge.fighter import (
     gear,
     headgear,
     heads,
+    hide,
     kit,
     marks,
     outfit,
@@ -149,6 +150,10 @@ def test_fighter_end_to_end(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch)
     assert abs(rows.max() + 1 - meta.frames[0].pivot[1]) <= 2  # the soles stand on the pivot
     page = forge.playtest([result.asset_id])
     assert "data:image/webp" in page
+    data = json.loads(page.split('<script id="data" type="application/json">')[1].split("</script>")[0])
+    city = next(a for a in data["arenas"] if a["title"] == "Cidade com chuva")
+    assert 0.6 < city["ground"] < 0.95 and city["layers"][-1]["tiled"]  # the rain falls in a loop
+    assert all(layer["image"] in data["images"] for a in data["arenas"] for layer in a["layers"])
 
 
 def test_import_package(forge: SpriteForge, tmp_path: Path, knight: str) -> None:
@@ -737,13 +742,72 @@ def test_horns_rise_above_the_head_and_no_arm_is_covered():
         assert heads_[1] > heads_[0], pose
 
 
-def test_a_demon_is_a_person_with_horns_until_it_has_its_own_drawings():
-    assert not kit.ready("demonio")  # when it is, this stand-in can go
-    who, extra = stand_in(PHYSIQUES["demonio"], "mulher demônio vermelha")
+def test_a_demon_has_a_body_of_its_own_but_a_she_demon_is_a_woman_with_horns():
+    demon = PHYSIQUES["demonio"]
+    assert kit.ready("demonio")
+    who, extra = stand_in(demon, "mulher demônio vermelha", drawn=True)
     assert (who.name, extra) == ("feminino", ["chifres"])
-    who, extra = stand_in(PHYSIQUES["demonio"], "demônio gigante")
-    assert (who.name, extra) == ("gigante", ["chifres"])
+    assert stand_in(demon, "demônio gigante", drawn=True) == (demon, [])
     assert stand_in(PHYSIQUES["robo"], "robô") == (PHYSIQUES["robo"], [])
+
+
+@pytest.mark.parametrize(("body", "text", "worn"), [
+    ("demonio", "demônio", ["cauda_demonio"]), ("demonio", "demônio sem cauda", []),
+    ("demonio", "demônio com asas e lança", ["lanca", "asa_dragao", "cauda_demonio"]),
+    ("dragao", "dragão", ["asa_dragao", "cauda_dragao_rubra"]),
+    ("dragao", "dragão sem asas", ["cauda_dragao_rubra"]),
+    ("dragao", "dragão com cauda de escorpião", ["cauda_escorpiao", "asa_dragao"]),
+    ("leao", "leão", [])])
+def test_wings_and_tails_that_a_body_is_born_with(body, text, worn):
+    assert gear.born_with(body, text, gear.gear_of(text)) == worn
+
+
+@pytest.mark.parametrize(("body", "text", "colour"), [
+    ("demonio", "demônio azul", "#3a68c4"), ("demonio", "demônio com calça verde", None),
+    ("demonio", "demônio vermelho", None), ("dragao", "dragão verde com asas", "#3f9a4a"),
+    ("leao", "leão azul", None)])
+def test_the_colour_of_a_hide_comes_from_the_text(body, text, colour):
+    assert hide.asked(text, PHYSIQUES[body]) == colour
+
+
+def test_the_bent_back_of_the_short_master_is_whole_behind_his_arm():
+    from spriteforge.fighter.hybrid import without_arms
+
+    drawing = kit.paint(COLOURS, "baixinho", poses=["low_jab"])["low_jab"]
+    solid = without_arms(drawing, PHYSIQUES["baixinho"])[..., 3] > 128
+    hip = drawing.joints["hip_r"]
+    middle = round(drawing.ground[1] - (hip[1] + 0.12) * drawing.scale)
+    row = np.nonzero(solid[middle])[0]
+    assert len(row) > 0.95 * (row.max() - row.min())  # no gap between the back and the side
+
+
+def test_a_pale_crystal_does_not_swing_like_white_hair():
+    from PIL import Image
+
+    from spriteforge.fighter import follow
+
+    white = follow.hair((230, 230, 235))
+    art = np.zeros((400, 600, 4), np.uint8)
+    art[100:140, 210:260] = (230, 230, 235, 255)  # hair beside the nose at (200, 120)
+    art[100:140, 300:340] = (230, 230, 235, 255)  # the head of a staff
+    image = Image.fromarray(art)
+    follow.bend(image, (200, 120), 400, np.array([0.04, 0.0]), white)
+    assert np.array_equal(np.asarray(image)[:, 290:], art[:, 290:])
+    assert not np.array_equal(np.asarray(image), art)
+
+
+def test_a_blue_demon_keeps_its_horns_its_clothes_and_a_borrowed_arm():
+    parts = {"arm_far": "leao"}
+    red = {"idle": kit.paint(COLOURS, "demonio", parts, poses=["idle"])["idle"]}
+    blue = hide.wear(red, "#3a68c4", parts)["idle"]
+    old, new = red["idle"].image.astype(int), blue.image.astype(int)
+    changed = np.abs(old - new).max(-1) > 40
+    skin = (old[..., 0] > 150) & (old[..., 1] < 70) & (old[..., 2] < 80)
+    limbs = red["idle"].limbs
+    assert changed[skin & (limbs == 2)].mean() > 0.95  # its own arm
+    assert not changed[limbs == 3].any()  # the arm of a lion
+    assert not changed[old[..., :3].max(-1) < 24].any()  # ink and horns
+    assert (blue.image[..., 3] == red["idle"].image[..., 3]).all()
 
 
 @pytest.mark.parametrize("pose", ["idle", "high_kick", "sweep"])
@@ -1150,7 +1214,7 @@ def test_the_chest_of_a_creature_behind_its_arms_is_painted() -> None:
     assert (without_arms(moved, who)[..., 3] > 0).sum() > 0.95 * (with_[..., 3] > 0).sum()
 
 
-@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho"])
+@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho", "alto"])
 def test_no_leg_blinks_from_one_pose_to_the_next(body: str, monkeypatch: pytest.MonkeyPatch) -> None:
     white = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#f0f0f0", "cape": "#222222",
              "pants": "#f0f0f0"}
