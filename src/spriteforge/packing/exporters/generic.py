@@ -37,7 +37,7 @@ def atlas_json(meta: AssetMetadata, image_name: str, size: tuple[int, int]) -> d
             "phase": f.phase, "hurtbox": _box(f.hurtbox, x0, y0), "hitbox": _box(f.hitbox, x0, y0),
             "effects": [{**e.model_dump(), "x": e.x - x0, "y": e.y - y0} for e in f.effects],
         } for f in meta.frames for x0, y0, x1, y1 in [f.cut or (0, 0, f.w, f.h)]],
-        "clips": clips, "tileset": meta.tileset,
+        "clips": clips, "tileset": meta.tileset, "scene": meta.scene,
     }
 
 

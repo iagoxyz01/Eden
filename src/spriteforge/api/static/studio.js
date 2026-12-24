@@ -150,9 +150,29 @@ function selectClip() {
   state.frames = state.clips.get($("#clip").value) || [];
   state.index = 0;
   state.due = 0;
+  state.clock = 0;
   for (const id of ["play", "back", "forth", "onion"]) $(`#${id}`).hidden = state.frames.length < 2;
+  if (moving()) $("#play").hidden = false;
   $("#boxes").hidden = !state.frames.some((f) => f.hurtbox);
   draw();
+}
+
+/** Whether the whole painted scene is shown, whose layers can move past each other. */
+const moving = () => state.asset?.scene && state.frames[0]?.name === "cena";
+
+function drawScene(pen, width, height) {
+  const seconds = state.clock / 1000;
+  const camera = seconds * height * 0.12;
+  for (const layer of state.asset.scene.layers) {
+    const image = state.images.get(layer.frame);
+    const [sx, sy] = layer.scroll_px_per_second;
+    const wrap = (value, size) => ((value % size) + size) % size;
+    const left = -wrap(camera * layer.parallax - sx * seconds, image.width);
+    const top = layer.repeat_y ? wrap(sy * seconds, image.height) - image.height : 0;
+    for (let y = top; y < height; y += image.height) {
+      for (let x = left; x < width; x += image.width) pen.drawImage(image, Math.round(x), Math.round(y));
+    }
+  }
 }
 
 function draw() {
@@ -166,6 +186,11 @@ function draw() {
   canvas.height = frame.h;
   canvas.style.width = `${frame.w * zoom}px`;
   const pen = canvas.getContext("2d");
+  if (moving() && state.clock) {
+    drawScene(pen, frame.w, frame.h);
+    $("#which").textContent = "A câmera anda e cada camada se move no seu ritmo";
+    return;
+  }
   if ($("#onion input").checked) {
     const { frames, index } = state;
     for (const [by, tint] of [[-1, BEFORE], [1, AFTER]]) {
@@ -188,6 +213,11 @@ function draw() {
 }
 
 function tick(now) {
+  if (moving() && state.playing && !$("#canvas").hidden) {
+    state.clock += Math.min(now - (state.last || now), 100);
+    draw();
+  }
+  state.last = now;
   if (state.playing && state.frames.length > 1 && now >= state.due) {
     if (state.due) state.index = (state.index + 1) % state.frames.length;
     const frame = state.frames[state.index];
@@ -211,7 +241,8 @@ async function loadGallery() {
     const button = document.createElement("button");
     const image = document.createElement("img");
     const label = document.createElement("span");
-    const first = a.files.find((f) => f.startsWith("preview_")) || `${a.name}.png`;
+    const first = a.files.find((f) => f.startsWith("preview_"))
+      || a.files.find((f) => f === "frames/cena.png") || `${a.name}.png`;
     image.src = fileUrl(a.asset_id, first);
     image.loading = "lazy";
     image.alt = "";
@@ -299,7 +330,8 @@ $("#character").onsubmit = (event) => {
         : genre && genre.view === form.view.value ? genre.directions : null,
       backend: $("#backend").value, genre: genre ? genre.name : null,
     });
-    await runAll([{ task: "character_animation", character_id: character.id, animations }, ...jobs]);
+    await runAll([{ task: "character_animation", character_id: character.id, animations },
+      ...jobs.map((job) => ({ ...job, style: form.style.value }))]);
     if (jobs.length) await show(state.made[0]);
   });
 };
@@ -309,21 +341,27 @@ $("#item").onsubmit = (event) => {
   const form = event.target;
   guarded(() => runJob({
     task: form.task.value, prompt: form.prompt.value, width: Number(form.width.value),
-    height: Number(form.height.value), seed: Number(form.seed.value),
+    height: Number(form.height.value), seed: Number(form.seed.value), style: form.style.value,
+    ...(form.task.value === "object" ? { view: "side" } : {}),
   }));
 };
 
-$("#item").task.onchange = (event) => {
-  const form = $("#item");
-  const presets = {
-    object: [64, 64, "baú de madeira"], vfx: [64, 64, "explosão"], ui: [64, 28, "botão azul"],
-    background: [320, 180, "floresta ao entardecer"],
-  };
-  const [width, height, example] = presets[event.target.value];
-  form.width.value = width;
-  form.height.value = height;
-  form.prompt.placeholder = example;
+const ITEMS = { // size in pixel art, size in the other styles, examples
+  object: [[64, 64], [256, 256], ["baú de madeira", "carro azul", "casa roxa", "plataforma de grama", "ícone de poção roxa"]],
+  vfx: [[64, 64], [256, 256], ["explosão", "bola de fogo", "portal roxo", "espinhos de gelo", "raio"]],
+  ui: [[64, 28], [192, 84], ["botão azul", "barra de vida", "painel"]],
+  background: [[320, 180], [960, 540], ["floresta ao entardecer", "floresta à noite com chuva", "floresta ao amanhecer com névoa, barril e baú"]],
 };
+function applyItem() {
+  const form = $("#item");
+  const [small, large, examples] = ITEMS[form.task.value];
+  [form.width.value, form.height.value] = form.style.value === "pixel_art" ? small : large;
+  form.prompt.placeholder = examples[0];
+  $("#ideas").replaceChildren(...examples.map((text) => el("button", {
+    type: "button", onclick: () => { form.prompt.value = text; } }, text)));
+}
+$("#item").task.onchange = $("#item").style.onchange = applyItem;
+applyItem();
 
 $("#tiles").onsubmit = (event) => {
   event.preventDefault();
@@ -332,7 +370,7 @@ $("#tiles").onsubmit = (event) => {
   const size = Number(form.tile_size.value);
   const seed = Number(form.seed.value);
   guarded(() => runJob({
-    task: "tileset", width: size, height: size, seed, prompt: `${name(material)} sobre ${name(base)}`,
+    task: "tileset", width: size, height: size, seed, style: form.style.value, view: form.view.value, prompt: `${name(material)} sobre ${name(base)}`,
     tileset: {
       name: `${material}_${base}`, material, base, layout: form.layout.value, tile_size: size, seed,
     },

@@ -344,6 +344,7 @@ def generate_tileset(
     prompt: Annotated[str, typer.Argument(help="Ex.: 'grama sobre terra'.")],
     layout: Annotated[str, typer.Option(help="blob47, wang16 ou seamless.")] = "blob47",
     size: Size = 32, seed: Seed = None, backend: Backend = "auto", style: Style = "pixel_art",
+    view: View = "topdown",
 ) -> None:
     """Gerar um tileset com encaixe automático."""
     from spriteforge.standalone import tileset_from_prompt
@@ -351,7 +352,7 @@ def generate_tileset(
     spec = tileset_from_prompt(prompt, seed or 0, size)
     spec.layout = layout  # type: ignore[assignment]
     _run(GenerationRequest(task="tileset", prompt=prompt, tileset=spec, width=size, height=size,
-                           seed=seed, backend=backend, style=style))  # type: ignore[arg-type]
+                           seed=seed, backend=backend, style=style, view=view))  # type: ignore[arg-type]
 
 
 @app.command()
