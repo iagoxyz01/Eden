@@ -19,6 +19,7 @@ from spriteforge.api.v1 import (
     routes_characters,
     routes_generate,
     routes_jobs,
+    routes_library,
     routes_models,
 )
 from spriteforge.backends.base import BackendUnavailable
@@ -63,7 +64,7 @@ def create_app(settings: Settings | None = None, canon: Canon | None = None) -> 
         if foreign and request.method not in ("GET", "HEAD"):
             return JSONResponse({"detail": "cross-origin requests are refused"}, 403)
         size = request.headers.get("content-length", "0")
-        packages = request.url.path.endswith("/assets/import")
+        packages = request.url.path.endswith(("/assets/import", "/library"))
         limit = Settings.max_upload_bytes * (20 if packages else 2)
         if not size.isdigit() or int(size) > limit:
             return JSONResponse({"detail": "request body is too large"}, 413)
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None, canon: Canon | None = None) -> 
     # The public API. Older routes answer there too, except where the character API replaces them.
     app.include_router(routes_characters.router, prefix="/v1")
     app.include_router(routes_anatomy.router, prefix="/v1")
+    app.include_router(routes_library.router, prefix="/v1")
     for module in (routes_models, routes_jobs, routes_generate):
         app.include_router(module.router, prefix="/v1", include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")

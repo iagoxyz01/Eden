@@ -8,13 +8,16 @@ import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from spriteforge.api.app import create_app
 from spriteforge.config import Settings
+from spriteforge.datasets import check_manifest
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.jobs.queue import Job, JobCancelled, JobStatus, LocalJobQueue
 from spriteforge.storage.images import png_bytes
@@ -191,3 +194,39 @@ def test_delete_and_restore(client: TestClient) -> None:
     assert client.delete(f"{V1}/trash").json() == {"removed": 2}
     assert client.post(f"{V1}/assets/{second}/restore").status_code == 404
     assert client.delete(f"{V1}/assets/{first}").status_code == 404
+
+
+def test_collection_keeps_reading_apart_from_training(tmp_path: Path) -> None:
+    picture = io.BytesIO()
+    Image.new("RGB", (40, 30), "red").save(picture, "PNG")
+    text = "O centro de gravidade cai sobre o pé de apoio.\nA mão volta para a guarda."
+    with TestClient(create_app(Settings(home=tmp_path))) as http:
+        def add(name: str, data: bytes) -> dict[str, Any]:
+            answer = http.post("/v1/library", files={"file": (name, data)})
+            assert answer.status_code == 201
+            return dict(answer.json())
+
+        book, art = add("peso.txt", text.encode()), add("folha.png", picture.getvalue())
+        assert (book["purpose"], art["purpose"]) == ("knowledge", "reference")
+        assert add("outra.png", picture.getvalue())["id"] == art["id"]  # the same bytes are one item
+        found = http.get("/v1/library/search", params={"q": "Gravidades apoio"}).json()
+        assert found[0]["item"] == book["id"] and "pé de apoio" in found[0]["text"]
+        assert http.get("/v1/library/search", params={"q": "gravidade dragão"}).json() == []
+
+        assert http.get("/v1/library/training-set").status_code == 422
+        notes = {"purpose": "training", "source": "meu caderno", "author": "eu", "license": "own-work",
+                 "training_allowed": True, "title": "Folha"}
+        told = http.put(f"/v1/library/{art['id']}", json=notes).json()
+        assert told["problems"] == ["ninguém conferiu ainda"]
+        http.put(f"/v1/library/{art['id']}", json={**notes, "reviewed": True})
+        http.put(f"/v1/library/{book['id']}", json={
+            **notes, "reviewed": True, "license": "all-rights-reserved"})
+        pack = zipfile.ZipFile(io.BytesIO(http.get("/v1/library/training-set").content))
+        pack.extractall(tmp_path / "set")
+        entries, wrong = check_manifest(tmp_path / "set" / "dataset_manifest.jsonl")
+        assert [e.asset_id for e in entries] == [art["id"]] and not wrong
+        small = http.get(f"/v1/library/{art['id']}/file?small=true")
+        assert small.headers["content-type"] == "image/webp"
+        assert http.delete(f"/v1/library/{art['id']}").status_code == 204
+        assert [i["id"] for i in http.get("/v1/library").json()["items"]] == [book["id"]]
+        assert http.get("/v1/library/lib_nada/file").status_code == 404

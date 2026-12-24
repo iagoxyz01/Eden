@@ -163,6 +163,13 @@ button.cell[aria-pressed=true] { background: var(--bone); color: var(--pit); }
 .frame-data div { padding: 8px 4px; font-size: .82rem; color: var(--pit); }
 .frame-data .active { color: #fff; }
 .frame-data b { display: block; font: 600 1.7rem/1 var(--slab); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.shelf button { padding: 0; display: grid; grid-template-rows: 130px auto; text-align: left; background: var(--iron); overflow: hidden; }
+.shelf button[aria-pressed=true] { border-color: var(--ember); }
+.shelf img { width: 100%; height: 130px; object-fit: cover; object-position: top; }
+.shelf .kind { display: grid; place-items: center; font: 600 2rem/1 Grenze, serif; color: var(--ash); background: var(--pit); }
+.shelf span:last-child { padding: 9px 11px; font: 400 .88rem/1.35 Barlow; overflow-wrap: anywhere; }
+.quote { padding: 12px 0; border-bottom: 1px solid var(--seam); display: grid; gap: 4px; }
 .table { height: min(64vh, 600px); background: radial-gradient(ellipse at 50% 90%, #3b2a30, #17141a 62%); }
 .table canvas { width: 100%; height: 100%; display: block; }
 .compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

@@ -3,6 +3,7 @@
 import { $, api, el, fileUrl, follow, learn, name, physiquePicker, say, send } from "./lib.js";
 import { Lab, compare } from "./lab.js";
 import { anatomy } from "./anatomy.js";
+import { library } from "./library.js";
 
 const STEPS = [["criar", "Criar"], ["revisar", "Revisar"], ["animar", "Animar"], ["combate", "Combate"], ["exportar", "Exportar"]];
 const SOURCES = { card: "Card", user: "Você", web: "Web", inferred: "Dedução", default: "Padrão", prompt: "Descrição" };
@@ -481,7 +482,7 @@ async function route() {
   if (workshop) { window.dispatchEvent(new Event("resize")); return; }
   try {
     if (page === "forja") await (id ? character(decodeURIComponent(id), step) : characters());
-    else await ({ fila: queue, ajustes: settings, anatomia: () => anatomy(view) }[page] || dashboard)();
+    else await ({ fila: queue, ajustes: settings, anatomia: () => anatomy(view), acervo: () => library(view) }[page] || dashboard)();
   } catch (error) {
     view.replaceChildren(el("h1", {}, "Não deu certo"), el("p.bad", {}, error.message), el("div", {}, el("a.button", { href: "#/" }, "Voltar ao painel")));
   }

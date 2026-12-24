@@ -48,7 +48,8 @@ class Workspace:
     def __init__(self, root: Path) -> None:
         self.root = root
         for name in ("artifacts", "cache", "characters", "jobs", "logs", "trash/artifacts",
-                     "trash/characters", "bundles", "trash/bundles"):
+                     "trash/characters", "bundles", "trash/bundles", "library",
+                     "trash/library"):
             (root / name).mkdir(parents=True, exist_ok=True)
         self.cache = ImageCache(root / "cache")
 
@@ -180,7 +181,7 @@ class Workspace:
     def empty_trash(self) -> int:
         """Remove for good. Returns how many assets were removed."""
         count = 0
-        for kind in ("artifacts", "characters", "bundles"):
+        for kind in ("artifacts", "characters", "bundles", "library"):
             for folder in (self.root / "trash" / kind).iterdir():
                 count += kind == "artifacts"
                 shutil.rmtree(folder)

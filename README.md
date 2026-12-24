@@ -134,6 +134,14 @@ python -m pip install -e ".[ml]" && spriteforge models download anime           
 spriteforge fighter "lutadora de cabelo azul longo" --backend anime
 ```
 
+### Acervo: consulta, referência e treino
+
+Na tela **Acervo** você guarda PDFs, imagens, folhas de sprites, JSON e textos, com origem, autor e licença. São
+coisas diferentes, e a tela não mistura: *consulta* são textos em que se pesquisa (por palavras, sem modelo),
+*referência* são imagens para olhar, e *treino* são arquivos que podem entrar em um ajuste de modelo. O conjunto de
+treino só sai com arquivos conferidos e de licença permitida ([política](DATASET_POLICY.md)). Guardar um PDF não
+treina nada, e este projeto ainda não treinou nenhum peso.
+
 ### Corpos, criaturas, armas e misturas
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
