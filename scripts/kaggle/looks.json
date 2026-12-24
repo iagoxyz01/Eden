@@ -40,7 +40,8 @@
    "sweep": 0.75,
    "air_kick": 0.74,
    "axe_2": 0.74
-  }
+  },
+  "bones": true
  },
  "robo": {
   "who": "robot, humanoid robot, mecha, white metal armor, mechanical joints, glowing blue visor, orange sash, waist sash",
