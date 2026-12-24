@@ -512,6 +512,17 @@ def test_another_head_leaves_the_body_alone() -> None:
             assert left >= 0.9 * had, pose
 
 
+def test_no_fist_floats_beside_its_forearm() -> None:
+    """The arm of another pose can be drawn shorter than the arm it stands in for."""
+    moves = {name: clips.moves_of("feminino")[name] for name in ("block_air", "high_knee")}
+    drawings = kit.paint({"skin": "#e0b088", "hair": "#302028", "cloth": "#3050a0", "pants": "#27478a",
+                          "cape": "#a02030", "gloves": "#dee8f0"}, "feminino")
+    drawn, worn = gear.dress(drawings, moves, [], PHYSIQUES["feminino"])
+    for name, move in worn.items():
+        for step in move.steps:
+            assert loose_share(drawn[step.pose].image) < 0.005, (name, step.pose)
+
+
 def test_sampling_at_the_very_edge_stays_inside() -> None:
     from spriteforge.fighter.puppet import sample
 

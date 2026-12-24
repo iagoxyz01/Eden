@@ -406,11 +406,16 @@ class Puppet:
             own = near_side(at) if near else "l" if near_side(at) == "r" else "r"
             return [at[f"{n}_{own}"] for n in ("shoulder", "elbow", "wrist")]
 
+        want = float(np.hypot(*(goal[2] - goal[1])[:2]))
+
+        def short(arm: list[Vec]) -> float:  # it would not reach the hand
+            return 300 * max(0.8 - float(np.hypot(*(arm[2] - arm[1])[:2])) / max(want, 1e-4), 0)
+
         lit = near or not self.twins
         if not near and self.twins:  # the near arm is never half hidden, so it plays the far one too
             near = True
         best = min(_NEAR_ARMS if near else _FAR_ARMS,
-                   key=lambda p: _strain(bones(p), goal) + self._gap(p, near))
+                   key=lambda p: _strain(bones(p), goal) + self._gap(p, near) + short(bones(p)))
         drawing = self.drawings[best]
         art = self.pieces(best).near if near else self.pieces(best).far
         source = _spots(drawing.ground, drawing.scale, bones(best))
@@ -701,9 +706,9 @@ def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False)
         side = -1.0 if flip else 1.0
         along = (x - c[0]) * u[0] + (y - c[1]) * u[1]
         across = (-(x - c[0]) * u[1] + (y - c[1]) * u[0]) * side
-        ratio = min(max(before / max(after, 1e-4), 0.75), 1.5)
+        ratio = min(max(before / max(after, 1e-4), 0.6), 1.5)
         along = np.where((along > 0) & (along < after), along * before / max(after, 1e-4), np.where(
-            along <= 0, along, before + (along - after))) if 0.75 < ratio < 1.5 else along * ratio
+            along <= 0, along, before + (along - after))) if 0.6 < ratio < 1.5 else along * ratio
         found.append((a[0] + along * v[0] - across * v[1], a[1] + along * v[1] + across * v[0]))
         ways.append(u)
     middle = ways[0] + ways[1]
