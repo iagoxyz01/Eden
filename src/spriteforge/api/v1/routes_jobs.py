@@ -12,11 +12,12 @@ router = APIRouter(tags=["jobs"])
 @router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
 def create_job(
     request: GenerationRequest, forge: Forge, queue: Queue, priority: int = 0,
-    timeout_s: float | None = None,
+    timeout_s: float | None = None, reuse: bool = True,
 ) -> Job:
     if request.character_id:
         forge.workspace.load_character(request.character_id)  # 404 now, not a failed job later
-    return queue.submit(request, priority=max(-10, min(priority, 10)), timeout_s=timeout_s)
+    return queue.submit(
+        request, priority=max(-10, min(priority, 10)), timeout_s=timeout_s, reuse=reuse)
 
 
 @router.get("/jobs")

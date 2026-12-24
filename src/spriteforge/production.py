@@ -8,6 +8,9 @@ The CLI, the API and the job worker all call this module, so nothing works only 
 from __future__ import annotations
 
 import json
+import os
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +29,9 @@ from spriteforge.compiler.bundle import (
 from spriteforge.compiler.check import check
 from spriteforge.compiler.gameplay import Tuning, tunings
 from spriteforge.compiler.graph import changes
+from spriteforge.compiler.versions import PackageVersion, Versions
 from spriteforge.contracts import models as m
+from spriteforge.domain.base import sha256_bytes
 from spriteforge.domain.character_spec import CharacterSpec as RenderSpec
 from spriteforge.domain.character_spec import Style
 from spriteforge.domain.genres import get_genre
@@ -37,6 +42,8 @@ from spriteforge.fighter.talents import Element, from_card, told
 from spriteforge.intelligence.canon import Canon, identity_hash
 from spriteforge.observability import span
 from spriteforge.storage.artifacts import NotFound, write_json
+from spriteforge.storage.paths import check_id
+from spriteforge.validation.defects import METRICS
 
 MINIMUM = (
     "fight_idle", "fight_forward", "fight_back", "fight_dash", "fight_backdash", "fight_crouch",
@@ -62,6 +69,8 @@ class Production:
         self.forge = forge
         self.workspace = forge.workspace
         self.canon = canon or Canon(forge.workspace)
+        self._disk = threading.RLock()  # nobody reads a package while it is being replaced
+        self._exports: OrderedDict[tuple[str, str, str], tuple[m.AssetManifest, Bundle]] = OrderedDict()
 
     def _file(self, character_id: str, name: str) -> Path:
         return self.workspace.character_dir(character_id) / name
@@ -211,29 +220,147 @@ class Production:
         found = check(bundle)
         if found:
             raise BrokenBundle("; ".join(found[:8]))
-        changed = store(self.workspace, bundle, character_id)
-        write_json(self._file(character_id, "compiled.json"), {"revision": spec.revision})
+        with self._disk:
+            self._history(character_id)
+            version = Versions(self.workspace.character_dir(character_id)).record(bundle, spec.revision)
+            changed = store(self.workspace, bundle, character_id)
+            write_json(self._file(character_id, "compiled.json"), {"revision": spec.revision})
         manifest = bundle.manifest
         return {
-            "character_id": character_id, "content_hash": manifest.content_hash,
+            "character_id": character_id, "version": version.version,
+            "content_hash": manifest.content_hash,
             "animations": len(manifest.animations), "vfx": len(manifest.vfx),
             "bytes": sum(f.bytes for f in manifest.files),
             **{k: len(v) for k, v in changed.items()}}
 
     def bundle(self, character_id: str) -> Bundle:
-        return stored(self.workspace, character_id)
+        with self._disk:
+            return stored(self.workspace, character_id)
+
+    # --- versions ---------------------------------------------------------------------
+    def _history(self, character_id: str) -> Versions:
+        """The versions of a character. A package from before there were versions becomes the first."""
+        history = Versions(self.workspace.character_dir(character_id))
+        if not history.all():
+            try:
+                old = stored(self.workspace, character_id)
+            except NotFound:
+                return history
+            if not check(old):
+                note = self._file(character_id, "compiled.json")
+                history.record(old, json.loads(note.read_text("utf-8"))["revision"]
+                               if note.is_file() else 1)
+        return history
+
+    def versions(self, character_id: str) -> tuple[int | None, list[PackageVersion]]:
+        """The number in use and every version that is kept, newest first."""
+        self.spec(character_id)
+        with self._disk:
+            known = self._history(character_id).all()
+            return self.bundle(character_id).manifest.bundle_version if known else None, known
+
+    def use_version(self, character_id: str, version: int) -> PackageVersion:
+        """Put an earlier package back in use. The next compile takes the newest sprites again."""
+        with self._disk:
+            history = self._history(character_id)
+            chosen = history.get(version)
+            store(self.workspace, history.read(version), character_id)
+            write_json(self._file(character_id, "compiled.json"), {"revision": chosen.revision})
+        return chosen
 
     def validate(self, character_id: str) -> list[str]:
         return check(self.bundle(character_id))
 
-    def export(self, character_id: str, adapter: str) -> Bundle:
+    def export(self, character_id: str, adapter: str, version: int | None = None) -> Bundle:
         """The files for one engine, in a container that can become a folder or a .zip."""
+        return self.delivery(character_id, adapter, version)[1]
+
+    def delivery(
+        self, character_id: str, adapter: str, version: int | None = None
+    ) -> tuple[m.AssetManifest, Bundle]:
+        """The manifest of a package, by default the one in use, and its files for one engine."""
         chosen = get_adapter(adapter)
-        bundle = self.bundle(character_id)
+        with self._disk:
+            if version is None:
+                live = self.workspace.root / "bundles" / check_id(character_id) / "manifest.json"
+                mark = sha256_bytes(live.read_bytes()) if live.is_file() else ""
+            else:
+                mark = self._history(character_id).get(version).files["manifest.json"]
+            key = (character_id, adapter, mark)
+            if key in self._exports:
+                self._exports.move_to_end(key)
+                return self._exports[key]
+            bundle = self.bundle(character_id) if version is None else (
+                self._history(character_id).read(version))
         found = check(bundle)
         if found:
             raise BrokenBundle("; ".join(found[:8]))
-        return Bundle(chosen.export(bundle))
+        made = bundle.manifest, Bundle(chosen.export(bundle))
+        with self._disk:  # an engine asks for the list and then for file after file
+            self._exports[key] = made
+            while len(self._exports) > 3:
+                self._exports.popitem(last=False)
+        return made
+
+    # --- repair -----------------------------------------------------------------------
+    def repair(
+        self, character_id: str, animation: str | None = None, frames: list[int] | None = None,
+        seed: int | None = None, progress: Progress = lambda f, t: None,
+    ) -> dict[str, Any]:
+        """Redo some drawings of the package and compile it again. Everything else stays.
+
+        ``animation`` and ``frames`` are the id and the positions in animation.json. Without
+        frames, the ones that the defect checker marked; without animation, in every animation.
+        """
+        if frames and not animation:
+            raise ValueError("say which animation the frames belong to")
+        sources = self.sources(character_id)[0]
+        if not sources:
+            raise NotFound("gere pelo menos uma animação antes de refazer quadros")
+        wanted: list[tuple[Source, list[str]]] = []
+        seen = False
+        for source in sources:
+            clips: dict[tuple[str, str], list[Any]] = {}
+            for f in source.meta.frames:
+                clips.setdefault((f.animation, f.direction or "E"), []).append(f)
+            many = len({d for _, d in clips}) > 1
+            names: list[str] = []
+            for (name, direction), group in clips.items():
+                if animation not in (None, f"{name}_{direction}" if many else name):
+                    continue
+                seen = True
+                if frames:
+                    if min(frames) < 0 or max(frames) >= len(group):
+                        raise ValueError(f"{animation} has {len(group)} drawings, from 0 to "
+                                         f"{len(group) - 1}")
+                    names += [group[i].name for i in dict.fromkeys(frames)]
+                else:
+                    names += [f.name for f in group if set(f.metrics) & set(METRICS.values())]
+            if names:
+                wanted.append((source, names))
+        if not seen:
+            raise ValueError(f"the package has no animation {animation!r}")
+        redone: list[str] = []
+        changed: list[str] = []
+        for n, (source, names) in enumerate(wanted):
+            old = source.meta.asset_id
+            progress(0.05 + 0.5 * n / len(wanted), f"Refazendo {len(names)} quadros")
+            made = self.forge.regenerate(
+                old, names, seed=seed, progress=lambda f, text: progress(0.3, text))
+            folder = self.workspace.asset_dir(made.asset_id)
+            redone += names
+            different = [name for name in names if (folder / "frames" / f"{name}.png").read_bytes() != (
+                source.folder / "frames" / f"{name}.png").read_bytes()]
+            if not different:
+                self.workspace.delete_asset(made.asset_id)
+                continue
+            changed += different
+            # Just above the sheet it replaces, and still below any sheet that was newer.
+            when = (source.folder / "metadata.json").stat().st_mtime_ns + 1_000_000
+            os.utime(folder / "metadata.json", ns=(when, when))
+        progress(0.6, "Montando o pacote")
+        return {"redone": redone, "changed": changed, **self.compile(
+            character_id, lambda f, text: progress(0.6 + 0.4 * f, text))}
 
     def pending(self, character_id: str) -> dict[str, Any]:
         """What changed since the package was compiled, and which parts that touches."""

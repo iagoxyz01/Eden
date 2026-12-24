@@ -157,6 +157,8 @@ class AssetMetadata(SpecModel):
     experimental: bool = False
     frames: list[FrameMetadata] = Field(default_factory=list)
     tileset: dict[str, Any] | None = None
+    scene: dict[str, Any] | None = Field(
+        default=None, description="Painted scenery: hour, floor and how each layer moves")
     validation: ValidationReport | None = None
     environment: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)

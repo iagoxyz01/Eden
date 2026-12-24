@@ -133,10 +133,19 @@ def facts(text: str) -> dict[str, str]:
             ("hair", r"cabelos?|\bhair"), ("eyes", r"\bolhos?|\beyes?"), ("skin", r"\bpele|\bskin"),
             ("face", r"cicatriz\w*|\bscars?\b"),
             ("outfit", r"quimono|kimono|\bgi\b|armadura|armou?r\b|tunica|casaco|\bcoat|jaqueta|jacket|"
-                       r"\bmanto|\brobe|uniforme?|camisa|camiseta|shirt|vestido|\bdress")):
+                       r"\bmanto|\brobe|uniforme?|camisa|camiseta|shirt|vestido|\bdress|colete|\bvest\b|"
+                       r"\broupas?|\bcapa\b|\bcape|\bcalcas?|\bshorts?\b"),
+            ("species", r"\b(?:leao|leoa|lion(?:ess)?|gorila|gorilla|crocodil[oe]|jacare|lobo|wolf|"
+                        r"dragao|dragon|demonio|demon|robo|robot|esqueleto|skeleton|golem|tigre|tiger|"
+                        r"tubarao|shark|touro|minotauro|bull|zumbi|zombie|elf[oa]?|alien)\b"),
+            ("body_type", r"baixinh[oa]|\bgord[oa]|\bgigante|\bgiant|\bmagr[oa]|musculos[oa]|"
+                          r"\bfort(?:e|ao)\b|\bmuscular|\bfat\b|\bskinny|atletic[oa]|athletic")):
         match = re.search(noun, clean)
+        if name == "species" and len(set(re.findall(noun, clean))) > 1:
+            continue  # a mix of creatures is not one of them
         if match:
-            out[name] = _words_around(clean, match, 3)
+            out[name] = match.group() if name in ("species", "body_type") else (
+                _words_around(clean, match, 3))
     if "hair" not in out and any(re.search(p, clean) for p, _ in HAIR_WORDS[:1]):
         out["hair"] = "careca"
     off = next((m for p, _ in OFF_WORDS if (m := re.search(p, clean))), None)
@@ -157,7 +166,8 @@ def _words_around(text: str, match: re.Match[str], after: int) -> str:
         stop = {"with", "and", "a", "an", "the", "has", "wears", "his", "her"}
         near = [w for w in before if w.strip(",.") not in stop and not w.endswith((",", "."))]
         return " ".join([*near, match.group()])
-    return " ".join([text[start:match.start()], *words]).strip()
+    said = " ".join([text[start:match.start()], *words]).strip()
+    return re.sub(r"(?:\s+(?:de|do|da|dos|das|of|the))+$", "", said)
 
 
 def read_data(data: dict[str, Any], source: Source = "card") -> tuple[
@@ -210,6 +220,38 @@ def palette_of(image: Rgba, count: int = 6) -> list[str]:
         if len(out) == count:
             break
     return [to_hex((int(c[0]), int(c[1]), int(c[2]))) for c in out]
+
+
+def is_sentence(text: str) -> bool:
+    """A description in free words, not a card with labels."""
+    return bool(text.strip()) and not any(
+        _label(line) or ((match := _LABELLED.match(line)) and _label(match.group(1)))
+        for line in text.splitlines())
+
+
+def prompt_from_sentence(text: str, attributes: dict[str, Attribute]) -> str:
+    """The description itself, because the generator reads more in it than the attributes hold.
+
+    What someone changed on the sheet takes the place of the words that said it before.
+    """
+    told = facts(text)
+    said = " ".join(text.split())
+    changes = []
+    for key in PROMPT_ORDER:
+        value = prompt_from({key: attributes[key]}) if key in attributes else ""
+        was = told.get(key, "")
+        if value != (prompt_from({key: Attribute(value=_value(key, was), confidence=1, source="text")})
+                     if was else ""):
+            changes.append((was, value))
+    if changes:
+        said = normalise(said)
+        for was, value in changes:
+            if was and was in said:
+                said = said.replace(was, value, 1)
+            elif value:
+                said = f"{said}, {value}"
+        said = re.sub(r"\s*\b(?:com|e|with|and)?\s*(?=,|$)", "", said)  # what a removal left hanging
+    return re.sub(r"\s+", " ", said).strip(" ,")[:2000]
 
 
 def prompt_from(attributes: dict[str, Attribute], name: str = "") -> str:

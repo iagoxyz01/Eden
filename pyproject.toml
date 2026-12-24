@@ -34,7 +34,7 @@ ml = [
 ]
 cards = ["onnxruntime>=1.20", "pypdfium2>=5.0", "rapidocr>=3.4,<4"]
 metrics = ["lpips>=0.1.4"]
-dev = ["httpx>=0.27", "mypy>=1.11", "pre-commit>=3.8", "pytest>=8.3", "ruff>=0.6", "scipy>=1.13"]
+dev = ["httpx>=0.27", "lupa>=2.4", "mypy>=1.11", "pre-commit>=3.8", "pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.6", "scipy>=1.13"]
 
 [project.scripts]
 spriteforge = "spriteforge.cli:run"
