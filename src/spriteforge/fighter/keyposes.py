@@ -33,6 +33,7 @@ def _g(**pose: float) -> Pose:
 
 
 CROUCH = _g(leg_r=52, leg_l=88, knee_r=128, knee_l=112, lean=18, twist=-14)
+LOW = _p(foot_l_x=.36, foot_l_y=0, foot_r_x=-.12, foot_r_y=.03, hip=.27)  # the hips close to the heels
 
 
 def _c(**pose: float) -> Pose:
@@ -78,7 +79,7 @@ KEY_POSES: dict[str, Pose] = {
                elbow_l=80),
     "backdash": _g(lean=-14, leg_l=52, knee_l=16, leg_r=-12, knee_r=44, arm_l=70, elbow_l=50,
                    arm_r=8, elbow_r=92),
-    "crouch": _c(),
+    "crouch": _c(**LOW, lean=30, head=-14),
     "jump_up": _g(leg_r=-6, leg_l=16, knee_r=22, knee_l=40, arm_r=30, elbow_r=90, lean=2),
     "jump_top": _g(leg_r=66, leg_l=92, knee_r=112, knee_l=118, lean=14),
     "jump_down": _g(leg_r=0, leg_l=44, knee_r=40, knee_l=54, arm_l=72, elbow_l=34, arm_r=40,
@@ -95,9 +96,10 @@ KEY_POSES: dict[str, Pose] = {
                    elbow_l=90),
     "fierce_3": _g(aim_r=-14, twist=68, lean=30, leg_l=56, knee_l=58, leg_r=-48, knee_r=8,
                    arm_l=-40, elbow_l=90),
-    "upper_1": _g(leg_r=36, leg_l=76, knee_r=104, knee_l=98, twist=-40, arm_r=-10, elbow_r=70, arm_l=34,
-                  elbow_l=56,
-                  lean=22),
+    "lunge": _g(foot_r_x=-1.02, foot_r_y=.03, foot_l_x=.78, foot_l_y=0, hip=.5, lean=38, twist=110,
+                aim_r=2, arm_l=-46, elbow_l=96, head=-8),  # so deep that the back shows
+    "upper_1": _g(foot_l_x=.38, foot_l_y=0, foot_r_x=-.2, foot_r_y=.03, hip=.36, twist=-48,
+        arm_r=-14, elbow_r=74, arm_l=34, elbow_l=56, lean=26),
     "upper_2": _g(arm_r=140, elbow_r=22, twist=40, lean=-8, leg_r=-14, leg_l=18, knee_r=8,
                   knee_l=14, head=-16, arm_l=20, elbow_l=110),
     "dragon": _g(arm_r=146, elbow_r=18, twist=46, lean=-10, leg_r=-14, leg_l=80, knee_r=22,
@@ -112,34 +114,37 @@ KEY_POSES: dict[str, Pose] = {
                    arm_l=46, elbow_l=72),
     "side_kick": _g(leg_r=98, knee_r=3, lean=-44, leg_l=6, knee_l=16, twist=44, arm_l=30,
                     elbow_l=90, arm_r=-34, elbow_r=30),
-    "high_kick": _g(leg_r=136, knee_r=4, lean=-42, leg_l=2, knee_l=14, twist=48, arm_r=-46,
-                    elbow_r=24, arm_l=34, elbow_l=84),
+    "high_kick": _g(leg_r=152, knee_r=2, lean=-24, leg_l=2, knee_l=6, twist=48, arm_r=-40,
+        elbow_r=30, arm_l=40, elbow_l=88),
     "knee": _g(leg_r=106, knee_r=104, lean=-6, leg_l=-14, knee_l=4, arm_r=30, elbow_r=84),
     "axe_1": _g(leg_r=144, knee_r=3, lean=-34, leg_l=2, knee_l=12, arm_r=-30, elbow_r=40, arm_l=26,
                 elbow_l=80),
     "axe_2": _g(leg_r=64, knee_r=4, lean=16, leg_l=16, knee_l=34, twist=24, arm_r=-24, elbow_r=50,
                 arm_l=52, elbow_l=84),
-    "low_jab": _c(aim_l=4, twist=-40, arm_r=6, elbow_r=96),
-    "low_kick": _c(leg_r=66, knee_r=0, leg_l=6, knee_l=96, lean=-20, twist=20, arm_r=-36, elbow_r=30),
+    "low_jab": _c(aim_l=4, twist=-40, arm_r=6, elbow_r=96, foot_l_x=.4, foot_l_y=0, foot_r_x=-.14,
+        foot_r_y=.03, hip=.27, lean=30, head=-14),
+    "low_kick": _c(foot_r_x=1.12, foot_r_y=.02, foot_l_x=.12, foot_l_y=0, hip=.27, lean=-34,
+        twist=20, arm_r=-36, elbow_r=30),
     "sweep": _g(foot_r_x=1.0, foot_r_y=0, foot_l_x=.14, foot_l_y=0, hip=.42, lean=-50, twist=60,
                 aim_r=-100, arm_l=60, elbow_l=90, head=18),  # one hand on the floor
     "air_punch": _g(aim_r=-32, leg_r=40, leg_l=76, knee_r=90, knee_l=100, twist=30, lean=22,
                      arm_l=52, elbow_l=72),
     "air_kick": _g(leg_r=82, knee_r=2, leg_l=48, knee_l=124, lean=-22, twist=40, arm_r=-44, elbow_r=30,
                    arm_l=40, elbow_l=80),
-    "ball_1": _g(arm_r=-6, elbow_r=62, arm_l=30, elbow_l=66, twist=-56, lean=10, leg_r=-10,
-                 knee_r=50, leg_l=46, knee_l=46),
-    "ball_2": _g(aim_r=0, aim_l=3, twist=0, lean=22, leg_l=62, knee_l=62, leg_r=-46, knee_r=6),
+    "ball_1": _g(arm_r=-24, elbow_r=74, arm_l=6, elbow_l=88, twist=-40, lean=16, foot_l_x=.48,
+        foot_l_y=0, foot_r_x=-.6, foot_r_y=0, hip=.66),
+    "ball_2": _g(aim_r=-7, aim_l=9, twist=-6, lean=26, foot_l_x=.62, foot_l_y=0, foot_r_x=-.86,
+        foot_r_y=0, hip=.62),
     "spin_1": _g(**{**_SPIN, "twist": 20}), "spin_2": _g(**_SPIN, turn=90),
     "spin_3": _g(**_SPIN, turn=180), "spin_4": _g(**_SPIN, turn=270),
     "guard": _g(arm_r=54, elbow_r=84, arm_l=78, elbow_l=78, arm_r_out=-4, arm_l_out=-4, lean=-6,
                 twist=0),
-    "guard_low": _c(arm_r=54, elbow_r=84, arm_l=78, elbow_l=78, arm_r_out=-4, arm_l_out=-4,
-                    twist=0),
+    "guard_low": _c(**LOW, arm_r=54, elbow_r=84, arm_l=78, elbow_l=78, arm_r_out=-4, arm_l_out=-4,
+        twist=0, lean=22, head=-10),
     "hit_high": _g(lean=-24, head=-26, arm_r=10, elbow_r=40, arm_l=40, elbow_l=40, twist=20,
                    leg_l=26, knee_l=8),
-    "hit_low": _g(lean=42, head=16, arm_r=50, elbow_r=100, arm_l=60, elbow_l=100, twist=0, leg_l=36,
-                  knee_l=34, leg_r=-10, knee_r=30),
+    "hit_low": _g(lean=56, head=14, arm_r=46, elbow_r=108, arm_l=56, elbow_l=108, twist=0,
+        foot_l_x=.34, foot_l_y=0, foot_r_x=-.34, foot_r_y=0, hip=.84),
     "fall_1": _p(fall=52, arm_r=60, arm_l=80, elbow_r=20, elbow_l=20, leg_r=50, leg_l=76, knee_r=20,
                  knee_l=30, arm_r_out=20, arm_l_out=20, head=-10),
     "lying": _p(fall=88, arm_r=10, arm_l=10, arm_r_out=50, arm_l_out=50, leg_out=10, leg_r=4,
@@ -156,6 +161,7 @@ KEY_POSES: dict[str, Pose] = {
 # What the model should know about a pose besides its skeleton.
 WORDS = {
     "jab": "punching", "strong_2": "punching", "fierce_2": "punching, angry, open mouth",
+    "lunge": "punching, from behind, back muscles, lunge, legs spread, shouting",
     "upper_2": "uppercut, fist raised", "dragon": "uppercut, jumping, shouting",
     "side_kick": "side kick, kicking", "high_kick": "high kick, kicking",
     "sweep": "leg sweep, squatting, one leg stretched out, hand on ground",
@@ -173,7 +179,8 @@ WORDS = {
 }
 # Poses drawn on one canvas. Neighbours in a clip share a canvas, so their details agree.
 SHEETS = [
-    ["fierce_1", "fierce_2", "fierce_3"], ["fall_1", "hit_high", "hit_low"],
+    ["fierce_1", "fierce_2", "fierce_3"], ["lunge"],
+    ["fall_1", "hit_high", "hit_low"],
     ["high_kick", "side_kick", "short"], ["idle2", "idle3"], ["walk1", "walk2", "walk3", "walk4"],
     ["walk5", "walk6", "walk7", "walk8"], ["dash", "backdash", "jump_up"],
     ["crouch", "jump_top", "jump_down"], ["jab", "strong_1", "strong_2"],

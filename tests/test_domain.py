@@ -56,6 +56,8 @@ def test_colours_follow_portuguese_and_english_word_order() -> None:
     assert read_colors("capa vermelha e cabelo azul")[0] == {"cape": "#c23b3b", "hair": "#3a68c4"}
     assert read_colors("red cape and blue hair")[0] == {"cape": "#c23b3b", "hair": "#3a68c4"}
     assert read_colors("slime roxo") == ({}, "#7d48b5")
+    assert read_colors("calça azul escura")[0]["pants"] == "#233e76"
+    assert read_colors("dark blue pants")[0]["pants"] == "#233e76"
 
 
 def test_unknown_prompt_is_reported() -> None:

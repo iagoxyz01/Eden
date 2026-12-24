@@ -215,6 +215,15 @@ def _color_at(word: str) -> tuple[str, bool] | None:
     return None
 
 
+def _shade(value: str, word: str) -> str:
+    """A colour called dark or light."""
+    dark = word.startswith("escur") or word == "dark"
+    if not dark and not word.startswith("clar") and word != "light":
+        return value
+    channels = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(c * 0.6 if dark else c + (255 - c) * 0.4):02x}" for c in channels)
+
+
 def _slot_at(word: str) -> str | None:
     return next((slot for stem, slot in SLOTS.items() if word.startswith(stem)), None)
 
@@ -229,6 +238,8 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
         if not found:
             continue
         value, portuguese = found
+        beside = words[i + 1:i + 2] if portuguese else words[max(i - 1, 0):i]
+        value = _shade(value, beside[0] if beside else "")
         if word.startswith(("loir", "ruiv", "blond", "ginger")):
             bound.setdefault("hair", value)
             continue

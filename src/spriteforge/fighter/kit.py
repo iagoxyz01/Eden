@@ -1,4 +1,4 @@
-"""Painted fighters that ship with the program: 52 key poses per body, dyed for each character.
+"""Painted fighters that ship with the program: 58 key poses per body, dyed for each character.
 
 They give anime fighters to a computer without a video card. Each body has its own drawings, hair
 and uniform, and the colours follow the character.
@@ -33,9 +33,13 @@ def ready(physique: str) -> bool:
 
 
 def paint(
-    materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None
+    materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None,
+    trousers: str | None = None,
 ) -> dict[str, Drawing]:
-    """Every pose of one body in the colours of a character, with parts of other bodies if asked."""
+    """Every pose of one body in the colours of a character, with parts of other bodies if asked.
+
+    A person wears one colour from neck to ankles, unless ``trousers`` gives the legs their own.
+    """
     colours = {
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
         "belt": materials["cape"],  # the same colour as the sash of the drawn fighters
@@ -43,7 +47,9 @@ def paint(
 
     def load(name: str) -> dict[str, Drawing]:
         beast = PHYSIQUES[name].creature  # it wears nothing but trousers
-        return _load(name, {**colours, "cloth": materials["pants"]} if beast else colours)
+        if beast:
+            return _load(name, {**colours, "cloth": materials["pants"]})
+        return _load(name, {**colours, "trousers": trousers} if trousers else colours)
 
     return combine(PHYSIQUES[physique], parts or {}, load)
 
@@ -55,16 +61,36 @@ def _load(physique: str, colours: dict[str, str]) -> dict[str, Drawing]:
     for name, note in notes.items():
         with Image.open(folder / f"{name}.webp") as image, Image.open(folder / f"{name}.png") as map_:
             parts = np.asarray(map_)
+            stuff = parts & 15
+            joints = {k: np.array(v) for k, v in note["joints"].items()}
+            legs = _below_belt(stuff.shape, joints, note) | (parts >> 4 == LIMBS.index("legs") + 1)
             out[name] = Drawing(
-                dye(np.asarray(image.convert("RGBA")), parts & 15, colours),
+                dye(np.asarray(image.convert("RGBA")), stuff, colours,
+                    legs & (stuff == MADE_OF.index("cloth"))),
                 tuple(note["ground"]), note["scale"],
-                {k: np.array(v) for k, v in note["joints"].items()}, parts >> 4,
-                stuff=parts & 15)
+                joints, parts >> 4,
+                stuff=stuff)
     return out
 
 
-def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str]) -> Rgba:
+def _below_belt(
+    shape: tuple[int, ...], joints: dict[str, np.ndarray], note: dict[str, Any]
+) -> np.ndarray:
+    """The side of the hips where the legs are."""
+    hips = (joints["hip_r"] + joints["hip_l"]) / 2
+    spine = (joints["neck"] - hips)[:2]
+    y, x = np.mgrid[: shape[0], : shape[1]]
+    across = (x - note["ground"][0]) / note["scale"] - hips[0]
+    up = (note["ground"][1] - y) / note["scale"] - hips[1]
+    return np.asarray(across * spine[0] + up * spine[1] < 0.03 * float(np.hypot(*spine)))
+
+
+def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarray | None = None) -> Rgba:
     """Give each part a new base colour and keep the painted light and shadow."""
+    if legs is not None and "trousers" in colours:
+        out = dye(image, parts, colours)
+        out[legs] = dye(image, parts, {"cloth": colours["trousers"]})[legs]
+        return out
     out = image.copy()
     light = image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32) / 255
     for index, part in enumerate(MADE_OF):

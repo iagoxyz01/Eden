@@ -282,7 +282,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         own[~source] = 0
         filled = _fill(own, hidden, drawing)
         if part == TORSO and drawing.stuff is not None and not physique.creature:
-            same = drawing.stuff == _mostly(drawing.stuff[source])
+            same = (drawing.stuff == _mostly(drawing.stuff[source])) & (labels != names.index("legs"))
             cloth = drawing.image[same & (light > 40)][:, :3]
             if len(cloth):
                 tone = cloth.max(-1)
@@ -410,8 +410,32 @@ def bare_scraps(drawing: Drawing, physique: Physique, labels: np.ndarray) -> np.
         return np.asarray(np.hypot(x - at[0], y - at[1]) > least * drawing.scale)
 
     legs = labels == PARTS.index("legs") + 1
-    bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & ~_throat(drawing, x, y)
+    throat = _throat(drawing, x, y)
+    flesh = drawing.stuff == skin
+    chest = flesh & torso & throat
+    head, arms = (flesh & np.isin(labels, [PARTS.index(p) + 1 for p in parts])
+                  for parts in (("head",), ("arm_near", "arm_far")))
+    throat &= ~(_spread(arms, chest) & ~_spread(head, chest))  # the top of a shoulder beside the collar
+    bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & ~throat
     return np.asarray(bare & away("ankle_r", 0.16) & away("ankle_l", 0.16))
+
+
+def _spread(start: np.ndarray, into: np.ndarray) -> np.ndarray:
+    """The pixels of ``into`` that ``start`` touches, straight or through others."""
+    out = np.zeros_like(into)
+    if not into.any():
+        return out
+    y, x = np.nonzero(into)
+    box = slice(max(y.min() - 1, 0), y.max() + 2), slice(max(x.min() - 1, 0), x.max() + 2)
+    found, area = start[box], into[box]
+    while True:
+        wide = np.asarray(Image.fromarray(found).convert("L").filter(ImageFilter.MaxFilter(3))) > 0
+        more = found | (wide & area)
+        if (more == found).all():
+            break
+        found = more
+    out[box] = found & area
+    return out
 
 
 def _order(drawing: Drawing, physique: Physique) -> list[str]:

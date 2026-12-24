@@ -18,7 +18,7 @@ from spriteforge.engine import SpriteForge
 from spriteforge.fighter import arms, clips, gear, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.gear import gear_of
-from spriteforge.fighter.hybrid import _capsules, _spot, graft, near_side, parts_of
+from spriteforge.fighter.hybrid import _capsules, _spot, graft, largest, near_side, parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
@@ -268,3 +268,20 @@ def test_between_two_poses_the_limbs_keep_their_length(athlete: dict[str, Drawin
     solid, before = ((d.image[..., 3] > 128).sum() / d.scale ** 2 for d in (made, athlete["idle"]))
     assert 0.8 < solid / before < 1.25  # nothing tears off or smears
 
+
+
+def test_no_arm_floats_beside_the_body() -> None:
+    body = PHYSIQUES["feminino"]
+    puppet = Puppet(kit.paint(COLOURS, "feminino", {}), body)
+    for name in ("axe_kick", "air_kick", "knee_strike"):
+        for step in clips.fluid(clips.FIGHT_CLIPS[name]).steps:
+            solid = puppet.draw(step).image[..., 3] > 128
+            assert (solid & largest(solid)).sum() > 0.985 * solid.sum(), (name, step)
+
+
+def test_trousers_have_their_own_colour() -> None:
+    plain, dyed = (kit.paint(COLOURS, "atletico", {}, legs)["idle"] for legs in (None, "#2040c0"))
+    changed = (plain.image != dyed.image).any(-1)
+    ground, scale = plain.ground[1], plain.scale
+    belt = round(ground - (plain.joints["hip_r"][1] + 0.08) * scale)
+    assert changed[belt:].any() and not changed[:belt].any()

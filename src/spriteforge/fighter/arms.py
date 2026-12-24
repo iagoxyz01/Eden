@@ -190,8 +190,8 @@ def _sword() -> dict[str, Clip]:
             ],
             [
                 _s("dash", 40, 0.04, hold=_h(-96, 0.5, 184, _TWO), sx=1.06),
-                _s("fierce_2", 40, 0.12, hold=_h(4, 0.98, 6, None, (-140, 0.7)), sx=1.05, trail=_BLADE),
-                _s("fierce_2", 110, 0.12, hold=_h(30, 0.97, 44, None, (-140, 0.7))),
+                _s("lunge", 40, 0.12, hold=_h(4, 0.98, 6, None, (-140, 0.7)), sx=1.05, trail=_BLADE),
+                _s("lunge", 110, 0.12, hold=_h(30, 0.97, 44, None, (-140, 0.7))),
             ],
             [_s("strong_2", 60, 0.05), back],
         ),
@@ -202,8 +202,8 @@ def _sword() -> dict[str, Clip]:
                 _s("strong_2", 48, 0.06, hold=_h(48, 0.92, 72, _TWO), trail=_BLADE),
                 _s("fierce_2", 48, 0.08, hold=_h(-20, 0.95, -20, _TWO), trail=_BLADE),
                 _s("strong_2", 48, 0.09, hold=_h(60, 0.92, 92, _TWO), trail=_BLADE),
-                _s("fierce_2", 36, 0.12, hold=_h(0, 0.97, 0, None, (-150, 0.7)), trail=_BLADE),
-                _s("fierce_2", 90, 0.13, hold=_h(0, 0.97, 0, None, (-150, 0.7))),
+                _s("lunge", 36, 0.12, hold=_h(0, 0.97, 0, None, (-150, 0.7)), trail=_BLADE),
+                _s("lunge", 90, 0.13, hold=_h(0, 0.97, 0, None, (-150, 0.7))),
             ],
             [_s("strong_2", 55, 0.05), back],
         ),
@@ -330,8 +330,8 @@ def _pole() -> dict[str, Clip]:
             [
                 _s("dash", 50, 0.04, hold=_h(-80, 0.5, 0, _GRIP), sx=1.05),
                 _s("dash", 50, 0.07, hold=_h(-80, 0.5, 0, _GRIP)),
-                _s("fierce_2", 34, 0.12, hold=out, sx=1.05, trail=_BLADE),
-                _s("fierce_2", 90, 0.12, hold=out),
+                _s("lunge", 34, 0.12, hold=out, sx=1.05, trail=_BLADE),
+                _s("lunge", 90, 0.12, hold=out),
             ],
             [_s("strong_2", 55, 0.05), back],
         ),
@@ -354,8 +354,8 @@ def thrusts(ways: Sequence[tuple[float, float]], ready: Hold, out: Hold) -> Clip
             _s("strong_2", 30, 0.02 + 0.02 * i, hold=replace(ready, near=Reach(-60, 0.4), blade=blade)),
         ]
     hits += [
-        _s("fierce_2", 34, 0.13, hold=out, sx=1.05, trail=_BLADE),
-        _s("fierce_2", 85, 0.13, hold=out),
+        _s("lunge", 34, 0.13, hold=out, sx=1.05, trail=_BLADE),
+        _s("lunge", 85, 0.13, hold=out),
     ]
     return _swing(
         [_s("strong_1", 45, -0.01, hold=ready)], hits, [_s("strong_2", 50, 0.04), _s("idle3", 50)]
@@ -592,8 +592,8 @@ def _dagger() -> dict[str, Clip]:
             [_s("crouch", 50, -0.03, hold=near)],
             [
                 _s("dash", 45, 0.05, hold=_h(-100, 0.6, 170, None, guard), sx=1.06),
-                _s("fierce_2", 30, 0.13, hold=stab, sx=1.05, trail=_BLADE),
-                _s("fierce_2", 80, 0.13, hold=stab),
+                _s("lunge", 30, 0.13, hold=stab, sx=1.05, trail=_BLADE),
+                _s("lunge", 80, 0.13, hold=stab),
             ],
             [_s("strong_2", 45, 0.05), back],
         ),

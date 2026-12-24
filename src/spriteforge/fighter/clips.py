@@ -132,7 +132,7 @@ FIGHT_CLIPS: dict[str, Clip] = {
         [_s("strong_2", 50, .01), _s("idle3", 60)], _FIST),
     "heavy_punch": _strike(
         [_s("strong_1", 50), _s("fierce_1", 70, -.02), _s("fierce_1", 60, -.03, rot=-3)],
-        [_s("fierce_2", 45, .06, sx=1.05), _s("fierce_2", 110, .04)],
+        [_s("lunge", 45, .06, sx=1.04), _s("lunge", 120, .05)],
         [_s("fierce_3", 90, .03), _s("strong_2", 60, .01), _s("idle3", 60)], _FIST),
     "hook_punch": _strike(
         [_s("strong_1", 50), _s("fierce_1", 60)], [_s("fierce_3", 45, .04), _s("fierce_3", 90, .03)],
@@ -185,13 +185,13 @@ FIGHT_CLIPS: dict[str, Clip] = {
         [_s("jump_down", 60), _s("crouch", 50)], _FOOT),
     "special_rush": _strike(
         [_s("fierce_1", 70), _s("dash", 50)],
-        [_s("dash", 60, sx=1.06), _s("dash", 60, .02), _s("fierce_2", 100, .06)],
+        [_s("dash", 60, sx=1.06), _s("dash", 60, .02), _s("lunge", 100, .06)],
         [_s("fierce_3", 70, .03), _s("idle3", 60)], "shoulder_l", False),
     "special_barrage": _strike(
         [_s("strong_1", 50)],
         [_s("jab", 45, .03), _s("strong_2", 45, .04, trail=_FIST), _s("jab", 45, .03, trail=_LEAD),
          _s("strong_2", 45, .04, trail=_FIST), _s("jab", 45, .03, trail=_LEAD),
-         _s("fierce_2", 110, .06, trail=_FIST)],
+         _s("lunge", 120, .06, trail=_FIST)],
         [_s("fierce_3", 70, .03), _s("idle3", 60)], _FIST),
     "super_charge": Clip([_s("ball_1", 60, glow=.7), _s("ball_1", 60, -.01, glow=1),
                           _s("ball_1", 60, glow=1.2), _s("ball_1", 60, -.01, glow=.9)], True),
@@ -286,7 +286,7 @@ EXTRA_CLIPS: dict[str, Clip] = {
             ("jab", None, _LEAD), ("strong_2", _arms((-14, .97)), _FIST),
             ("jab", None, _LEAD), ("strong_2", _arms((24, .95)), _FIST),
             ("jab", None, _LEAD), ("strong_2", _arms((-4, .98)), _FIST),
-            ("jab", None, _LEAD)))] + [_s("fierce_2", 100, .11, sx=1.04, trail=_FIST)],
+            ("jab", None, _LEAD)))] + [_s("lunge", 110, .11, sx=1.04, trail=_FIST)],
         [_s("fierce_3", 55, .05), _BACK], _FIST),
     "rush_combo": _strike(
         [_s("strong_1", 40)],

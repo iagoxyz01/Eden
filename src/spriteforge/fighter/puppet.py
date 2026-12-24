@@ -41,6 +41,7 @@ _FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a
 _TEAR = 30.0  # degrees that a drawn leg can turn
 _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
 _FIST = 0.03  # from a wrist to the middle of its fist
+_HAND = 0.06  # from a wrist to the knuckles
 _SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
 _HALF_HIDDEN = 110.0  # an arm with so much of it missing is not used, see ``_gap``
 _FAR_LIGHT = 0.78  # the far side lies in the shade
@@ -192,8 +193,8 @@ class Puppet:
         other = "l" if side == "r" else "r"
         if not extra and max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items()) < _SWAY:
             return self._finish([self._body(pose, joints, whole=True)], pose, joints, extra)
-        layers = [self._limb(pose, joints, other), self._body(pose, joints),
-                  self._limb(pose, joints, side)]
+        body = self._body(pose, joints)
+        layers = [self._limb(pose, joints, other, body), body, self._limb(pose, joints, side, body)]
         return self._finish(layers, pose, joints, extra)
 
     def armed(self, pose: str, joints: dict[str, Vec], hold: Hold, weapon: Weapon | None,
@@ -218,7 +219,8 @@ class Puppet:
         def fist(side: str, light: float) -> tuple[Layer, Vec]:
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
             arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
-            return self.hand(wrist, _wrist(arm, hold.blade) if weapon else arm, light)
+            grips = weapon and (side == near or hold.two is not None)  # an empty hand follows its arm
+            return self.hand(wrist, _wrist(arm, hold.blade) if grips else arm, light)
 
         def height(spot: Vec) -> Vec:
             return np.asarray((spot - np.array(ground)) * np.array([1, -1]) / scale)
@@ -247,13 +249,14 @@ class Puppet:
         if not helper and hold.far:
             _aim(joints, far, half, hold.far)
             helper, _ = fist(far, _FAR_LIGHT)
+        body = self._body(pose, joints)
         if helper:
-            layers = [self.arm(joints, far, False, ground, scale, hand=not self.twins)]
+            layers = [self._joined(joints, far, False, ground, scale, not self.twins, body)]
         else:
-            layers = [self._limb(pose, joints, far)]
+            layers = [self._limb(pose, joints, far, body)]
         if helper and not both and self.twins:
             layers.append(helper)
-        layers.append(self._body(pose, joints))
+        layers.append(body)
         if weapon:
             blade = weapon.draw((float(middle[0]), float(middle[1])), hold.blade, scale)
             layers.insert(0 if hold.behind else len(layers), blade)
@@ -291,7 +294,7 @@ class Puppet:
                 body += side != near
         return _flat(layers, drawing, joints, centre)
 
-    def _limb(self, pose: str, joints: Mapping[str, Vec], side: str) -> Layer:
+    def _limb(self, pose: str, joints: Mapping[str, Vec], side: str, body: Layer) -> Layer:
         """An arm of the pose itself, or one that fits better."""
         drawing = self.drawings[pose]
         names = [f"{n}_{side}" for n in ("shoulder", "elbow", "wrist")]
@@ -299,11 +302,29 @@ class Puppet:
         near = near_side(drawing.joints) == side
         strain = _strain(old, new)
         torn = self._gap(pose, near) > _HALF_HIDDEN and strain > 12  # what covered it moves away
-        if torn or strain > 45:
-            return self.arm(joints, side, near, drawing.ground, drawing.scale, hand=True)
-        art = self.pieces(pose).near if near else self.pieces(pose).far
-        return chain(art, _spots(drawing.ground, drawing.scale, old),
-                     _spots(drawing.ground, drawing.scale, new))
+        if not torn and strain <= 45:
+            art = self.pieces(pose).near if near else self.pieces(pose).far
+            own = chain(art, _spots(drawing.ground, drawing.scale, old),
+                        _spots(drawing.ground, drawing.scale, new))
+            if _touches(own, body, drawing.scale):
+                return own
+        return self._joined(joints, side, near, drawing.ground, drawing.scale, True, body)
+
+    def _joined(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
+                scale: float, hand: bool, body: Layer) -> Layer:
+        """An arm of another pose. Its shoulder moves in until it meets the body."""
+        first = None
+        for closer in (0.0, 0.03, 0.06, 0.09):
+            moved = dict(joints)
+            way = joints["neck"] - joints[f"shoulder_{side}"]
+            way = way / max(float(np.hypot(*way[:2])), 1e-6)
+            moved[f"shoulder_{side}"] = joints[f"shoulder_{side}"] + way * closer
+            layer = self.arm(moved, side, near, ground, scale, hand)
+            if _touches(layer, body, scale):
+                return layer
+            first = first or layer
+        assert first
+        return first
 
     def _body(self, pose: str, joints: Mapping[str, Vec], head: bool = False,
               whole: bool = False) -> Layer:
@@ -365,6 +386,7 @@ class Puppet:
         drawing = self.drawings[best]
         art = self.pieces(best).near if near else self.pieces(best).far
         source = _spots(drawing.ground, drawing.scale, bones(best))
+        source[2] = _drawn_wrist(art, source[1], source[2], drawing.scale)
         art = _slim(art, source, 0.075 * self.physique.body.bulk * drawing.scale)
         if not hand:
             art = _cut_beyond(art, source, 0.012 * drawing.scale)
@@ -413,7 +435,9 @@ class Puppet:
             side = near_side(drawing.joints)
             elbow, wrist = _spots(drawing.ground, drawing.scale,
                                   [drawing.joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
-            self._hand = _only_hand(self.pieces(self.grip).near, elbow, wrist, 0.02 * drawing.scale)
+            near = self.pieces(self.grip).near
+            wrist = _drawn_wrist(near, elbow, wrist, drawing.scale)
+            self._hand = _only_hand(near, elbow, wrist, 0.02 * drawing.scale)
         art, wrist, heading, middle = self._hand
         turn = heading - math.radians(angle)  # y points down in a picture
         c, s = math.cos(turn), math.sin(turn)
@@ -666,6 +690,18 @@ def _whole(limb: Rgba) -> Rgba:
     return out
 
 
+def _touches(limb: Layer, body: Layer, scale: float) -> bool:
+    """Whether a limb overlaps the body enough to look as if it grew there."""
+    x0, y0 = max(limb.x, body.x), max(limb.y, body.y)
+    x1 = min(limb.x + limb.pixels.shape[1], body.x + body.pixels.shape[1])
+    y1 = min(limb.y + limb.pixels.shape[0], body.y + body.pixels.shape[0])
+    if x1 <= x0 or y1 <= y0:
+        return False
+    one, two = (layer.pixels[y0 - layer.y:y1 - layer.y, x0 - layer.x:x1 - layer.x, 3] > 128
+                for layer in (limb, body))
+    return int((one & two).sum()) > (0.02 * scale) ** 2
+
+
 def _slim(art: Rgba, arm: Sequence[Vec], radius: float) -> Rgba:
     """An arm without the bits of a back or a chest that came along with its shoulder."""
     y, x = np.mgrid[0:art.shape[0], 0:art.shape[1]].astype(np.float32)
@@ -678,6 +714,18 @@ def _slim(art: Rgba, arm: Sequence[Vec], radius: float) -> Rgba:
     out = art.copy()
     out[..., 3] = (out[..., 3] * np.clip(radius - far, 0, 1)).round()
     return out
+
+
+def _drawn_wrist(art: Rgba, elbow: Vec, wrist: Vec, scale: float) -> Vec:
+    """Where the wrist was painted: a fist before the end of the arm, not always at the joint."""
+    way = (wrist - elbow) / max(float(np.hypot(*(wrist - elbow))), 1e-6)
+    y, x = np.nonzero(art[..., 3] > 128)
+    along = (x - wrist[0]) * way[0] + (y - wrist[1]) * way[1]
+    aside = np.abs((y - wrist[1]) * way[0] - (x - wrist[0]) * way[1])
+    along = along[aside < 0.05 * scale]
+    if not len(along):
+        return wrist
+    return np.asarray(wrist + way * np.clip(along.max() - _HAND * scale, -0.04 * scale, 0.04 * scale))
 
 
 def _cut_beyond(art: Rgba, arm: Sequence[Vec], before: float) -> Rgba:

@@ -30,7 +30,7 @@ from spriteforge.domain.metadata import (
     ValidationReport,
 )
 from spriteforge.domain.palette_spec import PaletteSpec
-from spriteforge.domain.prompt import design_from_prompt
+from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import kit
@@ -328,7 +328,8 @@ class SpriteForge:
                 "corte de cabelo e a roupa são os desse físico; para desenhos novos use o motor anime.")
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
-            drawings = kit.paint(spec.appearance.materials, drawn, parts)
+            trousers = read_colors(spec.prompt)[0].get("pants")
+            drawings = kit.paint(spec.appearance.materials, drawn, parts, trousers)
         else:
             refiner = Refiner(backend, self.workspace.cache, request)
 
