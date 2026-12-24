@@ -204,6 +204,7 @@ KEY_POSES |= {
 }
 STAND_INS = {
     "run1": "dash", "run2": "walk2", "run3": "walk4", "run4": "dash", "run5": "walk6", "run6": "walk8",
+    "lunge": "fierce_2",
     "fall_2": "fall_1", "fall_3": "lying", "box_dip": "strong_1", "box_body": "fierce_3",
     "box_upper": "upper_2", "thai_knee": "knee", "thai_elbow": "strong_2", "thai_kick": "high_kick",
     "kick_flat": "side_kick", "grap_shoot": "throw", "grap_lift": "upper_2", "grap_slam": "ball_2",

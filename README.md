@@ -192,6 +192,8 @@ girada ou espelhada.
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
   asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
+- **Dragão:** cabeça de dragão, garras, asas e cauda de nascença. "Dragão verde" pinta escamas, asas e cauda de verde.
+  "Sem asas" e "sem cauda" tiram uma ou outra.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
@@ -217,11 +219,13 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo, lobo, demônio, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
+  gorila, crocodilo, lobo, demônio, dragão, robô, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
   compridos, com 74 poses próprias, incluindo corrida, boxe, muay thai e agarrões. Só a queda longa
   usa a pose mais próxima.
+- **Robô:** "robô", "androide" e parecidos têm um corpo só deles, de placas de metal e visor azul, com 74 poses
+  próprias. O braço, a cabeça ou as pernas dele também servem em outros corpos ("leão com braço de robô").
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.

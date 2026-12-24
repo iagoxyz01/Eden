@@ -43,7 +43,7 @@ def dyed(image: Rgba, colour: str, stuff: np.ndarray | None = None) -> Rgba:
     top = np.maximum(green, blue)
     # Orange and gold keep their colour; what is almost as grey as ink changes only a little.
     share = np.clip((red - 1.35 * top) / np.maximum(0.25 * red, 1), 0, 1)
-    share *= np.clip((red - 24) / 40, 0, 1)
+    share *= np.clip((red - 14) / 20, 0, 1)
     share *= np.clip((0.3 * red + blue - green) / (0.12 * red + 1), 0, 1)
     if stuff is not None:
         share = np.where(stuff == 0, share, 0)
@@ -64,7 +64,10 @@ def dyed(image: Rgba, colour: str, stuff: np.ndarray | None = None) -> Rgba:
 def wear(
     drawings: Mapping[str, Drawing], colour: str | None, parts: Mapping[Part, str] | None = None,
 ) -> dict[str, Drawing]:
-    """Every drawing with its own hide dyed. Parts borrowed from other bodies keep their colours."""
+    """Every drawing, and the chest behind its arms, with the hide dyed.
+
+    Parts borrowed from other bodies keep their colours.
+    """
     if colour is None:
         return dict(drawings)
     others = [i for i, name in enumerate(PARTS, 1) if name in (parts or {})]
@@ -74,5 +77,6 @@ def wear(
         if others and d.limbs is not None:
             theirs = np.isin(d.limbs, others)
             image = np.where(theirs[..., None], d.image, image)
-        out[pose] = replace(d, image=image)
+        chest = (dyed(d.chest[0], colour), d.chest[1]) if d.chest else None
+        out[pose] = replace(d, image=image, chest=chest)
     return out

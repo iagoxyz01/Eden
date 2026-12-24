@@ -810,6 +810,26 @@ def test_a_blue_demon_keeps_its_horns_its_clothes_and_a_borrowed_arm():
     assert (blue.image[..., 3] == red["idle"].image[..., 3]).all()
 
 
+def test_the_chest_behind_the_arms_of_a_blue_demon_is_blue():
+    idle = hide.wear(kit.paint(COLOURS, "demonio", poses=["idle"]), "#3a68c4")["idle"]
+    assert idle.chest is not None
+    chest = idle.chest[0]  # half clear where the drawing saw only its backdrop
+    lit = chest[(chest[..., 3] > 200) & (chest[..., :3].max(-1) > 90)].astype(int)
+    assert (lit[:, 2] > lit[:, 0]).mean() > 0.9
+
+
+def test_the_head_of_a_dragon_brings_its_neck():
+    lion = kit.paint(COLOURS, "leao", {"head": "dragao"}, poses=["idle"])["idle"]
+    y, x = np.mgrid[:lion.image.shape[0], :lion.image.shape[1]]
+    u, v, _ = (np.array(lion.joints["neck"]) + lion.joints["ear_r"]) / 2
+    for back in (0.03, 0):
+        there = np.hypot(x - lion.ground[0] - (u - back) * lion.scale,
+                         y - lion.ground[1] + (v + 0.02) * lion.scale)
+        red, green, _ = lion.image[there < 0.02 * lion.scale][:, :3].astype(int).T
+        assert np.median(red - green) > 90  # red scales, not the tawny hide of the lion
+
+
+
 @pytest.mark.parametrize("pose", ["idle", "high_kick", "sweep"])
 def test_a_boot_hides_the_toes(pose: str) -> None:
     from spriteforge.fighter import clothes, kit

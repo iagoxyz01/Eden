@@ -521,6 +521,8 @@ def _donated(
     """One part of another fighter, moved so that it hangs from the same joint."""
     labels = part_map(donor, physique)
     mask = labels == [TORSO, *PARTS].index(part)
+    if part == "head" and physique.neck and physique.snout:  # it sits ahead of the neck, not on it
+        mask |= (labels == 0) & _nape(donor, physique, mask.shape)
     if physique.creature and part.startswith("arm") and donor.stuff is not None:
         mask &= ~np.isin(donor.stuff, [MADE_OF.index(m) for m in ("cloth", "belt")])  # a sash beside it
     image = cut_part(donor.image, mask)
@@ -552,6 +554,15 @@ def _donated(
     a = np.asarray(moved, np.float32)
     a = np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0), a[..., 3]])
     return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
+def _nape(donor: Drawing, physique: Physique, size: tuple[int, int]) -> np.ndarray:
+    """The long neck of a dragon or a crocodile, from its base to the back of the head."""
+    at = {k: np.array(_spot(donor, v)) for k, v in donor.joints.items()}
+    ears = [at[k] for k in ("ear_r", "ear_l") if k in at]
+    back = np.asarray(sum(ears) / len(ears)) if ears else at["nose"]
+    y, x = np.mgrid[:size[0], :size[1]]
+    return np.asarray(_along(x, y, at["neck"], back) < 1.2 * physique.neck * donor.scale)
 
 
 def _with_whole_hands(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
