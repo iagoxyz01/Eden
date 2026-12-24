@@ -608,7 +608,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, de cachecol, sem armadura") == ["cachecol"]
+    assert clothes.not_drawn("rei de capa vermelha e coroa, com tatuagem, sem armadura") == ["tatuagem"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -726,20 +726,25 @@ def test_a_boot_hides_the_toes(pose: str) -> None:
 def test_the_cloak_and_the_sash_keep_their_own_colours() -> None:
     from spriteforge.fighter import cloak
 
-    asked, cape, sash = cloak.colours_of("rei de capa azul, roupa branca e faixa vermelha")
-    assert asked and cape and sash and cape != sash
-    assert cloak.colours_of("rei de capa azul") == (True, cape, None)
-    assert cloak.colours_of("lutador sem capa, faixa azul")[0] is False
-    assert cloak.colours_of("lutador capaz de voar")[0] is False
+    (cape, scarf), sash = cloak.worn(
+        "rei de capa azul, roupa branca, cachecol verde e faixa vermelha", "#123456")
+    assert (cape.kind, scarf.kind) == ("capa", "cachecol")
+    assert len({cape.colour, scarf.colour, sash}) == 3 and sash
+    assert cloak.worn("rei de capa azul", "#123456") == ([cape], None)
+    assert cloak.worn("rei de capa", "#123456")[0][0].colour == "#123456"
+    assert cloak.worn("lutador sem capa, faixa azul", "#123456")[0] == []
+    assert cloak.worn("lutador capaz de voar", "#123456")[0] == []
 
 
 def test_the_cloak_hangs_trails_and_never_goes_under_the_floor() -> None:
+    from spriteforge.fighter import cloak
     from spriteforge.fighter.clips import Clip, Step
 
     drawings = kit.paint(COLOURS, "atletico")
     moves = {p: Clip([Step(p, 60), Step(p, 60)]) for p in ("idle", "run2", "crouch", "lying")}
     plain, a = gear.dress(drawings, moves, [], PHYSIQUES["atletico"])
-    worn, b = gear.dress(drawings, moves, [], PHYSIQUES["atletico"], cape="#00c040")
+    worn, b = gear.dress(drawings, moves, [], PHYSIQUES["atletico"],
+                         cloths=[cloak.Cloth("capa", "#00c040")])
 
     def green(pose: str):
         made = worn[b[pose].steps[0].pose]

@@ -326,8 +326,7 @@ class SpriteForge:
             warnings = [w for w in warnings if w != UNKNOWN]
         stature = request.stature or stature_of(rest, physique)
         spec.body = physique.body
-        cloaked, cape, sash = cloak.colours_of(request.prompt)
-        cape = (cape or spec.appearance.materials["cape"]) if cloaked else None
+        cloths, sash = cloak.worn(request.prompt, spec.appearance.materials["cape"])
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
         if name == "kit":
@@ -375,9 +374,9 @@ class SpriteForge:
                 on_head = []
             if armoured:
                 drawings = armour.wear(drawings, spec.appearance.materials["armor"], drawn)
-            if pieces or on_head or cape:
+            if pieces or on_head or cloths:
                 warnings.append("Vestido com: " + ", ".join(
-                    ["armadura"] * armoured + ["capa"] * bool(cape)
+                    ["armadura"] * armoured + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + [PIECES[p][0].lower() for p in pieces]
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
             if left:
@@ -402,7 +401,7 @@ class SpriteForge:
         drawings, clips = dress(
             drawings, moves_of(physique.name, school.moves if school else (),
                                school.instead if school else None, talents.names),
-            gear, physique, parts, cape)
+            gear, physique, parts, cloths)
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,

@@ -42,7 +42,6 @@ _NOT_DRAWN = {
     "vestido ou saia": r"vestidos?|saias?|dress|skirt",
     "cicatriz": r"cicatriz(?:es)?|scars?", "tatuagem": r"tatua\w+|tattoos?",
     "peito nu": r"sem camisa|peito nu|shirtless|topless", "mochila": r"mochilas?|backpack",
-    "cachecol": r"cachecol|scarf",
 }
 
 

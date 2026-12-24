@@ -121,11 +121,11 @@ def _note(name: str) -> dict[str, float]:
 
 def dress(
     drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
-    parts: Mapping[Part, str] | None = None, cape: str | None = None,
+    parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
-    ``cape`` is the colour of a cloak.
+    ``cloths`` hang from the neck: a cloak or a scarf.
     """
     gears = [GEAR[n] for n in names]
     clips = with_stand_ins(clips, drawings)
@@ -148,8 +148,8 @@ def dress(
         steps = []
         total, clock = sum(s.ms for s in clip.steps), 0.0
         for step in clip.steps:
-            beats = cloak.BEATS if cape else 4
-            beat = round(beats * clock / total) % beats if behind or cape else 0
+            beats = cloak.BEATS if cloths else 4
+            beat = round(beats * clock / total) % beats if behind or cloths else 0
             clock += step.ms
             look = (step.pose, step.into, step.share, step.hold, step.ends, beat)
             if look not in known:
@@ -161,7 +161,7 @@ def dress(
     def make(job: tuple[Step, int]) -> Drawing:
         step, beat = job
         drawing = puppet.draw(step, held, extra)
-        return _wear(drawing, step, beat, behind, cape) if behind or cape else drawing
+        return _wear(drawing, step, beat, behind, cloths) if behind or cloths else drawing
 
     return dict(zip(jobs, spread(make, jobs.values()), strict=True)), out
 
@@ -181,11 +181,12 @@ def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float) -> L
 
 
 def _wear(
-    drawing: Drawing, step: Step, beat: int, gears: Sequence[Gear], cape: str | None = None,
+    drawing: Drawing, step: Step, beat: int, gears: Sequence[Gear],
+    cloths: Sequence[cloak.Cloth] = (),
 ) -> Drawing:
     """Cloak, wings and tails behind the body. ``beat`` tells how far they have swayed."""
     pose = step.pose
-    margin = round(max([g.length for g in gears] + [cloak.LONG] * bool(cape)) * drawing.scale * 1.1)
+    margin = round(max([g.length for g in gears] + [c.long for c in cloths]) * drawing.scale * 1.1)
     h, w = drawing.image.shape[:2]
     size = (w + 2 * margin, h + 2 * margin)
     ground = (drawing.ground[0] + margin, drawing.ground[1] + margin)
@@ -198,17 +199,17 @@ def _wear(
     hips = (joints["hip_r"] + joints["hip_l"]) / 2
     spine = joints["neck"] - hips
     lean = math.degrees(math.atan2(float(spine[1]), float(spine[0])))
-    sway = math.sin(beat * 2 * math.pi / (cloak.BEATS if cape else 4))
+    sway = math.sin(beat * 2 * math.pi / (cloak.BEATS if cloths else 4))
     flat = pose.startswith(("lying", "fall"))
     front = Image.fromarray(drawing.image)
-    if cape:
+    for cloth in cloths:
         last = step.into or pose
         wind = cloak.wind_of(pose) + (cloak.wind_of(last) - cloak.wind_of(pose)) * step.share
         down = cloak.lies(last if step.share > 0.5 else pose)
-        behind.alpha_composite(cloak.draw(size, ground, drawing.scale, joints, wind, down, beat, cape))
+        behind.alpha_composite(cloak.draw(size, ground, drawing.scale, joints, wind, down, beat, cloth))
         if drawing.limbs is not None and not down:
             seen = (drawing.limbs == 0) & (drawing.image[..., 3] > 128)
-            cloak.collar(front, seen, drawing.ground, drawing.scale, joints, cape)
+            cloak.collar(front, seen, drawing.ground, drawing.scale, joints, cloth)
     for gear in gears:
         reach = gear.length * drawing.scale
         if gear.kind == "wing":

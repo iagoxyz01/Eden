@@ -1,12 +1,13 @@
-"""A cloak behind a painted fighter.
+"""A cloak or a scarf behind a painted fighter.
 
-It is a strip of cloth that hangs from the neck. It falls by its own weight, lies on the floor when the
+Each is a strip of cloth that hangs from the neck. It falls by its own weight, lies on the floor when the
 fighter is low and trails behind when the fighter moves, so every frame draws it again from the pose.
 """
 from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -14,9 +15,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from spriteforge.domain.prompt import read_colors
 from spriteforge.fighter.physique import plain
 
-_WORDS = r"capas?|capes?|cloak|manto"
+_SASH = r"faixas?|headband|sash|belt"
 BEATS = 8  # drawings of one wave of the cloth
-LONG = 0.64  # body heights
 # How hard the air pulls it back: 0 hangs, 1 is level with the neck, more than 1 rises.
 _WIND = {
     "run": 0.85, "dash": 0.8, "lunge": 0.5, "walk": 0.16, "fierce_3": 0.45, "strong_2": 0.35,
@@ -38,15 +38,53 @@ def _tone(base: np.ndarray, light: float) -> tuple[int, int, int]:
     return red, green, blue
 
 
-def colours_of(prompt: str) -> tuple[bool, str | None, str | None]:
-    """Whether a text asks for a cloak, its colour, and that of the sash, which shares its slot."""
+@dataclass(frozen=True)
+class Kind:
+    label: str
+    words: str
+    long: float  # body heights
+    wide: tuple[float, float]  # at the neck, and how much wider at the end
+    lift: float  # the least wind it has
+    wave: float
+    band: float  # half the width of what goes around the neck
+
+
+KINDS = {
+    "capa": Kind("Capa", r"capas?|capes?|cloak|manto", 0.64, (0.10, 0.2), 0.0, 1.0, 0.02),
+    "cachecol": Kind("Cachecol", r"cachec(?:ol|ois)|scarf|echarpe", 0.46, (0.034, 0.03), 0.5, 1.9,
+                     0.028),
+}
+
+
+@dataclass(frozen=True)
+class Cloth:
+    kind: str
+    colour: str
+
+    @property
+    def long(self) -> float:
+        return KINDS[self.kind].long
+
+
+def worn(prompt: str, usual: str) -> tuple[list[Cloth], str | None]:
+    """The cloths that a text asks for, and the colour of the sash.
+
+    They share a slot of the palette, so each colour is read with the other words out of the way.
+    ``usual`` is the colour of one that has none of its own.
+    """
     text = plain(prompt)
-    if not re.search(rf"\b(?:{_WORDS})\b", text) or re.search(
-            rf"\b(?:sem|without|no) (?:\w+ )?(?:{_WORDS})\b", text):
-        return False, None, None
-    cloak = read_colors(re.sub(r"\b(?:faixas?|headband|sash|belt)\b", "escudo", text))[0].get("cape")
-    sash = read_colors(re.sub(rf"\b(?:{_WORDS})\b", "escudo", text))[0].get("cape")
-    return True, cloak, sash
+    slots = {**{name: kind.words for name, kind in KINDS.items()}, "faixa": _SASH}
+
+    def colour(name: str) -> str | None:
+        alone = text
+        for other, words in slots.items():
+            alone = re.sub(rf"\b(?:{words})\b", "capa" if other == name else "escudo", alone)
+        return read_colors(alone)[0].get("cape")
+
+    out = [Cloth(name, colour(name) or usual) for name, kind in KINDS.items()
+           if re.search(rf"\b(?:{kind.words})\b", text)
+           and not re.search(rf"\b(?:sem|without|no) (?:\w+ )?(?:{kind.words})\b", text)]
+    return out, colour("faixa") if out else None
 
 
 def wind_of(pose: str) -> float:
@@ -60,9 +98,11 @@ def lies(pose: str) -> bool:
 
 def draw(
     size: tuple[int, int], ground: tuple[float, float], scale: float, joints: dict[str, np.ndarray],
-    wind: float, flat: bool, beat: int, colour: str,
+    wind: float, flat: bool, beat: int, cloth: Cloth,
 ) -> Image.Image:
     """The cloth alone, on a canvas of ``size``."""
+    kind, colour = KINDS[cloth.kind], cloth.colour
+    wind = max(wind, kind.lift)
     hips = (joints["hip_r"][:2] + joints["hip_l"][:2]) / 2
     neck = joints["neck"][:2]
     spine = (neck - hips) / max(float(np.hypot(*(neck - hips))), 1e-6)
@@ -74,12 +114,12 @@ def draw(
     at = neck + behind * 0.02 - spine * 0.01
     for i in range(rows + 1):
         t = i / rows
-        wave = math.sin(time - 2.6 * t) * t * (6 + 9 * min(wind, 1))
+        wave = math.sin(time - 2.6 * t) * t * (6 + 9 * min(wind, 1)) * kind.wave
         if flat:
-            angle, wide = -14 + 14 * t, 0.08 + 0.05 * t
+            angle, wide = -14 + 14 * t, min(0.08 + 0.05 * t, kind.wide[0] + kind.wide[1])
         else:
             angle = -100 - 34 * wind - (10 + 62 * wind) * t ** 0.8 + wave
-            wide = 0.10 + 0.2 * t ** 0.8 * (1 - 0.25 * min(wind, 1))
+            wide = kind.wide[0] + kind.wide[1] * t ** 0.8 * (1 - 0.25 * min(wind, 1))
             if angle > -180:  # the rest of it lies on the floor, behind
                 low = float(np.clip(1 - (at[1] - 0.03) / 0.16, 0, 1))
                 angle += (-180 - angle) * low
@@ -89,7 +129,7 @@ def draw(
 
         def place(u: float, t: float = t, at: np.ndarray = at, back: np.ndarray = back,
                   down: np.ndarray = down, wide: float = wide) -> np.ndarray:
-            hem = 0.012 * math.sin(u * 9 + time) * t ** 3
+            hem = 0.012 * (kind.wide[1] / 0.2) * math.sin(u * 9 + time) * t ** 3
             spot: np.ndarray = at + back * (u - 0.42) * wide + down * hem
             return spot
 
@@ -98,7 +138,7 @@ def draw(
             bend = 0.035 * math.sin(3.2 * t + 5 * middle + 0.6 * math.sin(time - 2.6 * t))
             open_ = half * min(1.0, 0.25 + 1.3 * t)
             lines[i, 2 * k:2 * k + 2] = [place(middle + bend - open_), place(middle + bend + open_)]
-        at = at + down * LONG / rows
+        at = at + down * kind.long / rows
     floor = 0.0 if not flat else -0.01
     points[..., 1] = np.maximum(points[..., 1], floor)
     lines[..., 1] = np.maximum(lines[..., 1], floor)
@@ -137,8 +177,9 @@ def draw(
 
 
 def collar(image: Image.Image, torso: np.ndarray, ground: tuple[float, float], scale: float,
-           joints: dict[str, np.ndarray], colour: str) -> None:
+           joints: dict[str, np.ndarray], cloth: Cloth) -> None:
     """The edge of the cloak over the shoulders, only where the chest is what one sees."""
+    half, colour = KINDS[cloth.kind].band, cloth.colour
     hips = (joints["hip_r"][:2] + joints["hip_l"][:2]) / 2
     neck = joints["neck"][:2]
     spine = (neck - hips) / max(float(np.hypot(*(neck - hips))), 1e-6)
@@ -148,8 +189,8 @@ def collar(image: Image.Image, torso: np.ndarray, ground: tuple[float, float], s
     x, y = (x - ground[0]) / scale - neck[0], (ground[1] - y) / scale - neck[1]
     along, across = x * ahead[0] + y * ahead[1], x * spine[0] + y * spine[1]
     middle = -0.008 - 1.8 * along ** 2 - 0.3 * np.maximum(along, 0)
-    band = (np.abs(across - middle) < 0.02) & (np.abs(along) < 0.15) & torso
-    line = band & (np.abs(across - middle) > 0.02 - 2.2 / scale)
+    band = (np.abs(across - middle) < half) & (np.abs(along) < 0.15) & torso
+    line = band & (np.abs(across - middle) > half - 2.2 / scale)
     pixels = np.asarray(image).copy()
     base = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], float)
     pixels[band, :3] = (base * 0.92).astype(np.uint8)

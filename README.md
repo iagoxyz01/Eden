@@ -173,13 +173,13 @@ girada ou espelhada.
   os quadros, mas não têm volume próprio.
 - **Armadura:** peitoral, ombreiras, braçadeiras, caneleiras e botas de metal, de qualquer cor ("armadura dourada"). "Cavaleiro"
   e "gladiador" já vêm com ela e com o elmo.
-- **Capa:** pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
-  giros. É desenhada de novo em cada quadro. A faixa pode ter outra cor.
+- **Capa e cachecol:** a capa pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
+  giros. É desenhada de novo em cada quadro. O cachecol voa sempre. Cada um tem a sua cor.
 - **Na cabeça:** elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
-Vestido, cachecol, tatuagem e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+Vestido, tatuagem, cicatriz e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
