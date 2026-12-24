@@ -1,6 +1,6 @@
 """Clothes that follow the painted body: gloves, long sleeves, a full mask and shoes.
 
-Nothing is drawn. The bare skin of a hand, an arm, a face or a foot takes the colour of the piece and
+Only boots are drawn. The bare skin of a hand, an arm, a face or a foot takes the colour of the piece and
 keeps the painted light, muscles and ink, so the piece stays the same in every frame.
 """
 
@@ -14,6 +14,7 @@ from typing import Literal
 import numpy as np
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.footwear import boots
 from spriteforge.fighter.headgear import eye_of
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.physique import plain
@@ -93,7 +94,10 @@ def wear(
             if piece == "mask" and trim:
                 around = np.where(bare[piece] & _eyes(drawing, body, pose), here, 0)
                 image = dye(image, around, {"skin": trim})
-        out[pose] = replace(drawing, image=image)
+        stuff, limbs = drawing.stuff, drawing.limbs
+        if "shoes" in pieces:
+            image, stuff, limbs = boots(drawing, image, pieces["shoes"])
+        out[pose] = replace(drawing, image=image, stuff=stuff, limbs=limbs)
     return out
 
 

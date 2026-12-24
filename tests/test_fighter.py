@@ -702,3 +702,21 @@ def test_a_demon_is_a_person_with_horns_until_it_has_its_own_drawings():
     who, extra = stand_in(PHYSIQUES["demonio"], "demônio gigante")
     assert (who.name, extra) == ("gigante", ["chifres"])
     assert stand_in(PHYSIQUES["robo"], "robô") == (PHYSIQUES["robo"], [])
+
+
+@pytest.mark.parametrize("pose", ["idle", "high_kick", "sweep"])
+def test_a_boot_hides_the_toes(pose: str) -> None:
+    from spriteforge.fighter import clothes, kit
+
+    colours = {"skin": "#e0b088", "hair": "#302028", "cloth": "#3a3a44", "cape": "#a02030",
+               "gloves": "#dee8f0"}
+    bare = kit.paint(colours, "atletico", poses=[pose])[pose]
+    shod = clothes.wear({pose: bare}, {"shoes": "#80532f"}, body="atletico")[pose]
+    legs = bare.limbs == 4
+    skin = np.array([224, 176, 136])
+    left = np.abs(shod.image[..., :3].astype(int) - skin).max(-1) < 24
+    assert (left & legs & (bare.image[..., 3] > 0)).sum() < 30
+    assert (shod.image[..., 3] > 0).sum() >= (bare.image[..., 3] > 0).sum()  # gaps close, nothing is cut
+    above = slice(0, bare.image.shape[0] // 3)
+    if pose != "high_kick":
+        assert (shod.image[above] == bare.image[above]).all()

@@ -167,7 +167,7 @@ girada ou espelhada.
 
 **Roupa por cima do desenho pronto.** O texto também veste o lutador, cada peça na cor que você pedir:
 
-- **No corpo:** luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado justo.
+- **No corpo:** luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado: a bota é desenhada sobre o pé, sem os dedos, com cano curto e sola.
   "Traje colado" ou "super-herói" dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos
   os quadros, mas não têm volume próprio.
 - **Na cabeça:** chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
