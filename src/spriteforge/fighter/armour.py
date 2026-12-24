@@ -133,6 +133,13 @@ def _thighs(at: Mapping[str, np.ndarray], x: np.ndarray, y: np.ndarray) -> np.nd
         *(_from(at[f"hip_{s}"][:2], at[f"knee_{s}"][:2], x, y) for s in "rl")))
 
 
+def waist_line(drawing: Drawing) -> np.ndarray | float:
+    """The share of the way to the neck where the sash ends."""
+    up, side, _ = chest_frame(drawing)
+    found = waist_of(up, side, (drawing.stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5))
+    return 0.12 if found is None else found[0] - 0.03
+
+
 def chest_of(drawing: Drawing, reach: float) -> np.ndarray:
     """The jacket above the sash."""
     assert drawing.stuff is not None and drawing.limbs is not None

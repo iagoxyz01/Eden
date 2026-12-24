@@ -39,8 +39,8 @@ _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask
 
 # What a text can ask for and the ready-made bodies cannot wear yet.
 _NOT_DRAWN = {
-    "colar ou joias": r"colar|colares|brincos?|joias?|necklace|earrings?",
-    "gravata": r"gravatas?|necktie",
+    "brincos ou joias": r"brincos?|joias?|pulseiras?|earrings?|bracelets?",
+    "pernas de fora": r"shorts?|bermudas?|calcao|calcoes",
 }
 
 
@@ -86,6 +86,8 @@ def wear(
         for piece, colour in pieces.items():
             here = np.where(bare[piece], MADE_OF.index("skin"), 0)
             if piece == "gloves":  # the bandage of the forearm is the cuff
+                here[drawing.stuff == MADE_OF.index("wraps")] = MADE_OF.index("wraps")
+            if piece == "sleeves" and "gloves" not in pieces:  # and of a sleeve, if the hand is bare
                 here[drawing.stuff == MADE_OF.index("wraps")] = MADE_OF.index("wraps")
             image = dye(image, here, {"skin": colour, "wraps": colour})
             if piece == "mask" and trim:

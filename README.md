@@ -186,7 +186,12 @@ girada ou espelhada.
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
-Colar, gravata e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+- **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
+  pirata, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
+  pedido diz sempre vale mais: "policial descalço", "terno sem gravata", "cowboy de calça preta".
+- **Colar:** de contas, em volta do pescoço, na cor pedida.
+
+Short, bermuda, brinco e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com

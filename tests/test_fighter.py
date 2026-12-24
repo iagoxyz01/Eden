@@ -28,6 +28,7 @@ from spriteforge.fighter import (
     heads,
     kit,
     marks,
+    outfit,
     pairs,
     skirt,
 )
@@ -993,3 +994,43 @@ def test_marks_stay_on_the_skin(body: str) -> None:
         arms = changed & np.isin(old.limbs, (2, 3))
         assert beard.sum() > 150 and not (beard & (old.limbs != 1)).any()
         assert arms.sum() > 150 and (arms | beard).sum() > 0.9 * changed.sum()
+
+
+def _dressed(text: str) -> tuple[outfit.Worn, dict[str, str], dict[str, str]]:
+    from spriteforge.domain.prompt import design_from_prompt, read_colors
+    from spriteforge.fighter import clothes
+
+    materials, named = dict(design_from_prompt(text, 3).appearance.materials), read_colors(text)[0]
+    pieces = clothes.pieces_of(text, materials, named)
+    return outfit.asked(text, materials, pieces, named), materials, pieces
+
+
+def test_a_job_brings_its_own_clothes() -> None:
+    worn, materials, pieces = _dressed("empresário de terno preto e gravata azul")
+    assert worn.front == ["shirt", "tie"] and set(pieces) == {"sleeves", "shoes"}
+    assert pieces["sleeves"] == materials["cloth"] != materials["tie"]
+    worn, materials, pieces = _dressed("cowboy de colete vermelho, calça preta e botas brancas")
+    assert worn.trousers is None and pieces["shoes"] == materials["boots"]
+    assert pieces["sleeves"] != materials["cloth"]  # the shirt under the vest
+    worn, _, pieces = _dressed("policial descalço")
+    assert "badge" in worn.front and "shoes" not in pieces
+    assert _dressed("empresário sem gravata")[0].front == ["shirt"]
+    assert _dressed("monge de roupa laranja com colar")[0].necklace
+    worn, _, pieces = _dressed("karateca de azul")
+    assert not worn.label and not worn.front and not pieces
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante", "pesado"])
+def test_a_tie_hangs_on_the_chest_of_every_pose_but_the_back(body: str) -> None:
+    poses = ["idle", "walk3", "fierce_3", "spin_3", "spin_4"]
+    before = kit.paint(COLOURS, body, poses=poses)
+    after = outfit.wear(before, outfit.Worn(front=["shirt", "tie"]), {**COLOURS, "tie": "#20c040"}, body)
+    for pose in poses:
+        rgb = after[pose].image.astype(int)
+        tie = (rgb[..., 1] > rgb[..., 0] + 40) & (rgb[..., 1] > rgb[..., 2] + 40)
+        if pose == "spin_3":
+            assert not tie.any()
+            continue
+        assert tie.sum() > 40, pose
+        same = np.isin(after[pose].stuff, [MADE_OF.index(m) for m in ("skin", "hair", "wraps")])
+        assert (after[pose].image[same] == before[pose].image[same]).all(), pose

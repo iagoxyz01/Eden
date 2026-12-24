@@ -63,6 +63,8 @@ class Drawing:
     limbs: np.ndarray | None = None  # the part of every pixel, see ``hybrid.part_map``
     centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
+    # the picture before a tie or a collar was laid on the chest, and what lays it on any such picture
+    front: tuple[Rgba, Callable[[Rgba, np.ndarray], Rgba]] | None = None
     relief: Relief | None = None  # the light of plates or muscles that a plain chest lacks
     belly: bool = False  # it hangs over the thighs, and ``limbs`` says exactly where it ends
     # A skirt, also where an arm of ``image`` covers it, and the ground point on that picture.

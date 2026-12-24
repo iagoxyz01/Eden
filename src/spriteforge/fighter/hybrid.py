@@ -263,6 +263,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     ``face`` is the same head, uncovered, on a picture of the same size.
     """
     names = [TORSO, *PARTS]
+    if drawing.front:  # the shirt is laid on once the jacket is whole
+        before, lay = drawing.front
+        plain_ = without_arms(replace(drawing, image=before, front=None), physique, face)
+        return lay(plain_, plain_[..., 3] > 200)
     labels = part_map(drawing, physique)
     arms = (labels == names.index("arm_near")) | (labels == names.index("arm_far"))
     y, x = np.mgrid[: arms.shape[0], : arms.shape[1]]
