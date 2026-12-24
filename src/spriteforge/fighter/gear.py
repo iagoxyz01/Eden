@@ -19,7 +19,7 @@ from typing import Any, Literal
 import numpy as np
 from PIL import Image
 
-from spriteforge.fighter import cloak
+from spriteforge.fighter import bow, cloak
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of, with_stand_ins
@@ -54,11 +54,12 @@ class Gear:
 
     @property
     def ready(self) -> bool:
-        return self.kind == "arms" or (FOLDER / f"{self.art}.webp").is_file()
+        return self.kind == "arms" or self.name == "arco" or (FOLDER / f"{self.art}.webp").is_file()
 
 
 _ROLES = re.compile(
     r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
+    r"arqueir[oa]s?|archer|robin hood|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
@@ -86,6 +87,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
          muzzle=.048),
     Gear("escopeta", "Escopeta", "thrust", .58, .21, r"escopetas?|espingardas?|shotgun|cacador\w*",
          muzzle=.021),
+    Gear("arco", "Arco e flecha", "thrust", bow.ARROW, 0,
+         r"arcos?(?![- ]iris)(?: e flechas?)?|flechas?|bow|arqueir[oa]s?|archer|robin hood"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -147,7 +150,8 @@ def dress(
         clips = armed_moves(weapon.name, clips)
     stance = stance_of(physique.name)
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
-                  bool(weapon.twin_of), weapon.muzzle) if weapon else None
+                  bool(weapon.twin_of), weapon.muzzle,
+                  _bow if weapon.name == "arco" else None) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
@@ -176,12 +180,22 @@ def dress(
     return dict(zip(jobs, spread(make, jobs.values()), strict=True)), out
 
 
+def _bow(at: tuple[float, float], angle: float, scale: float, pull: float, nocked: bool) -> Layer:
+    """The bow and its string, as premultiplied pixels."""
+    r = int((bow.ARROW + bow.HALF) * scale) + 10
+    x, y = int(at[0]) - r, int(at[1]) - r
+    return _cropped(bow.draw((2 * r, 2 * r), (at[0] - x, at[1] - y), angle, scale, pull, nocked), x, y)
+
+
 def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float) -> Layer:
     """A weapon with its handle at a point, as premultiplied pixels."""
     long = gear.length * scale
     r = int(long * 1.1) + 10
     x, y = int(at[0]) - r, int(at[1]) - r
-    picture = _put(gear, (2 * r, 2 * r), (at[0] - x, at[1] - y), angle, long)
+    return _cropped(_put(gear, (2 * r, 2 * r), (at[0] - x, at[1] - y), angle, long), x, y)
+
+
+def _cropped(picture: Image.Image, x: int, y: int) -> Layer:
     pixels = np.asarray(picture).astype(np.float32)
     rows, cols = (np.nonzero(pixels[..., 3].any(axis))[0] for axis in (1, 0))
     top, left = int(rows[0]), int(cols[0])

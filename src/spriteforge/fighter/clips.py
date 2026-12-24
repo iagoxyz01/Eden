@@ -20,10 +20,12 @@ class Reach:
 
     angle: float  # 0 points forwards and 90 up
     reach: float
+    elbow: float = -1  # -1 below the arm and 1 above it, as an archer has it
 
     def towards(self, other: Reach, t: float) -> Reach:
         return Reach(self.angle + (other.angle - self.angle) * t,
-                     self.reach + (other.reach - self.reach) * t)
+                     self.reach + (other.reach - self.reach) * t,
+                     self.elbow + (other.elbow - self.elbow) * t)
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class Hold:
     far: Reach | None = None  # a free far hand; without it the arm of the drawing stays
     behind: bool = False  # the weapon passes behind the body
     lean: float = 0  # degrees that the back bends forwards more than in the drawing
+    nocked: bool = False  # an arrow lies on the string of the bow
 
     def towards(self, other: Hold, t: float) -> Hold:
         last = self if t < 0.5 else other
@@ -43,7 +46,7 @@ class Hold:
         two = (self.two + (other.two - self.two) * t
                if self.two is not None and other.two is not None else last.two)
         return Hold(self.near.towards(other.near, t), self.blade + (other.blade - self.blade) * t,
-                    two, far, last.behind, self.lean + (other.lean - self.lean) * t)
+                    two, far, last.behind, self.lean + (other.lean - self.lean) * t, last.nocked)
 
 
 @dataclass(frozen=True)

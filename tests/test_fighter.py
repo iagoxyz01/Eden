@@ -886,6 +886,7 @@ def test_the_word_for_a_woman_gives_a_woman(prompt: str, body: str) -> None:
 
 @pytest.mark.parametrize(("prompt", "weapon"), [
     ("cowboy de chapéu", "pistola"), ("soldado com metralhadora", "fuzil"),
+    ("arqueira elfa", "arco"), ("arqueiro com espada", "espada"), ("caçador de arco e flecha", "arco"),
     ("caçadora com escopeta", "escopeta"), ("pistoleiro com espada", "espada"),
 ])
 def test_guns_come_from_the_text(prompt: str, weapon: str) -> None:
@@ -909,6 +910,38 @@ def test_a_gun_fires_from_its_barrel(weapon: str) -> None:
         assert frame.hitbox[2] > muzzle.x + 20  # it hurts before the barrel, not at the hand
         around = frame.image[int(muzzle.y) - 6:int(muzzle.y) + 7, int(muzzle.x) - 9:int(muzzle.x) + 2, 3]
         assert (around > 128).any()  # the barrel ends there
+
+
+def test_a_rainbow_is_no_bow() -> None:
+    assert gear_of("lutador com capa de arco-íris") == []
+
+
+@pytest.mark.parametrize("body", ["feminino", "gigante"])
+def test_an_archer_draws_the_string_and_lets_the_arrow_go(body: str) -> None:
+    own = clips.moves_of(body)
+    drawings, made = gear.dress(
+        kit.paint(COLOURS, body), {"heavy_punch": own["heavy_punch"]}, ["arco"], PHYSIQUES[body])
+    steps = [s for s in made["heavy_punch"].steps if not s.into]
+
+    def apart(step: clips.Step) -> float:
+        joints = drawings[step.pose].joints
+        return float(np.hypot(*(joints["bow_r"] - joints["wrist_r"])[:2]))
+
+    nocked = [s for s in steps if s.hold and s.hold.nocked and s.phase == "startup"]
+    assert apart(nocked[-1]) > apart(nocked[0]) + 0.15  # the string comes back with the hand
+    shot = next(s for s in steps if s.shot)
+    assert shot.hold and not shot.hold.nocked
+    frames = Assembler(drawings, 200, clips={"heavy_punch": made["heavy_punch"]}).frames()
+    flying = [f for f in frames if any(e.kind == "muzzle" for e in f.effects)]
+    assert len(flying) == 1 and "muzzle" in flying[0].anchors and flying[0].hitbox
+
+
+def test_a_quiver_lies_on_the_back() -> None:
+    plain_one = kit.paint(COLOURS, "feminino", poses=["idle"])
+    worn = backpack.wear(plain_one, "#8b5a2b", "feminino", quiver=True)["idle"]
+    bag = backpack.wear(plain_one, "#8b5a2b", "feminino")["idle"]
+    solid = [(d.image[..., 3] > 128).sum() for d in (plain_one["idle"], worn, bag)]
+    assert solid[0] < solid[1] < solid[2]
 
 
 def test_skirts_come_from_the_text() -> None:

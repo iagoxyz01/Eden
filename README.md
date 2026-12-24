@@ -219,6 +219,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Com duas adagas, duas espadas ou
   duas katanas, há uma em cada mão e os golpes alternam as duas. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Arco e flecha:** "arqueira com arco e flecha" puxa a corda até o queixo, solta, tira outra flecha da aljava e atira em pé, agachada, no ar, para cima e em rolamento. A flecha que sai fica em uma camada separada e o quadro traz a âncora `muzzle`.
 - **Armas de fogo:** pistola, fuzil e escopeta atiram em pé, agachado, no ar, para cima e em rolamento, com coice,
   coronhada e recarga. O fogo do cano sai em camada separada e cada quadro de tiro traz a âncora `muzzle`, o
   ponto de onde a engine solta a bala.

@@ -1,6 +1,7 @@
-"""A backpack on a painted fighter. It lies behind the body, against the back, and bends with it."""
+"""A backpack or a quiver on a painted fighter, behind the body, against the back."""
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import replace
@@ -28,13 +29,15 @@ def asked(prompt: str) -> bool:
     return bool(re.search(rf"\b(?:{_WORDS})\b", text)) and not re.search(rf"{_NO}(?:{_WORDS})\b", text)
 
 
-def wear(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> dict[str, Drawing]:
-    """Every pose with the pack on."""
+def wear(
+    drawings: Mapping[str, Drawing], colour: str, body: str = "", quiver: bool = False,
+) -> dict[str, Drawing]:
+    """Every pose with the pack on, or with a quiver full of arrows."""
     def behind(pose: str) -> bool:  # one sees the back of the fighter
         return pose == "spin_3" or (pose == "spin_2" and body != "feminino")
 
     return dict(zip(drawings, spread(
-        lambda pose: _packed(drawings[pose], colour, behind(pose)), drawings), strict=True))
+        lambda pose: _packed(drawings[pose], colour, behind(pose), quiver), drawings), strict=True))
 
 
 def _box(across: np.ndarray, up: np.ndarray, wide: float, tall: float, round_: float) -> np.ndarray:
@@ -44,10 +47,10 @@ def _box(across: np.ndarray, up: np.ndarray, wide: float, tall: float, round_: f
     return np.asarray(outside + np.minimum(np.maximum(x, y), 0) - round_)
 
 
-def _packed(drawing: Drawing, colour: str, behind: bool) -> Drawing:
+def _packed(drawing: Drawing, colour: str, behind: bool, quiver: bool = False) -> Drawing:
     if drawing.limbs is None or drawing.stuff is None:
         return drawing
-    pad = round((_DEEP + 0.03) * drawing.scale)
+    pad = round((_DEEP + (0.08 if quiver else 0.03)) * drawing.scale)
     drawing = replace(
         drawing, image=np.pad(drawing.image, ((pad, pad), (pad, pad), (0, 0))),
         ground=(drawing.ground[0] + pad, drawing.ground[1] + pad),
@@ -71,24 +74,11 @@ def _packed(drawing: Drawing, colour: str, behind: bool) -> Drawing:
     else:
         wide = 2 * _DEEP
         across = side - rear
-    bag = _box(across, up, wide, tall, 0.035)
-    aside = 0 if behind else _DEEP * 0.55
-    pocket = _box(across + aside, up + tall * 0.24, wide * 0.62, tall * 0.4, 0.02)
-    lid = up > tall * 0.22 + 0.15 * np.abs(across)
-    base = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], float)
-    ink = 1.1 / drawing.scale
-    tone = np.where(lid, 1.12, 0.92)
-    tone = np.where((up < -tall * 0.38) | (across > wide * 0.2), tone * 0.8, tone)
-    tone = np.where(pocket < 0, 1.0, tone)
-    for edge in (pocket, up - tall * 0.22 - 0.15 * np.abs(across)):
-        tone = np.where(np.abs(edge) < ink, 0.45, tone)
-    tone = np.where(bag > -2.4 * ink, 0.16, tone)
-    paint = np.clip(base * tone[..., None], 0, 255)
-    alpha = np.clip(0.5 - bag * drawing.scale, 0, 1)[..., None]
+    under = (_quiver if quiver else _pack)(across, up, wide, tall, colour, drawing.scale, behind)
 
     limbs, stuff = drawing.limbs, drawing.stuff
-    under = np.dstack([paint, alpha * 255]).round().astype(np.uint8)
     over = np.zeros_like(under)
+    base = _rgb(colour)
     if behind:  # one sees the pack and not the back, below the hair and the arms
         under, over = over, under
         over[solid & (limbs == _HEAD)] = 0
@@ -107,6 +97,59 @@ def _packed(drawing: Drawing, colour: str, behind: bool) -> Drawing:
         drawing, image=image, limbs=np.where(new, 0, limbs).astype(np.uint8),
         stuff=np.where(new, MADE_OF.index("other"), stuff).astype(np.uint8),
         pack=Pack(drawing, under, over))
+
+
+def _rgb(colour: str) -> np.ndarray:
+    return np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+def _pack(across: np.ndarray, up: np.ndarray, wide: float, tall: float, colour: str, scale: float,
+          behind: bool) -> np.ndarray:
+    bag = _box(across, up, wide, tall, 0.035)
+    aside = 0 if behind else _DEEP * 0.55
+    pocket = _box(across + aside, up + tall * 0.24, wide * 0.62, tall * 0.4, 0.02)
+    lid = up > tall * 0.22 + 0.15 * np.abs(across)
+    ink = 1.1 / scale
+    tone = np.where(lid, 1.12, 0.92)
+    tone = np.where((up < -tall * 0.38) | (across > wide * 0.2), tone * 0.8, tone)
+    tone = np.where(pocket < 0, 1.0, tone)
+    for edge in (pocket, up - tall * 0.22 - 0.15 * np.abs(across)):
+        tone = np.where(np.abs(edge) < ink, 0.45, tone)
+    tone = np.where(bag > -2.4 * ink, 0.16, tone)
+    paint = np.clip(_rgb(colour) * tone[..., None], 0, 255)
+    alpha = np.clip(0.5 - bag * scale, 0, 1)[..., None]
+    return np.dstack([paint, alpha * 255]).round().astype(np.uint8)
+
+
+def _quiver(across: np.ndarray, up: np.ndarray, wide: float, tall: float, colour: str, scale: float,
+            behind: bool) -> np.ndarray:
+    """A tube that leans back over the shoulder, with the feathers of its arrows above it."""
+    lean = math.radians(16)
+    x = (across + (0 if behind else 0.022)) * math.cos(lean) + up * math.sin(lean)
+    y = up * math.cos(lean) - across * math.sin(lean) - 0.03
+    ink = 1.1 / scale
+    long = tall * 0.95
+    out = np.zeros((*across.shape, 4))
+
+    def put(shape: np.ndarray, tone: np.ndarray) -> None:
+        share = np.clip(0.5 - shape * scale, 0, 1)[..., None]
+        tone = np.where((shape > -2.4 * ink)[..., None], tone * 0.16, tone)
+        out[..., :3] = out[..., :3] * (1 - share) + np.clip(tone, 0, 255) * share
+        out[..., 3:] = np.maximum(out[..., 3:], share * 255)
+
+    top = long / 2
+    for i, (aside, high) in enumerate(((-0.026, 0.05), (0.022, 0.046), (-0.002, 0.066))):
+        put(_box(x - aside, y - top - high / 2, 0.011, high + 0.02, 0.002),
+            np.full((*x.shape, 3), 205.0))
+        red, white = np.array([205, 45, 60.0]), np.array([240, 236, 226.0])
+        feather = np.where((np.abs(x - aside) < 0.0035)[..., None], white, red if i != 1 else white)
+        put(_box(x - aside, y - top - high, 0.03, 0.052, 0.009), feather)
+    wall = _box(x, y, 0.088 - 0.02 * np.clip(0.5 - y / long, 0, 1), long, 0.018)
+    light = np.where(x > 0.016, 0.72, np.where(x < -0.02, 1.0, 1.2))
+    bands = (np.abs(y - top + 0.022) < 0.012) | (np.abs(y + top * 0.62) < 0.009)
+    tone = np.where(bands[..., None], np.array([214, 164, 70.0]), _rgb(colour)) * light[..., None]
+    put(wall, tone)
+    return out.round().astype(np.uint8)
 
 
 def _strap(share: np.ndarray, side: np.ndarray, rear: float, front: float, long: float) -> np.ndarray:

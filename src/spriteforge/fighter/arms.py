@@ -686,6 +686,82 @@ def _long_gun(burst: int, size: float) -> Callable[[], dict[str, Clip]]:
                         _h(-10, 0.8, 74, None, (-30, 0.6)), burst, size, "idle3")
 
 
+# --- bow and arrow --------------------------------------------------------------------------------
+_AWAY = (-34, 0.8)  # the hand with the bow while the body does something else
+
+
+def _draw_bow(way: float, share: float = 1) -> Hold:
+    """The string drawn to the chin, or a share of the way there, with the arrow at an angle."""
+    rest, full = Reach(way - 6, 0.78, 0.3), Reach(50 + 0.3 * way, 0.32, 1)
+    return Hold(rest.towards(full, share), way, 0.24 + 0.7 * share, nocked=True)
+
+
+def _let_go(way: float) -> Hold:
+    """The arrow has gone: the bow stays up and the hand flies back over the shoulder."""
+    return Hold(Reach(100 + 0.3 * way, 0.42, 1), way, None, Reach(way + 2, 0.97))
+
+
+def _bow() -> dict[str, Clip]:
+    back = _s("idle3", 45)
+    stand = "idle3"
+    take = Hold(Reach(128, 0.5, 1), 8, None, Reach(-14, 0.85))  # a new arrow from behind the back
+
+    def shot(pose: str, way: float, dx: float = 0, size: float = 1, last: int = 70) -> list[Step]:
+        return [_s(pose, 40, dx, hold=_let_go(way), shot=size, strike=_BLADE),
+                _s(pose, last, dx - 0.01 * size, hold=_let_go(way - 3))]
+
+    def fire(before: Sequence[Step], hits: Sequence[Step], after: Sequence[Step]) -> Clip:
+        return _strike(list(before), list(hits), list(after), _BLADE, False)
+
+    def string(pose: str, way: float, ms: int = 45, dx: float = 0, held: int = 0) -> list[Step]:
+        """Nock, draw and aim."""
+        full = _draw_bow(way)
+        return [_s(pose, ms, dx, hold=_draw_bow(way, 0)), _s(pose, ms, dx, hold=_draw_bow(way, 0.55)),
+                _s(pose, ms + held, dx, hold=full)]
+
+    def volley(pose: str, ways: Sequence[float], dx: float = 0, size: float = 1) -> list[Step]:
+        """Arrow after arrow, with a short draw between them."""
+        out: list[Step] = []
+        for i, way in enumerate(ways):
+            if i:
+                out += [_s(pose, 34, dx, hold=_draw_bow(way, 0.2)),
+                        _s(pose, 38, dx, hold=_draw_bow(way))]
+            out += shot(pose, way, dx, size, 34 if i < len(ways) - 1 else 90)
+        return out
+
+    roll = [_s("tuck", 34, 0.02, 0.03, rot=r) for r in (60, 140, 220, 300)]
+    sweep = [_s("strong_1", 50, hold=Hold(Reach(-60, 0.6), 60, None, Reach(100, 0.7))),
+             _s("strong_2", 36, 0.04, hold=Hold(Reach(-120, 0.6), 0, None, Reach(20, 0.97))),
+             _s("strong_2", 60, 0.05, hold=Hold(Reach(-130, 0.6), -30, None, Reach(-24, 0.97)))]
+    return {
+        "light_punch": fire([*string(stand, 0, 30)[:2], _s(stand, 40, hold=_draw_bow(0, 0.8))],
+                            shot(stand, 0, last=50), [back]),
+        "medium_punch": _swing(sweep[:1], sweep[1:], [back]),
+        "heavy_punch": fire([_s(stand, 60, hold=take), *string(stand, 0, 45, held=70)],
+                            shot(stand, 0, size=1.4, last=110), [back]),
+        "hook_punch": fire(string(stand, 28, 36), shot(stand, 28), [back]),
+        "uppercut": fire(string(stand, 58, 40), shot(stand, 58, size=1.15), [back]),
+        "crouch_light_punch": fire(string("crouch", 0, 30), shot("crouch", 0), [_s("crouch", 40)]),
+        "crouch_heavy_punch": fire(string("crouch", 38, 40, held=30), shot("crouch", 38, size=1.2),
+                                   [_s("crouch", 50)]),
+        "air_punch": fire(string("jump_top", -36, 34), shot("jump_top", -36), [_s("jump_down", 60)]),
+        "special_barrage": fire([_s(stand, 60, hold=take), *string(stand, 0, 40)],
+                                volley(stand, (0, 7, -5, 3), size=1.1), [back]),
+        "special_rush": fire([_s("crouch", 45, -0.03), _s("dash", 45, 0.06),
+                              *string("lunge", 0, 36, 0.1)],
+                             volley("lunge", (0, 5), 0.1, 1.3), [_s("strong_2", 45, 0.05), back]),
+        "special_uppercut": fire(
+            [_s("crouch", 45), _s("jump_up", 45, 0, 0.1),
+             *[replace(s, dy=0.22) for s in string("jump_top", -42, 36)]],
+            [replace(s, dy=0.22) for s in volley("jump_top", (-42, -52), size=1.2)],
+            [_s("jump_down", 55, 0, 0.08), _s("crouch", 45)]),
+        "roll_shot": fire([_s("crouch", 40, -0.02), *roll, *string("crouch", 0, 30, 0.05)],
+                          shot("crouch", 0, 0.05, 1.1), [_s("crouch", 45), back]),
+        "reload": Clip([_s("idle3", 90), _s("idle2", 120, hold=take), _s("idle2", 90, hold=take),
+                        _s("idle3", 100, hold=_draw_bow(-24, 0)), _s("idle", 90)]),
+    }
+
+
 # --- moves that only armed fighters have ----------------------------------------------------------
 def _leap_cut() -> Clip:
     high = _h(100, 0.92, 140, _TWO, behind=True)
@@ -946,7 +1022,20 @@ _RIFLE = replace(
     extras=(),
     tempo=1.0,
 )
+_ARCHER = replace(
+    _PISTOL,
+    stance=Hold(_draw_bow(-24, 0).near, -24, 0.24, nocked=True),
+    kick=_h(-60, 0.5, 40, None, _AWAY),
+    hurt=_h(-70, 0.6, 20, None, (-50, 0.8)),
+    guard=_h(24, 0.5, 20, None, (12, 0.62)),
+    low=_h(-50, 0.5, 10, None, (-20, 0.7)),
+    whirl=_h(-40, 0.6, 0, None, (-10, 0.9)),
+    show=_h(-60, 0.6, 70, None, (74, 0.95)),
+    rest=_h(-60, 0.6, 40, None, (30, 0.8)),
+    clips=_bow,
+)
 STYLES = {
+    "arco": _ARCHER,
     "pistola": _PISTOL,
     "fuzil": _RIFLE,
     "escopeta": replace(_RIFLE, clips=_long_gun(1, 1.35), tempo=1.05),

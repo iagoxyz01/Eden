@@ -395,7 +395,8 @@ class SpriteForge:
             if bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
             drawings = skirt.wear(drawings, dress_or_skirt, painted)
-            packed = not physique.creature and backpack.asked(text)
+            quiver = "arco" in gear and not physique.creature and not backpack.asked(text)
+            packed = quiver or (not physique.creature and backpack.asked(text))
             left = not_drawn(text)
             if physique.creature and skirt.asked(text, "#000000"):
                 left.append("vestido ou saia")
@@ -420,7 +421,7 @@ class SpriteForge:
                 drawings = armour.wear(drawings, spec.appearance.materials["armor"], drawn)
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
             if packed:  # the last, because it keeps the pose without it
-                drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn)
+                drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
             if any((pieces, worn.label, worn.front, worn.necklace, on_head, cloths, armoured, shirtless,
                     bare_shins, drawn_on, dress_or_skirt, packed)):
                 warnings.append("Vestido com: " + ", ".join(
@@ -432,7 +433,7 @@ class SpriteForge:
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + [PIECES[p][0].lower() for p in pieces]
                     + [marks.MARKS[m][0].lower() for m in drawn_on]
-                    + ["mochila"] * packed
+                    + ["aljava" if quiver else "mochila"] * packed
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
             if left:
                 warnings.append("Pedidos que o lutador pronto ainda não mostra: " + ", ".join(left)

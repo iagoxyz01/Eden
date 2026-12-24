@@ -230,7 +230,11 @@ class Puppet:
         joints = _leaning(joints, hold.lean)
         half = self.physique.body.arm_length / 2
         _aim(joints, near, half, hold.near)
-        if weapon and hold.two is not None and not hold.behind:
+        bow = weapon.bow if weapon else None
+        if bow and weapon and hold.two is not None:
+            hold = replace(hold, two=_within_reach(joints, far, half, joints[f"wrist_{near}"], hold,
+                                                   weapon.length))
+        elif weapon and hold.two is not None and not hold.behind:
             # the near arm bends until the far hand gets there too
             way = np.array([math.cos(math.radians(hold.blade)), math.sin(math.radians(hold.blade))])
             for less in np.arange(0.04, 0.33, 0.04):
@@ -242,8 +246,10 @@ class Puppet:
         def fist(side: str, light: float) -> tuple[Layer, Vec]:
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
             arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
-            grips = weapon and (side == near or hold.two is not None)  # an empty hand follows its arm
-            return self.hand(wrist, _wrist(arm, hold.blade) if grips else arm, light)
+            # an empty hand follows its arm
+            grips = weapon and ((side == near and not bow) or hold.two is not None)
+            across = 90 if bow else 0  # a bow stands upright in the fist
+            return self.hand(wrist, _wrist(arm, hold.blade + across) if grips else arm, light)
 
         def height(spot: Vec) -> Vec:
             return np.asarray((spot - np.array(ground)) * np.array([1, -1]) / scale)
@@ -270,7 +276,13 @@ class Puppet:
                 both, helper = False, None
                 joints.update(free)
         second = None
-        if weapon and weapon.pair:
+        if weapon and bow and not both:  # it stays in the hand that carries it
+            _aim(joints, far, half, hold.far or _reach_of(joints, far, half))
+            elbow, wrist = _spots(ground, scale, [joints[f"{n}_{far}"] for n in ("elbow", "wrist")])
+            arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
+            helper, spot = self.hand(wrist, _wrist(arm, hold.blade + 90), _FAR_LIGHT)
+            second = bow((float(spot[0]), float(spot[1])), hold.blade, scale, 0, False)
+        elif weapon and weapon.pair:
             _aim(joints, far, half, hold.far or _reach_of(joints, far, half))
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{far}"] for n in ("elbow", "wrist")])
             arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
@@ -292,7 +304,16 @@ class Puppet:
         if helper and not both and self.twins:
             layers.append(helper)
         layers.append(body)
-        if weapon:
+        if weapon and bow:
+            grip = height(spot)
+            if both and hold.two is not None:
+                pull = float(np.hypot(*(grip - held)))
+                aimed = math.degrees(math.atan2(*(grip - held)[::-1])) if pull > 0.05 else hold.blade
+                layers.append(bow((float(middle[0]), float(middle[1])), aimed, scale, pull, hold.nocked))
+                way = np.array([math.cos(math.radians(aimed)), math.sin(math.radians(aimed))])
+            joints["blade_r"] = joints["bow_r"] = np.array([*(grip + way * 0.03), 0.0])
+            joints["aim_r"] = np.array([*(grip + way * 0.13), 0.0])
+        elif weapon:
             blade = weapon.draw((float(middle[0]), float(middle[1])), hold.blade, scale)
             layers.insert(0 if hold.behind else len(layers), blade)
             tip = held + way * weapon.length * weapon.beyond
@@ -522,6 +543,8 @@ class Weapon(NamedTuple):
     draw: Callable[[tuple[float, float], float, float], Layer]
     pair: bool = False  # the far hand has one too
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
+    # a bow has another shape in every hold: hand on the string, direction, scale, pull, arrow on it
+    bow: Callable[[tuple[float, float], float, float, float, bool], Layer] | None = None
 
 
 def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) -> Hold:
@@ -572,19 +595,36 @@ def _leaning(joints: Mapping[str, Vec], degrees: float) -> dict[str, Vec]:
 def _aim(joints: dict[str, Vec], side: str, half: float, goal: Reach) -> None:
     way = math.radians(goal.angle)
     _reach(joints, side, half, joints[f"shoulder_{side}"][:2] + np.array(
-        [math.cos(way), math.sin(way)]) * goal.reach * 2 * half)
+        [math.cos(way), math.sin(way)]) * goal.reach * 2 * half, goal.elbow)
 
 
-def _reach(joints: dict[str, Vec], side: str, half: float, goal: Vec) -> None:
-    """Bend an arm so that its wrist gets to a point, with the elbow below."""
+def _within_reach(
+    joints: Mapping[str, Vec], far: str, half: float, hand: Vec, hold: Hold, length: float,
+) -> float:
+    """How far a bow can stand from the hand on its string, in arrow lengths, for the other arm."""
+    assert hold.two is not None
+    way = np.array([math.cos(math.radians(hold.blade)), math.sin(math.radians(hold.blade))])
+    for two in np.arange(hold.two, 0.15, -0.03):
+        goal = hand[:2] + way * (two * length + _FIST)
+        if np.hypot(*(goal - joints[f"shoulder_{far}"][:2])) < 2 * half + _LEAN:
+            return float(two)
+    return min(hold.two, 0.2)
+
+
+def _reach(
+    joints: dict[str, Vec], side: str, half: float, goal: Vec, bend: float = -1,
+) -> None:
+    """Bend an arm so that its wrist gets to a point, with the elbow below, or above it with 1."""
     shoulder = joints[f"shoulder_{side}"]
     way = goal - shoulder[:2]
     far = min(max(float(np.hypot(*way)), 0.2 * half), 1.98 * half)
     angle = math.atan2(way[1], way[0])
     open_by = math.acos(far / (2 * half))
     depth = shoulder[2]
-    elbow = shoulder[:2] + half * np.array([math.cos(angle - open_by), math.sin(angle - open_by)])
-    wrist = elbow + half * np.array([math.cos(angle + open_by), math.sin(angle + open_by)])
+    along = np.array([math.cos(angle), math.sin(angle)])
+    up = np.array([-along[1], along[0]])
+    wrist = shoulder[:2] + along * far
+    elbow = shoulder[:2] + along * far / 2 + up * bend * half * math.sin(open_by)
     joints[f"elbow_{side}"] = np.array([*elbow, depth])
     joints[f"wrist_{side}"] = np.array([*wrist, depth])
 

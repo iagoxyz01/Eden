@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
-from spriteforge.fighter import elements
+from spriteforge.fighter import bow, elements
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
 from spriteforge.fighter.talents import Element
 from spriteforge.packing.atlas import Overlay, SpriteFrame
@@ -295,6 +295,11 @@ class Assembler:
         root, aim = (np.array(placed.points[k]) for k in ("blade_r", "aim_r"))
         way = (aim - root) / max(float(np.hypot(*(aim - root))), 1e-6)
         across = np.array([-way[1], way[0]])
+        if "bow_r" in placed.points:
+            tones = self.element.tones[1:3] if self.element else ("#9fd8f0", "#ffffff")
+            return bow.flying(layer.size, (float(root[0]), float(root[1])),
+                              (float(way[0]), float(way[1])),
+                              self.body * SOFT, (tones[0], tones[1]), size)
         unit = self.body * SOFT * size
         outer, middle = (self.element.tones[1:3] if self.element else ("#ff8a1e", "#ffd84a"))
         long = 0.27 + 0.03 * (beat % 2)
