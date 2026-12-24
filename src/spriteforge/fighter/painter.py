@@ -25,6 +25,7 @@ from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.physique import Physique
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.character import character_materials
+from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
 
 BODY, FLOOR, HEIGHT = 512, 664, 704  # pixels on the canvas
@@ -117,12 +118,15 @@ class FighterPainter:
         self._heads: list[Image.Image] = []
         self.reference: Image.Image | None = None
 
+    def _joints(self, pose: str) -> dict[str, Vec]:
+        return joints_of(self.spec, pose, self.physique.name)
+
     def cells(self, poses: list[str], start: int) -> tuple[list[Cell], int]:
         x, out = float(start), []
         flowing = self.spec.appearance.hair in ("ponytail", "long")
         pad = 75 * max(1.0, self.spec.body.bulk) + (25 if flowing else 0)  # flesh and hair
         for pose in poses:
-            joints = joints_of(self.spec, pose)
+            joints = self._joints(pose)
             low = min(float(v[0]) for v in joints.values()) * BODY - pad
             high = max(float(v[0]) for v in joints.values()) * BODY + pad + 5
             spare = max(0.0, (330 - high + low) / 2)
@@ -137,7 +141,7 @@ class FighterPainter:
         bones = Image.new("RGB", canvas.size)
         look = self.spec.appearance
         for cell in cells:
-            joints, floor = joints_of(self.spec, cell.pose), (float(cell.ground), float(FLOOR))
+            joints, floor = self._joints(cell.pose), (float(cell.ground), float(FLOOR))
             draw_mannequin(canvas, joints, floor, BODY, self.materials, look.outfit, look.hair,
                            self.spec.body.bulk, self.spec.body.head, self.physique.belly,
                            look.beard, self.physique.neck)
@@ -149,7 +153,7 @@ class FighterPainter:
             canvas.paste(self.reference, (0, 0))
             floor = (float(STAND), float(FLOOR))
             PoseConditioner({k: (floor[0] + v[0] * BODY, floor[1] - v[1] * BODY)
-                             for k, v in joints_of(self.spec, "idle").items()}).draw_filled(bones)
+                             for k, v in self._joints("idle").items()}).draw_filled(bones)
             area = np.zeros((HEIGHT, width), dtype=bool)
             area[:, REFERENCE:] = True
             for cell in cells:
@@ -186,7 +190,7 @@ class FighterPainter:
     def _keep_body(self, canvas: Image.Image, area: np.ndarray, cell: Cell) -> None:
         """Copy the reference from the waist up, moved with the hips, and protect it."""
         assert self.reference
-        here, there = (joints_of(self.spec, p)["hip_r"] for p in (cell.pose, "idle"))
+        here, there = (self._joints(p)["hip_r"] for p in (cell.pose, "idle"))
         dx = round(cell.ground - STAND + float(here[0] - there[0]) * BODY)
         dy = round(float(there[1] - here[1]) * BODY)
         waist = round(FLOOR - float(there[1] + 0.06) * BODY)  # just above the belt
@@ -199,9 +203,9 @@ class FighterPainter:
         assert self.reference
         if self._idle is None:
             self._idle = Drawing(cut_out(np.asarray(self.reference)), (float(STAND), float(FLOOR)),
-                                 BODY, joints_of(self.spec, "idle"))
+                                 BODY, self._joints("idle"))
             self._idle.limbs = trace_parts(self._idle, self.physique)
-        joints, ground = joints_of(self.spec, cell.pose), (float(cell.ground), float(FLOOR))
+        joints, ground = self._joints(cell.pose), (float(cell.ground), float(FLOOR))
         head = turned_head(self._idle, self.physique, joints, ground, BODY, canvas.size)
         arms, body = covered(joints, ground, BODY, canvas.size, self.physique)
         head[arms, 3] = 0
@@ -231,7 +235,7 @@ class FighterPainter:
             (middle - STAND, 0, middle - STAND + REFERENCE, HEIGHT)), (0, 0))
         self.reference = image
         out = {"idle": Drawing(cut_out(np.asarray(image)), (float(STAND), float(FLOOR)), BODY,
-                               joints_of(self.spec, "idle"))}
+                               self._joints("idle"))}
         for i, poses in enumerate(SHEETS):
             step(0.06 + 0.8 * i / len(SHEETS), f"Desenhando os golpes: folha {i + 1} de {len(SHEETS)}")
             sheet, cells = self._sheet(poses, REFERENCE)
@@ -239,7 +243,7 @@ class FighterPainter:
                 cut = cut_out(sheet[:, cell.left: cell.right, :3])
                 made = Drawing(
                     cut, (float(cell.ground - cell.left), float(FLOOR)), BODY,
-                    joints_of(self.spec, cell.pose))
+                    self._joints(cell.pose))
                 made = made if cell.pose in LEGS_ONLY else snapped(made, self.physique)
                 made = without_scraps(made, self.physique)
                 out[cell.pose] = even_tones(made, out["idle"], self.physique, cell.pose in TURNED)

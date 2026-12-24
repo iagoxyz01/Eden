@@ -45,7 +45,7 @@ _HITS: tuple[Extra, ...] = (("vfx", "impacto", 64, 64), ("vfx", "poeira", 64, 64
 
 GENRES: dict[str, Genre] = {g.name: g for g in [
     Genre("luta", "Luta", r"\blutas?\b|fighting|versus|street fighter|mortal kombat", "side", 128,
-          (E,), _category("Luta"), (
+          (E,), ("run", *_category("Luta")), (
               ("vfx", "projetil de energia azul", 96, 96), ("vfx", "impacto", 96, 96),
               ("vfx", "bloqueio azul", 96, 96), ("vfx", "aura amarela", 128, 128),
               ("vfx", "poeira", 96, 96), ("ui", "barra de vida", 160, 20),

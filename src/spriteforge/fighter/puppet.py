@@ -40,11 +40,12 @@ _NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "backdash", 
 _FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
 _FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a handle
 _TEAR = 30.0  # degrees that a drawn leg can turn
+_CREASE = 9.0  # degrees that a drawn chest can lean before the clothes tear at the waist
 _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
 _FIST = 0.03  # from a wrist to the middle of its fist
 _HAND = 0.06  # from a wrist to the knuckles
 _SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
-_HALF_HIDDEN = 110.0  # an arm with so much of it missing is not used, see ``_gap``
+_HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _CLAWS = "upper_2"  # the same for creatures
 
@@ -160,9 +161,9 @@ class Puppet:
         if pose == "sweep":  # its far arm is out of sight, so it can not come back up
             pose = first if pose == second else second
         joints = self.between(first, second, t)
-        spread = _legs_apart(self.drawings[pose].joints, joints)
-        if spread > _TEAR:  # legs that cross would tear, so they stay closer to the drawing
-            near = t * _TEAR / spread if pose == first else 1 - (1 - t) * _TEAR / spread
+        spread = _turned(self.drawings[pose].joints, joints)
+        if spread > 1:  # legs that cross would tear, so they stay closer to the drawing
+            near = t / spread if pose == first else 1 - (1 - t) / spread
             joints = self.between(first, second, near)
         if not any(step.ends):
             made = self.bend(pose, joints, pair)
@@ -582,15 +583,16 @@ def _fold(a: Sequence[Vec], b: Sequence[Vec], t: float) -> tuple[Vec, Vec]:
     return out[0], out[1]
 
 
-def _legs_apart(a: Mapping[str, Vec], b: Mapping[str, Vec]) -> float:
-    """The largest turn of a leg bone between two skeletons, in degrees."""
-    turns = []
-    for start, end in (("hip", "knee"), ("knee", "ankle")):
-        for side in "rl":
-            one, two = (j[f"{end}_{side}"] - j[f"{start}_{side}"] for j in (a, b))
-            turn = math.degrees(math.atan2(two[1], two[0]) - math.atan2(one[1], one[0]))
-            turns.append(abs((turn + 180) % 360 - 180))
-    return max(turns)
+def _turned(a: Mapping[str, Vec], b: Mapping[str, Vec]) -> float:
+    """How far the legs and the chest turn between two skeletons; above 1 the drawing would tear."""
+    bones = [(f"{start}_{side}", f"{end}_{side}", _TEAR)
+             for start, end in (("hip", "knee"), ("knee", "ankle")) for side in "rl"]
+    worst = 0.0
+    for start, end, most in (*bones, ("hip_r", "neck", _CREASE), ("hip_l", "neck", _CREASE)):
+        one, two = (j[end] - j[start] for j in (a, b))
+        turn = math.degrees(math.atan2(two[1], two[0]) - math.atan2(one[1], one[0]))
+        worst = max(worst, abs((turn + 180) % 360 - 180) / most)
+    return worst
 
 
 def _strain(old: Sequence[Vec], new: Sequence[Vec]) -> float:

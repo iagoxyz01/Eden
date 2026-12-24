@@ -221,7 +221,7 @@ def regenerate_animation(
     """Redo one animation from the approved character. The others stay as they are."""
     made = factory.workspace.load_character(character_id)
     if made.backend in ("anime", "kit"):
-        raise ValueError("a painted fighter cannot be redone in parts yet; create it again")
+        raise ValueError("num lutador pintado, troque quadros em /v1/regenerate ou crie outro")
     request = factory.animation_request(
         character_id, [animation_id], genre=made.genre or "luta", style=made.style, size=made.width)
     return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s)

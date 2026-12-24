@@ -6,11 +6,12 @@ a long hold on the hit, and a calm recovery.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
 from spriteforge.domain.animation_spec import Phase
+from spriteforge.fighter.keyposes import STAND_INS
 
 
 @dataclass(frozen=True)
@@ -98,7 +99,7 @@ _FIST, _LEAD, _FOOT = "wrist_r", "wrist_l", "ankle_r"
 _STEPS = ["walk1", "walk2", "walk3", "walk4", "walk5", "walk6", "walk7", "walk8"]
 _WHIRL = [_s(p, 45) for p in ("spin_1", "spin_2", "spin_3", "spin_4")]
 _FALL = [_s("hit_high", 60), _s("hit_high", 50, -.05, .03, rot=-14), _s("fall_1", 80, -.10, .24),
-         _s("fall_1", 80, -.14, .20, rot=-12), _s("fall_1", 60, -.16, .06, rot=-24),
+         _s("fall_1", 60, -.14, .20, rot=-12), _s("fall_2", 70, -.16, .06), _s("fall_3", 80, -.16),
          _s("lying", 60, -.16, 0, sy=.92), _s("lying", 70, -.16, .06, rot=3), _s("lying", 60, -.16)]
 
 FIGHT_CLIPS: dict[str, Clip] = {
@@ -124,6 +125,8 @@ FIGHT_CLIPS: dict[str, Clip] = {
         _s("crouch", 50), _s("jump_up", 70, rot=-8), *[_s("tuck", 45, 0, .22, rot=-r)
         for r in (30, 90, 150, 210, 270, 330)], _s("jump_down", 80), _s("crouch", 50)]),
     "fight_land": Clip([_s("crouch", 50, sy=.94), _s("crouch", 40), _s("idle3", 50)]),
+
+    "run": Clip([_s(f"run{i}", 78) for i in range(1, 7)], True),
 
     "light_punch": _strike([_s("idle3", 35, .01)], [_s("jab", 45, .02), _s("jab", 45, .015)],
                            [_s("strong_1", 40), _s("idle2", 50)], _LEAD),
@@ -251,9 +254,33 @@ EXTRA_CLIPS: dict[str, Clip] = {
         [_s("strong_2", 55, .02), _BACK], _FIST),
     "elbow_strike": _strike(
         [_s("strong_1", 45, -.02)],
-        [_s("strong_2", 40, .07, hold=_arms((80, .4)), sx=1.04),
-         _s("strong_2", 90, .06, hold=_arms((84, .4)))],
+        [_s("thai_elbow", 40, .07, sx=1.04), _s("thai_elbow", 90, .06)],
         [_s("idle3", 70, .02)], "elbow_r", False),
+    "body_blow": _strike(
+        [_s("strong_1", 45), _s("box_dip", 75, .03)],
+        [_s("box_body", 45, .07, sx=1.03), _s("box_body", 100, .06)],
+        [_s("box_dip", 60, .04), _BACK], _FIST),
+    "weave_uppercut": _strike(
+        [_s("box_dip", 70, -.02), _s("box_dip", 60, .05, sy=.97)],
+        [_s("box_upper", 45, .07, .03, sy=1.04), _s("box_upper", 110, .06)],
+        [_s("strong_1", 60, .03), _BACK], _FIST),
+    "high_knee": _strike(
+        [_s("strong_1", 50), _s("thai_elbow", 60, .02)],
+        [_s("thai_knee", 45, .07, .02, sy=1.03), _s("thai_knee", 105, .06)],
+        [_s("kick_end", 60, .03), _BACK], "knee_r", False),
+    "roundhouse": _strike(
+        [_s("strong_1", 50, -.01), _s("chamber_2", 50)],
+        [_s("thai_kick", 45, .04, sx=1.03), _s("thai_kick", 110, .03)],
+        [_s("chamber_2", 60, .02), _s("kick_end", 60), _BACK], _FOOT),
+    "flat_kick": _strike(
+        [_s("strong_1", 50), _s("chamber_2", 60, .02)],
+        [_s("kick_flat", 45, .06, sx=1.04), _s("kick_flat", 120, .05)],
+        [_s("chamber_2", 70, .02), _BACK], _FOOT),
+    "power_slam": _strike(
+        [_s("strong_1", 50, -.02), _s("grap_shoot", 70, .06), _s("grap_shoot", 60, .10),
+         _s("grap_lift", 90, .08), _s("grap_lift", 90, .08, .02)],
+        [_s("grap_slam", 45, .10, sx=1.03), _s("grap_slam", 130, .10)],
+        [_s("grap_slam", 60, .08, sy=1.02), _BACK], _FIST),
     "flying_knee": _strike(
         [_s("crouch", 45, sy=.94), _s("jump_up", 45, .03, .06)],
         [_s("knee", 40, .10, .16, rot=8, sx=1.03), _s("knee", 110, .12, .18, rot=10)],
@@ -395,10 +422,14 @@ LABELS: dict[str, tuple[str, str]] = {
     "torpedo": ("Torpedo", _SPECIAL), "rolling_attack": ("Bola rolante", _SPECIAL),
     "claw_rake": ("Garras cruzadas", _ATTACK), "claw_rise": ("Garras para o alto", _SPECIAL),
     "pounce": ("Bote", _SPECIAL), "bite": ("Mordida", _ATTACK),
-    "low_wave": ("Onda rasteira", _SPECIAL),
+    "low_wave": ("Onda rasteira", _SPECIAL), "body_blow": ("Soco no corpo", _ATTACK),
+    "weave_uppercut": ("Esquiva e gancho", _ATTACK), "high_knee": ("Joelhada alta", _ATTACK),
+    "roundhouse": ("Chute circular", _ATTACK), "flat_kick": ("Chute lateral deitado", _ATTACK),
+    "power_slam": ("Agarrão e pancada", _SPECIAL),
 }
 # Speed in body heights per second and height of the leap of these moves.
-TRAVEL = {"flying_knee": 1.6, "dive_kick": 1.6, "slide_kick": 2.6, "hundred_fists": .25,
+TRAVEL = {"power_slam": .8, "flying_knee": 1.6,
+          "dive_kick": 1.6, "slide_kick": 2.6, "hundred_fists": .25,
           "rush_combo": .9, "lariat": 1.1, "ground_slam": 1.1,
           "shoulder_charge": 2.8, "torpedo": 3.0,
           "rolling_attack": 2.8, "claw_rise": .5, "pounce": 2.0, "bite": .8, "headbutt": .7,
@@ -489,6 +520,17 @@ def in_stance(clip: Clip, stance: Hold) -> Clip:
         return replace(step, ends=(stance, stance)) if step.into else replace(step, hold=stance)
 
     return replace(clip, steps=[own(s) for s in clip.steps])
+
+
+def with_stand_ins(clips: dict[str, Clip], drawn: Collection[str]) -> dict[str, Clip]:
+    """The clips with another pose in place of each one that nobody has drawn for this body yet."""
+    def drawn_step(step: Step) -> Step:
+        if step.pose in drawn:
+            return step
+        bent = _arms((82, .4)) if step.pose == "thai_elbow" else step.hold  # its stand-in punches
+        return replace(step, pose=STAND_INS.get(step.pose, step.pose), hold=step.hold or bent)
+
+    return {name: replace(c, steps=[drawn_step(s) for s in c.steps]) for name, c in clips.items()}
 
 
 def in_tempo(clip: Clip, tempo: float) -> Clip:

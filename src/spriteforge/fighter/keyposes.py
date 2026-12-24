@@ -84,8 +84,8 @@ KEY_POSES: dict[str, Pose] = {
     "jump_top": _g(leg_r=66, leg_l=92, knee_r=112, knee_l=118, lean=14),
     "jump_down": _g(leg_r=0, leg_l=44, knee_r=40, knee_l=54, arm_l=72, elbow_l=34, arm_r=40,
                     elbow_r=70, lean=6),
-    "tuck": _p(leg_r=118, leg_l=124, knee_r=138, knee_l=138, arm_r=70, elbow_r=70, arm_l=74,
-               elbow_l=70, lean=36, head=26),
+    "tuck": _p(leg_r=118, leg_l=124, knee_r=138, knee_l=138, arm_r=36, elbow_r=62, arm_l=36,
+               elbow_l=70, lean=36, head=20),
     "jab": _g(aim_l=2, twist=-44, lean=12, leg_l=34, knee_l=30),
     "strong_1": _g(twist=-46, arm_r=4, elbow_r=118, lean=2, arm_l=62, elbow_l=40),
     "strong_2": _g(aim_r=0, twist=40, lean=16, leg_l=42, knee_l=36, leg_r=-36, knee_r=6, arm_l=30,
@@ -158,6 +158,73 @@ KEY_POSES: dict[str, Pose] = {
                 lean=-4, twist=-20),
 }
 
+_RUN = _p(elbow_r=92, elbow_l=92, lean=24, twist=0, head=-8)
+
+
+def _stand(front: float, back: float, hip: float, heel: float = 0) -> Pose:
+    """Both feet on the ground, so far from the hips, and how high the hips are."""
+    return _p(foot_l_x=front, foot_l_y=0, foot_r_x=-back, foot_r_y=heel, hip=hip)
+
+
+# Poses that came later: a body that has no drawing of one yet uses its stand-in.
+KEY_POSES |= {
+    "run1": _g(**_RUN, arm_r=58, arm_l=-34,
+                foot_l_x=.34, foot_l_y=0, foot_r_x=-.47, foot_r_y=.38, hip=.91),
+    "run2": _g(**_RUN, arm_r=40, arm_l=-16,
+                foot_l_x=-.09, foot_l_y=0, foot_r_x=-.15, foot_r_y=.49, hip=.83),
+    "run3": _g(**_RUN, arm_r=-6, arm_l=30,
+                foot_l_x=-.51, foot_l_y=0, foot_r_x=.19, foot_r_y=.33, hip=.90),
+    "run4": _g(**_RUN, arm_r=-34, arm_l=58,
+                foot_l_x=-.47, foot_l_y=.38, foot_r_x=.34, foot_r_y=0, hip=.91),
+    "run5": _g(**_RUN, arm_r=-16, arm_l=40,
+                foot_l_x=-.15, foot_l_y=.49, foot_r_x=-.09, foot_r_y=0, hip=.83),
+    "run6": _g(**_RUN, arm_r=30, arm_l=-6,
+                foot_l_x=.19, foot_l_y=.33, foot_r_x=-.51, foot_r_y=0, hip=.90),
+    "fall_2": _p(fall=62, arm_r=96, arm_l=110, elbow_r=14, elbow_l=18, leg_r=84, leg_l=104, knee_r=34,
+                 knee_l=22, arm_r_out=16, arm_l_out=16, head=18),
+    "fall_3": _p(fall=84, arm_r=20, arm_l=34, elbow_r=10, elbow_l=14, leg_r=112, leg_l=132, knee_r=16,
+                 knee_l=26, arm_r_out=30, arm_l_out=30, head=24),
+    "box_dip": _g(**_stand(.40, .52, .60, .02), lean=46, twist=-34, head=-24, arm_r=40, elbow_r=112,
+                  arm_l=58, elbow_l=104),
+    "box_body": _g(**_stand(.56, .70, .58, .03), lean=48, twist=74, head=-26, aim_r=-22, arm_l=44,
+                   elbow_l=116),
+    "box_upper": _g(**_stand(.30, .40, .90, .05), lean=-4, twist=66, head=-14, aim_r=66, arm_l=40,
+                    elbow_l=112),
+    "thai_knee": _g(leg_r=126, knee_r=128, leg_l=-10, knee_l=4, lean=-16, twist=34, head=8, arm_r=-24,
+                    elbow_r=40, arm_l=70, elbow_l=96),
+    "thai_elbow": _g(**_stand(.44, .62, .80, .04), lean=20, twist=70, head=-8, arm_r=92, elbow_r=138,
+                     arm_l=40, elbow_l=100),
+    "thai_kick": _g(leg_r=112, knee_r=2, leg_l=2, knee_l=6, lean=-34, twist=70, head=20, arm_r=-50,
+                    elbow_r=14, arm_l=66, elbow_l=104),
+    "kick_flat": _g(leg_r=96, knee_r=2, leg_l=2, knee_l=6, lean=-78, twist=70, head=50, arm_r=-20,
+                    elbow_r=30, arm_l=20, elbow_l=60),
+    "grap_shoot": _g(**_stand(.62, .84, .50, .03), lean=52, twist=0, head=-34, aim_r=-8, aim_l=2),
+    "grap_lift": _g(**_stand(.34, .36, .84), lean=-10, twist=0, head=-10, aim_r=114, aim_l=58),
+    "grap_slam": _g(**_stand(.44, .44, .56), lean=54, twist=0, head=-20, aim_r=-52, aim_l=-44),
+}
+STAND_INS = {
+    "run1": "dash", "run2": "walk2", "run3": "walk4", "run4": "dash", "run5": "walk6", "run6": "walk8",
+    "fall_2": "fall_1", "fall_3": "lying", "box_dip": "strong_1", "box_body": "fierce_3",
+    "box_upper": "upper_2", "thai_knee": "knee", "thai_elbow": "strong_2", "thai_kick": "high_kick",
+    "kick_flat": "side_kick", "grap_shoot": "throw", "grap_lift": "upper_2", "grap_slam": "ball_2",
+}
+# Where the build of a body asks for a pose of its own.
+OWN_POSES: dict[str, dict[str, Pose]] = {
+    "gigante": {
+        "crouch": _c(**_stand(.46, .16, .27, .03), lean=28, head=-14),
+        "low_jab": _c(**_stand(.52, .22, .27, .03), aim_l=2, twist=-46, arm_r=6, elbow_r=96, lean=32,
+                      head=-16),
+        "fierce_2": _g(**_stand(.62, .82, .66), aim_r=-2, twist=62, lean=30, arm_l=-40, elbow_l=90,
+                       head=-10),
+    },
+    "gorila": {
+        "crouch": _c(**_stand(.40, .14, .27, .03), lean=52, head=-40, arm_r=26, elbow_r=84, arm_l=84,
+                     elbow_l=44, twist=-8),
+        "low_jab": _c(**_stand(.46, .20, .27, .03), aim_l=-6, twist=-46, lean=44, head=-32, arm_r=40,
+                      elbow_r=96),
+    },
+}
+
 # What the model should know about a pose besides its skeleton.
 WORDS = {
     "jab": "punching", "strong_2": "punching", "fierce_2": "punching, angry, open mouth",
@@ -173,6 +240,13 @@ WORDS = {
     "hit_high": "in pain, head back", "hit_low": "in pain, hunched over",
     "fall_1": "falling backwards, in pain", "lying": "lying on back, closed eyes",
     "rise": "kneeling, one knee", "win": "raised fist, smile", "taunt": "beckoning, smirk",
+    **{f"run{i}": "running, sprinting, side view" for i in range(1, 7)},
+    "fall_2": "falling on back, in pain, legs up", "fall_3": "falling on back, in pain, legs up",
+    "box_dip": "boxing, leaning forward, guard", "box_body": "punching low, boxing",
+    "box_upper": "uppercut, boxing", "thai_knee": "knee strike, knee up, standing on one leg",
+    "thai_elbow": "elbow strike, bent arm", "thai_kick": "roundhouse kick, kicking",
+    "kick_flat": "side kick, kicking, leaning back", "grap_shoot": "lunge, reaching forward, tackle",
+    "grap_lift": "arms up, lifting", "grap_slam": "leaning forward, arms down, shouting",
     "dash": "running, leaning forward", "crouch": "crouching",
     **dict.fromkeys(("chamber", "chamber_2", "kick_end", "knee"),
                     "standing on one leg, knee up, leg up"),
@@ -188,22 +262,25 @@ SHEETS = [
     ["low_kick", "sweep", "air_kick", "axe_2"], ["low_jab", "air_punch", "tuck"],
     ["ball_1", "ball_2", "throw"], ["spin_1", "spin_2"], ["spin_3", "spin_4"],
     ["guard", "guard_low", "rise"], ["axe_1", "knee"], ["lying", "win", "taunt"],
+    ["run1", "run2", "run3"], ["run4", "run5", "run6"], ["fall_2", "fall_3"], ["box_dip", "box_body"],
+    ["box_upper", "thai_elbow"], ["thai_knee", "thai_kick"], ["kick_flat", "grap_shoot"],
+    ["grap_lift", "grap_slam"],
 ]
 
 
 # How much a model may change the mannequin where it tends to draw another leg position.
 HARD = {**dict.fromkeys((
     "low_kick", "sweep", "air_kick", "axe_2", "chamber", "chamber_2", "kick_end",
-    "axe_1"), 0.65),
+    "axe_1", "thai_knee", "thai_kick", "kick_flat"), 0.65),
         **dict.fromkeys(("knee",), 0.75)}
 TURNED = {"spin_2", "spin_3", "spin_4"}  # the face is not seen from the side
 # These keep the head, chest and arms of the reference, pixel by pixel. Only the legs are drawn.
 LEGS_ONLY = {"idle2", "idle3", *(f"walk{i}" for i in range(1, 9))}
 
 
-def joints_of(spec: CharacterSpec, name: str) -> dict[str, Vec]:
+def joints_of(spec: CharacterSpec, name: str, physique: str = "") -> dict[str, Vec]:
     """Joints of a key pose in body heights, with the ground point at the origin."""
-    pose = KEY_POSES[name]
+    pose = OWN_POSES.get(physique, {}).get(name) or KEY_POSES[name]
     body = spec.body.model_copy(update={"height": 1.0})
     spec = spec.model_copy(update={"body": body})
     full = {**sample_pose(CORE["idle"], 0), "sway": 0.0,

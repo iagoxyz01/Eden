@@ -114,7 +114,12 @@
         <label class="check"><input type="checkbox" name="backpack"> Mochila</label>
         <button id="equip" type="button">Aplicar em todos os quadros</button>
       </details>
-      <details><summary>Consistência</summary><table id="metrics"><tbody></tbody></table></details>
+      <details><summary>Consistência</summary><table id="metrics"><tbody></tbody></table>
+        <div class="row" id="heal" hidden>
+          <button id="heal-one" type="button">Trocar o quadro que está na tela</button>
+          <button id="heal-all" type="button">Trocar todos os que têm defeito</button>
+        </div>
+        <p id="heal-note" class="note" hidden>O quadro recebe o desenho bom mais próximo do mesmo golpe. O sprite antigo continua guardado.</p></details>
     </div>
     <div class="heading"><h2>Já criados</h2>
       <label class="button" id="import">Importar pacote<input type="file" accept=".zip" hidden></label>

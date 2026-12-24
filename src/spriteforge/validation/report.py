@@ -13,6 +13,7 @@ from spriteforge.domain.metadata import MetricResult, ValidationReport
 from spriteforge.pixel.palette import coverage, violation_rate
 from spriteforge.tiles.seamless import corner_error, seam_error
 from spriteforge.validation import metrics as m
+from spriteforge.validation.defects import METRICS, find_defects
 
 Rgba = NDArray[np.uint8]
 HIGHER_IS_BETTER = {"silhouette_iou", "identity_similarity", "palette_coverage"}
@@ -45,10 +46,12 @@ def validate_frames(
     palette: list[str] | None = None, binary: bool = True, references: list[Rgba] | None = None,
     looping: dict[str, bool] | None = None, check_clipping: bool = True,
     area_limits: tuple[float, float] | None = None, thresholds: Thresholds | None = None,
+    painted: bool = False,
 ) -> tuple[ValidationReport, dict[str, dict[str, float]]]:
     """Validate clips of ``(name, image, pivot)``. The worst clip decides each score.
 
-    Returns the report and the metrics of each frame.
+    Returns the report and the metrics of each frame. For ``painted`` fighters it also points at
+    frames that a person should look at; those hints do not fail the asset.
     """
     limits = thresholds if thresholds is not None else load_thresholds()
     looping = looping or {}
@@ -92,6 +95,16 @@ def validate_frames(
         results.append(MetricResult(
             name="silhouette_area_out_of_range", value=len(bad), threshold=0, passed=not bad))
         failed.extend(bad)
+
+    if painted:
+        found = find_defects({k: [f[:2] for f in v] for k, v in clips.items()})
+        for d in found:
+            per_frame[d.frame][METRICS[d.kind]] = d.amount
+        failed.extend(d.frame for d in found)
+        for kind, metric in METRICS.items():
+            names = [d.frame for d in found if d.kind == kind]
+            results.append(MetricResult(name=f"{metric}_frames", value=len(names),
+                                        detail=", ".join(names[:12])))
 
     def clip_metric(name: str, values: dict[str, float]) -> None:
         if values:

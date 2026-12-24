@@ -125,12 +125,15 @@ async function show(id) {
   const rows = (meta.validation?.metrics || []).map((m) => {
     const tr = document.createElement("tr");
     const verdict = m.passed === null ? "medido" : m.passed ? "aprovado" : "reprovado";
-    for (const text of [m.name.replaceAll("_", " "), String(m.value), verdict]) {
+    for (const text of [METRICS[m.name] || m.name.replaceAll("_", " "), String(m.value), verdict]) {
       tr.insertCell().textContent = text;
     }
     return tr;
   });
   $("#metrics tbody").replaceChildren(...rows);
+  const painted = ["anime", "kit"].includes(meta.backend) && meta.task === "character_animation";
+  $("#heal").hidden = $("#heal-note").hidden = !painted;
+  $("#heal-all").disabled = !meta.validation?.failed_frames?.length;
   $("#equipment").hidden = true;
   if (meta.character_id) {
     const spec = await api(`/api/v1/characters/${meta.character_id}`);
@@ -323,6 +326,24 @@ $("#tiles").onsubmit = (event) => {
     },
   }));
 };
+
+const METRICS = {
+  alpha_leakage: "Pixels meio transparentes", palette_violation_rate: "Cores fora da paleta",
+  palette_coverage: "Uso da paleta", clipped_pixels: "Pixels cortados na borda",
+  identity_similarity: "Mesmas cores em todos os quadros", silhouette_area_out_of_range: "Tamanho fora do normal",
+  loose_part_frames: "Quadros com pedaço solto", strange_colour_frames: "Quadros com mancha de cor",
+  size_pop_frames: "Quadros em que o tamanho pula", silhouette_iou: "Menor semelhança entre quadros vizinhos",
+  edge_churn: "Contorno que muda", bbox_jitter: "Tremor do corpo", foot_contact_jitter: "Tremor dos pés",
+  frame_area_variance: "Variação do volume", loop_closure_error: "Emenda do ciclo", pivot_jitter: "Tremor do pivô",
+};
+
+async function heal(frames) {
+  const made = await api("/regenerate", { asset_id: state.asset.asset_id, frames, region: "frame" });
+  await show(made.asset_id);
+  await loadGallery();
+}
+$("#heal-one").onclick = () => guarded(() => heal([state.frames[state.index].name]));
+$("#heal-all").onclick = () => guarded(() => heal(state.asset.validation.failed_frames));
 
 $("#equip").onclick = () => guarded(async () => {
   const box = $("#equipment");

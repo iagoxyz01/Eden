@@ -30,7 +30,7 @@ from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter.keyposes import KEY_POSES
+from spriteforge.fighter.keyposes import KEY_POSES, STAND_INS
 from spriteforge.fighter.kit import FOLDER, MADE_OF, dye
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES
 from spriteforge.intelligence.canon import Canon, Locked
@@ -266,7 +266,8 @@ def test_painted_poses_have_no_loose_pieces() -> None:
     ready = {p.name for p in FOLDER.iterdir()}
     assert ready <= set(PHYSIQUES) and DEFAULT in ready
     poses = sorted(FOLDER.glob("*/*.webp"))
-    assert len(poses) == len(KEY_POSES) * len(ready)
+    for body in ready:  # poses that came later may still be on their way
+        assert set(KEY_POSES) - set(STAND_INS) <= {p.stem for p in poses if p.parent.name == body}
     for path in poses:
         with Image.open(path) as image:
             solid = image.getchannel("A").reduce(3).point(lambda a: 255 if a > 40 else 0)

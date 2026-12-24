@@ -93,7 +93,7 @@ spriteforge game corrida                                       # carros, motos e
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|
-| `luta` | de lado | 60 | 389 em 1 direção |
+| `luta` | de lado | 61 | 397 em 1 direção |
 | `briga_de_rua` | de lado | 29 | 172 em 1 direção |
 | `plataforma` | de lado | 23 | 256 em 2 direções |
 | `corrida_infinita` | de lado | 13 | 69 em 1 direção |
@@ -271,6 +271,11 @@ spriteforge regenerate ID_DO_ASSET --frames all --layer weapon
 
 `regenerate` também aceita `--frames walk_S_03`, `--bbox x0,y0,x1,y1` e `--mask mascara.png`. Fora da
 região escolhida, os pixels são copiados sem mudança. O resultado é um asset novo; o antigo fica guardado.
+
+Num lutador anime, `regenerate --frames nome1,nome2` troca cada quadro ruim pelo desenho bom mais próximo
+do mesmo golpe, sem mudar o tempo nem os efeitos. O programa aponta sozinho os quadros com pedaço solto,
+mancha de cor ou salto de tamanho (`validation/defects.py`), e a Oficina tem o botão que troca todos. Essas
+medidas não julgam se um rosto ou uma mão ficou bonito: isso ainda precisa de uma pessoa.
 
 ## Modelos neurais
 

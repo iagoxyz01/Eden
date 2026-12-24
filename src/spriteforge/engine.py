@@ -58,6 +58,7 @@ from spriteforge.standalone import StandaloneResult, render_standalone
 from spriteforge.storage.artifacts import NotFound, Workspace, write_json
 from spriteforge.storage.images import Rgba, read_image, write_png
 from spriteforge.storage.paths import safe_join
+from spriteforge.validation.defects import LABELS, METRICS, sweep_crumbs
 from spriteforge.validation.metrics import clipped_pixels
 from spriteforge.validation.report import validate_frames, validate_tiles
 
@@ -367,6 +368,8 @@ class SpriteForge:
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
         spec.body_scale = round(tall / made.height, 3)
         frames = made.frames()
+        for frame in frames:
+            frame.image = sweep_crumbs(frame.image)
         spec.anchors = frames[0].anchors
         self.workspace.save_character(spec)
         done = request.model_copy(update={
@@ -511,7 +514,7 @@ class SpriteForge:
         return validate_frames(
             clips, palette=draft.palette if draft.locked else None, binary=draft.binary,
             references=draft.references, looping=looping, check_clipping=draft.spec is not None,
-            area_limits=limits)
+            area_limits=limits, painted=draft.spec is not None and draft.style == "anime")
 
     def _save(
         self, draft: Draft, request: GenerationRequest, backend: GenerationBackend,
@@ -521,6 +524,11 @@ class SpriteForge:
         report, scores = self._validate(draft)
         for m in frame_meta:
             m.metrics = scores.get(m.name, {})
+        for kind, metric in METRICS.items():
+            odd = [m for m in frame_meta if metric in m.metrics]
+            if odd:
+                moves = ", ".join(dict.fromkeys(m.animation for m in odd))
+                draft.warnings.append(f"Confira {len(odd)} quadros ({LABELS[kind]}): {moves}.")
         digest = hashlib.sha256()
         for f in draft.frames:
             digest.update(f.name.encode() + f.image.tobytes())
@@ -604,6 +612,8 @@ class SpriteForge:
             directions = {Direction(m.direction) for m in meta.frames if m.direction}
             references = [render_character(spec, BUILTIN["idle"], 0, d).rendered.rgba
                           for d in sorted(directions)]
+            if meta.backend in ("anime", "kit"):
+                references = [frames[0].image]
         info = meta.tileset
         seamless = set()
         if info:
@@ -642,7 +652,9 @@ class SpriteForge:
         if draft.spec is None:
             raise ValueError("selective regeneration works on character assets")
         if meta.backend in ("anime", "kit"):
-            raise ValueError("a painted fighter cannot be redone in parts yet; create it again")
+            if region != "frame":
+                raise ValueError("num lutador pintado só dá para refazer o quadro inteiro")
+            return self._heal(meta, draft, frames)
         old_spec = draft.spec
         spec = self.workspace.load_character(old_spec.id)
         if (spec.width, spec.height) != (old_spec.width, old_spec.height):
@@ -688,6 +700,31 @@ class SpriteForge:
         draft.spec = spec
         uses_torch = chosen.neural and chosen.name != "mock"
         return self._save(draft, request, chosen, uses_torch, parent=asset_id)
+
+    def _heal(self, meta: AssetMetadata, draft: Draft, targets: list[str]) -> GenerationResult:
+        """Swap bad frames of a painted fighter for the nearest good drawing of the same move.
+
+        The time, the effects and the phase of each frame stay, so the move keeps its rhythm.
+        """
+        known = {m.name for m in meta.frames}
+        if not targets or set(targets) - known:
+            unknown = ", ".join(sorted(set(targets) - known))
+            raise ValueError(f"unknown frames: {unknown or 'none given'}")
+        bad = set(targets) | {m.name for m in meta.frames if set(m.metrics) & set(METRICS.values())}
+        good: dict[str, list[SpriteFrame]] = {}
+        for f in draft.frames:
+            if f.name not in bad:
+                good.setdefault(f.clip, []).append(f)
+        for f in draft.frames:
+            if f.name not in targets:
+                continue
+            if f.clip not in good:
+                raise ValueError(f"{f.animation}: todos os quadros têm defeito; crie o lutador de novo")
+            near = min(good[f.clip], key=lambda g: (abs(g.index - f.index), g.phase != f.phase))
+            f.image, f.anchors, f.hurtbox = near.image.copy(), near.anchors, near.hurtbox
+        request = GenerationRequest.model_validate(meta.request)
+        backend = create_backend(meta.backend, self.settings)
+        return self._save(draft, request, backend, meta.backend == "anime", parent=meta.asset_id)
 
     @staticmethod
     def _clip_for(name: str, request: GenerationRequest) -> AnimationSpec:

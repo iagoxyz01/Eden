@@ -20,7 +20,7 @@ from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
 from spriteforge.fighter.hybrid import _capsules, _spot, graft, largest, near_side, parts_of
-from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS, joints_of
+from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stature_of
@@ -37,6 +37,7 @@ from spriteforge.fighter.talents import (
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.packing.exporters import playtest
 from spriteforge.storage.images import read_image
+from spriteforge.validation import defects
 
 
 class TracingBackend(GenerationBackend):
@@ -308,6 +309,14 @@ def test_lower_arms_fight_too() -> None:
     assert pairs.lower_pair(clips.Step("jab", 40, hold=arms.STYLES["espada"].stance), True).first is None
 
 
+def test_a_missing_pose_has_a_stand_in(athlete: dict[str, Drawing]) -> None:
+    old = {k: d for k, d in athlete.items() if k not in STAND_INS}
+    assert set(STAND_INS) <= set(KEY_POSES) and not set(STAND_INS.values()) & set(STAND_INS)
+    moves = {n: clips.EXTRA_CLIPS[n] for n in ("roundhouse", "power_slam", "elbow_strike")}
+    drawings, worn = gear.dress(old, moves, [], PHYSIQUES["atletico"])
+    assert {s.pose for c in worn.values() for s in c.steps} <= set(drawings)
+
+
 def test_talents_come_from_the_text() -> None:
     card = ("Estilo de luta: muay thai; Poderes: controle da água, regeneração; "
             "Golpes: Lança Glacial (projétil), Joelhada do Tigre, Dança estranha")
@@ -346,3 +355,50 @@ def test_an_element_wraps_the_strong_blows(athlete: dict[str, Drawing], element:
             assert e.x + e.image.shape[1] <= f.image.shape[1]
             assert e.y + e.image.shape[0] <= f.image.shape[0]
     assert icon(element, 96).shape == impact(element, 96, 0.5).shape == (96, 96, 4)
+
+
+def test_defects_are_found_and_crumbs_swept() -> None:
+    def frame(*spots: tuple[int, int, int, int, str]) -> np.ndarray:
+        image = Image.new("RGBA", (240, 300))
+        for *box, colour in spots:
+            image.paste(colour, tuple(box))
+        return np.asarray(image).copy()
+
+    body = (80, 40, 160, 280, "#d08040")
+    crumb = (20, 60, 29, 69, "#d08040")
+    clean = frame(body)
+    assert (defects.sweep_crumbs(frame(body, crumb)) == clean).all()
+    torn = frame(body, (10, 60, 50, 110, "#d08040"))
+    assert (defects.sweep_crumbs(torn) == torn).all()  # large: a person has to look
+    stained = frame(body, (90, 60, 130, 100, "#20c040"))
+    small = frame((100, 120, 140, 280, "#d08040"))
+    clip = [clean] * 12 + [torn, clean, stained, clean, small, clean]
+    found = defects.find_defects({"idle": [(str(i), image) for i, image in enumerate(clip)]})
+    assert {(d.frame, d.kind) for d in found} == {("12", "loose"), ("14", "colour"), ("16", "pop")}
+
+
+def test_pieces_are_labelled_like_a_flood_fill() -> None:
+    mask = np.array([[1, 0, 1, 0, 1], [1, 0, 1, 0, 0], [1, 1, 1, 0, 0], [0, 0, 0, 1, 0]], bool)
+    marks, sizes = defects.pieces(mask)
+    assert sorted(sizes.tolist()) == [1, 8]
+    assert (marks > 0).tolist() == mask.tolist() and marks[3, 3] == marks[0, 0] != marks[0, 4]
+
+
+def test_a_bad_frame_takes_the_nearest_good_drawing(
+    forge: SpriteForge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    punch = {"heavy_punch": clips.moves_of("atletico")["heavy_punch"]}
+    monkeypatch.setattr("spriteforge.engine.moves_of", lambda *_: punch)
+    made = forge.generate(GenerationRequest(task="fighter", prompt="lutador", seed=3, backend="kit"))
+    names = [f.name for f in made.metadata.frames]
+    healed = forge.regenerate(made.asset_id, [names[3]])
+    before, after = ([read_image(Path(r.directory) / "frames" / f"{n}.png") for n in names]
+                     for r in (made, healed))
+    assert healed.metadata.parent_asset == made.asset_id
+    assert not (after[3] == before[3]).all()
+    assert (after[3] == before[2]).all() or (after[3] == before[4]).all()
+    assert all((a == b).all() for i, (a, b) in enumerate(zip(before, after, strict=True)) if i != 3)
+    assert [f.duration_ms for f in healed.metadata.frames] == [
+        f.duration_ms for f in made.metadata.frames]
+    with pytest.raises(ValueError, match="todos os quadros"):
+        forge.regenerate(made.asset_id, names)

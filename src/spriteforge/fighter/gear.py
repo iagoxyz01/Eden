@@ -21,7 +21,7 @@ from PIL import Image
 
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
-from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of
+from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
 from spriteforge.fighter.puppet import Layer, Puppet, Weapon
@@ -105,6 +105,7 @@ def dress(
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms."""
     gears = [GEAR[n] for n in names]
+    clips = with_stand_ins(clips, drawings)
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
     extra = any(g.kind == "arms" for g in gears)
