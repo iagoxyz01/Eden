@@ -138,13 +138,14 @@ ul { padding-left: 20px; }
   #caption { position: static; max-width: none; padding: 6px 12px 8px; clip-path: none; background: var(--iron); }
   #title { font-size: 1.2rem; }
   #busy { top: 0; bottom: auto; }
-  #timeline { order: 1; padding-top: 4px; }
+  #timeline { display: contents; }
+  #phases, #bar, #frames { order: 1; flex: none; margin-inline: 10px; }
   #tools { order: 2; }
+  #save { order: 3; padding: 4px 10px 14px; }
   #stage { position: static; flex: 1; min-height: 0; }
   #transport button { flex: 1; }
   #looks { order: 4; width: 100%; }
   #looks button { flex: 1 1 auto; padding-inline: 6px; font-size: 1rem; }
-  #timeline { padding-inline: 10px; }
   #frames button { width: 54px; height: 64px; }
 }
 @media (max-width: 420px) { #where { display: none; } }

@@ -70,7 +70,7 @@ function arrived({ notes, pixels, seconds }, { move }) {
   const clip = keep(move, notes, sheet);
   if (moves.length !== notes.moves.length) list(notes.moves);
   said(notes.said);
-  $("engine").textContent = `Gerador pronto. Último golpe em ${Math.round(seconds)} s`;
+  $("engine").textContent = `Último golpe: ${Math.round(seconds)} s`;
   if (move === FIRST[0]) shelve(clip);
   if (move === wanted || (move === FIRST[0] && !wanted)) show(move);
 }
