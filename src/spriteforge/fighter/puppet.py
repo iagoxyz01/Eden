@@ -657,7 +657,8 @@ def sample(art: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     pad[1:-1, 1:-1] = art
     pad[..., :3] *= pad[..., 3:] / 255
     fx, fy = x[inside] + 1, y[inside] + 1
-    ix, iy = fx.astype(np.intp), fy.astype(np.intp)
+    # a spot just inside the edge can round up to the edge itself
+    ix, iy = np.minimum(fx.astype(np.intp), w), np.minimum(fy.astype(np.intp), h)
     tx, ty = (fx - ix)[:, None], (fy - iy)[:, None]
     flat, row = pad.reshape(-1, 4), w + 2
     at = iy * row + ix

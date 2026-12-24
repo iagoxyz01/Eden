@@ -510,3 +510,12 @@ def test_another_head_leaves_the_body_alone() -> None:
         for part in (3, 4):  # arms may only gain what hair was covering
             left, had = (((d.limbs == part) & (d.image[..., 3] > 128)).sum() for d in (new, old))
             assert left >= 0.9 * had, pose
+
+
+def test_sampling_at_the_very_edge_stays_inside() -> None:
+    from spriteforge.fighter.puppet import sample
+
+    art = np.full((300, 400, 4), 255, np.uint8)
+    edge = np.nextafter(np.float32([400, 300]), np.float32(0))
+    pixel = sample(art, edge[:1], edge[1:])
+    assert pixel.shape == (1, 4) and pixel.max() < 1
