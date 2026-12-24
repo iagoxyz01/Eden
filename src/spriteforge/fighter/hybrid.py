@@ -10,6 +10,7 @@ import math
 import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
+from itertools import pairwise
 from typing import Literal, get_args
 
 import numpy as np
@@ -204,7 +205,7 @@ def graft(
 ) -> Drawing:
     """Replace parts of a drawing by the same parts of other drawings in the same pose."""
     names = [TORSO, *PARTS]
-    labels = part_map(base, physique)
+    labels = _with_whole_hands(base, part_map(base, physique))
     margin = 160  # a donor's part can be longer than the original
     h, w = base.image.shape[:2]
     size = (w + 2 * margin, h + 2 * margin)
@@ -223,7 +224,11 @@ def graft(
             hidden = (labels == names.index(gone)) & (
                 rough_parts(base, physique, without=(gone,)) == names.index(part) + 1)
             if part != gone and hidden.any():
-                own = _fill(own, hidden & (base.image[..., 3] > 0), base)
+                hidden &= base.image[..., 3] > 0
+                source = own.copy()
+                if part == "legs" and base.stuff is not None:  # trousers, not feet
+                    source[base.stuff != MADE_OF.index("cloth")] = 0
+                own[hidden] = _fill(source, hidden, base)[hidden]
         layer = Image.new("RGBA", size)
         layer.paste(Image.fromarray(own), (margin, margin))
         layers[part] = layer
@@ -453,7 +458,10 @@ def _donated(
     size: tuple[int, int], joints: dict[str, Vec],
 ) -> Image.Image:
     """One part of another fighter, moved so that it hangs from the same joint."""
-    image = cut_part(donor.image, part_map(donor, physique) == [TORSO, *PARTS].index(part))
+    labels = part_map(donor, physique)
+    image = cut_part(donor.image, labels == [TORSO, *PARTS].index(part))
+    if part == "arm_far":
+        image = _behind_the_near_arm(donor, physique, labels, image)
     hung = _HUNG[part]
     here = there = hung
     if part.startswith("arm"):
@@ -478,6 +486,67 @@ def _donated(
     a = np.asarray(moved, np.float32)
     a = np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0), a[..., 3]])
     return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
+def _with_whole_hands(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
+    """The part map with bare forearms that were taken for a trouser leg given back to their arms."""
+    if drawing.stuff is None:
+        return labels
+    y, x = np.mgrid[: labels.shape[0], : labels.shape[1]]
+    at = {k: np.array(_spot(drawing, v)) for k, v in drawing.joints.items()}
+    bare = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("skin", "wraps", "other")])
+    bare &= labels == PARTS.index("legs") + 1
+    for side in "rl":
+        bare &= np.hypot(x - at[f"ankle_{side}"][0], y - at[f"ankle_{side}"][1]) > 0.2 * drawing.scale
+    out, near = labels.copy(), near_side(drawing.joints)
+    if bare.sum() < 0.0004 * drawing.scale ** 2:
+        return labels
+    away = {side: _along(x, y, at[f"elbow_{side}"], at[f"wrist_{side}"]) for side in "rl"}
+    wide = np.asarray(Image.fromarray(bare).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
+    wide &= labels == PARTS.index("legs") + 1
+    far = {"r": "l", "l": "r"}[near]
+    out[wide] = np.where(away[near] <= away[far], PARTS.index("arm_near") + 1,
+                         PARTS.index("arm_far") + 1)[wide]
+    return out
+
+
+def _behind_the_near_arm(
+    donor: Drawing, physique: Physique, labels: np.ndarray, image: Rgba,
+) -> Rgba:
+    """The far arm with the stretch that the near arm was hiding, which the new near arm may show."""
+    far = {"r": "l", "l": "r"}[near_side(donor.joints)]
+    ends = [_spot(donor, donor.joints[f"{j}_{far}"]) for j in ("shoulder", "elbow", "wrist")]
+    own = (labels == PARTS.index("arm_far") + 1) & (donor.image[..., 3] > 200)
+    if own.sum() < 200:
+        return image
+    size, r = (labels.shape[1], labels.shape[0]), 0.04 * physique.body.bulk * donor.scale
+    ink = max(2.0, 0.006 * donor.scale)
+
+    def arm(radius: float) -> np.ndarray:
+        flat = Image.new("L", size)
+        pen = ImageDraw.Draw(flat)
+        for a, b in pairwise(ends):
+            pen.line([*a, *b], fill=255, width=max(1, round(2 * radius)))
+        for x, y in ends:
+            pen.ellipse([x - radius, y - radius, x + radius, y + radius], fill=255)
+        return np.asarray(flat) > 0
+
+    around = Image.fromarray((labels == PARTS.index("arm_near") + 1).astype(np.uint8) * 255)
+    hidden = arm(r) & (image[..., 3] < 255) & (
+        np.asarray(around.filter(ImageFilter.MaxFilter(round(ink) * 4 + 1))) > 0)
+    tone = donor.image[own][:, :3]
+    light = tone.max(-1)
+    colour = np.median(tone[light >= np.median(light)], 0) * 0.85  # it lies in the shade
+    under = np.zeros_like(image)
+    under[hidden, :3] = colour
+    under[hidden & ~arm(r - ink), :3] = colour * 0.2
+    under[hidden, 3] = 255
+    out = Image.fromarray(under)
+    seams = image.copy()  # the cut is no outline here, as the arm goes on
+    cut = hidden & (image[..., 3] > 0) & arm(r - ink)
+    seams[cut, :3] = colour
+    out.alpha_composite(Image.fromarray(seams))
+    return np.asarray(out)
 
 
 def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:

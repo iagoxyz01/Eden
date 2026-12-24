@@ -38,6 +38,7 @@ from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.packing.exporters import playtest
 from spriteforge.storage.images import read_image
 from spriteforge.validation import defects
+from spriteforge.validation.defects import loose_share
 
 
 class TracingBackend(GenerationBackend):
@@ -402,3 +403,10 @@ def test_a_bad_frame_takes_the_nearest_good_drawing(
         f.duration_ms for f in made.metadata.frames]
     with pytest.raises(ValueError, match="todos os quadros"):
         forge.regenerate(made.asset_id, names)
+
+
+def test_far_arm_of_a_hybrid_is_not_cut_off() -> None:
+    lion, reptile, ape = (kit._load(n, {})["chamber_2"] for n in ("leao", "crocodilo", "gorila"))
+    made = graft(lion, PHYSIQUES["leao"], {
+        "arm_far": (reptile, PHYSIQUES["crocodilo"]), "arm_near": (ape, PHYSIQUES["gorila"])})
+    assert loose_share(made.image) < 0.01
