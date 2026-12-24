@@ -323,6 +323,9 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
                 source = bare & (light < 1.6 * float(np.median(light[bare])))
         if drawing.stuff is not None and part != "head":  # skin and sashes do not spread over a jacket
             source &= drawing.stuff == _mostly(drawing.stuff[source])
+        if part != "legs" and physique.red:  # nor do teeth, a throat or orange lights
+            scales = source & (drawing.image[..., 0] > 2.2 * drawing.image[..., 1])
+            source = scales if scales.sum() >= 200 else source
         if not hidden.any() or source.sum() < 200:
             continue
         source &= light > 0.7 * float(np.median(light[source]))  # nor does ink
@@ -346,8 +349,16 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         part_ = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
         painted[top: top + part_.shape[0], left: left + part_.shape[1]] = part_
         painted[under == names.index("legs") + 1] = 0  # trousers take the colours of the character
-        shown = made & (painted[..., 3] > 200)
-        out[shown, :3] = painted[shown, :3]
+        # The painter also closed the gap between a bent arm and the back, which was backdrop before.
+        there = out[..., 3] > 0
+        gap = closed(there, 2 * round(0.04 * drawing.scale) + 1) & ~there & ~arms & ~solid
+        shown = (made | gap) & (painted[..., 3] > 200)
+        out[shown] = painted[shown]
+        made |= shown
+        pin = _pinholes(out[..., 3] > 0, 2 * round(0.02 * drawing.scale) + 1)
+        if pin.any():  # at the hip, where the hand hid both the sash and the trousers
+            out[pin] = _fill(out, pin, drawing)[pin]
+            made |= pin
         # Half clear marks where the painter saw nothing, but an arm needs its shoulder to hang from.
         empty = made & (painted[..., 3] > 60) & (painted[..., 3] < 140)
         for side in "rl":
@@ -641,6 +652,14 @@ def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
     out[..., :3] *= 1 - 0.85 * ink[..., None]
     out[..., 3] *= np.clip((share - 0.45) / 0.2, 0, 1)
     return np.asarray(out.round(), dtype=np.uint8)
+
+
+def _pinholes(mask: np.ndarray, side: int) -> np.ndarray:
+    """The holes with the body all around them that are narrower than ``side``."""
+    sea = Image.fromarray(np.pad(mask, 1).astype(np.uint8) * 255)
+    ImageDraw.floodfill(sea, (0, 0), 128)
+    inside: np.ndarray = np.asarray(sea)[1:-1, 1:-1] == 0
+    return np.asarray(closed(mask, side) & inside)
 
 
 def largest(mask: np.ndarray, least: float = 1.0) -> np.ndarray:

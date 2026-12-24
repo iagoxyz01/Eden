@@ -1234,6 +1234,16 @@ def test_the_chest_of_a_creature_behind_its_arms_is_painted() -> None:
     assert (without_arms(moved, who)[..., 3] > 0).sum() > 0.95 * (with_[..., 3] > 0).sum()
 
 
+def test_a_dragon_that_moves_its_arm_has_a_whole_waist() -> None:
+    """The gap inside a bent arm and the spot under the hand are hide, not holes."""
+    from spriteforge.fighter.hybrid import _pinholes, without_arms
+
+    drawing = kit.paint(design_from_prompt("dragão").appearance.materials, "dragao",
+                        poses=["low_jab"])["low_jab"]
+    body = without_arms(drawing, PHYSIQUES["dragao"])[..., 3] > 0
+    assert _pinholes(body, 2 * round(0.08 * drawing.scale) + 1).sum() < 100
+
+
 @pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho", "alto"])
 def test_no_leg_blinks_from_one_pose_to_the_next(body: str, monkeypatch: pytest.MonkeyPatch) -> None:
     white = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#f0f0f0", "cape": "#222222",
