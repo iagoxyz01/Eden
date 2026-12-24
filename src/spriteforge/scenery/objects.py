@@ -19,6 +19,7 @@ from spriteforge.storage.images import Rgba
 Hues = tuple[tuple[float, float], ...]
 RED: Hues = ((345, 375),)
 BLUE: Hues = ((190, 250),)
+PAINT: Hues = ((209, 250),)  # blue paint, not the glass beside it
 GREEN: Hues = ((75, 170),)
 WOOD: Hues = ((8, 33),)
 GOLD: Hues = ((28, 62),)
@@ -39,8 +40,8 @@ class Thing:
 THINGS: tuple[Thing, ...] = (
     Thing("bola_futebol", r"bola de futebol|soccer ball|\bfootball", (), 0.07),
     Thing("bola_basquete", r"basquete|basketball", ((8, 45),), 0.07),
-    Thing("disco_voador", r"disco voador|\bovni|\bufo\b|flying saucer", BLUE, 0.2, "veiculo"),
-    Thing("nave", r"\bnaves?\b|espaconave|spaceship|starship|starfighter", BLUE, 0.22, "veiculo"),
+    Thing("disco_voador", r"disco voador|\bovni|\bufo\b|flying saucer", PAINT, 0.2, "veiculo"),
+    Thing("nave", r"\bnaves?\b|espaconave|spaceship|starship|starfighter", PAINT, 0.22, "veiculo"),
     Thing("tanque", r"\btanques?\b|\btank\b", GREEN, 0.24, "veiculo"),
     Thing("caminhao", r"caminhao|caminhoes|\btruck", RED, 0.3, "veiculo"),
     Thing("moto", r"\bmotos?\b|motocicleta|motorcycle|motorbike", RED, 0.2, "veiculo"),
@@ -48,7 +49,7 @@ THINGS: tuple[Thing, ...] = (
     Thing("aviao", r"\baviao|avioes|airplane|\bplane\b", RED, 0.22, "veiculo"),
     Thing("barco", r"\bbarcos?\b|\bnavios?\b|veleiro|\bboat|sailing ship", RED, 0.5, "veiculo"),
     Thing("missil", r"\bmissil|\bmisseis|torpedo|missile|foguete|rocket", RED, 0.08, "veiculo"),
-    Thing("asteroide", r"asteroid|meteor", ANY, 0.2),
+    Thing("asteroide", r"asteroid|meteor", ANY, 0.2, steel=True),
     Thing("canhao", r"canhao|canhoes|cannon", WOOD, 0.18),
     Thing("bau", r"\bbaus?\b|\barca\b|\bchest\b|tesouro|treasure", WOOD, 0.14),
     Thing("barril", r"barril|barris|barrel", WOOD, 0.15),
