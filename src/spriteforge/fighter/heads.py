@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, turned_head
@@ -113,6 +113,11 @@ def _stuff_of(flags: np.ndarray) -> np.ndarray:
         seen.min(-1) > 127, MADE_OF.index("belt"), kind)))
 
 
+def _near(mask: np.ndarray, reach: int) -> np.ndarray:
+    wide = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(2 * reach + 1))
+    return np.asarray(wide) > 0
+
+
 def _looks_back(drawing: Drawing) -> bool:
     at = drawing.joints
     ears = [at[k][0] for k in ("ear_r", "ear_l") if k in at]
@@ -142,7 +147,10 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     y, x = np.mgrid[: size[1], : size[0]]
     neck = drawing.joints["neck"]
     throat = np.hypot(x - ground[0] - neck[0] * drawing.scale, y - ground[1] + neck[1] * drawing.scale)
-    old &= ~((stuff == MADE_OF.index("skin")) & (throat < 0.05 * drawing.scale))
+    old &= ~((stuff == MADE_OF.index("skin")) & (throat < 0.04 * drawing.scale))
+    # the ink around the old hair goes with it, unless it also draws the body
+    ink = (stuff == 0) & ~arms & _near(stuff == MADE_OF.index("hair"), 8)
+    old |= ink & ~_near((stuff > 0) & ~old, 2)
     image = image.copy()
     image[old] = 0
     limbs[old] = stuff[old] = 0

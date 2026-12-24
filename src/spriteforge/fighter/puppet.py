@@ -40,6 +40,7 @@ _NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "backdash", 
 _FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
 _FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a handle
 _TEAR = 30.0  # degrees that a drawn leg can turn
+_LIFTED = 0.02  # above this, in body heights, a knee is drawn over the belly
 _CREASE = 9.0  # degrees that a drawn chest can lean before the clothes tear at the waist
 _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
 _FIST = 0.03  # from a wrist to the middle of its fist
@@ -596,6 +597,8 @@ def _turned(a: Mapping[str, Vec], b: Mapping[str, Vec]) -> float:
     for start, end, most in (*bones, ("hip_r", "neck", _CREASE), ("hip_l", "neck", _CREASE)):
         one, two = (j[end] - j[start] for j in (a, b))
         turn = math.degrees(math.atan2(two[1], two[0]) - math.atan2(one[1], one[0]))
+        if start[:3] == "hip" and end != "neck" and max(one[1], two[1]) > _LIFTED:
+            most = most * 0.45  # a thigh drawn over the belly takes the shirt along
         worst = max(worst, abs((turn + 180) % 360 - 180) / most)
     return worst
 
