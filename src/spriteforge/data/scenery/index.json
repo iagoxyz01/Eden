@@ -1,44 +1,137 @@
 {
  "arvore": {
-  "height": 512,
-  "width": 416
+  "width": 416,
+  "height": 512
  },
  "barril": {
-  "height": 512,
-  "width": 390
+  "width": 390,
+  "height": 512
  },
  "bau": {
-  "height": 436,
-  "width": 512
+  "width": 512,
+  "height": 436
  },
  "caixa": {
-  "height": 460,
-  "width": 512
+  "width": 512,
+  "height": 460
  },
  "carro": {
-  "height": 207,
-  "width": 512
+  "width": 512,
+  "height": 182
  },
  "casa": {
-  "height": 427,
-  "width": 512
+  "width": 512,
+  "height": 428
+ },
+ "castelo_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "caverna_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "caverna_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
+ "chao_areia": {
+  "width": 1536,
+  "height": 384,
+  "ground": 98
  },
  "chao_grama": {
-  "ground": 98,
+  "width": 1536,
   "height": 384,
-  "width": 1536
+  "ground": 98
+ },
+ "chao_neve": {
+  "width": 1536,
+  "height": 384,
+  "ground": 103
+ },
+ "chao_pedra": {
+  "width": 1536,
+  "height": 384,
+  "ground": 108
+ },
+ "chao_rocha": {
+  "width": 1536,
+  "height": 384,
+  "ground": 142
+ },
+ "chao_rua": {
+  "width": 1536,
+  "height": 384,
+  "ground": 96
+ },
+ "chave": {
+  "width": 255,
+  "height": 512
+ },
+ "cidade_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "cidade_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 590
+ },
+ "cogumelo": {
+  "width": 465,
+  "height": 512
+ },
+ "deserto_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "deserto_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
  },
  "floresta_far": {
-  "height": 640,
-  "width": 1536
+  "width": 1536,
+  "height": 640
  },
  "floresta_mid": {
-  "ground": 592,
+  "width": 1536,
   "height": 640,
-  "width": 1536
+  "ground": 592
+ },
+ "fogueira": {
+  "width": 427,
+  "height": 512
+ },
+ "gema": {
+  "width": 457,
+  "height": 507
+ },
+ "moeda": {
+  "width": 485,
+  "height": 502
+ },
+ "neve_far": {
+  "width": 1536,
+  "height": 640
+ },
+ "neve_mid": {
+  "width": 1536,
+  "height": 640,
+  "ground": 592
+ },
+ "pinheiro": {
+  "width": 306,
+  "height": 512
  },
  "pocao": {
-  "height": 512,
-  "width": 315
+  "width": 323,
+  "height": 512
+ },
+ "templo_far": {
+  "width": 1536,
+  "height": 640
  }
 }

@@ -13,6 +13,7 @@ As versões são as usadas nos testes. As mínimas aceitas estão em `pyproject.
 | [typer](https://github.com/fastapi/typer) | 0.29.5 | MIT | terminal |
 | [numpy](https://github.com/numpy/numpy) | 2.5.5 | BSD-3-Clause e outras permissivas | pixels |
 | [pillow](https://github.com/python-pillow/Pillow) | 13.0.0 | MIT-CMU | ler e gravar imagens |
+| [pyodide](https://github.com/pyodide/pyodide) | 0.28.3 | MPL-2.0 | só na página do celular: Python no navegador (não vem no repositório) |
 
 ## Leitura de Card: `pip install -e ".[cards]"`
 

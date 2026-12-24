@@ -83,7 +83,7 @@ TRAVEL = {k: round(v / 1.3, 2) for k, v in {**clips.TRAVEL, **arms.TRAVEL}.items
 OWN_MOVES = {**clips.LABELS, **arms.LABELS}
 
 
-def _label(name: str, own: dict[str, str]) -> list[str]:
+def move_label(name: str, own: dict[str, str]) -> list[str]:
     if name in own:  # what the card calls this move
         return [own[name], "Golpes do personagem"]
     if name in OWN_MOVES:
@@ -148,7 +148,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             "arrow": "arco" in (
                 meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",
-            "labels": {f.animation: _label(f.animation, said.names) for f in meta.frames},
+            "labels": {f.animation: move_label(f.animation, said.names) for f in meta.frames},
             "shot": shot, "burst": burst,
             "frames": [{
                 "a": f.animation, "d": f.direction, "i": f.index, "at": at, "w": f.w,

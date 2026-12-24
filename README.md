@@ -77,7 +77,8 @@ spriteforge asset export heroi --engine godot --out meu_jogo
 ```
 
 Como as partes se encaixam: [`docs/arquitetura.md`](docs/arquitetura.md). Bibliotecas e licenças:
-[`docs/dependencias.md`](docs/dependencias.md).
+[`docs/dependencias.md`](docs/dependencias.md). Página para criar personagens no celular:
+[`docs/celular.md`](docs/celular.md).
 
 ## Tipos de jogo
 
@@ -212,7 +213,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo e baixinho. Os outros físicos humanos usam por
+  gorila, crocodilo, demônio e baixinho. Os outros físicos humanos usam por
   enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
@@ -300,7 +301,7 @@ avisa.
 - **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol.
 
-No estilo **anime**, a floresta, sete objetos e a plataforma de grama saem de peças já pintadas, e os efeitos são desenhados com o
+No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o
 mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em
 [Cenários, objetos e efeitos anime](docs/cenarios.md).
 
@@ -339,9 +340,9 @@ spriteforge generate sprite "baú de madeira"
 spriteforge generate sprite "explosão" --kind vfx
 spriteforge generate sprite "floresta" --kind background --width 320 --height 180
 spriteforge generate tileset "grama sobre terra" --layout blob47
-spriteforge generate sprite "floresta à noite com chuva" --kind background --style anime --width 960 --height 540
+spriteforge generate sprite "cidade à noite com chuva" --kind background --style anime --width 960 --height 540
 spriteforge generate sprite "explosão de gelo" --kind vfx --style anime --size 256
-spriteforge generate sprite "plataforma de grama" --style anime --width 384 --height 110
+spriteforge generate sprite "plataforma de pedra" --style anime --width 384 --height 110
 spriteforge generate tileset "grama" --style anime --view side --size 64    # para jogo de plataforma
 spriteforge play ID_DO_ASSET                                   # arena de teste com teclado
 spriteforge validate ID_DO_ASSET

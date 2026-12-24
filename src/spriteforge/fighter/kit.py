@@ -37,6 +37,11 @@ def ready(physique: str) -> bool:
     return (FOLDER / physique / "poses.json").is_file()
 
 
+def poses_of(physique: str) -> list[str]:
+    """The names of the poses that are drawn for a body."""
+    return list(json.loads((FOLDER / physique / "poses.json").read_text("utf-8")))
+
+
 def paint(
     materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None,
     trousers: str | None = None, poses: Collection[str] | None = None, head: str | None = None,
