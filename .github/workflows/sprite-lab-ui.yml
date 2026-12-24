@@ -1,0 +1,25 @@
+name: Sprite Lab UI
+on:
+  pull_request:
+    paths:
+      - "src/spriteforge/api/static/**"
+      - "tests/ui/**"
+      - ".github/workflows/sprite-lab-ui.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sprite-lab-ui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pillow playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui/sprite_lab_smoke.py

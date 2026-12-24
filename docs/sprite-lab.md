@@ -49,3 +49,6 @@ do backend.
 A arena autônoma (HTML exportável) também ganhou identidade visual comum com o laboratório,
 indicação da vista efetivamente testada e botões de pausa/avanço que acionam os controles
 existentes. Os comandos de teclado e toque e as regras de simulação foram preservados.
+
+O workflow separado **Sprite Lab UI** executa o smoke test de Chromium nas alterações de frontend;
+não instala nem baixa os modelos da Eden.
