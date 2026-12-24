@@ -3,9 +3,8 @@
 Peça com o estilo `anime` no estúdio (**Oficina > Objeto e cena** e **Oficina > Tiles**), no terminal ou na API.
 Nada disto precisa de placa de vídeo.
 
-As peças são pintadas em rodadas. **Já estão no programa:** o cenário de floresta, o chão de grama e os objetos baú,
-barril, caixa, casa, árvore, poção e carro, além de todos os efeitos, horas e climas. O que ainda não foi pintado sai
-no desenho antigo, feito por código.
+As peças são pintadas em rodadas. Esta página lista só o que já está no programa. O que ainda não foi pintado sai no
+desenho antigo, feito por código, com aviso.
 
 ## Cenários
 
@@ -13,10 +12,10 @@ O texto escolhe o lugar, a hora, o clima e o que fica no chão: "floresta ao ama
 
 | Parte | O que ele entende |
 |---|---|
-| Lugar | floresta |
-| Hora | dia, amanhecer, entardecer, noite, nublado, sombrio |
+| Lugar | floresta, cidade, deserto, neve, caverna, castelo |
+| Hora | dia, amanhecer, entardecer, noite, nublado, sombrio. À noite, janelas e chamas ficam acesas |
 | Clima | chuva, neve caindo, pétalas, folhas, brasas, vaga-lumes, névoa |
-| Objetos | qualquer objeto da lista abaixo, em pé no chão |
+| Objetos | qualquer objeto da lista abaixo, em pé no chão e cada um com a sua cor: "carro azul e barril" |
 
 Cada camada é um PNG que se repete na horizontal sem emenda, mais larga que a tela. A imagem `cena` mostra o
 resultado montado. Outra `seed` muda a posição de tudo.
@@ -43,16 +42,21 @@ O JSON do atlas e o `metadata.json` trazem o campo `scene`, com o que a engine p
 A cor do texto troca a cor da parte principal: "carro azul", "poção verde", "casa roxa". Com a palavra **ícone**, o
 objeto vem em uma moldura de inventário.
 
+- **Objetos:** baú, barril, caixa, casa, árvore, pinheiro, cogumelo, fogueira, poção, moeda, gema, chave.
+- **Veículos:** carro.
+- **Armas:** espada, katana, machado, martelo, adaga, tridente, lança, foice, clava, cajado, bastão, arco, escopeta,
+  fuzil, pistola. São os mesmos desenhos que os lutadores seguram.
+
 Os objetos foram pintados de um lado só. Para 4 ou 8 direções, o programa usa o modelo 3D desenhado por código.
 Um objeto fora da lista também usa o desenho por código, com aviso.
 
 ## Plataformas e tiles
 
 "Plataforma de grama" devolve a plataforma inteira e três partes: `esquerda`, `meio` e `direita`. O meio se repete
-para qualquer comprimento. Material: grama.
+para qualquer comprimento. Materiais: grama, areia, neve, pedra, rocha e rua.
 
 Um tileset com a vista **de lado** traz 47 peças com a superfície pintada onde não há nada em cima. Existe para
-grama e terra. A vista **de cima** continua com o desenho por código.
+grama, terra, areia, neve, pedra, tijolo e lava. A vista **de cima** continua com o desenho por código.
 
 ## Efeitos
 

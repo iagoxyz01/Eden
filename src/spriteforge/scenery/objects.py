@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.prompt import normalise, read_colors
+from spriteforge.fighter import bow
 from spriteforge.pixel.color import parse_hex, ramp
 from spriteforge.scenery.light import dye
-from spriteforge.scenery.pieces import index, piece, resized
+from spriteforge.scenery.pieces import FOLDER, index, piece, resized
 from spriteforge.storage.images import Rgba
 
 Hues = tuple[tuple[float, float], ...]
@@ -31,6 +33,7 @@ class Thing:
     height: float = 0.16  # beside a scene, as a share of its height
     kind: str = "objeto"
     steel: bool = False  # grey pieces: the colour goes over the bright, colourless parts
+    turn: float | None = None  # a weapon of the fighters, turned so that its tip points up
 
 
 THINGS: tuple[Thing, ...] = (
@@ -71,18 +74,21 @@ THINGS: tuple[Thing, ...] = (
     Thing("trofeu", r"trofeu|\btaca\b|trophy", GOLD, 0.1),
     Thing("espinhos", r"\bespinhos?\b|\bspikes?\b", ANY, 0.1, steel=True),
     Thing("cone", r"\bcones?\b", ((5, 40),), 0.1),
-    Thing("espada", r"espada|\bsword|katana", ANY, 0.14, "arma", True),
-    Thing("machado", r"machado|\baxe\b", ANY, 0.14, "arma", True),
-    Thing("martelo", r"martelo|hammer", ANY, 0.14, "arma", True),
-    Thing("adaga", r"adaga|\bfaca|dagger|knife", ANY, 0.08, "arma", True),
-    Thing("lanca", r"\blancas?\b|\bspear", ANY, 0.2, "arma", True),
-    Thing("cajado", r"cajado|varinha|\bstaff|\bwand", BLUE, 0.2, "arma"),
-    Thing("arco", r"\barco\b|\bbow\b", WOOD, 0.16, "arma"),
-    Thing("picareta", r"picareta|pickaxe", ANY, 0.14, "arma", True),
-    Thing(
-        "fuzil", r"\brifle|fuzil|metralhadora|espingarda|machine gun|shotgun", ANY, 0.08, "arma", True
-    ),
-    Thing("pistola", r"pistola|revolver|pistol|handgun|\bgun\b", ANY, 0.06, "arma", True),
+    Thing("katana", r"katana", ANY, 0.14, "arma", True, turn=52),
+    Thing("espada", r"espada|\bsword", ANY, 0.14, "arma", True, turn=52),
+    Thing("machado", r"machad|\baxe\b", ANY, 0.14, "arma", True, turn=52),
+    Thing("martelo", r"martelo|marreta|hammer", ANY, 0.14, "arma", True, turn=52),
+    Thing("adaga", r"adaga|\bfaca|punhal|dagger|knife", ANY, 0.08, "arma", True, turn=52),
+    Thing("tridente", r"tridente|trident", GOLD, 0.2, "arma", turn=52),
+    Thing("lanca", r"\blancas?\b|\bspear", ANY, 0.2, "arma", True, turn=52),
+    Thing("foice", r"\bfoice|scythe", ANY, 0.18, "arma", True, turn=52),
+    Thing("clava", r"\bclava|porrete|tacape|\bmace\b|kanabo", ANY, 0.14, "arma", True, turn=52),
+    Thing("cajado", r"cajado|varinha|\bstaff|\bwand", BLUE, 0.2, "arma", turn=52),
+    Thing("bastao", r"\bbast(?:ao|oes)\b", WOOD, 0.18, "arma", turn=52),
+    Thing("arco", r"\barco\b|\bbow\b", WOOD, 0.16, "arma", turn=52),
+    Thing("escopeta", r"escopeta|espingarda|shotgun", ANY, 0.08, "arma", True, turn=0),
+    Thing("fuzil", r"\brifle|fuzil|fuzis|metralhadora|machine gun", ANY, 0.08, "arma", True, turn=0),
+    Thing("pistola", r"pistola|revolver|pistol|handgun|\bgun\b", ANY, 0.06, "arma", True, turn=0),
     Thing("escudo", r"\bescudos?\b|\bshield", BLUE, 0.14, "arma"),
     Thing("elmo", r"\belmos?\b|capacete|helmet", RED, 0.1, "arma"),
 )
@@ -90,9 +96,37 @@ THINGS: tuple[Thing, ...] = (
 ICON = r"\bicones?\b|\bicons?\b|item de inventario|inventory item"
 
 
+WEAPONS = FOLDER.parent / "fighter_gear"
+
+
+@lru_cache(maxsize=16)
+def _weapon(name: str, turn: float) -> Image.Image:
+    """The same drawing that a fighter holds, so that a sword on the ground is the one in the hand."""
+    if name == "arco":
+        image = bow.draw((640, 640), (320, 320), turn, 640, bow.BRACE, False)
+    else:
+        with Image.open(WEAPONS / f"{name}.webp") as file:
+            image = file.convert("RGBA")
+        clear = np.asarray(image).astype(np.float32)
+        clear[..., :3] *= clear[..., 3:] / 255  # no dark fringe from the turn
+        flat = Image.fromarray(np.rint(clear).astype(np.uint8))
+        turned = np.asarray(flat.rotate(turn, Image.Resampling.BICUBIC, expand=True)).astype(np.float32)
+        alpha = np.maximum(turned[..., 3:], 1)
+        turned = np.concatenate([np.clip(turned[..., :3] * 255 / alpha, 0, 255), turned[..., 3:]], -1)
+        image = Image.fromarray(np.rint(turned).astype(np.uint8))
+    return image.crop(image.getchannel("A").point(lambda a: 255 * (a > 40)).getbbox())
+
+
+def _art(thing: Thing) -> Rgba:
+    if thing.turn is None:
+        return piece(thing.name)
+    image: Rgba = np.asarray(_weapon(thing.name, thing.turn)).copy()
+    return image
+
+
 def _known() -> list[Thing]:
     pieces = index()
-    return [t for t in THINGS if t.name in pieces]
+    return [t for t in THINGS if t.turn is not None or t.name in pieces]
 
 
 def find_all(prompt: str) -> list[Thing]:
@@ -100,6 +134,15 @@ def find_all(prompt: str) -> list[Thing]:
     text = normalise(prompt)
     found = [(m.start(), i, t) for i, t in enumerate(_known()) if (m := re.search(t.words, text))]
     return [t for _, _, t in sorted(found, key=lambda f: f[:2])]
+
+
+def with_colours(prompt: str) -> list[tuple[Thing, str | None]]:
+    """The objects of a scene, each with the colour named beside it."""
+    found: dict[str, tuple[Thing, str | None]] = {}
+    for part in re.split(r"[,;.]|\b(?:e|and|com|with|ao|a|na|no|at)\b", normalise(prompt)):
+        for thing in find_all(part):
+            found.setdefault(thing.name, (thing, colour_of(part)))
+    return list(found.values())
 
 
 def find(prompt: str) -> Thing | None:
@@ -114,7 +157,7 @@ def colour_of(prompt: str) -> str | None:
 
 def draw(thing: Thing, colour: str | None, width: int, height: int, margin: float = 0.04) -> Rgba:
     """The object as large as fits, standing on the lower margin."""
-    image = piece(thing.name)
+    image = _art(thing)
     if colour:
         image = _steel(image, colour) if thing.steel else dye(image, thing.dyes, colour)
     h, w = image.shape[:2]
