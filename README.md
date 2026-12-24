@@ -165,11 +165,17 @@ e vale para todas as poses. Na linha de comando é `--cabeca careca`. Só aparec
 corpo (`spriteforge` nunca finge um corte que não tem). Nas poses de costas ou de lado, a cabeça é a mesma,
 girada ou espelhada.
 
-**Roupa por cima do desenho pronto.** O texto também veste o lutador com quatro peças, cada uma na cor que você
-pedir: luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado justo. "Traje colado" ou "super-herói"
-dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos os quadros, mas não têm volume
-próprio. Capa, vestido, armadura, óculos, elmo e outros itens ainda não têm desenho nesse motor, e o programa
-avisa quando o pedido traz um deles.
+**Roupa por cima do desenho pronto.** O texto também veste o lutador, cada peça na cor que você pedir:
+
+- **No corpo:** luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado justo.
+  "Traje colado" ou "super-herói" dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos
+  os quadros, mas não têm volume próprio.
+- **Na cabeça:** chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
+  presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
+- **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
+
+Capa, vestido, armadura, elmo e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
 o esqueleto por cima e onde cai o peso do corpo, e cria o personagem dali. O ponto de equilíbrio é uma conta

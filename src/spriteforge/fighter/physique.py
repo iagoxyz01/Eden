@@ -162,3 +162,13 @@ def physique_of(prompt: str) -> Physique:
             if not (physique.creature and thing):
                 return physique
     return PHYSIQUES[DEFAULT]
+
+
+def stand_in(physique: Physique, prompt: str) -> tuple[Physique, list[str]]:
+    """The person that plays a demon while it has no drawings, and what that person wears on the head."""
+    if physique.name != "demonio":
+        return physique, []
+    text = plain(prompt)
+    who = next((name for name in ("feminino", "gigante")
+                if re.search(rf"\b(?:{PHYSIQUES[name].asked_by})\b", text)), DEFAULT)
+    return PHYSIQUES[who], ["chifres"]

@@ -17,7 +17,7 @@ from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, clothes, gear, heads, kit, pairs
+from spriteforge.fighter import arms, clips, clothes, gear, headgear, heads, kit, pairs
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
@@ -34,7 +34,7 @@ from spriteforge.fighter.hybrid import (
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
-from spriteforge.fighter.physique import PHYSIQUES, physique_of, stature_of
+from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
 from spriteforge.fighter.puppet import Puppet
 from spriteforge.fighter.talents import (
     _MOVES,
@@ -607,7 +607,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, sem armadura") == ["capa", "coroa"]
+    assert clothes.not_drawn("rei de capa vermelha e coroa, sem armadura") == ["capa"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -659,3 +659,46 @@ def test_a_mask_is_trimmed_around_the_eye_in_every_pose():
         green = (rgb[:, 1] > rgb[:, 2] + 40).mean()
         assert 0.03 < green < 0.25, (pose, green)
         assert (rgb[:, 0] < 170).mean() > 0.97, pose  # no bare skin is left
+
+
+@pytest.mark.parametrize("text, pieces", [
+    ("demônio de chifres", ["chifres"]), ("elfa de cabelo verde", ["orelhas"]),
+    ("rei de barba branca", ["coroa"]), ("lutador de óculos", ["oculos"]), ("pirata", ["tapa_olho"]),
+    ("rei sem coroa", []), ("lutador sem óculos", []), ("lutadora de azul", []),
+])
+def test_what_sits_on_a_head_comes_from_the_words(text, pieces):
+    assert headgear.gear_of(text) == pieces
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante"])
+def test_glasses_cover_the_eye_in_every_pose(body):
+    poses = ["idle", "high_kick", "upper_2", "spin_3", "hit_high", "tuck"]
+    before = {p: d for p, d in kit.paint(COLOURS, body, poses=poses).items() if p in poses}
+    after = headgear.wear(before, ["oculos"], COLOURS, body)
+    for pose in poses:
+        eye, _ = headgear.eye_of(before[pose], body, pose)
+        new = after[pose]
+        x, y = round(new.ground[0] + eye[0] * new.scale), round(new.ground[1] - eye[1] * new.scale)
+        patch = new.image[y - 2: y + 3, x - 2: x + 3, :3].astype(int)
+        assert patch.mean() < 140 and np.median(patch[..., 2] - patch[..., 0]) > 0, pose
+        assert new.image.shape[0] >= before[pose].image.shape[0], pose
+
+
+def test_horns_rise_above_the_head_and_no_arm_is_covered():
+    poses = ["idle", "win"]
+    before = {p: d for p, d in kit.paint(COLOURS, "gigante", poses=poses).items() if p in poses}
+    after = headgear.wear(before, ["chifres"], COLOURS, "gigante")
+    for pose in poses:
+        arms = [np.isin(d[pose].limbs, [2, 3]).sum() for d in (before, after)]
+        assert arms[0] == arms[1], pose
+        heads_ = [int((d[pose].limbs == 1).sum()) for d in (before, after)]
+        assert heads_[1] > heads_[0], pose
+
+
+def test_a_demon_is_a_person_with_horns_until_it_has_its_own_drawings():
+    assert not kit.ready("demonio")  # when it is, this stand-in can go
+    who, extra = stand_in(PHYSIQUES["demonio"], "mulher demônio vermelha")
+    assert (who.name, extra) == ("feminino", ["chifres"])
+    who, extra = stand_in(PHYSIQUES["demonio"], "demônio gigante")
+    assert (who.name, extra) == ("gigante", ["chifres"])
+    assert stand_in(PHYSIQUES["robo"], "robô") == (PHYSIQUES["robo"], [])

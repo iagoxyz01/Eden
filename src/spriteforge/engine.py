@@ -33,14 +33,14 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
-from spriteforge.fighter import heads, kit
+from spriteforge.fighter import headgear, heads, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
-from spriteforge.fighter.clothes import HORNED, PIECES, not_drawn, pieces_of, wear
+from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, dress, gear_of
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
-from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stature_of
+from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
 from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
@@ -319,6 +319,9 @@ class SpriteForge:
         body = request.physique or body
         physique = PHYSIQUES[body] if body else physique_of(rest)
         parts = {**parts, **request.parts}
+        horns: list[str] = []
+        if name == "kit" and not kit.ready(physique.name):
+            physique, horns = stand_in(physique, rest)
         if physique.name != DEFAULT or parts:  # the text did name a body
             warnings = [w for w in warnings if w != UNKNOWN]
         stature = request.stature or stature_of(rest, physique)
@@ -353,12 +356,19 @@ class SpriteForge:
             step(0.1, "Pintando as poses")
             drawings = kit.paint(
                 spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
-            drawings = wear(drawings, pieces, trim=spec.appearance.materials["cape"])
-            if pieces:
+            drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
+            on_head = list(dict.fromkeys([*horns, *headgear.gear_of(request.prompt)]))
+            left = not_drawn(request.prompt)
+            if own_head:
+                drawings = headgear.wear(drawings, on_head, spec.appearance.materials, drawn)
+            else:  # an animal has the head that it was painted with
+                left += [headgear.GEAR[n][0].lower() for n in on_head]
+                on_head = []
+            if pieces or on_head:
                 warnings.append("Vestido com: " + ", ".join(
-                    PIECES[p][0].lower() for p in pieces) + ".")
-            shown = ("chifres",) if physique.name in HORNED else ()
-            if left := not_drawn(request.prompt, shown):
+                    [PIECES[p][0].lower() for p in pieces]
+                    + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
+            if left:
                 warnings.append("Pedidos que o lutador pronto ainda não mostra: " + ", ".join(left)
                                 + ". Eles ficam na ficha, mas não no desenho.")
         else:
