@@ -218,6 +218,11 @@ class SpriteForge:
             raise ValueError("only a model_sheet asset can be approved")
         spec = self.workspace.load_character(meta.character_id)
         folder = self.workspace.asset_dir(asset_id)
+        drawn = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
+        ignored = {"version", "reference_hashes"}
+        if drawn.model_dump(exclude=ignored) != spec.model_dump(exclude=ignored):
+            raise ValueError(
+                "a ficha de renderização mudou; gere uma model sheet atual antes de aprovar")
         images = [read_image(folder / "frames" / f"{f.name}.png") for f in meta.frames]
         hashes = [self.workspace.add_reference(spec.id, im) for im in images]
         large = folder / "reference_hd.png"

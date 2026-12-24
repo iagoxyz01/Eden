@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpriteForge AI</title>
+<title>EDEN — Sprite Studio | SpriteForge AI</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="/static/fonts/grenze-gotisch-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/studio.css">
+<link rel="stylesheet" href="/static/workshop.css">
 </head>
 <body>
 <nav id="rail" aria-label="Principal">
-  <a class="brand" href="#/">SpriteForge</a>
+  <a class="brand" href="#/">EDEN <small>SPRITE STUDIO</small></a>
   <a href="#/">Painel</a>
   <a href="#/forja">Personagens</a>
   <a href="#/pesquisa">Pesquisa</a>
   <a href="#/anatomia">Anatomia</a>
-  <a href="#/oficina">Oficina</a>
+  <a href="#/oficina">Laboratório de sprites</a>
   <a href="#/acervo">Acervo</a>
   <a href="#/exportar">Exportar</a>
   <a href="#/integracao">Integração</a>
@@ -26,7 +27,14 @@
 </nav>
 <main id="view"></main>
 <main id="workshop" hidden>
+  <header class="workshop-head">
+    <div><p class="workspace-label">EDEN / LABORATÓRIO</p><h1>Sprite Lab</h1>
+      <p class="soft">Gere, inspecione e valide assets para jogos 2D.</p></div>
+    <div class="bar"><a class="button" href="#/forja">Card de personagem</a>
+      <a class="button" href="#/fila">Fila de geração</a></div>
+  </header>
   <section class="panel" aria-label="Criar">
+    <div class="section-heading"><h2>Geração</h2><span id="genre-count" class="soft"></span></div>
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="character" aria-selected="true">Personagem</button>
       <button role="tab" data-tab="item" aria-selected="false">Objeto e cena</button>
@@ -34,21 +42,23 @@
     </div>
 
     <form id="character">
+      <label>Tipo de jogo <select name="genre"></select></label>
+      <p id="genre-info" class="field-hint" role="status"></p>
       <label>Descreva o personagem
         <textarea name="prompt" rows="3" required maxlength="2000"
           placeholder="cavaleiro com capa vermelha e machado"></textarea></label>
-      <label>Tipo de jogo <select name="genre"></select></label>
       <div class="row">
         <label>Vista <select name="view">
           <option value="topdown">De cima (RPG)</option><option value="side">De lado (plataforma)</option>
           <option value="isometric">Isométrica</option>
           <option value="overhead">Do alto (corrida, nave)</option></select></label>
         <label>Tamanho <select name="size"><option>32</option><option>48</option>
-          <option selected>64</option><option>96</option><option>128</option><option>192</option></select></label>
-        <label>Estilo <select name="style"><option value="pixel_art">Pixel art</option>
-          <option value="flat">Flat</option><option value="anime">Anime</option>
-          <option value="painted">Pintura</option></select></label>
+          <option selected>64</option><option>96</option><option>128</option><option>192</option><option>256</option><option>384</option><option>512</option></select></label>
       </div>
+      <label id="character-style">Estilo <select name="style"><option value="pixel_art">Pixel art</option>
+        <option value="flat">Flat</option><option value="anime">Anime</option>
+        <option value="painted">Pintura</option></select></label>
+      <label>Seed <input name="seed" type="number" min="0" max="4294967295" placeholder="Automática"></label>
       <div id="body" hidden></div>
       <details id="moves" open><summary>Animações <span id="count"></span></summary>
         <div id="animations"></div></details>
@@ -64,6 +74,14 @@
       </select></label>
       <label>Estilo <select name="style"><option value="anime" selected>Anime</option>
         <option value="pixel_art">Pixel art</option><option value="flat">Flat</option></select></label>
+      <div class="row" id="object-view">
+        <label>Vista <select name="view">
+          <option value="side">De lado</option><option value="topdown">De cima</option>
+          <option value="isometric">Isométrica</option><option value="overhead">Do alto</option>
+        </select></label>
+        <label>Direções <select name="directions"><option value="1">Uma</option>
+          <option value="4">Quatro</option><option value="8">Oito</option></select></label>
+      </div>
       <div class="ideas" id="ideas" aria-label="Exemplos"></div>
       <label>Descreva <textarea name="prompt" rows="2" required maxlength="2000"
         placeholder="baú de madeira"></textarea></label>
@@ -97,30 +115,59 @@
       <button class="primary">Gerar tileset</button>
     </form>
 
-    <label>Motor <select id="backend"></select></label>
-    <div id="job" role="status" hidden><progress max="1" value="0"></progress><span></span></div>
+    <label>Motor de geração <select id="backend"></select></label>
+    <p class="field-hint" id="backend-help"></p>
+    <div id="job" role="status" hidden><div class="section-heading"><strong>Processando</strong><output id="job-percent">0%</output></div><progress max="1" value="0"></progress><span></span><button id="cancel-job" type="button" hidden>Cancelar geração</button></div>
     <p id="error" role="alert" hidden></p>
   </section>
 
   <section class="stage" aria-label="Resultado">
-    <div id="empty"><p>O resultado aparece aqui.</p></div>
+    <div id="empty" class="viewport-empty">
+      <div class="empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i><span>+</span></div>
+      <h2>Nenhum asset aberto</h2><p>Gere um sprite ou escolha um item na biblioteca abaixo.</p>
+      <button id="empty-library" type="button">Abrir biblioteca</button>
+    </div>
     <div id="viewer" hidden>
-      <div id="screen"><canvas id="canvas"></canvas><img id="sheet" alt="Folha completa" hidden></div>
-      <div class="controls">
-        <label>Clipe <select id="clip"></select></label>
-        <label class="check" id="boxes" hidden><input type="checkbox"> Mostrar área de acerto</label>
-        <label class="check" id="onion" hidden><input type="checkbox"> Quadros vizinhos</label>
-        <button id="play" type="button">Pausar</button>
-        <button id="back" type="button" aria-label="Quadro anterior">−1</button>
-        <button id="forth" type="button" aria-label="Próximo quadro">+1</button>
-        <button id="toggle" type="button">Ver folha</button>
-        <a id="arena" class="button" target="_blank" rel="noopener" hidden>Testar no teclado</a>
-        <button id="delete" class="danger" type="button">Apagar</button>
-        <a id="zip" class="button" download>Baixar tudo (.zip)</a>
+      <div class="viewer-heading">
+        <div><p id="asset-type" class="workspace-label"></p><h2 id="title"></h2><p id="asset-meta" class="soft"></p></div>
+        <div id="asset-verdict" class="verdict"></div>
       </div>
-      <p id="which" role="status"></p>
-      <h2 id="title"></h2>
-      <ul id="notes"></ul>
+      <div class="preview-tools" aria-label="Visualização">
+        <label>Fundo <select id="backdrop"><option value="checker">Transparência</option><option value="dark">Escuro</option><option value="light">Claro</option><option value="side">Palco lateral</option><option value="topdown">Grade superior</option><option value="isometric">Grade isométrica</option></select></label>
+        <label>Zoom <select id="zoom"><option value="fit">Ajustar</option><option value=".5">50%</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option><option value="8">800%</option></select></label>
+        <label>Velocidade <select id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <button id="toggle" type="button">Ver folha</button>
+      </div>
+      <div id="screen" data-backdrop="checker"><canvas id="canvas" tabindex="0" aria-label="Prévia do sprite"></canvas><img id="sheet" alt="Folha completa" hidden><p id="preview-loading" role="status" hidden></p></div>
+      <div class="preview-footer">
+        <span id="which" role="status"></span><span id="frame-size" class="soft"></span>
+        <label class="check" id="boxes" hidden><input type="checkbox"> Colisões</label>
+        <label class="check" id="onion" hidden><input type="checkbox"> Onion skin</label>
+        <label class="check" id="effects-toggle" hidden><input type="checkbox" checked> Efeitos</label>
+        <label class="check" id="pivot-toggle"><input type="checkbox"> Pivô</label>
+        <label class="check" id="repeat-toggle" hidden><input type="checkbox"> Repetir 3×3</label>
+      </div>
+      <section class="timeline-panel" aria-label="Linha do tempo">
+        <div class="timeline-top"><div class="transport">
+          <button id="back" type="button" aria-label="Quadro anterior" title="Quadro anterior">|‹</button>
+          <button id="play" type="button">Pausar</button>
+          <button id="forth" type="button" aria-label="Próximo quadro" title="Próximo quadro">›|</button>
+          </div><label>Clipe / direção <select id="clip"></select></label><output id="clip-duration" class="soft"></output>
+        </div>
+        <div class="scrub"><span>Quadro</span><input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Quadro atual"></div>
+        <div id="frame-strip" aria-label="Quadros da animação"></div>
+      </section>
+      <div class="asset-actions">
+        <a id="arena" class="button" target="_blank" rel="noopener" hidden>Testar no teclado ↗</a>
+        <a id="zip" class="button" download>Baixar pacote ZIP</a>
+        <a id="frame-download" class="button" download>PNG do quadro</a>
+        <button id="delete" class="danger" type="button">Apagar</button>
+      </div>
+      <section class="inspector" aria-label="Inspeção técnica">
+        <div class="section-heading"><h2>Inspeção técnica</h2><span id="asset-id" class="soft"></span></div>
+        <dl id="asset-facts" class="facts"></dl>
+        <div id="asset-palette" class="palette-preview" hidden></div>
+        <ul id="notes"></ul>
       <details id="equipment" hidden>
         <summary>Trocar equipamento</summary>
         <div class="row">
@@ -138,13 +185,20 @@
           <button id="heal-all" type="button">Trocar todos os que têm defeito</button>
         </div>
         <p id="heal-note" class="note" hidden>O quadro recebe o desenho bom mais próximo do mesmo golpe. O sprite antigo continua guardado.</p></details>
+      </section>
     </div>
-    <div class="heading"><h2>Já criados</h2>
+    <div class="heading" id="library-heading"><h2>Biblioteca de assets <span id="gallery-count" class="soft"></span></h2>
       <label class="button" id="import">Importar pacote<input type="file" accept=".zip" hidden></label>
       <button id="select" type="button" aria-pressed="false">Selecionar</button>
-      <button id="all" type="button" hidden>Marcar todos</button>
+      <button id="all" type="button" hidden>Marcar visíveis</button>
       <button id="remove" class="danger" type="button" hidden disabled>Apagar</button></div>
     <p id="undo" role="status" hidden><span></span> <button type="button">Desfazer</button></p>
+    <div class="library-filters">
+      <label>Buscar <input id="gallery-search" type="search" placeholder="Nome do asset"></label>
+      <label>Categoria <select id="gallery-type"><option value="">Todas</option><option value="character">Personagens</option><option value="object">Objetos e armas</option><option value="vfx">Efeitos</option><option value="background">Cenários</option><option value="tileset">Tilesets</option><option value="ui">Interface</option></select></label>
+      <button id="refresh-gallery" type="button">Atualizar</button>
+    </div>
+    <p id="gallery-empty" class="soft" hidden>Nenhum asset nesta seleção.</p>
     <div id="gallery"></div>
   </section>
 </main>

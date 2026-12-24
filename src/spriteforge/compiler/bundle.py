@@ -149,6 +149,8 @@ class Compiler:
         self.idle = next((n for n in ("fight_idle", "idle") if n in names), sorted(names)[0])
         clips: dict[str, str] = {}
         loops: set[str] = set()
+        many = len({f.direction or "E" for source in self.sources
+                    if source.meta.task != "vfx" for f in source.meta.frames}) > 1
         for source in self.sources:
             if source.meta.task == "vfx":
                 self._standalone_effect(source)
@@ -156,7 +158,6 @@ class Compiler:
             groups: dict[tuple[str, str], list[FrameMetadata]] = {}
             for f in source.meta.frames:
                 groups.setdefault((f.animation, f.direction or "E"), []).append(f)
-            many = len({d for _, d in groups}) > 1
             for (name, direction), frames in groups.items():
                 ident = f"{name}_{direction}" if many else name
                 self._animation(source, ident, name, direction, frames)
