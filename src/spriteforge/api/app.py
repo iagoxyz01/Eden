@@ -14,7 +14,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from spriteforge import __version__
-from spriteforge.api.v1 import routes_characters, routes_generate, routes_jobs, routes_models
+from spriteforge.api.v1 import (
+    routes_anatomy,
+    routes_characters,
+    routes_generate,
+    routes_jobs,
+    routes_models,
+)
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.config import Settings
 from spriteforge.engine import SpriteForge
@@ -86,6 +92,7 @@ def create_app(settings: Settings | None = None, canon: Canon | None = None) -> 
         app.include_router(module.router, prefix="/api/v1")
     # The public API. Older routes answer there too, except where the character API replaces them.
     app.include_router(routes_characters.router, prefix="/v1")
+    app.include_router(routes_anatomy.router, prefix="/v1")
     for module in (routes_models, routes_jobs, routes_generate):
         app.include_router(module.router, prefix="/v1", include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")

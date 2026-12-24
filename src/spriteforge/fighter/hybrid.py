@@ -652,7 +652,7 @@ def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
     rest = text
     body: str | None = None
     found: dict[Part, str] = {}
-    known = {p.name: p.asked_by for p in PHYSIQUES.values() if p.asked_by}
+    known = {p.name: p.asked_by or "atletic[oa]" for p in PHYSIQUES.values()}
     for match in re.finditer(r"\b(?:" + "|".join(p for _, p in _NOUNS) + r")\b", text):
         noun = next(n for n, p in _NOUNS if re.fullmatch(p, match.group()))
         after = re.split(_ENDS, re.sub(r"^\s*,\s*(?=d[eoa]\b)", " ", text[match.end():]))[0]

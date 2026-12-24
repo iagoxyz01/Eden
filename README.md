@@ -136,6 +136,10 @@ spriteforge fighter "lutadora de cabelo azul longo" --backend anime
 
 ### Corpos, criaturas, armas e misturas
 
+Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
+o esqueleto por cima e onde cai o peso do corpo, e cria o personagem dali. O ponto de equilíbrio é uma conta
+aproximada: cada parte do corpo entra como um cilindro com a grossura do esqueleto.
+
 O texto escolhe tudo, e o estúdio, a API e o terminal também deixam escolher à mão:
 
 ```bash

@@ -7,7 +7,7 @@ and uniform, and the colours follow the character.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -34,31 +34,39 @@ def ready(physique: str) -> bool:
 
 def paint(
     materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None,
-    trousers: str | None = None,
+    trousers: str | None = None, poses: Collection[str] | None = None,
 ) -> dict[str, Drawing]:
     """Every pose of one body in the colours of a character, with parts of other bodies if asked.
 
     A person wears one colour from neck to ankles, unless ``trousers`` gives the legs their own.
+    ``poses`` asks for a few of them only, which is quick.
     """
     colours = {
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
         "belt": materials["cape"],  # the same colour as the sash of the drawn fighters
         "wraps": materials.get("gloves", "#dee8f0")}
 
+    if poses is not None:  # a mixed body borrows the arms of another pose
+        poses = {*poses, *(p.arm_from for p in PHYSIQUES.values() if p.arm_from)}
+
     def load(name: str) -> dict[str, Drawing]:
         beast = PHYSIQUES[name].creature  # it wears nothing but trousers
         if beast:
-            return _load(name, {**colours, "cloth": materials["pants"]})
-        return _load(name, {**colours, "trousers": trousers} if trousers else colours)
+            return _load(name, {**colours, "cloth": materials["pants"]}, poses)
+        return _load(name, {**colours, "trousers": trousers} if trousers else colours, poses)
 
     return combine(PHYSIQUES[physique], parts or {}, load)
 
 
-def _load(physique: str, colours: dict[str, str]) -> dict[str, Drawing]:
+def _load(
+    physique: str, colours: dict[str, str], only: Collection[str] | None = None,
+) -> dict[str, Drawing]:
     folder = FOLDER / physique
     notes = json.loads((folder / "poses.json").read_text("utf-8"))
     out = {}
     for name, note in notes.items():
+        if only is not None and name not in only:
+            continue
         with Image.open(folder / f"{name}.webp") as image, Image.open(folder / f"{name}.png") as map_:
             parts = np.asarray(map_)
             stuff = parts & 15

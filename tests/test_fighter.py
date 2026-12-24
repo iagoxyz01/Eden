@@ -252,7 +252,14 @@ def test_every_body_has_its_own_moves() -> None:
     sets = {body: set(clips.moves_of(body)) for body in PHYSIQUES}
     assert all(set(clips.FIGHT_CLIPS) <= found for found in sets.values())
     own = {body: frozenset(found - set(clips.FIGHT_CLIPS)) for body, found in sets.items()}
-    assert min(len(found) for found in own.values()) >= 5
+    assert min(len(found) for found in own.values()) >= 8
+    for body in PHYSIQUES:
+        for school in (None, *SCHOOLS.values()):
+            taught = (school.moves, school.instead) if school else ()
+            found = clips.moves_of(body, *taught)
+            drawn = [clip.steps for name, clip in found.items() if name in clips.EXTRA_CLIPS or (
+                school and name in school.instead)]
+            assert all(drawn.count(steps) == 1 for steps in drawn), body
     assert len(set(own.values())) >= 6
     for style in arms.STYLES.values():
         assert set(style.extras) <= set(arms.EXTRA_ARMED) <= set(playtest.OWN_MOVES)
@@ -339,7 +346,10 @@ def test_every_named_move_is_drawn() -> None:
         assert {*school.moves, *school.instead, *school.instead.values()} <= known, school.name
         for body in ("atletico", "gorila"):
             moves = clips.moves_of(body, school.moves, school.instead)
-            assert {*clips.FIGHT_CLIPS, *school.moves} <= set(moves)
+            assert set(clips.FIGHT_CLIPS) <= set(moves) and len(moves) >= len(clips.FIGHT_CLIPS) + 8
+            taught = clips.moves_of(body, also=school.moves)
+            shown = [clip.steps for clip in moves.values()]
+            assert all(taught[name].steps in shown for name in school.moves)
     assert "bite" in clips.moves_of("atletico", also=["bite"])
 
 

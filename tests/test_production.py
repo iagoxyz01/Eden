@@ -30,9 +30,11 @@ from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.anatomy import in_words
+from spriteforge.fighter.hybrid import parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, STAND_INS
 from spriteforge.fighter.kit import FOLDER, MADE_OF, dye
-from spriteforge.fighter.physique import DEFAULT, PHYSIQUES
+from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
@@ -483,3 +485,25 @@ def test_sdk_from_text_to_files(tmp_path: Path) -> None:
         thread.join()
     with pytest.raises(SpriteForgeError, match="spriteforge serve"):
         sdk.character("kael")
+
+
+def test_anatomy_lab_shows_any_mix_and_writes_it_down(tmp_path: Path) -> None:
+    with TestClient(create_app(Settings(home=tmp_path))) as http:
+        table = http.get("/v1/anatomy").json()
+        ask = {"body": "leao", "pose": "side_kick", "cloth": table["colours"][3]["value"],
+               "parts": {"arm_near": "gorila", "arm_far": "crocodilo"}}
+        seen = http.post("/v1/anatomy/pose", json=ask).json()
+        ready = [b["name"] for b in table["bodies"]]
+        assert http.post("/v1/anatomy/pose", json={**ask, "body": "nada"}).status_code == 422
+        assert http.post("/v1/anatomy/pose", json={**ask, "pose": "nada"}).status_code == 422
+    assert seen["image"].startswith("data:image/webp") and seen["balance"]["state"] == "leaning"
+    assert all(0 <= x <= seen["width"] for x, _ in seen["joints"].values())
+    assert {j for bone in table["bones"] for j in bone} <= set(seen["joints"])
+    assert "calça vermelha" in seen["text"]
+    mixes: list[dict[Any, str]] = [
+        {"arm_near": a, "arm_far": b, "head": c, "legs": a} for a in ready for b in ready for c in ready]
+    for body in ready:
+        for parts in [{}, *mixes, *({p: a} for a in ready for p in ("arm_near", "arm_far"))]:
+            found, borrowed, rest = parts_of(in_words(body, parts, ask))
+            assert (found or physique_of(rest).name) == body
+            assert borrowed == {k: v for k, v in parts.items() if v != body}

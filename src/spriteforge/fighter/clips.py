@@ -469,12 +469,24 @@ _OWN: dict[str, dict[str, str]] = {
     "ape": {"heavy_punch": "hammer_fist", "hook_punch": "clap", "special_rush": "rolling_attack",
             "special_spin_kick": "ground_slam", "special_barrage": "hundred_fists"},
     "beast": {"heavy_punch": "claw_rake", "special_uppercut": "claw_rise", "special_rush": "pounce",
-              "hook_punch": "bite", "special_barrage": "claw_rake"},
+              "hook_punch": "bite", "special_barrage": "rolling_attack"},
     "reptile": {"heavy_punch": "claw_rake", "special_rush": "torpedo", "hook_punch": "bite",
                 "special_spin_kick": "lariat", "special_barrage": "rolling_attack"},
     "demon": {"heavy_punch": "claw_rake", "special_uppercut": "claw_rise", "special_rush": "pounce"},
     "machine": {"heavy_punch": "double_palm", "special_rush": "torpedo",
                 "special_barrage": "hundred_fists"},
+}
+# Moves that come in where a move of the style already took the place of a usual one.
+_SPARE: dict[str, tuple[str, ...]] = {
+    "arts": ("high_knee", "body_blow", "weave_uppercut", "flat_kick", "power_slam", "flying_knee",
+             "backfist", "roundhouse", "double_palm"),
+    "quick": ("high_knee", "roundhouse", "body_blow", "flat_kick", "weave_uppercut", "backfist"),
+    "heavy": ("power_slam", "body_blow", "double_palm", "headbutt", "high_knee", "clap", "backfist"),
+    "ape": ("power_slam", "pounce", "shoulder_charge", "double_palm", "torpedo"),
+    "beast": ("flying_knee", "dive_kick", "spin_heel", "hammer_fist", "flip_kick", "roundhouse"),
+    "reptile": ("power_slam", "hammer_fist", "clap", "roundhouse", "low_wave", "body_blow"),
+    "demon": ("flying_knee", "power_slam", "hundred_fists", "flip_kick"),
+    "machine": ("power_slam", "hammer_fist", "clap", "body_blow", "ground_slam"),
 }
 _TEMPO = {"gigante": 1.1, "pesado": 1.06, "golem": 1.12, "touro": 1.05, "robo": 1.02,
           "baixinho": .85, "feminino": .9, "lobo": .9, "tigre": .9, "esqueleto": .92}
@@ -498,7 +510,11 @@ def moves_of(
         habits = {**(instead or {}), **habits} if creature else dict(instead or {})
         extras = (*extras[:4], *school) if creature else school
     own = {slot: EXTRA_CLIPS[name] for slot, name in habits.items()}
-    more = [*extras, *(n for n in also if n in EXTRA_CLIPS)]
+    # A move that already took the place of a usual one is not drawn twice, unless asked by name.
+    taken = set(habits.values())
+    more = [n for n in extras if n not in taken]
+    spare = [n for n in _SPARE[style] if n not in taken and n not in more]
+    more += [*spare[:max(8, len(extras)) - len(more)], *(n for n in also if n in EXTRA_CLIPS)]
     out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in more}}
     return {name: in_tempo(clip, _TEMPO.get(body, 1.0)) for name, clip in out.items()}
 
