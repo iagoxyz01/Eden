@@ -56,7 +56,8 @@ def wear(drawings: Mapping[str, Drawing], names: Collection[str], hair: str,
         if drawing.stuff is not None and drawing.limbs is not None:
             if "tatuagem" in names:
                 drawing = _tattooed(drawing)
-            if {"barba", "bigode", "cicatriz"} & set(names) and not looks_away(drawing):
+            if {"barba", "bigode", "cicatriz"} & set(names) and not looks_away(
+                    drawing, body, pose):
                 drawing = _faced(drawing, names, hair, body, pose)
         out[pose] = drawing
     return out

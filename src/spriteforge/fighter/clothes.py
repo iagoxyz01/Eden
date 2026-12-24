@@ -15,7 +15,7 @@ import numpy as np
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.footwear import boots
-from spriteforge.fighter.headgear import eye_of
+from spriteforge.fighter.headgear import eye_of, looks_away
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.physique import plain
 
@@ -102,7 +102,7 @@ def _eyes(drawing: Drawing, body: str, pose: str) -> np.ndarray:
     """A drop-shaped patch around the eye that is seen, with its tip towards the ear."""
     assert drawing.limbs is not None
     seen = eye_of(drawing, body, pose)
-    if seen is None:
+    if seen is None or looks_away(drawing, body, pose):
         return np.zeros(drawing.limbs.shape, bool)
     eye, ahead = seen
     y, x = np.mgrid[: drawing.limbs.shape[0], : drawing.limbs.shape[1]].astype(np.float32)

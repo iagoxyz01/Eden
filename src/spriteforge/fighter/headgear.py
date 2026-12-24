@@ -132,7 +132,6 @@ _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 
 _HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046}  # no hair shows above this height
 _ON_THE_FACE = {"oculos", "tapa_olho"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
-_BACKS = {"spin_2", "spin_4"}  # a face that is not found there is on the other side
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a"}
 
@@ -165,19 +164,21 @@ def wear(
     if hats:
         drawings = {pose: _flat(d, min(hats), body, pose) for pose, d in drawings.items()}
     round_the_head = [s for name in names if name not in _ON_THE_FACE for s in GEAR[name][2]]
-    return {pose: _with(drawing, round_the_head if looks_away(drawing) else shapes, colours, body,
-                        pose) for pose, drawing in drawings.items()}
+    return {pose: _with(d, round_the_head if looks_away(d, body, pose) else shapes, colours, body, pose)
+            for pose, d in drawings.items()}
 
 
-def looks_away(drawing: Drawing) -> bool:
-    """Only hair where the face would be."""
-    if drawing.stuff is None or drawing.limbs is None:
+def looks_away(drawing: Drawing, body: str = "", pose: str = "") -> bool:
+    """Only hair where the eye would be."""
+    seen = eye_of(drawing, body, pose)
+    if seen is None or drawing.stuff is None or drawing.limbs is None:
         return False
+    eye = seen[0]
     y, x = np.mgrid[: drawing.limbs.shape[0], : drawing.limbs.shape[1]]
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
-    nose = drawing.joints["nose"]
-    face = (drawing.limbs == _HEAD) & (np.hypot(x - nose[0], y - nose[1]) < 0.03)
-    return bool(face.any()) and float((drawing.stuff[face] == MADE_OF.index("hair")).mean()) > 0.8
+    face = (drawing.limbs == _HEAD) & (drawing.image[..., 3] > 0) & (
+        np.hypot(x - eye[0], y - eye[1]) < 0.045)
+    return bool(face.any()) and float((drawing.stuff[face] == MADE_OF.index("hair")).mean()) > 0.7
 
 
 def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray, np.ndarray] | None:
@@ -201,7 +202,7 @@ def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray
         near = white & (np.hypot(x - spot[0], y - spot[1]) < reach)
         if near.sum() >= 6:
             return np.array([np.median(x[near]), np.median(y[near])]), ahead
-    return None if pose in _BACKS else (guess, ahead)
+    return guess, ahead
 
 
 def _flat(drawing: Drawing, height: float, body: str, pose: str) -> Drawing:
@@ -229,7 +230,7 @@ def _with(
     drawing: Drawing, shapes: list[Shape], colours: Mapping[str, str], body: str, pose: str,
 ) -> Drawing:
     seen = eye_of(drawing, body, pose) if shapes else None
-    if seen is None:  # the back of a head
+    if seen is None:
         return drawing
     eye, ahead = seen
     assert drawing.limbs is not None and drawing.stuff is not None

@@ -708,7 +708,7 @@ def test_hats_come_from_the_text(text, pieces):
 
 @pytest.mark.parametrize("name", ["chapeu", "chapeu_mago", "bone"])
 def test_a_hat_sits_on_the_hair_in_its_own_colour(name):
-    poses = ["idle", "fierce_3", "fall_1"]
+    poses = ["idle", "fierce_3", "fall_1", "spin_2", "spin_4"]
     before = {p: d for p, d in kit.paint(COLOURS, "atletico", poses=poses).items() if p in poses}
     after = headgear.wear(before, [name], {**COLOURS, "hat": "#20c040"}, "atletico")
     for pose in poses:
