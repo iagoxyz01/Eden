@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
-from spriteforge.fighter import bow, elements
+from spriteforge.fighter import bow, elements, follow
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
 from spriteforge.fighter.talents import Element
 from spriteforge.packing.atlas import Overlay, SpriteFrame
@@ -104,12 +104,14 @@ class Assembler:
     def __init__(
         self, drawings: dict[str, Drawing], body: int, energy: str = "#3fa9ff",
         clips: dict[str, Clip] | None = None, claws: bool = False, element: Element | None = None,
+        strands: Sequence[follow.Strand] = (),
     ) -> None:
         self.drawings = {k: d.settled(k.split("~")[0] in AIRBORNE) for k, d in drawings.items()}
         self.body = body
         self.energy = parse_hex(energy)
         self.clips = clips or FIGHT_CLIPS
         self.element = element
+        self.strands = strands  # hair and sash, which swing after the body
         self.claws = claws  # a fist leaves three thin marks instead of one broad trail
         self.width, self.height, self.pivot = self._canvas()
 
@@ -143,7 +145,7 @@ class Assembler:
                     box = np.vstack([box, [drawing.ground[0] + x, drawing.ground[1] - y]])
                 spots = box @ linear.T + offset
                 low, high = np.minimum(low, spots.min(0)), np.maximum(high, spots.max(0))
-        room = 6
+        room = max([6, *(math.ceil(0.7 * s.most * self.body) for s in self.strands)])
         if self.element:  # fire is larger than a fist, but a frame has a limit
             free = LARGEST - 16 - float((high - low).max()) * self.body
             room = max(room, min(round(0.17 * self.body), int(free / 2)))
@@ -343,6 +345,17 @@ class Assembler:
         return elements.flare(
             placed.image.size, (x, y), 0.085 * unit, self.element, unit, beat)
 
+    def _swing(self, clip: Clip, strand: follow.Strand) -> list[Vec]:
+        """How far the strand lags behind in each step, in body heights with y down."""
+        path = []
+        for step in clip.steps:
+            drawing = self.drawings[step.pose]
+            linear, offset = self._matrix(step, drawing)
+            spots = {k: tuple(np.array(drawing.ground) + np.array([j[0], -j[1]]) * drawing.scale)
+                     for k, j in drawing.joints.items()}
+            path.append(linear @ np.array(_root(spots, strand)) + offset)
+        return follow.lags(path, [s.ms for s in clip.steps], strand, clip.loop)
+
     # --- frames -----------------------------------------------------------------------
     def frames(self) -> list[SpriteFrame]:
         return [frame for clip in spread(self._clip, self.clips) for frame in clip]
@@ -351,8 +364,12 @@ class Assembler:
         out = []
         clip = self.clips[name]
         before: Placed | None = None
+        swings = [(strand, self._swing(clip, strand)) for strand in self.strands]
         for i, step in enumerate(clip.steps):
             placed = self._place(step)
+            for strand, ways in swings:
+                root = _root(placed.points, strand)
+                follow.bend(placed.image, root, self.body * SOFT, ways[i], strand)
             strike = clip.strike and (step.strike or clip.strike)
             effects = []
             if step.trail and before:
@@ -408,6 +425,13 @@ class Assembler:
         tip = points[strike]
         other = points.get(f"{MIDDLE[kind]}_{side}", tip) if kind in MIDDLE else tip
         return hurt, self._box([tip, ((tip[0] + other[0]) / 2, (tip[1] + other[1]) / 2)], 0.07)
+
+
+def _root(points: dict[str, tuple[float, float]], strand: follow.Strand) -> tuple[float, float]:
+    if strand.root != "hips":
+        return points[strand.root]
+    (a, b), (c, d) = points["hip_r"], points["hip_l"]
+    return (a + c) / 2, (b + d) / 2
 
 
 def _shrink(image: Image.Image) -> Rgba:

@@ -13,20 +13,23 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from spriteforge.fighter import heads
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
-from spriteforge.fighter.masks import waist_of
+from spriteforge.fighter.masks import grow, shrink, waist_of
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
+from spriteforge.validation.defects import pieces
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_kit"
 # How bright the lit side of each part is in the paintings, 0 to 1.
 LIT = {"skin": 0.80, "hair": 0.93, "cloth": 0.27, "belt": 0.55, "wraps": 0.90}
+FAR_LEG = 0.85  # how bright the leg in the shade is beside the one in the light, in every pose
+_INK = 0.2  # lines and deep folds are darker than this and stay as they are
 
 
 def ready(physique: str) -> bool:
@@ -82,8 +85,11 @@ def _load(
             legs = None
             if "trousers" in colours:
                 legs = _trousers(parts, joints, note) & (stuff == MADE_OF.index("cloth"))
+            painted = np.asarray(image.convert("RGBA"))
+            if "cloth" in colours:
+                painted = even_legs(painted, stuff, parts >> 4, note["scale"])
             out[name] = Drawing(
-                dye(np.asarray(image.convert("RGBA")), stuff, colours, legs),
+                dye(painted, stuff, colours, legs),
                 tuple(note["ground"]), note["scale"],
                 joints, parts >> 4,
                 stuff=stuff, belly=bool(note.get("belly")),
@@ -130,6 +136,61 @@ def _trousers(parts: np.ndarray, joints: dict[str, np.ndarray], note: dict[str, 
     return np.asarray((up < line) | (thigh < chest) | legs)
 
 
+def even_legs(image: Rgba, stuff: np.ndarray, limbs: np.ndarray, scale: float) -> Rgba:
+    """Give the leg in the shade the same tone in every pose.
+
+    The model painted it nearly black in one pose and as bright as the other leg in the next, so it
+    blinked when the poses followed each other. Only broad shadows change, not folds and lines.
+    """
+    cloth = stuff == MADE_OF.index("cloth")
+    if not cloth.any():
+        return image
+    light = _light(image)
+    level = light / _lit(light[cloth], "cloth")
+    legs = cloth & (limbs == LIMBS.index("legs") + 1)
+    less = 4  # broad shapes do not need every pixel
+    size = (image.shape[1], image.shape[0])
+    dim = Image.fromarray((legs & (level < 0.8)).astype(np.uint8) * 255).reduce(less)
+    core = shrink(np.asarray(dim) > 140, _odd(0.03 * scale / less))
+    marks, sizes = pieces(core)
+    if not len(sizes):
+        return image
+    grey = Image.fromarray((np.clip(level, 0, 1) * 255).astype(np.uint8))
+    soft = np.asarray(grey.filter(ImageFilter.BoxBlur(2)), np.float32) / 255
+    gain = np.ones(light.shape, np.float32)
+    for tag in range(1, len(sizes) + 1):  # each patch has its own darkness
+        wide = Image.fromarray(grow(marks == tag, _odd(0.055 * scale / less)).astype(np.uint8) * 255)
+        share = np.asarray(wide.filter(ImageFilter.BoxBlur(1)).resize(
+            size, Image.Resampling.BILINEAR), np.float32) / 255
+        here = legs & (share > 0)
+        shade = here & (share > 0.5) & (level < 0.8)
+        tone = float(np.quantile(level[shade], 0.75)) if shade.any() else 1.0
+        if tone < FAR_LEG:
+            ink = min(_INK, 0.5 * tone)  # a few legs are nearly black
+            goal = min(FAR_LEG, 3.2 * tone)  # beyond that the grain of the picture shows
+            old = np.clip(soft[here], 1e-3, 1)  # smooth, so that lines stay
+            new = np.interp(old, (0, ink, tone, 1), (0, ink, goal, 1))
+            gain[here] = np.maximum(gain[here], 1 + (new / old - 1) * share[here])
+    out = image.copy()
+    out[legs, :3] = np.clip(image[legs, :3] * gain[legs][:, None] + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
+def _odd(pixels: float) -> int:
+    return max(1, round(pixels / 2)) * 2 + 1
+
+
+def _light(image: Rgba) -> np.ndarray:
+    weights = np.array([0.299, 0.587, 0.114], np.float32)
+    return np.asarray(image[..., :3].astype(np.float32) @ weights / 255)
+
+
+def _lit(light: np.ndarray, part: str) -> float:
+    """The lit side of a part, in this drawing, so that one pose is not darker than the next."""
+    usual, bright = np.quantile(light, (0.75, 0.96))
+    return float(np.clip(max(usual, 0.8 * bright), 0.4 * LIT[part], 2 * LIT[part]))
+
+
 def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarray | None = None) -> Rgba:
     """Give each part a new base colour and keep the painted light and shadow."""
     if legs is not None and "trousers" in colours:
@@ -137,16 +198,13 @@ def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarra
         out[legs] = dye(image, parts, {"cloth": colours["trousers"]})[legs]
         return out
     out = image.copy()
-    light = image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32) / 255
+    light = _light(image)
     for index, part in enumerate(MADE_OF):
         mask = parts == index
         if part not in colours or not mask.any():
             continue
         base = np.array([int(colours[part][i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
-        # The lit side of the part, in this drawing, so that one pose is not darker than the next.
-        usual, bright = np.quantile(light[mask], (0.75, 0.96))
-        lit = float(np.clip(max(usual, 0.8 * bright), 0.4 * LIT[part], 2 * LIT[part]))
-        level = (light[mask] / lit)[:, None]
+        level = (light[mask] / _lit(light[mask], part))[:, None]
         shine = np.clip(level - 1, 0, 1) * 0.6
         made = np.minimum(level, 1) ** 0.9 * base * (1 - shine) + shine
         out[mask, :3] = np.clip(made * 255 + 0.5, 0, 255).astype(np.uint8)
