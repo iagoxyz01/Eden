@@ -226,6 +226,11 @@ def test_what_a_course_asks_for_is_no_ability() -> None:
     assert not [t for t in prose.read("Tamiro", page) if t.attribute == "abilities"]
 
 
+def test_a_power_handed_to_somebody_is_no_ability() -> None:
+    page = "Tamiro is a hero. The master taught this power to the monkey to give him a style of flying."
+    assert not [t for t in prose.read("Tamiro", page) if t.attribute == "abilities"]
+
+
 def test_a_busy_site_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 

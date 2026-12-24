@@ -83,7 +83,10 @@ _ABLE = re.compile(
     r"\b(?:(?:capaz|capacidade|habilidades?|poder(?:es)?) (?:sobrenatural )?de (?=\w+(?:ar|er|ir|or)\b)|"
     r"consegue (?=\w+(?:ar|er|ir)\b)|"
     r"(?:pode|podia) (?=(?:lancar|controlar|voar|criar|disparar|gerar|mudar|invocar)\b)|"
-    r"(?<!not )(?<!un)(?:able|ability|power) to |capable of (?=\w+ing\b)|"
+    r"(?<!not )(?<!un)(?:able|ability|power) to "
+    # "taught this power to the monkey" says who got it, not what it does
+    r"(?!(?:the|an?|his|her|him|its?|their|them|this|that|these|those|every\w*|any\w*)\b)|"
+    r"capable of (?=\w+ing\b)|"
     r"can (?=(?:fire|control|fly|create|shoot|throw|generate|summon|transform)\b))")
 _MASTERS = re.compile(
     rf"{_ABLE.pattern}|\b(?:poder(?:es)?|powers?|magias?|magic|chakra|ki|elementos?|element)"
