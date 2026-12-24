@@ -236,7 +236,7 @@ function bind() {
   const label = (n) => sheet.labels[n][0];
   const rows = SIDE ? [["A D ou ← →", "Andar"], ["Espaço ou W", "Pular"], ["S ou ↓", "Abaixar"]] : [["WASD ou setas", "Andar"]];
   if (!SIDE && sheet.pick("jump")) rows.push(["Espaço", "Pular"]);
-  if (sheet.pick("run", "fight_dash")) rows.push(["Shift", FIGHT ? "Investida" : "Correr"]);
+  if (sheet.pick("run", "fight_dash")) rows.push(["Shift", FIGHT ? (sheet.has("run") ? "Investida (segure para correr)" : "Investida") : "Correr"]);
   if (sheet.pick("block", "block_high")) rows.push(["F", "Defender (segure)"]);
   const listed = new Set();
   for (const [code, a] of Object.entries(actions)) {
@@ -390,9 +390,9 @@ function control(dt) {
   }
   if (!dx && !(dy && !SIDE)) { me.keep(me.rest()); return; }
   turn(dx, dy);
-  const running = held("ShiftLeft", "ShiftRight") && s.has("run") && !FIGHT;
-  const speed = SIZE * (running ? 2 : FIGHT ? (dx * me.face > 0 ? 0.75 : 0.66) : 1.05) * dt / (dx && dy && !SIDE ? 1.41 : 1);
-  if (FIGHT) me.keep(dx * me.face > 0 ? "fight_forward" : "fight_back");
+  const running = held("ShiftLeft", "ShiftRight") && s.has("run") && (!FIGHT || dx * me.face > 0);
+  const speed = SIZE * (running ? 2.2 : FIGHT ? (dx * me.face > 0 ? 0.75 : 0.66) : 1.05) * dt / (dx && dy && !SIDE ? 1.41 : 1);
+  if (FIGHT && !running) me.keep(dx * me.face > 0 ? "fight_forward" : "fight_back");
   else me.keep(s.pick(...(running ? ["run"] : ["walk", "run"])));
   me.x += dx * speed;
   if (!SIDE) me.y += dy * speed * 0.8;
@@ -418,9 +418,10 @@ function rival(dt) {
   const reach = s.has("shoot") ? 1.6 : 0.55;
   if (gap > SIZE * reach) {
     const dx = Math.sign(me.x - foe.x);
-    foe.x += dx * SIZE * 0.7 * dt;
+    const rush = FIGHT && s.has("run") && gap > SIZE * 2.4;
+    foe.x += dx * SIZE * (rush ? 2 : 0.7) * dt;
     if (!SIDE) foe.y += Math.sign(Math.round((me.y - foe.y) / 4)) * SIZE * 0.5 * dt;
-    foe.keep(s.pick("fight_forward", "walk", "run") || foe.rest());
+    foe.keep(s.pick(...(rush ? ["run"] : ["fight_forward", "walk", "run"])) || foe.rest());
     return;
   }
   foe.keep(foe.rest());
