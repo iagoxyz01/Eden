@@ -160,6 +160,58 @@ def test_failed_and_interrupted_jobs(tmp_path: Path) -> None:
     assert LocalJobQueue(tmp_path, handler).get("abc").status is JobStatus.FAILED
 
 
+def test_cache_does_not_return_an_incomplete_asset(client: TestClient, tmp_path: Path) -> None:
+    request = {"task": "object", "prompt": "chave dourada", "width": 32, "height": 32,
+               "backend": "procedural"}
+    first = finish(client, request)
+    assert first["status"] == "succeeded"
+    folder = tmp_path / "artifacts" / str(first["asset_id"])
+    frame = next((folder / "frames").glob("*.png"))
+    original = frame.read_bytes()
+    again = finish(client, request)
+    assert again["asset_id"] == first["asset_id"] and again["message"] == "Já estava pronto"
+    frame.unlink()
+    repaired = finish(client, request)
+    assert repaired["status"] == "succeeded"
+    assert frame.read_bytes() == original and repaired["message"] != "Já estava pronto"
+
+
+def test_corrupt_job_record_does_not_block_recovery(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.json"
+    broken.write_text('{"status":', "utf-8")
+    interrupted = Job(id="old", request=REQUEST, status=JobStatus.RUNNING)
+    (tmp_path / "old.json").write_text(interrupted.model_dump_json(), "utf-8")
+    queue = LocalJobQueue(tmp_path, lambda job, progress, cancelled: "asset")
+    try:
+        assert queue.get("old").status is JobStatus.FAILED
+        assert [job.id for job in queue.recent()] == ["old"]
+        assert broken.read_text("utf-8") == '{"status":'
+        assert wait(queue, queue.submit(REQUEST), JobStatus.SUCCEEDED).asset_id == "asset"
+        assert not list(tmp_path.glob("*.tmp"))
+    finally:
+        queue.close()
+
+
+def test_cancel_during_last_uninterruptible_operation(tmp_path: Path) -> None:
+    entered, release = threading.Event(), threading.Event()
+
+    def handler(job: Job, progress: object, cancelled: object) -> str:
+        entered.set()
+        release.wait(5)
+        return "asset"
+
+    queue = LocalJobQueue(tmp_path, handler)
+    try:
+        job = queue.submit(REQUEST)
+        assert entered.wait(5)
+        queue.cancel(job.id)
+        release.set()
+        assert wait(queue, job, JobStatus.CANCELLED).asset_id is None
+    finally:
+        release.set()
+        queue.close()
+
+
 def test_genre_routes(client: TestClient) -> None:
     caps = client.get(f"{V1}/capabilities").json()
     assert {"luta", "corrida", "rpg"} <= {g["name"] for g in caps["genres"]}

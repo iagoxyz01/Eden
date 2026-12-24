@@ -201,9 +201,9 @@ class Production:
         if canon and current.prompt != canon.prompt:
             return [], None  # the approved character has changed, but has not been drawn
         note = self._file(character_id, "render.json")
-        if canon and current.backend not in ("anime", "kit") and note.is_file():
-            if json.loads(note.read_text("utf-8")).get("identity") != identity_hash(canon):
-                return [], None
+        if (canon and current.backend not in ("anime", "kit") and note.is_file()
+                and json.loads(note.read_text("utf-8")).get("identity") != identity_hash(canon)):
+            return [], None
         mine = [a for a in self.workspace.list_assets() if a.character_id == character_id
                 and a.task in ("character_animation", "model_sheet") and self._same_render(a, current)]
         first = next((a for a in mine if a.task == "character_animation"), None)
@@ -255,7 +255,8 @@ class Production:
         sources, sheet = self.sources(character_id)
         if not sources:
             raise NotFound(
-                "gere pelo menos uma animação com a ficha e configuração atuais antes de montar o pacote")
+                "gere pelo menos uma animação com a ficha e configuração atuais "
+                "antes de montar o pacote")
         progress(0.2, "Preparando os efeitos")
         fights = any(f.hitbox for s in sources for f in s.meta.frames)
         said = sources[0].meta.request

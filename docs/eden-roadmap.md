@@ -29,6 +29,18 @@ depende de pacotes estáveis, não de alterações na engine.
 - Regressões: troca de backend, resolução, aprovação de referência, alteração de
   ficha e atualização parcial de animações.
 
+## Rodada 2 — confiabilidade de cache e fila
+
+- A chave do cache considera o backend/modelo/revisão efetivos, inclusive no modo automático.
+- Cache com frame, efeito, atlas ou snapshot ausente/vazio é tratado como um miss.
+  Não é uma verificação criptográfica de todos os pixels; ela permanece uma prioridade.
+- O cache de lutadores preserva a sequência de versões ao voltar a um take anterior.
+- Escritas JSON e de cache passam a usar substituição por arquivo temporário no mesmo
+  diretório; registros de jobs truncados ficam preservados e não impedem a recuperação.
+- Cancelamento ou timeout recebido na etapa final deixa de ser marcado como sucesso
+  apenas porque a operação terminou; arquivos já escritos podem continuar no histórico.
+- Regressões: cache com frame removido, recuperação de JSON truncado e cancelamento tardio.
+
 ## Como trabalhar
 
 Cada alteração deve ter teste reproduzível. Executar testes unitários, lint, análise

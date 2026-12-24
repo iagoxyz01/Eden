@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any, TypeVar
@@ -28,9 +29,24 @@ class NotFound(LookupError):
     pass
 
 
-def write_json(path: Path, value: Any) -> None:
+def write_text_atomic(path: Path, content: str) -> None:
+    """Publish a complete file, so readers cannot observe half-written JSON or cache keys."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+            stream.write(content)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def write_json(path: Path, value: Any) -> None:
+    write_text_atomic(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
 def _readable(kind: type[Model], paths: list[Path]) -> list[Model]:
