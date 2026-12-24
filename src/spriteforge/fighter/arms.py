@@ -678,6 +678,51 @@ def _pistol() -> dict[str, Clip]:
                 _h(-30, 0.95, -50, None, guard), 2, 0.8)
 
 
+def _two_pistols() -> dict[str, Clip]:
+    """A pistol in each hand: they fire in turn, and in two directions at once."""
+    ready = _h(-60, 0.5, 40, None, (-40, 0.55))
+    back = _s("idle3", 45)
+
+    def shots(
+        pose: str, ways: Sequence[tuple[float, float]], dx: float = 0.02, big: float = 1,
+        last: int = 70,
+    ) -> list[Step]:
+        """The near and the far gun fire in turn, each at its own angle."""
+        out = []
+        for i, (near, far) in enumerate(ways):
+            mine = i % 2 == 0
+            up = 8 * big
+            aim = _h(near, 0.97, near, None, (far, 0.96))
+            kick = (_h(near + up, 0.9, near + up, None, (far, 0.96)) if mine
+                    else _h(near, 0.97, near, None, (far + up, 0.89)))
+            out += [_s(pose, 34, dx, hold=aim, shot=0.8 * big, strike=_BLADE if mine else "blade_l"),
+                    _s(pose, 34 if i < len(ways) - 1 else last, dx - 0.01 * big, hold=kick)]
+        return out
+
+    def fire(before: Sequence[Step], hits: Sequence[Step], after: Sequence[Step]) -> Clip:
+        return _strike(list(before), list(hits), list(after), _BLADE, False)
+
+    level, wide = (-2.0, 8.0), (24.0, -14.0)
+    return _pistol() | {
+        "light_punch": fire([_s("strong_1", 30, hold=ready)],
+                            shots("strong_2", (level,), last=50), [back]),
+        "heavy_punch": fire([_s("strong_1", 60, hold=ready)],
+                            shots("strong_2", (level,) * 4, big=1.2, last=90), [back]),
+        "crouch_light_punch": fire(
+            [_s("crouch", 30, hold=ready)], shots("low_jab", (level, level), 0), [_s("crouch", 40)]),
+        "air_punch": fire(
+            [_s("jump_top", 34, hold=ready)], shots("air_punch", ((-34, -48), (-34, -48))),
+            [_s("jump_down", 60)]),
+        "special_barrage": fire(
+            [_s("strong_1", 60, hold=ready)],
+            shots("strong_2", (level, level, wide, wide, (38, 4), (-16, 30), level, level), big=1.1),
+            [back]),
+        "special_rush": fire(
+            [_s("crouch", 45, -0.03, hold=ready), _s("dash", 45, 0.06, hold=ready)],
+            shots("lunge", (level, level, wide, wide), 0.12, 1.2, 90), [_s("strong_2", 45, 0.05), back]),
+    }
+
+
 _FORE = 0.38  # the far hand holds a long gun under its barrel
 
 
@@ -1009,6 +1054,10 @@ _PISTOL = replace(
     extras=(),
     tempo=0.9,
 )
+_PISTOLS = replace(
+    _PISTOL, stance=_h(-34, 0.7, 6, None, (-22, 0.72)), kick=_h(-70, 0.6, -40, None, (-30, 0.7)),
+    show=_h(72, 0.92, 84, None, (58, 0.9)), clips=_two_pistols,
+)
 _RIFLE = replace(
     _PISTOL,
     stance=_h(-78, 0.45, 18, _FORE),
@@ -1037,6 +1086,7 @@ _ARCHER = replace(
 STYLES = {
     "arco": _ARCHER,
     "pistola": _PISTOL,
+    "pistolas": _PISTOLS,
     "fuzil": _RIFLE,
     "escopeta": replace(_RIFLE, clips=_long_gun(1, 1.35), tempo=1.05),
     "adagas": _TWINS,

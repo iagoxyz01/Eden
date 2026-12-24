@@ -287,10 +287,17 @@ class Puppet:
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{far}"] for n in ("elbow", "wrist")])
             arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
             way_back = math.cos(math.radians(arm)) < 0
-            tip = arm + (-_TIP if way_back else _TIP)  # forwards along the arm, with the point raised
+            # forwards along the arm, with the point of a blade raised
+            tip = arm if weapon.muzzle is not None else arm + (-_TIP if way_back else _TIP)
             helper, spot = self.hand(wrist, _wrist(arm, tip), _FAR_LIGHT)
             second = weapon.draw((float(spot[0]), float(spot[1])), tip, scale)
             second.pixels[..., :3] *= _FAR_LIGHT
+            if weapon.muzzle is not None:
+                along = np.array([math.cos(math.radians(tip)), math.sin(math.radians(tip))])
+                over = np.array([-along[1], along[0]]) * (1 if along[0] >= 0 else -1)
+                end = height(spot) + along * weapon.length * weapon.beyond + over * weapon.muzzle
+                joints["blade_l"] = np.array([*end, 0.0])
+                joints["aim_l"] = np.array([*(end + along * 0.1), 0.0])
         elif not helper and hold.far:
             _aim(joints, far, half, hold.far)
             helper, _ = fist(far, _FAR_LIGHT)

@@ -886,6 +886,7 @@ def test_the_word_for_a_woman_gives_a_woman(prompt: str, body: str) -> None:
 
 @pytest.mark.parametrize(("prompt", "weapon"), [
     ("cowboy de chapéu", "pistola"), ("soldado com metralhadora", "fuzil"),
+    ("pistoleira com duas pistolas", "pistolas"), ("cowboy com dois revólveres", "pistolas"),
     ("arqueira elfa", "arco"), ("arqueiro com espada", "espada"), ("caçador de arco e flecha", "arco"),
     ("caçadora com escopeta", "escopeta"), ("pistoleiro com espada", "espada"),
 ])
@@ -910,6 +911,16 @@ def test_a_gun_fires_from_its_barrel(weapon: str) -> None:
         assert frame.hitbox[2] > muzzle.x + 20  # it hurts before the barrel, not at the hand
         around = frame.image[int(muzzle.y) - 6:int(muzzle.y) + 7, int(muzzle.x) - 9:int(muzzle.x) + 2, 3]
         assert (around > 128).any()  # the barrel ends there
+
+
+def test_two_pistols_fire_in_turn() -> None:
+    own = clips.moves_of("atletico")
+    drawings, made = gear.dress(kit.paint(COLOURS, "atletico"), {"heavy_punch": own["heavy_punch"]},
+                                ["pistolas"], PHYSIQUES["atletico"])
+    frames = Assembler(drawings, 200, clips={"heavy_punch": made["heavy_punch"]}).frames()
+    shots = [f.anchors["muzzle"] for f in frames if "muzzle" in f.anchors]
+    assert len(shots) == 4
+    assert abs(shots[0].y - shots[1].y) > 3 and abs(shots[0].y - shots[2].y) < 2
 
 
 def test_a_rainbow_is_no_bow() -> None:

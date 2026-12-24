@@ -86,6 +86,11 @@ class Placed:
     points: dict[str, tuple[float, float]]
 
 
+def _barrel(step: Step) -> tuple[str, str]:
+    """The end of the gun that fires, and a point ahead of it. With two guns the far one can fire."""
+    return ("blade_l", "aim_l") if step.strike == "blade_l" else ("blade_r", "aim_r")
+
+
 class Assembler:
     def __init__(
         self, drawings: dict[str, Drawing], body: int, energy: str = "#3fa9ff",
@@ -123,8 +128,9 @@ class Assembler:
                 box = np.array([[x, y] for x in (left, right - 1) for y in (top, bottom - 1)])
                 linear, offset = self._matrix(step, drawing)
                 if step.shot and "aim_r" in drawing.joints:  # the fire needs room
-                    way = drawing.joints["aim_r"] - drawing.joints["blade_r"]
-                    x, y = (drawing.joints["blade_r"] + way * 3.2 * step.shot)[:2] * drawing.scale
+                    barrel, aim = _barrel(step)
+                    way = drawing.joints[aim] - drawing.joints[barrel]
+                    x, y = (drawing.joints[barrel] + way * 3.2 * step.shot)[:2] * drawing.scale
                     box = np.vstack([box, [drawing.ground[0] + x, drawing.ground[1] - y]])
                 spots = box @ linear.T + offset
                 low, high = np.minimum(low, spots.min(0)), np.maximum(high, spots.max(0))
@@ -288,11 +294,12 @@ class Assembler:
         layer.putalpha(placed.image.getchannel("A").point(lambda a: round(a * share)))
         return layer
 
-    def _muzzle(self, placed: Placed, size: float, beat: int) -> Image.Image:
+    def _muzzle(self, placed: Placed, step: Step, beat: int) -> Image.Image:
         """The fire of a shot: a long star before the barrel, and two short flames beside it."""
         layer = Image.new("RGBA", placed.image.size)
         pen = ImageDraw.Draw(layer)
-        root, aim = (np.array(placed.points[k]) for k in ("blade_r", "aim_r"))
+        root, aim = (np.array(placed.points[k]) for k in _barrel(step))
+        size = step.shot
         way = (aim - root) / max(float(np.hypot(*(aim - root))), 1e-6)
         across = np.array([-way[1], way[0]])
         if "bow_r" in placed.points:
@@ -347,7 +354,7 @@ class Assembler:
             if step.flash:
                 effects.append(_overlay("flash", self._flash(placed, step.flash), False))
             if step.shot and not step.into and "aim_r" in placed.points:
-                effects.append(_overlay("muzzle", self._muzzle(placed, step.shot, i), False))
+                effects.append(_overlay("muzzle", self._muzzle(placed, step, i), False))
             if step.glow:
                 effects.append(_overlay("energy", self._energy(placed, step.glow, i), False))
             elif self.element and step.phase == "active" and strike and STRONG.search(name):
@@ -359,10 +366,11 @@ class Assembler:
             hurt, hit = self._boxes(points, strike if step.phase == "active" else None)
             anchors = [("hand_r", "wrist_r"), ("hand_l", "wrist_l"), ("head", "nose"), ("chest", "neck")]
             if step.shot and hit and "aim_r" in points:  # the fire hurts; the bullet is the game's
+                barrel, aim = _barrel(step)
                 fire = tuple(a + 2.6 * step.shot * (b - a)
-                             for a, b in zip(points["blade_r"], points["aim_r"], strict=True))
-                hit = self._box([points["blade_r"], (fire[0], fire[1])], 0.05)
-                anchors.append(("muzzle", "blade_r"))
+                             for a, b in zip(points[barrel], points[aim], strict=True))
+                hit = self._box([points[barrel], (fire[0], fire[1])], 0.05)
+                anchors.append(("muzzle", barrel))
             out.append(SpriteFrame(
                 name=f"{name}_E_{i:02d}", image=canvas,
                 pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,
