@@ -523,7 +523,7 @@ def _with_whole_hands(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
 def _behind_the_near_arm(
     donor: Drawing, physique: Physique, labels: np.ndarray, image: Rgba,
 ) -> Rgba:
-    """The far arm with the stretch that the near arm was hiding, which the new near arm may show."""
+    """The far arm with the stretch that the near arm or a long snout was hiding, which may show now."""
     far = {"r": "l", "l": "r"}[near_side(donor.joints)]
     ends = [_spot(donor, donor.joints[f"{j}_{far}"]) for j in ("shoulder", "elbow", "wrist")]
     own = (labels == PARTS.index("arm_far") + 1) & (donor.image[..., 3] > 200)
@@ -541,7 +541,8 @@ def _behind_the_near_arm(
             pen.ellipse([x - radius, y - radius, x + radius, y + radius], fill=255)
         return np.asarray(flat) > 0
 
-    around = Image.fromarray((labels == PARTS.index("arm_near") + 1).astype(np.uint8) * 255)
+    before = [PARTS.index("arm_near") + 1, PARTS.index("head") + 1]
+    around = Image.fromarray(np.isin(labels, before).astype(np.uint8) * 255)
     hidden = arm(r) & (image[..., 3] < 255) & (
         np.asarray(around.filter(ImageFilter.MaxFilter(round(ink) * 4 + 1))) > 0)
     tone = donor.image[own][:, :3]
@@ -556,7 +557,9 @@ def _behind_the_near_arm(
     cut = hidden & (image[..., 3] > 0) & arm(r - ink)
     seams[cut, :3] = colour
     out.alpha_composite(Image.fromarray(seams))
-    return np.asarray(out)
+    whole = np.asarray(out).copy()
+    whole[~largest(whole[..., 3] > 0, 0.4)] = 0  # no shreds beside it
+    return whole
 
 
 def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:

@@ -47,6 +47,7 @@ _FIST = 0.03  # from a wrist to the middle of its fist
 _HAND = 0.06  # from a wrist to the knuckles
 _SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
 _HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
+_COVERED = 0.15  # the share of a head behind an arm from which the head of the stance replaces it
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _TIP = 28.0  # degrees between a forearm and the short blade in its fist
 _CLAWS = "upper_2"  # the same for creatures
@@ -99,10 +100,14 @@ class Puppet:
             drawing = self.drawings[pose]
             labels = part_map(drawing, self.physique)
             face = None
-            if not self.physique.creature and pose not in TURNED:
+            if pose not in TURNED:
                 h, w = drawing.image.shape[:2]
                 face = turned_head(self.drawings["idle"], self.physique, drawing.joints, drawing.ground,
                                    drawing.scale, (w, h))
+                if self.physique.creature and face is not None:  # their own mane or snout is better
+                    behind = (face[..., 3] > 128) & np.isin(labels, (NEAR, FAR))
+                    if behind.sum() < _COVERED * (face[..., 3] > 128).sum():
+                        face = None
             body = without_arms(drawing, self.physique, face)
             solid = drawing.image[..., 3] > 0  # the parts go on over the empty background
             arms = [(labels == part) & solid for part in (NEAR, FAR)]
