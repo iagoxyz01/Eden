@@ -171,7 +171,7 @@ def element_of(text: str) -> Element | None:
         if e.loose:
             near = re.search(rf"\b(?:{_POWER})(?:[ :,]+\w+){{0,3}}?[ :,]+(?:{e.loose})\b", clean)
             if near:
-                found.append((near.start(), e.name))
+                found.append((near.end(), e.name))
     return ELEMENTS[min(found)[1]] if found else None
 
 

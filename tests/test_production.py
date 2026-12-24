@@ -211,6 +211,21 @@ def test_a_page_is_read_as_prose_and_not_as_a_card() -> None:
     assert not {"eyes", "outfit", "combat_style", "accessories", "personality"} & set(got)
 
 
+@pytest.mark.parametrize(("sentence", "powers"), [
+    ("He survived the sacred fire of the furnace and gained great power.", []),
+    ("She has the power to control fire and the wind.", ["Fogo"]),
+    ("Ele tem poder sobre o gelo.", ["Gelo"]), ("Ela lança raios pelas mãos.", ["Raio"]),
+])
+def test_only_what_is_mastered_is_a_power(sentence: str, powers: list[str]) -> None:
+    told = prose.read("Tamiro", f"Tamiro is a hero. {sentence}")
+    assert [t.value for t in told if t.attribute == "powers"] == powers
+
+
+def test_what_a_course_asks_for_is_no_ability() -> None:
+    page = "Tamiro is a hero. Students on the course must be able to read his old documents."
+    assert not [t for t in prose.read("Tamiro", page) if t.attribute == "abilities"]
+
+
 def test_a_busy_site_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 

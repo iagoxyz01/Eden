@@ -34,7 +34,8 @@ _ASIDE = re.compile(
     r"\b(?:19|20)\d\d\b|\b(?:filmes?|films?|movies?|series?|episodios?|episodes?|jogos? de|"
     r"video ?games?|dublad\w+|voiced|ator|atriz|actor|actress|autor\w*|author|editora|publish\w+|"
     r"biografia|biography|livros?|books?|romances?|novel\w*|cursos?|universi\w+|museus?|museum|"
-    r"historiador\w*|historians?|dreamworks|disney|netflix|capcom)\b")
+    r"historiador\w*|historians?|courses?|degrees?|students?|required to|diplomas?|estudantes?|"
+    r"dreamworks|disney|netflix|capcom)\b")
 _HEADING = re.compile(r"^(=+) *([^=\n]+?) *=+$")
 _WHO = re.compile(r"\b(?:ele|ela|seus?|suas?|dele|dela|he|she|his|her|him|himself|herself)\b")
 
@@ -84,6 +85,11 @@ _ABLE = re.compile(
     r"(?:pode|podia) (?=(?:lancar|controlar|voar|criar|disparar|gerar|mudar|invocar)\b)|"
     r"(?<!not )(?<!un)(?:able|ability|power) to |capable of (?=\w+ing\b)|"
     r"can (?=(?:fire|control|fly|create|shoot|throw|generate|summon|transform)\b))")
+_MASTERS = re.compile(
+    rf"{_ABLE.pattern}|\b(?:poder(?:es)?|powers?|magias?|magic|chakra|ki|elementos?|element)"
+    r"(?: magic[oa]s?)? (?:d[eoa]s?|of|over|to|sobre)\b|"
+    r"\b(?:controla(?:va)?|domina(?:va)?|manipula(?:va)?|lanca(?:va)?|dispara(?:va)?|"
+    r"controls?|wields?|manipulates?|shoots?|breathes?|throws?|masters?) ")
 _TEMPER = re.compile(
     r"\b(?:personalidade|temperamento|carater|comportamento|(?:descrit|conhecid|retratad)[oa] como|"
     r"personality|temper|demeanou?r|(?:described|portrayed|depicted|known) as)\b")
@@ -165,8 +171,9 @@ def read(title: str, text: str) -> list[Told]:
             words = re.split(r"[;:]|,(?!\d)|\.$", sentence[start:])[0].strip(" .,")
             if start and 2 <= len(words.split()) <= 20:
                 able.append(Told("abilities", words, sentence))
-        if (does or re.search(r"\b(?:poder|power|magi|chakra|\bki\b)", clean)) and (
-                element := element_of(sentence)):
+        # a fire that somebody went through is no power: it must be what is mastered
+        masters = _MASTERS.search(clean)
+        if masters and (element := element_of(clean[masters.start():masters.end() + 60])):
             counts["powers"][element.label].append(sentence)
             sure.add(("powers", element.label))
         if _TEMPER.search(clean) and their:
