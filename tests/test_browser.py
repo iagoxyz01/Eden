@@ -100,3 +100,11 @@ def test_the_builder_offers_only_what_the_generator_reads():
 def test_a_stooping_gorilla_fits_in_one_move(tmp_path):
     notes = json.loads(Studio(tmp_path).make("gorila", ["fight_idle"])[0])
     assert notes["body"] > max(f["h"] for f in notes["frames"])
+
+
+def test_a_plain_wolf_stands_on_two_legs(tmp_path):
+    take = SpriteForge(Settings(home=tmp_path)).fighter_take(
+        GenerationRequest(task="fighter", prompt="lobo com machado", backend="kit", seed=1),
+        only=["fight_idle"])
+    assert take.spec.appearance.rig == "humanoid"
+    assert any("lobo" in line.lower() for line in take.warnings)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import shutil
 import time
 from collections.abc import Callable, Collection
@@ -365,7 +366,9 @@ class SpriteForge:
         if not ready:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
-        text = outfit.fuller(request.prompt)
+        # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
+        text = re.sub(r"(?<!cauda de )(?<!rabo de )\blob[oa]\b|\bwolf\b", "lobisomem",
+                      outfit.fuller(request.prompt), flags=re.IGNORECASE)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
             style="anime", view="side", backend=name, overwrite=True, genre="luta",
