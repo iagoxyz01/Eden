@@ -609,6 +609,83 @@ def _dagger() -> dict[str, Clip]:
     }
 
 
+# --- guns -----------------------------------------------------------------------------------------
+def _gun(
+    aim: Callable[[float], Hold], ready: Hold, butt: Hold, burst: int, size: float,
+    stand: str = "strong_2",
+) -> dict[str, Clip]:
+    """Shots at every height. ``aim`` gives the arms that point the gun at an angle."""
+    back = _s("idle3", 45)
+
+    def shots(
+        pose: str, ways: Sequence[float], dx: float = 0.02, big: float = 1, last: int = 70,
+    ) -> list[Step]:
+        """Fire, and the kick of the gun that lifts it."""
+        out = []
+        for i, way in enumerate(ways):
+            kick = aim(way + 9 * big)
+            kick = replace(kick, near=replace(kick.near, reach=kick.near.reach * 0.93))
+            out += [_s(pose, 34, dx, hold=aim(way), shot=size * big, strike=_BLADE),
+                    _s(pose, 40 if i < len(ways) - 1 else last, dx - 0.012 * big, hold=kick)]
+        return out
+
+    def fire(before: Sequence[Step], hits: Sequence[Step], after: Sequence[Step]) -> Clip:
+        return _strike(list(before), list(hits), list(after), _BLADE, False)
+
+    roll = [_s("tuck", 34, 0.02, 0.03, rot=r, hold=ready) for r in (60, 140, 220, 300)]
+    low = replace(aim(0), near=replace(aim(0).near, angle=aim(0).near.angle + 4))
+    return {
+        "light_punch": fire([_s("strong_1", 30, hold=ready)], shots(stand, (0,), last=50), [back]),
+        "medium_punch": _swing(
+            [_s("strong_1", 45, hold=ready)],
+            [_s("strong_2", 30, 0.05, hold=butt), _s("strong_2", 65, 0.05, hold=butt)], [back]),
+        "heavy_punch": fire(
+            [_s("strong_1", 60, hold=ready), _s(stand, 40, hold=aim(0))],
+            shots(stand, (0,) * burst, big=1.25, last=90), [back]),
+        "hook_punch": fire([_s("strong_1", 40, hold=ready)], shots(stand, (32,)), [back]),
+        "uppercut": fire([_s("upper_1", 45, hold=ready)], shots(stand, (62,), big=1.15), [back]),
+        "crouch_light_punch": fire(
+            [_s("crouch", 30, hold=ready)], shots("low_jab", (0,), 0), [_s("crouch", 40)]),
+        "crouch_heavy_punch": fire(
+            [_s("crouch", 45, hold=ready)], shots("low_jab", (38, 38), 0, 1.15), [_s("crouch", 50)]),
+        "air_punch": fire(
+            [_s("jump_top", 34, hold=ready)], shots("air_punch", (-38,)), [_s("jump_down", 60)]),
+        "special_barrage": fire(
+            [_s("strong_1", 60, hold=ready)],
+            shots(stand, (0, 6, -5, 10, -8, 3, 0), big=1.1), [back]),
+        "special_rush": fire(
+            [_s("crouch", 45, -0.03, hold=ready), _s("dash", 45, 0.06, hold=ready)],
+            shots("lunge", (0, 4, -3), 0.12, 1.2, 90), [_s("strong_2", 45, 0.05), back]),
+        "special_uppercut": fire(
+            [_s("upper_1", 45, hold=ready), _s("jump_up", 45, 0, 0.1, hold=ready)],
+            [replace(s, dy=0.22) for s in shots("air_punch", (-30, -44, -58), 0.02, 1.1)],
+            [_s("jump_down", 55, 0, 0.08), _s("crouch", 45)]),
+        "roll_shot": fire(
+            [_s("crouch", 40, -0.02, hold=ready), *roll],
+            [replace(s, hold=low) if s.shot else s for s in shots("low_jab", (0, 0), 0.06, 1.1)],
+            [_s("crouch", 45), back]),
+        "reload": Clip([
+            _s("idle3", 90, hold=aim(-30)),
+            _s("idle2", 120, hold=replace(ready, blade=40, far=Reach(-70, 0.5), two=None)),
+            _s("idle2", 130, hold=replace(ready, blade=52, far=Reach(-25, 0.55), two=None)),
+            _s("idle3", 90, hold=replace(ready, blade=30)), _s("idle", 90, hold=ready)]),
+    }
+
+
+def _pistol() -> dict[str, Clip]:
+    guard = (-24, 0.5)
+    return _gun(lambda way: _h(way, 0.97, way, None, guard), _h(-60, 0.5, 40, None, guard),
+                _h(-30, 0.95, -50, None, guard), 2, 0.8)
+
+
+_FORE = 0.38  # the far hand holds a long gun under its barrel
+
+
+def _long_gun(burst: int, size: float) -> Callable[[], dict[str, Clip]]:
+    return lambda: _gun(lambda way: _h(way - 72, 0.36, way, 0.3), _h(-80, 0.45, -24, _FORE),
+                        _h(-10, 0.8, 74, None, (-30, 0.6)), burst, size, "idle3")
+
+
 # --- moves that only armed fighters have ----------------------------------------------------------
 def _leap_cut() -> Clip:
     high = _h(100, 0.92, 140, _TWO, behind=True)
@@ -703,6 +780,7 @@ EXTRA_ARMED: dict[str, Callable[[], Clip]] = {
     "reap": _reap,
     "rolling_stab": _roll_stab,
 }
+GUN_MOVES = ("roll_shot", "reload")
 _KIND = "Luta: golpes de arma"
 LABELS = {
     "leaping_cut": ("Golpe em salto", _KIND),
@@ -713,6 +791,8 @@ LABELS = {
     "earthquake": ("Terremoto", _KIND),
     "reap": ("Colheita", _KIND),
     "rolling_stab": ("Rolamento com estocada", _KIND),
+    "roll_shot": ("Rolamento com tiro", _KIND),
+    "reload": ("Recarregar", _KIND),
 }
 TRAVEL = {
     "leaping_cut": 1.4,
@@ -721,6 +801,7 @@ TRAVEL = {
     "pole_vault": 1.4,
     "pole_wheel": 0.8,
     "rolling_stab": 2.2,
+    "roll_shot": 1.6,
 }
 
 _SWORD = Style(
@@ -839,7 +920,36 @@ _TWINS = replace(
     show=_h(80, 0.96, 92, None, (40, 0.9)),
     extras=("blade_dance", "backflip_cut", "leaping_cut"),
 )
+_PISTOL = replace(
+    _DAGGER,
+    stance=_h(-34, 0.7, 6, None, (-30, 0.5)),
+    kick=_h(-70, 0.6, -40, None, (-12, 0.62)),
+    guard=_h(30, 0.5, 80, None, (4, 0.6)),
+    low=_h(-30, 0.6, 10, None, (-20, 0.5)),
+    whirl=_h(-20, 0.8, -10),
+    show=_h(72, 0.92, 84),
+    rest=_h(40, 0.5, 80),
+    clips=_pistol,
+    extras=(),
+    tempo=0.9,
+)
+_RIFLE = replace(
+    _PISTOL,
+    stance=_h(-78, 0.45, 18, _FORE),
+    kick=_h(-70, 0.6, 60, None, (-12, 0.62)),
+    guard=_h(-20, 0.5, 74, _FORE),
+    low=_h(-74, 0.45, 12, _FORE),
+    whirl=_h(-60, 0.6, 30),
+    show=_h(60, 0.9, 84),
+    rest=_h(-40, 0.6, 76),
+    clips=_long_gun(3, 0.95),
+    extras=(),
+    tempo=1.0,
+)
 STYLES = {
+    "pistola": _PISTOL,
+    "fuzil": _RIFLE,
+    "escopeta": replace(_RIFLE, clips=_long_gun(1, 1.35), tempo=1.05),
     "adagas": _TWINS,
     "espadas": _TWINS,
     "katanas": _TWINS,

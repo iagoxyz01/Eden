@@ -61,6 +61,7 @@ class Step:
     glow: float = 0  # size of the energy between the hands
     aura: float = 0  # size of the energy around the whole body
     flash: float = 0  # 0 to 1: how white the body lights up
+    shot: float = 0  # size of the fire at the muzzle of a gun
     strike: str | None = None  # joint that hits, where it is not the one of the clip
     hold: Hold | None = None
     into: str | None = None  # the drawing lies between ``pose`` and this one

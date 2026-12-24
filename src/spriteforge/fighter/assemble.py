@@ -120,6 +120,10 @@ class Assembler:
                     lambda a: 255 if a > 16 else 0).getbbox() or (0, 0, 1, 1)
                 box = np.array([[x, y] for x in (left, right - 1) for y in (top, bottom - 1)])
                 linear, offset = self._matrix(step, drawing)
+                if step.shot and "aim_r" in drawing.joints:  # the fire needs room
+                    way = drawing.joints["aim_r"] - drawing.joints["blade_r"]
+                    x, y = (drawing.joints["blade_r"] + way * 3.2 * step.shot)[:2] * drawing.scale
+                    box = np.vstack([box, [drawing.ground[0] + x, drawing.ground[1] - y]])
                 spots = box @ linear.T + offset
                 low, high = np.minimum(low, spots.min(0)), np.maximum(high, spots.max(0))
         room = 6
@@ -282,6 +286,28 @@ class Assembler:
         layer.putalpha(placed.image.getchannel("A").point(lambda a: round(a * share)))
         return layer
 
+    def _muzzle(self, placed: Placed, size: float, beat: int) -> Image.Image:
+        """The fire of a shot: a long star before the barrel, and two short flames beside it."""
+        layer = Image.new("RGBA", placed.image.size)
+        pen = ImageDraw.Draw(layer)
+        root, aim = (np.array(placed.points[k]) for k in ("blade_r", "aim_r"))
+        way = (aim - root) / max(float(np.hypot(*(aim - root))), 1e-6)
+        across = np.array([-way[1], way[0]])
+        unit = self.body * SOFT * size
+        outer, middle = (self.element.tones[1:3] if self.element else ("#ff8a1e", "#ffd84a"))
+        long = 0.27 + 0.03 * (beat % 2)
+        rays = ((0, long, 0.055), (0.6, 0.13, 0.03), (-0.6, 0.13, 0.03), (1.15, 0.08, 0.022),
+                (-1.15, 0.08, 0.022))
+        for share, tone in ((1.0, outer), (0.68, middle), (0.4, "#ffffff")):
+            for turn, reach, half in rays:
+                ray = way * math.cos(turn) + across * math.sin(turn)
+                side = np.array([-ray[1], ray[0]]) * half * share * unit
+                tip = root + ray * reach * share * unit
+                belly = root + ray * reach * share * unit * 0.3
+                star = (root - way * 0.01 * unit, belly + side, tip, belly - side)
+                pen.polygon([tuple(p) for p in star], fill=(*parse_hex(tone)[:3], 245))
+        return layer.filter(ImageFilter.GaussianBlur(0.5 * SOFT))
+
     def _burning(self, placed: Placed, strike: str, beat: int) -> Image.Image:
         """The fist, foot or blade of a strong blow, wrapped in the element."""
         assert self.element
@@ -313,6 +339,8 @@ class Assembler:
                 effects.append(_overlay("aura", self._aura(placed, step.aura, i), True))
             if step.flash:
                 effects.append(_overlay("flash", self._flash(placed, step.flash), False))
+            if step.shot and not step.into and "aim_r" in placed.points:
+                effects.append(_overlay("muzzle", self._muzzle(placed, step.shot, i), False))
             if step.glow:
                 effects.append(_overlay("energy", self._energy(placed, step.glow, i), False))
             elif self.element and step.phase == "active" and strike and STRONG.search(name):
@@ -322,14 +350,19 @@ class Assembler:
                 before = placed
             points = {k: (x / SOFT, y / SOFT) for k, (x, y) in placed.points.items()}
             hurt, hit = self._boxes(points, strike if step.phase == "active" else None)
+            anchors = [("hand_r", "wrist_r"), ("hand_l", "wrist_l"), ("head", "nose"), ("chest", "neck")]
+            if step.shot and hit and "aim_r" in points:  # the fire hurts; the bullet is the game's
+                fire = tuple(a + 2.6 * step.shot * (b - a)
+                             for a, b in zip(points["blade_r"], points["aim_r"], strict=True))
+                hit = self._box([points["blade_r"], (fire[0], fire[1])], 0.05)
+                anchors.append(("muzzle", "blade_r"))
             out.append(SpriteFrame(
                 name=f"{name}_E_{i:02d}", image=canvas,
                 pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,
                 direction="E", index=i, duration_ms=step.ms, loop=clip.loop, phase=step.phase,
                 effects=effects, hurtbox=hurt, hitbox=hit, anchors={
                     anchor: Anchor(x=round(points[joint][0], 2), y=round(points[joint][1], 2))
-                    for anchor, joint in (("hand_r", "wrist_r"), ("hand_l", "wrist_l"),
-                                          ("head", "nose"), ("chest", "neck"))}
+                    for anchor, joint in anchors}
                 | {"feet": Anchor(x=self.pivot[0], y=self.pivot[1])}))
         return out
 

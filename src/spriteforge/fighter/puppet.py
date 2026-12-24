@@ -295,7 +295,12 @@ class Puppet:
         if weapon:
             blade = weapon.draw((float(middle[0]), float(middle[1])), hold.blade, scale)
             layers.insert(0 if hold.behind else len(layers), blade)
-            joints["blade_r"] = np.array([*(held + way * weapon.length * weapon.beyond), 0.0])
+            tip = held + way * weapon.length * weapon.beyond
+            if weapon.muzzle is not None:
+                over = np.array([-way[1], way[0]]) * (1 if way[0] >= 0 else -1)  # it is mirrored
+                tip = tip + over * weapon.muzzle
+                joints["aim_r"] = np.array([*(tip + way * 0.1), 0.0])
+            joints["blade_r"] = np.array([*tip, 0.0])
         if helper and both:
             layers.append(helper if self.twins else layers.pop(0 if not hold.behind else 1))
         layers += [self.arm(joints, near, True, ground, scale), hand]
@@ -516,6 +521,7 @@ class Weapon(NamedTuple):
     beyond: float  # the share of it that lies in front of the hand
     draw: Callable[[tuple[float, float], float, float], Layer]
     pair: bool = False  # the far hand has one too
+    muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
 
 
 def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) -> Hold:

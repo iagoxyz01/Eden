@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from spriteforge.fighter.arms import EXTRA_ARMED
+from spriteforge.fighter.arms import EXTRA_ARMED, GUN_MOVES
 from spriteforge.fighter.clips import EXTRA_CLIPS, FIGHT_CLIPS
 from spriteforge.fighter.physique import plain
 
@@ -223,4 +223,4 @@ def from_card(attributes: dict[str, str | float | bool | list[str]]) -> str:
 
 
 def known_moves() -> set[str]:
-    return {*FIGHT_CLIPS, *EXTRA_CLIPS, *EXTRA_ARMED}
+    return {*FIGHT_CLIPS, *EXTRA_CLIPS, *EXTRA_ARMED, *GUN_MOVES}

@@ -212,6 +212,9 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Com duas adagas, duas espadas ou
   duas katanas, há uma em cada mão e os golpes alternam as duas. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Armas de fogo:** pistola, fuzil e escopeta atiram em pé, agachado, no ar, para cima e em rolamento, com coice,
+  coronhada e recarga. O fogo do cano sai em camada separada e cada quadro de tiro traz a âncora `muzzle`, o
+  ponto de onde a engine solta a bala.
 - **Supremo, transformação e derrota:** o combo supremo encadeia os golpes daquele lutador, com a arma
   ou as garras dele, e termina no mais forte. A transformação junta a energia de joelhos e explode em uma
   aura da cor ou do elemento do personagem. A aura e o clarão saem em camadas separadas do corpo. Há

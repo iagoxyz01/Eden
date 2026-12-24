@@ -858,6 +858,33 @@ def test_the_word_for_a_woman_gives_a_woman(prompt: str, body: str) -> None:
     assert physique_of(prompt).name == body
 
 
+@pytest.mark.parametrize(("prompt", "weapon"), [
+    ("cowboy de chapéu", "pistola"), ("soldado com metralhadora", "fuzil"),
+    ("caçadora com escopeta", "escopeta"), ("pistoleiro com espada", "espada"),
+])
+def test_guns_come_from_the_text(prompt: str, weapon: str) -> None:
+    assert gear_of(prompt) == [weapon]
+
+
+@pytest.mark.parametrize("weapon", ["pistola", "escopeta"])
+def test_a_gun_fires_from_its_barrel(weapon: str) -> None:
+    own = clips.moves_of("atletico")
+    moves = {n: own[n] for n in ("light_punch", "crouch_light_punch")}
+    drawings, made = gear.dress(kit.paint(COLOURS, "atletico"), moves, [weapon], PHYSIQUES["atletico"])
+    assert {"roll_shot", "reload"} <= set(made)
+    frames = Assembler(drawings, 200, clips={n: made[n] for n in moves}).frames()
+    shots = [f for f in frames if any(e.kind == "muzzle" for e in f.effects)]
+    assert {f.animation for f in shots} == set(moves)
+    for frame in shots:
+        fire = next(e for e in frame.effects if e.kind == "muzzle")
+        muzzle = frame.anchors["muzzle"]
+        assert frame.phase == "active" and frame.hitbox is not None
+        assert abs(fire.x - muzzle.x) < 12 and fire.y < muzzle.y < fire.y + fire.image.shape[0]
+        assert frame.hitbox[2] > muzzle.x + 20  # it hurts before the barrel, not at the hand
+        around = frame.image[int(muzzle.y) - 6:int(muzzle.y) + 7, int(muzzle.x) - 9:int(muzzle.x) + 2, 3]
+        assert (around > 128).any()  # the barrel ends there
+
+
 def test_skirts_come_from_the_text() -> None:
     assert skirt.asked("lutadora de blusa branca", "#ffffff") is None
     assert skirt.asked("guerreira sem saia", "#ffffff") is None

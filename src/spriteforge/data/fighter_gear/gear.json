@@ -46,5 +46,14 @@
  },
  "cauda_escorpiao": {
   "y": 0.74
+ },
+ "pistola": {
+  "y": 0.606
+ },
+ "fuzil": {
+  "y": 0.576
+ },
+ "escopeta": {
+  "y": 0.367
  }
 }

@@ -42,6 +42,7 @@ class Gear:
     hold: float  # where the hand holds it, as a share of the length
     asked_by: str
     twin_of: str = ""  # one in each hand, with the drawing of the single one
+    muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
 
     @property
     def art(self) -> str:
@@ -57,7 +58,8 @@ class Gear:
 
 
 _ROLES = re.compile(
-    r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*")
+    r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
+    r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
@@ -76,6 +78,14 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("katanas", "Duas katanas", "slash", .56, .07, rf"katanas|{_TWO} katanas", "katana"),
     Gear("tridente", "Tridente", "thrust", 1.1, .34, r"tridentes?|trident"),
     Gear("clava", "Clava", "smash", .66, .14, r"clavas?|porretes?|tacape|club|kanabo|mace"),
+    Gear("pistola", "Pistola", "thrust", .24, .15,
+         r"pistolas?|revolver(?:es)?|pistol|handgun|gun|pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger",
+         muzzle=.058),
+    Gear("fuzil", "Fuzil", "thrust", .62, .24,
+         r"fuzil|fuzis|rifles?|metralhadoras?|machine gun|soldad[oa]|soldier|sniper|atirador\w*",
+         muzzle=.048),
+    Gear("escopeta", "Escopeta", "thrust", .58, .21, r"escopetas?|espingardas?|shotgun|cacador\w*",
+         muzzle=.021),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -137,7 +147,7 @@ def dress(
         clips = armed_moves(weapon.name, clips)
     stance = stance_of(physique.name)
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
-                  bool(weapon.twin_of)) if weapon else None
+                  bool(weapon.twin_of), weapon.muzzle) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
