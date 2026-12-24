@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar
 
@@ -777,3 +778,17 @@ def test_a_knight_wears_a_helmet() -> None:
 
     assert "elmo" in headgear.gear_of("cavaleiro de armadura dourada")
     assert "elmo" not in headgear.gear_of("cavaleiro sem elmo de armadura dourada")
+
+
+def test_the_plates_go_on_behind_an_arm_that_moves_away() -> None:
+    from spriteforge.fighter import armour
+    from spriteforge.fighter.hybrid import without_arms
+
+    who = PHYSIQUES["atletico"]
+    worn = armour.wear(kit.paint(COLOURS, "atletico", poses=["idle"]), "#a9b4c6")["idle"]
+    lines = armour.seam_light(worn) < 0.3
+    chest = without_arms(worn, who)
+    smooth = without_arms(replace(worn, plated=False), who)
+    under = lines & np.isin(worn.limbs, (2, 3)) & (chest[..., 3] > 200)
+    assert under.sum() > 40
+    assert np.median(chest[under][:, 1]) < 0.6 * np.median(smooth[under][:, 1])

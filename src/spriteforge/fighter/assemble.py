@@ -42,6 +42,7 @@ class Drawing:
     limbs: np.ndarray | None = None  # the part of every pixel, see ``hybrid.part_map``
     centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
+    plated: bool = False  # it wears a breastplate, see ``armour``
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""

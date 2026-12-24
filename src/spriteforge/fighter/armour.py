@@ -43,21 +43,16 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     h, w = stuff.shape
     y, x = np.mgrid[:h, :w].astype(np.float32)
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
+    up, side, long = _chest(drawing)
     hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
     back = at["neck"][:2] - hips
-    long = max(float(np.hypot(*back)), 1e-6)
-    spine = back / long
-    across = np.array([spine[1], -spine[0]])
-    up = ((x - hips[0]) * spine[0] + (y - hips[1]) * spine[1]) / long
-    side = (x - hips[0]) * across[0] + (y - hips[1]) * across[1]
     thighs = np.minimum(*(_from(at[f"hip_{s}"][:2], at[f"knee_{s}"][:2], x, y) for s in "rl"))
     belt = (stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5)
     waist = max(0.12, float(np.median(up[belt]))) if belt.sum() > 60 else 0.12
     chest = (stuff == _CLOTH) & (limbs != _LEGS) & (up > waist) & (
         _from(hips + back * 0.2, at["neck"][:2], x, y) < thighs + 0.04)
     if chest.sum() > 200:
-        edges = [0.62 - 1.6 * side ** 2, 0.46 - 1.6 * side ** 2, 0.31 - 1.6 * side ** 2]
-        _metal(image, chest, base, drawing.scale, [(up - e) * long for e in edges])
+        _metal(image, chest, base, drawing.scale, _edges(up, side, long))
         round_ = (side - np.median(side[chest])) * (1 if at["nose"][0] >= at["neck"][0] else -1)
         ends = np.quantile(side[chest], (0.05, 0.95))
         dark = chest & (round_ < -0.35 * (ends[1] - ends[0]))
@@ -80,7 +75,7 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     margin = round(0.1 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(image, (*pad, (0, 0))), np.pad(limbs, pad), np.pad(stuff, pad))
-    out = replace(drawing, image=image, limbs=limbs, stuff=stuff,
+    out = replace(drawing, image=image, limbs=limbs, stuff=stuff, plated=True,
                   ground=(drawing.ground[0] + margin, drawing.ground[1] + margin))
     for which in ("l" if near == "r" else "r", near):
         _shoulder(out, which, which == near, base, wide)
@@ -103,13 +98,48 @@ def _metal(
     tone = np.select([level > 1.04, level > 0.84, level > 0.6], [1.12, 1.0, 0.78], 0.56)
     ink = light < 0.34 * smooth  # the strong lines of the drawing stay
     line = np.zeros(where.shape, bool)
-    for seam in seams:  # a dark gap with a bright lip under it
-        tone = np.where((seam < 0) & (seam > -4.5 / scale), 1.18, tone)
-        tone = np.where((seam >= 0) & (seam < 9 / scale), tone * 0.72, tone)
-        line |= (seam >= 0) & (seam < 2.2 / scale)
+    for seam in seams:
+        tone, line = _lit(tone, line, seam, scale)
     tone = np.where(ink | line, 0.2, tone)
     made = np.clip(tone[..., None] * base, 0, 255)
     image[where, :3] = made[where].astype(np.uint8)
+
+
+def _lit(
+    tone: np.ndarray, line: np.ndarray, seam: np.ndarray, scale: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The edge of a plate: a dark gap with a bright lip under it."""
+    tone = np.where((seam < 0) & (seam > -4.5 / scale), 1.18, tone)
+    tone = np.where((seam >= 0) & (seam < 9 / scale), tone * 0.72, tone)
+    return tone, line | (seam >= 0) & (seam < 2.2 / scale)
+
+
+def _edges(up: np.ndarray, side: np.ndarray, long: float) -> list[np.ndarray]:
+    """How far each pixel is above the three edges of a breastplate, in body heights."""
+    return [(up - share + 1.6 * side ** 2) * long for share in (0.62, 0.46, 0.31)]
+
+
+def _chest(drawing: Drawing) -> tuple[np.ndarray, np.ndarray, float]:
+    """For each pixel its share of the way from the hips to the neck, and its distance from that line."""
+    at = drawing.joints
+    y, x = np.mgrid[:drawing.image.shape[0], :drawing.image.shape[1]].astype(np.float32)
+    x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
+    hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
+    back = at["neck"][:2] - hips
+    long = max(float(np.hypot(*back)), 1e-6)
+    spine = back / long
+    up = ((x - hips[0]) * spine[0] + (y - hips[1]) * spine[1]) / long
+    return up, (x - hips[0]) * spine[1] - (y - hips[1]) * spine[0], long
+
+
+def seam_light(drawing: Drawing) -> np.ndarray:
+    """How the edges of the breastplate change a plain surface, for the chest behind an arm."""
+    up, side, long = _chest(drawing)
+    tone, line = np.ones(up.shape), np.zeros(up.shape, bool)
+    for seam in _edges(up, side, long):
+        tone, line = _lit(tone, line, seam, drawing.scale)
+    out: np.ndarray = np.where(line, 0.2, tone)
+    return out
 
 
 def _shoulder(drawing: Drawing, side: str, near: bool, base: np.ndarray, wide: float) -> None:
