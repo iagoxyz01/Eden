@@ -75,6 +75,7 @@ h2 { font-size: .95rem; margin: .9rem 0 .4rem; color: var(--soft); }
   <label id="who">Personagem <select id="character"></select></label>
   <label>Adversário <select id="rival"><option value="still">Parado</option><option value="guard">Só defende</option>
     <option value="fight">Ataca</option><option value="none">Sem adversário</option></select></label>
+  <label id="where">Cenário <select id="place"></select></label>
   <label>Velocidade <select id="speed"><option value="1">Normal</option><option value="0.5">Metade</option>
     <option value="0.2">Bem lenta</option></select></label>
   <label><input type="checkbox" id="boxes"> Área de acerto</label>
@@ -113,7 +114,7 @@ const load = (src) => new Promise((ok, fail) => {
 });
 const DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]; // clockwise on screen, 45 degrees each
 const down = new Set();
-let cast, me, foe, W, H, SIZE, SIDE, FIGHT, floor, layers;
+let cast, me, foe, W, H, SIZE, SIDE, FIGHT, floor, layers, place = null;
 const TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
 let shots = [], sparks = [], camera = 0, freeze = 0, want = null, combo = 0, comboUntil = 0, clock = 0, paused = false;
 
@@ -650,7 +651,19 @@ function draw() {
   const middle = foe ? me.x * 0.65 + foe.x * 0.35 : me.x;
   camera += (Math.max(0, Math.min(W, middle - W / 2)) - camera) * 0.15;
   const cx = Math.round(camera);
-  if (SIDE && me.sheet.painted) {
+  if (place && me.sheet.painted) {
+    const high = H * 0.9 / place.ground; // a little closer, so that the floor lies where the feet are
+    pen.imageSmoothingEnabled = true;
+    for (const { picture, parallax, scroll, tiled } of place.layers) {
+      const w = picture.width * high / picture.height;
+      const from = (at, size) => -(((at % size) + size) % size);
+      const top = tiled ? from(-scroll[1] * high * clock / 1000, high) : 0;
+      for (let y = top; y < H; y += high) {
+        for (let x = from(cx * parallax - scroll[0] * high * clock / 1000, w); x < W; x += w) pen.drawImage(picture, x, y, w + 1, high);
+        if (!tiled) break;
+      }
+    }
+  } else if (SIDE && me.sheet.painted) {
     const w = Math.max(W, layers[0].width * H / layers[0].height);
     pen.imageSmoothingEnabled = true;
     pen.drawImage(layers[0], Math.round(-(w - W) * Math.min(1, cx / W)), 0, w, H);
@@ -818,7 +831,17 @@ async function start() {
   const mine = ++turnOf;
   const sheet = cast[$("#character").value];
   const needed = [sheet, $("#rival").value !== "none" && rivalOf(sheet)].filter(Boolean);
-  $("#wait").hidden = needed.every((c) => c.image);
+  const wanted = sheet.painted && DATA.arenas[$("#place").value] || null;
+  $("#where").hidden = !sheet.painted || !DATA.arenas.length;
+  $("#wait").hidden = needed.every((c) => c.image) && (!wanted || wanted.ready);
+  if (wanted && !wanted.ready) {
+    const pictures = await Promise.all(wanted.layers.map((l) => load(DATA.images[l.image])));
+    if (mine !== turnOf) return;
+    wanted.layers.forEach((l, i) => { l.picture = pictures[i]; });
+    wanted.ready = true;
+  }
+  for (const a of DATA.arenas) if (a !== wanted && a.ready) { a.ready = false; for (const l of a.layers) l.picture = null; }
+  place = wanted;
   for (const c of cast) if (!needed.includes(c)) c.image = c.tint = null;
   for (const c of needed) {
     if (!c.image) {
@@ -866,7 +889,8 @@ function begin(sheet) {
   }));
   $("#character").replaceChildren(...cast.map((c, i) => new Option(c.title, i)));
   $("#who").hidden = cast.length < 2;
-  $("#character").onchange = $("#rival").onchange = (e) => { start(); e.target.blur(); $("#screen").focus({ preventScroll: true }); };
+  $("#place").replaceChildren(new Option("Dojo", -1), ...DATA.arenas.map((a, i) => new Option(a.title, i)));
+  $("#character").onchange = $("#rival").onchange = $("#place").onchange = (e) => { start(); e.target.blur(); $("#screen").focus({ preventScroll: true }); };
   $("#speed").onchange = (e) => { e.target.blur(); $("#screen").focus({ preventScroll: true }); };
   await start();
   $("#screen").focus({ preventScroll: true });
