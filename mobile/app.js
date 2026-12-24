@@ -1,22 +1,10 @@
 "use strict";
-const $ = (id) => document.getElementById(id);
-const IDEAS = [
-  "Samurai de armadura vermelha com katana e poder de fogo",
-  "Corpo de leão, um braço de gorila e o outro de crocodilo",
-  "Ninja mulher de capa azul com poder de gelo",
-  "Gigante barbudo de colete marrom com martelo de guerra",
-  "Velho mestre baixinho de kimono branco e bastão",
-  "Lutador de sumô de short azul com poder de raio",
-  "Cavaleiro de armadura prateada com espada e capa vermelha",
-  "Crocodilo de calça verde com lança",
-];
 const FIRST = ["fight_idle", "fight_forward", "heavy_punch"]; // made without asking
-const ROOM = 40e6; // pixels of finished sheets to keep, so that an old phone does not run out of memory
-const MOON = "#741824";
+const ROOM = 40e6; // pixels of sheets to keep open; the others wait as PNG, so that an old phone has memory
+const SHELF = 24; // characters in the gallery
 
-const clips = new Map(); // move -> {notes, sheet, frames, seconds, box}
-let character = "", moves = [], current = "", index = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-let waiting = [], working = null, ready = false, broken = false, since = 0, job = 0;
+const clips = new Map(); // move -> {notes, frames, box, sheet, png, small}
+let character = "", moves = [], current = "", wanted = "", waiting = [], working = null, ready = false, job = 0, everything = false;
 
 // --- the worker -----------------------------------------------------------------------------
 const worker = new Worker("worker.js");
@@ -42,98 +30,139 @@ worker.onmessage = ({ data }) => {
 };
 
 function fail(text) {
-  broken = true;
   $("load").hidden = true;
+  $("make").disabled = true;
   $("engine").textContent = text;
 }
 
 function pump() {
-  if (!ready || working || !waiting.length) return void (working || busy(""));
-  const move = waiting.shift();
-  working = { id: ++job, move, prompt: character };
-  busy("Desenhando");
-  worker.postMessage({ id: job, prompt: character, moves: [move] });
+  if (ready && !working && waiting.length) {
+    const move = waiting.shift();
+    working = { id: ++job, move, prompt: character };
+    worker.postMessage({ id: job, prompt: character, moves: [move] });
+    busy("Desenhando");
+  } else if (!working) {
+    everything = false;
+    busy("");
+  }
   mark();
 }
 
 function busy(text) {
   $("busy").hidden = !text;
-  const name = working && label(working.move);
-  $("busy").textContent = text && name ? `${name}: ${text.toLowerCase()}` : text;
+  if (!text) return;
+  const left = waiting.length ? `. Na fila: ${waiting.length}` : "";
+  $("busy").textContent = `${label(working.move)}: ${text.toLowerCase()}${left}`;
 }
 
-function refused(text, done) {
+function refused(text, { move }) {
   if (!clips.size) { // nothing of this character can be drawn
     waiting = [];
-    $("caption").textContent = `Não deu para criar: ${text}`;
+    $("title").textContent = `Não deu para criar: ${text}`;
   }
-  $("said").replaceChildren(item(`${label(done.move)}: ${text}`));
-  $("read").hidden = false;
-  mark();
+  said([`${label(move)}: ${text}`]);
 }
 
 function arrived({ notes, pixels, seconds }, { move }) {
   const [width, height] = notes.size;
-  const sheet = Object.assign(document.createElement("canvas"), { width, height });
+  const sheet = make("canvas", { width, height });
   sheet.getContext("2d").putImageData(new ImageData(pixels, width, height), 0, 0);
-  keep(move, notes, sheet, seconds);
+  const clip = keep(move, notes, sheet);
   if (moves.length !== notes.moves.length) list(notes.moves);
-  $("said").replaceChildren(...notes.said.map(item));
-  $("read").hidden = !notes.said.length;
-  $("engine").textContent = `Último golpe: ${Math.round(seconds)} s`;
-  if (move === FIRST[0] || move === wanted) show(move);
-  mark();
+  said(notes.said);
+  $("engine").textContent = `Gerador pronto. Último golpe em ${Math.round(seconds)} s`;
+  if (move === FIRST[0]) shelve(clip);
+  if (move === wanted || (move === FIRST[0] && !wanted)) show(move);
 }
 
-function keep(move, notes, sheet, seconds = 0) {
+const said = (lines) => {
+  $("said").replaceChildren(...lines.map((textContent) => make("li", { textContent })));
+  $("read").hidden = !lines.length;
+};
+
+function keep(move, notes, sheet) {
   const box = [0, 0, 0, 0]; // how far the fighter reaches around its feet
   for (const f of notes.frames) {
     box[0] = Math.min(box[0], -f.pivot[0]); box[1] = Math.min(box[1], -f.pivot[1]);
     box[2] = Math.max(box[2], f.w - f.pivot[0]); box[3] = Math.max(box[3], f.h - f.pivot[1]);
   }
-  clips.set(move, { notes, sheet, frames: notes.frames, seconds, box });
-  let held = [...clips.values()].reduce((sum, c) => sum + c.sheet.width * c.sheet.height, 0);
-  for (const [old, clip] of clips) {
+  const clip = { notes, sheet, frames: notes.frames, box };
+  const best = Math.max(0, clip.frames.findIndex((f) => f.phase === "active")); // the frame that says it all
+  clip.small = Stage.small(clip, best, 76, 88);
+  clips.set(move, clip);
+  tidy();
+  return clip;
+}
+
+const png = (sheet) => new Promise((done) => sheet.toBlob(done, "image/png"));
+
+/** Closes the oldest sheets that are not on stage. */
+async function tidy() {
+  let held = [...clips.values()].reduce((sum, { sheet }) => sum + (sheet ? sheet.width * sheet.height : 0), 0);
+  for (const [move, clip] of clips) {
     if (held <= ROOM) break;
-    if (old === move || old === current || old === FIRST[0]) continue;
+    if (!clip.sheet || clip.closing || move === current) continue;
     held -= clip.sheet.width * clip.sheet.height;
+    clip.closing = true;
+    clip.png ||= await png(clip.sheet);
+    clip.closing = false;
+    if (move === current || !clip.png) continue;
     clip.sheet.width = 0;
-    clips.delete(old);
+    clip.sheet = null;
   }
 }
 
-// --- characters and moves -------------------------------------------------------------------
-let wanted = "";
+async function opened(clip) {
+  if (clip.sheet) return;
+  const image = await createImageBitmap(clip.png);
+  const sheet = make("canvas", { width: image.width, height: image.height });
+  sheet.getContext("2d").drawImage(image, 0, 0);
+  clip.sheet = sheet;
+}
 
+// --- characters and moves -------------------------------------------------------------------
 function create(prompt) {
   character = prompt;
   clips.clear();
   moves = [];
   waiting = [...FIRST];
+  everything = false;
   wanted = current = "";
   $("moves").replaceChildren();
-  $("frames").replaceChildren();
-  $("read").hidden = true;
-  $("caption").textContent = prompt;
-  $("view").classList.add("empty");
-  save();
+  $("empty").hidden = false;
+  said([]);
+  Stage.clear();
+  $("title").textContent = prompt;
+  view("studio");
   pump();
-  $("view").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function ask(move) {
   wanted = move;
-  if (clips.has(move)) return show(move);
-  if (working?.move !== move) waiting = [move, ...waiting.filter((m) => m !== move)];
-  pump();
-  mark();
+  if (clips.has(move)) show(move);
+  else {
+    if (working?.move !== move) waiting = [move, ...waiting.filter((m) => m !== move)];
+    pump();
+    if (working) busy("Desenhando");
+  }
+  view("studio");
 }
 
 const label = (move) => moves.find((m) => m.name === move)?.label
   || { fight_idle: "Guarda", fight_forward: "Avançar em guarda", heavy_punch: "Soco forte" }[move] || move;
 
+async function show(move) {
+  const clip = clips.get(move);
+  current = move;
+  await opened(clip);
+  if (current !== move || clips.get(move) !== clip) return;
+  Stage.show(label(move), clip);
+  mark();
+}
+
 function list(found) {
   moves = found;
+  $("empty").hidden = true;
   const groups = new Map();
   for (const move of moves) {
     const group = move.group.replace(/^Luta: /, "");
@@ -142,214 +171,108 @@ function list(found) {
   const own = (name) => /personagem|próprios|arma/.test(name); // what makes this fighter special comes first
   const sorted = [...groups].sort(([a], [b]) => own(b) - own(a));
   $("moves").replaceChildren(...sorted.map(([group, those], i) => {
-    const box = document.createElement("details");
-    box.open = own(group) || i < 2;
-    const title = document.createElement("summary");
-    title.textContent = `${group[0].toUpperCase()}${group.slice(1)} (${those.length})`;
-    const grid = document.createElement("div");
-    grid.append(...those.map((move) => {
-      const button = document.createElement("button");
-      button.textContent = move.label;
-      button.dataset.move = move.name;
-      button.onclick = () => ask(move.name);
-      return button;
-    }));
-    box.append(title, grid);
+    const box = make("details", { open: own(group) || i < 2 });
+    box.append(make("summary", { textContent: `${group[0].toUpperCase()}${group.slice(1)} (${those.length})` }),
+      make("div", {}, ...those.map((move) => {
+        const button = make("button", { onclick: () => ask(move.name) }, make("canvas", { width: 76, height: 88 }), move.label);
+        button.dataset.move = move.name;
+        return button;
+      })));
     return box;
   }));
+  search();
 }
 
 function mark() {
   for (const button of document.querySelectorAll("#moves button")) {
-    const move = button.dataset.move;
-    button.dataset.state = clips.has(move) ? "ready" : waiting.includes(move) || working?.move === move ? "waiting" : "";
+    const { move } = button.dataset, clip = clips.get(move);
+    button.dataset.state = clip ? "ready" : waiting.includes(move) || working?.move === move ? "waiting" : "";
     button.setAttribute("aria-current", move === current);
+    if (clip && button.firstChild !== clip.small) button.firstChild.replaceWith(clip.small);
   }
+  $("count").textContent = moves.length ? `${clips.size} de ${moves.length}` : "";
+  $("every").disabled = !moves.length || clips.size === moves.length;
+  $("every").textContent = everything ? "Parar" : "Gerar todos";
 }
 
-function item(text) {
-  const line = document.createElement("li");
-  line.textContent = text;
-  return line;
-}
-
-function show(move) {
-  current = move;
-  index = since = 0;
-  $("view").classList.remove("empty");
-  const clip = clips.get(move);
-  const long = clip.frames.reduce((sum, f) => sum + f.ms, 0) / 1000;
-  $("caption").textContent = `${label(move)}, ${clip.frames.length} quadros, ${long.toFixed(1).replace(".", ",")} s`;
-  $("frames").replaceChildren(...clip.frames.map((frame, i) => {
-    const button = document.createElement("button");
-    button.setAttribute("aria-label", `Quadro ${i + 1}`);
-    if (frame.phase) button.dataset.phase = frame.phase;
-    const small = Object.assign(document.createElement("canvas"), { width: 168, height: 200 });
-    const zoom = Math.min(160 / frame.w, 192 / frame.h);
-    const pen = small.getContext("2d");
-    pen.imageSmoothingQuality = "high";
-    pen.drawImage(clip.sheet, frame.x, frame.y, frame.w, frame.h,
-      84 - frame.w * zoom / 2, 196 - frame.h * zoom, frame.w * zoom, frame.h * zoom);
-    button.append(small);
-    button.onclick = () => { play(false); step(i - index); };
-    return button;
-  }));
-  mark();
-  step(0);
-}
-
-// --- the stage ------------------------------------------------------------------------------
-const stage = $("stage"), pen = stage.getContext("2d");
-let onion = false, boxes = false, plain = false, last = 0;
-
-function step(by) {
-  const clip = clips.get(current);
-  if (!clip) return;
-  index = (index + by + clip.frames.length) % clip.frames.length;
-  since = 0;
-  [...$("frames").children].forEach((b, i) => b.setAttribute("aria-current", !playing && i === index));
-  draw();
-}
-
-function scene(w, h, floor) {
-  if (plain) {
-    pen.fillStyle = "#e9e4dc";
-    pen.fillRect(0, 0, w, h);
-    pen.fillStyle = "#cfc7bb";
-    pen.fillRect(0, floor, w, h - floor);
-    return;
-  }
-  pen.fillStyle = "#1a1016";
-  pen.fillRect(0, 0, w, h);
-  const r = Math.min(w * 0.46, h * 0.46);
-  pen.fillStyle = MOON;
-  pen.beginPath();
-  pen.arc(w / 2, floor - r * 0.86, r, 0, 7);
-  pen.fill();
-  pen.fillStyle = "#0c0b0d";
-  const wide = Math.max(w / 7, 54); // a row of pointed arches, open in the middle
-  for (let side = -1; side < 2; side += 2) {
-    for (let x = r * 1.03; x < w; x += wide * 1.25) {
-      const left = w / 2 + side * x - (side < 0 ? wide : 0), top = floor - h * 0.62;
-      pen.fillRect(left, top, wide, floor - top);
-      pen.beginPath();
-      pen.moveTo(left, top + 1);
-      pen.quadraticCurveTo(left + wide * 0.1, top - wide * 0.7, left + wide / 2, top - wide * 1.3);
-      pen.quadraticCurveTo(left + wide * 0.9, top - wide * 0.7, left + wide, top + 1);
-      pen.fill();
-    }
-  }
-  pen.fillStyle = "#241a21";
-  pen.fillRect(0, floor, w, h - floor);
-  pen.fillStyle = "#4d222b";
-  pen.fillRect(0, floor, w, 2);
-}
-
-function draw() {
-  const dpr = Math.min(devicePixelRatio || 1, 2), w = stage.clientWidth, h = stage.clientHeight;
-  if (stage.width !== Math.round(w * dpr) || stage.height !== Math.round(h * dpr)) {
-    stage.width = Math.round(w * dpr);
-    stage.height = Math.round(h * dpr);
-  }
-  pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-  pen.imageSmoothingQuality = "high";
-  const floor = h * 0.88;
-  scene(w, h, floor);
-  const clip = clips.get(current);
-  if (!clip) return;
-  const [left, top, right, low] = clip.box;
-  const zoom = Math.min(h * 0.62 / clip.notes.body, (w - 16) / (right - left), (floor - 40) / -top);
-  // The feet stay in the middle, unless a long weapon would leave the screen.
-  const x = Math.min(Math.max(w / 2 - 14 * zoom, 8 - left * zoom), w - 8 - right * zoom);
-  const y = floor + Math.min(12, h - floor - low * zoom - 2);
-  const at = (i, alpha) => {
-    const f = clip.frames[(i + clip.frames.length) % clip.frames.length];
-    pen.globalAlpha = alpha;
-    pen.drawImage(clip.sheet, f.x, f.y, f.w, f.h, x - f.pivot[0] * zoom, y - f.pivot[1] * zoom, f.w * zoom, f.h * zoom);
-    pen.globalAlpha = 1;
-    return f;
-  };
-  pen.fillStyle = "#0006";
-  pen.beginPath();
-  pen.ellipse(x, y, clip.notes.body * zoom * 0.3, 7, 0, 0, 7);
-  pen.fill();
-  if (onion) { at(index - 1, 0.3); at(index + 1, 0.2); }
-  const frame = at(index, 1);
-  if (boxes) {
-    for (const [box, colour] of [[frame.hurtbox, "#58b4ff"], [frame.hitbox, "#ffd23f"]]) {
-      if (!box) continue;
-      pen.strokeStyle = colour;
-      pen.lineWidth = 2;
-      pen.strokeRect(x + (box[0] - frame.pivot[0]) * zoom, y + (box[1] - frame.pivot[1]) * zoom,
-        (box[2] - box[0]) * zoom, (box[3] - box[1]) * zoom);
-    }
-  }
-}
-
-function tick(now) {
-  const clip = clips.get(current);
-  if (clip && playing) {
-    since += Math.min(now - last, 100) * Number($("speed").value);
-    const end = index === clip.frames.length - 1 && !clip.frames[index].loop;
-    const hold = clip.frames[index].ms + (end ? 450 : 0); // a blow rests before it starts again
-    if (since >= hold) {
-      const rest = since - hold;
-      step(1);
-      since = Math.min(rest, 60);
-    }
-  }
-  last = now;
-  requestAnimationFrame(tick);
-}
-
-function play(on) {
-  playing = on;
-  $("play").setAttribute("aria-label", on ? "Pausar" : "Tocar");
-  $("play").querySelector("path").setAttribute("d", on ? "M7 5v14M17 5v14" : "M7 5l12 7-12 7z");
-  step(0);
-}
-
-$("play").onclick = () => play(!playing);
-$("back").onclick = () => { play(false); step(-1); };
-$("next").onclick = () => { play(false); step(1); };
-const flip = (id, set) => ($(id).onclick = () => {
-  const on = $(id).getAttribute("aria-pressed") !== "true";
-  $(id).setAttribute("aria-pressed", on);
-  set(on);
-  draw();
-});
-flip("onion", (on) => (onion = on));
-flip("boxes", (on) => (boxes = on));
-flip("plain", (on) => { plain = on; $("view").classList.toggle("light", on); });
-
-// --- the form -------------------------------------------------------------------------------
-function save() {
-  try { localStorage.setItem("eden.prompt", $("prompt").value); } catch { /* private mode */ }
-}
-$("prompt").oninput = save;
-$("make").onclick = () => {
-  const prompt = $("prompt").value.trim();
-  if (prompt && !broken) { $("prompt").blur(); create(prompt); } else $("prompt").focus();
+$("every").onclick = () => {
+  everything = !everything;
+  waiting = everything ? moves.map((m) => m.name).filter((m) => !clips.has(m) && working?.move !== m) : [];
+  pump();
 };
-$("ideas").append(...IDEAS.map((text) => {
-  const button = document.createElement("button");
-  button.textContent = text;
-  button.onclick = () => { $("prompt").value = text; save(); };
-  return button;
-}));
+
+const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+function search() {
+  const words = plain($("find").value.trim());
+  for (const box of $("moves").children) {
+    let any = false;
+    for (const button of box.lastChild.children) any = !(button.hidden = !plain(button.textContent).includes(words)) || any;
+    box.hidden = !any;
+    if (words && any) box.open = true;
+  }
+}
+$("find").oninput = search;
+
+// --- the gallery ----------------------------------------------------------------------------
+let shelf = note("eden.gallery", []);
+
+function shelve(clip) {
+  shelf = [{ prompt: character, picture: Stage.small(clip, 0, 168, 196).toDataURL("image/webp", 0.8) },
+    ...shelf.filter((one) => one.prompt !== character)].slice(0, SHELF);
+  while (!keepNote("eden.gallery", shelf) && shelf.length > 1) shelf.pop(); // no room left
+  gallery();
+}
+
+function gallery() {
+  $("none").hidden = shelf.length > 0;
+  $("made").replaceChildren(...shelf.map((one) => {
+    const open = make("button", { className: "open", onclick: () => ready && create(one.prompt) }, make("img", { src: one.picture, alt: "" }), one.prompt);
+    const gone = make("button", { className: "gone", title: "Tirar da galeria", innerHTML: '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>' });
+    gone.setAttribute("aria-label", `Tirar da galeria: ${one.prompt}`);
+    gone.onclick = () => { shelf = shelf.filter((x) => x !== one); keepNote("eden.gallery", shelf); gallery(); };
+    return make("div", { className: "one" }, open, gone);
+  }));
+}
+
+$("make").onclick = () => {
+  const prompt = Forge.prompt();
+  if (prompt) create(prompt); else $("prompt").focus();
+};
+
+// --- one bench at a time, on a phone ----------------------------------------------------------
+function view(name) {
+  document.body.dataset.view = name;
+  for (const button of $("views").children) button.setAttribute("aria-current", button.dataset.to === name);
+}
+for (const button of $("views").children) button.onclick = () => view(button.dataset.to);
 
 // --- downloads, where the page may offer them -------------------------------------------------
 async function offer() {
   const downloads = await window.claude?.use?.("downloads");
   if (!downloads) return;
   $("save").hidden = false;
-  const give = (id, ending, data) => ($(id).onclick = async () => {
-    const clip = clips.get(current);
-    if (!clip) return;
-    try { await downloads.save({ filename: `${current}.${ending}`, data: await data(clip) }); } catch { /* declined */ }
+  const give = (id, name, data) => ($(id).onclick = async () => {
+    if (!clips.size) return;
+    $("saved").textContent = "Preparando";
+    try {
+      await downloads.save({ filename: name(), data: await data() });
+      $("saved").textContent = "Arquivo entregue";
+    } catch (error) {
+      $("saved").textContent = error.code === "declined" ? "" : "Não deu para baixar aqui. Tente abrir a página no navegador.";
+    }
   });
-  give("png", "png", (clip) => new Promise((done) => clip.sheet.toBlob(done, "image/png")));
-  give("json", "json", (clip) => new Blob([JSON.stringify({ ...clip.notes, image: `${current}.png` }, null, 1)], { type: "application/json" }));
+  const sheet = async (clip) => clip.png || png(clip.sheet);
+  const data = (move, clip) => JSON.stringify({ ...clip.notes, image: `${move}.png` }, null, 1);
+  give("png", () => `${current}.png`, () => sheet(clips.get(current)));
+  give("json", () => `${current}.json`, () => data(current, clips.get(current)));
+  give("all", () => "personagem.zip", async () => {
+    const files = [];
+    for (const [move, clip] of clips) {
+      files.push({ path: `${move}.png`, bytes: new Uint8Array(await (await sheet(clip)).arrayBuffer()) },
+        { path: `${move}.json`, bytes: new TextEncoder().encode(data(move, clip)) });
+    }
+    return zip(files);
+  });
 }
 
 // --- something to look at while the generator loads ---------------------------------------------
@@ -359,15 +282,15 @@ async function example() {
   image.src = "data/exemplo.webp";
   await image.decode();
   if (character) return;
-  keep("fight_idle", notes, image);
-  show("fight_idle");
-  $("caption").textContent = `Exemplo feito pela IA: ${notes.prompt}`;
+  keep(FIRST[0], notes, image);
+  await show(FIRST[0]);
+  $("title").textContent = "Exemplo feito pela IA";
+  $("facts").textContent = notes.prompt;
 }
 
-try { $("prompt").value = localStorage.getItem("eden.prompt") || ""; } catch { /* private mode */ }
-$("prompt").value ||= IDEAS[0];
-new ResizeObserver(draw).observe(stage);
-play(playing);
-example().catch(() => {});
+view("studio");
+gallery();
+mark();
+fetch("data/opcoes.json").then((answer) => answer.json()).then(Forge.load)
+  .then(example).catch(() => {});
 offer().catch(() => {});
-requestAnimationFrame(tick);

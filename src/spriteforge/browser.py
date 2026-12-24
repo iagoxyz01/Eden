@@ -76,7 +76,7 @@ def sheet_of(take: Take) -> tuple[dict[str, Any], Rgba]:
                        **_note(frame, left, top)})
     own = told(take.spec.prompt).names
     return {
-        "prompt": take.spec.prompt, "body": round(take.spec.body_scale * take.spec.height),
+        "prompt": take.spec.prompt, "body": take.tall,
         "size": [width, height], "frames": frames, "said": take.warnings,
         "moves": [{"name": n, "usual": n in FIGHT_CLIPS,
                    **dict(zip(("label", "group"), move_label(n, own), strict=True))}
