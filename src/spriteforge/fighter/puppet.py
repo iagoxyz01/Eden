@@ -8,17 +8,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import numpy as np
 from PIL import Image, ImageFilter
 
-from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.assemble import AIRBORNE, MADE_OF, Drawing
 from spriteforge.fighter.clips import Hold, Reach, Step
 from spriteforge.fighter.hybrid import (
     PARTS,
     Part,
+    bare_scraps,
     cut_part,
     largest,
     near_side,
@@ -34,12 +35,14 @@ from spriteforge.storage.images import Rgba
 NEAR, FAR = PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1
 HEAD = PARTS.index("head") + 1
 # Poses with arms that nothing covers, from straight to folded.
-_NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "chamber_2", "backdash", "taunt")
+_NEAR_ARMS = ("strong_2", "hit_high", "spin_1", "kick_end", "idle", "backdash", "taunt")
 _FAR_ARMS = ("jab", "hit_high", "backdash", "idle")
 _FINGERS = "hit_high"  # the pose of a person whose fingers close as if around a handle
 _TEAR = 30.0  # degrees that a drawn leg can turn
 _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
-_HALF_HIDDEN = 200.0  # an arm with so much of it missing is not used, see ``_gap``
+_FIST = 0.03  # from a wrist to the middle of its fist
+_SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
+_HALF_HIDDEN = 110.0  # an arm with so much of it missing is not used, see ``_gap``
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _CLAWS = "upper_2"  # the same for creatures
 
@@ -96,7 +99,9 @@ class Puppet:
                 face = turned_head(self.drawings["idle"], self.physique, drawing.joints, drawing.ground,
                                    drawing.scale, (w, h))
             body = without_arms(drawing, self.physique, face)
-            arms = [labels == part for part in (NEAR, FAR)]
+            solid = drawing.image[..., 3] > 0  # the parts go on over the empty background
+            arms = [(labels == part) & solid for part in (NEAR, FAR)]
+            arms[0] |= bare_scraps(drawing, self.physique, labels) & self._by_near_arm(drawing)
             if drawing.stuff is not None:  # a scrap of the jacket does not move with the arm
                 scraps = np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("cloth", "belt", "hair")])
                 if not self.physique.creature:  # nor does a chin that a fist is guarding
@@ -105,6 +110,18 @@ class Puppet:
             near, far = (_whole(cut_part(drawing.image, largest(mask))) for mask in arms)
             self._pieces[pose] = Pieces(body, near, far, cut_part(body, labels == HEAD))
         return self._pieces[pose]
+
+    @staticmethod
+    def _by_near_arm(drawing: Drawing) -> np.ndarray:
+        """The pixels around the near upper arm."""
+        side = near_side(drawing.joints)
+        a, b = _spots(drawing.ground, drawing.scale,
+                      [drawing.joints[f"{n}_{side}"] for n in ("shoulder", "elbow")])
+        y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
+        way = b - a
+        share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1.0), 0, 1)
+        far = np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1])
+        return np.asarray(far < 0.1 * drawing.scale)
 
     # --- in-between drawings ----------------------------------------------------------
     def between(self, first: str, second: str, t: float) -> dict[str, Vec]:
@@ -137,22 +154,44 @@ class Puppet:
         first, second, t = step.pose, step.into, step.share
         turn = 0.5 + 0.24 * ((second in FOLDED) - (first in FOLDED))
         pose = first if t < turn else second  # the one that bends better
+        if pose == "sweep":  # its far arm is out of sight, so it can not come back up
+            pose = first if pose == second else second
         joints = self.between(first, second, t)
         spread = _legs_apart(self.drawings[pose].joints, joints)
         if spread > _TEAR:  # legs that cross would tear, so they stay closer to the drawing
             near = t * _TEAR / spread if pose == first else 1 - (1 - t) * _TEAR / spread
             joints = self.between(first, second, near)
         if not any(step.ends):
-            return self.bend(pose, joints, extra)
+            made = self.bend(pose, joints, extra)
+            return made if {first, second} & AIRBORNE else self._standing(made)
         a, b = step.ends
         a = a or _as_held(self.drawings[first].joints, self.physique, b)
         b = b or _as_held(self.drawings[second].joints, self.physique, a)
-        return self.armed(pose, joints, a.towards(b, t), weapon, extra)
+        made = self.armed(pose, joints, a.towards(b, t), weapon, extra)
+        return made if {first, second} & AIRBORNE else self._standing(made)
+
+    @staticmethod
+    def _standing(drawing: Drawing) -> Drawing:
+        """Bent legs may end below the floor: the fighter is lifted until the lower foot stands on it."""
+        x, y = drawing.ground
+        ankles = [drawing.joints[f"ankle_{s}"] for s in "rl"]
+        low = 0.0
+        for ankle in ankles:
+            at = round(x + ankle[0] * drawing.scale)
+            r = round(0.06 * drawing.scale)
+            band = drawing.image[max(round(y - ankle[1] * drawing.scale), 0):, max(at - r, 0):at + r, 3]
+            rows = np.nonzero((band > 128).sum(1) > 3)[0]
+            if len(rows):
+                low = max(low, round(y - ankle[1] * drawing.scale) + rows[-1] + 1 - y)
+        return replace(drawing, ground=(x, y + min(low, 0.12 * drawing.scale))) if low > 1 else drawing
 
     def bend(self, pose: str, joints: dict[str, Vec], extra: bool = False) -> Drawing:
         """A pose moved onto another skeleton."""
-        side = near_side(self.drawings[pose].joints)
+        old = self.drawings[pose].joints
+        side = near_side(old)
         other = "l" if side == "r" else "r"
+        if not extra and max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items()) < _SWAY:
+            return self._finish([self._body(pose, joints, whole=True)], pose, joints, extra)
         layers = [self._limb(pose, joints, other), self._body(pose, joints),
                   self._limb(pose, joints, side)]
         return self._finish(layers, pose, joints, extra)
@@ -164,9 +203,17 @@ class Puppet:
         ground, scale = drawing.ground, drawing.scale
         near = near_side(joints)
         far = "l" if near == "r" else "r"
-        joints = dict(joints)
+        joints = _leaning(joints, hold.lean)
         half = self.physique.body.arm_length / 2
         _aim(joints, near, half, hold.near)
+        if weapon and hold.two is not None and not hold.behind:
+            # the near arm bends until the far hand gets there too
+            way = np.array([math.cos(math.radians(hold.blade)), math.sin(math.radians(hold.blade))])
+            for less in np.arange(0.04, 0.33, 0.04):
+                goal = joints[f"wrist_{near}"][:2] + way * (hold.two * weapon.length + _FIST)
+                if np.hypot(*(goal - joints[f"shoulder_{far}"][:2])) < 2 * half + _LEAN:
+                    break
+                _aim(joints, near, half, Reach(hold.near.angle, max(hold.near.reach - less, 0.4)))
 
         def fist(side: str, light: float) -> tuple[Layer, Vec]:
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{side}"] for n in ("elbow", "wrist")])
@@ -202,8 +249,6 @@ class Puppet:
             helper, _ = fist(far, _FAR_LIGHT)
         if helper:
             layers = [self.arm(joints, far, False, ground, scale, hand=not self.twins)]
-        elif self._gap(pose, False) > _HALF_HIDDEN:  # the near arm covered it, and has moved away
-            layers = [self.arm(joints, far, False, ground, scale, hand=True)]
         else:
             layers = [self._limb(pose, joints, far)]
         if helper and not both and self.twins:
@@ -229,15 +274,18 @@ class Puppet:
         if extra:
             spine = joints["neck"] - _hips(joints)
             near = near_side(joints)
-            for side, turn in (("l" if near == "r" else "r", -30.0), (near, -34.0)):
+            half = self.physique.body.arm_length / 2
+            tilt = math.degrees(math.atan2(spine[1], spine[0])) - 90
+            for side, rest in (("l" if near == "r" else "r", Reach(-14, .82)), (near, Reach(-38, .74))):
                 lower = dict(joints)
                 names = [f"{n}_{side}" for n in ("shoulder", "elbow", "wrist")]
                 lower[names[0]] = joints[names[0]] - spine * 0.24
-                a = math.radians(turn)
-                rotate = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0],
-                                   [0, 0, 1]])
-                for n in (1, 2):
-                    lower[names[n]] = lower[names[0]] + rotate @ (joints[names[n]] - joints[names[0]])
+                way = joints[names[2]] - joints[names[0]]
+                angle = (math.degrees(math.atan2(way[1], way[0])) - 32 - tilt - rest.angle + 180) % 360
+                upper = Reach(rest.angle + tilt + angle - 180,
+                              min(float(np.hypot(*way[:2])) / (2 * half), .98))
+                own = Reach(rest.angle + tilt, rest.reach)  # a pair of its own, which only follows
+                _aim(lower, side, half, own.towards(upper, 0.4))
                 limb = self.arm(lower, side, side == near, drawing.ground, drawing.scale, hand=True)
                 layers.insert(body + 1 if side == near else 0, limb)
                 body += side != near
@@ -249,16 +297,19 @@ class Puppet:
         names = [f"{n}_{side}" for n in ("shoulder", "elbow", "wrist")]
         old, new = [drawing.joints[n] for n in names], [joints[n] for n in names]
         near = near_side(drawing.joints) == side
-        if _strain(old, new) > 45:
+        strain = _strain(old, new)
+        torn = self._gap(pose, near) > _HALF_HIDDEN and strain > 12  # what covered it moves away
+        if torn or strain > 45:
             return self.arm(joints, side, near, drawing.ground, drawing.scale, hand=True)
         art = self.pieces(pose).near if near else self.pieces(pose).far
         return chain(art, _spots(drawing.ground, drawing.scale, old),
                      _spots(drawing.ground, drawing.scale, new))
 
-    def _body(self, pose: str, joints: Mapping[str, Vec], head: bool = False) -> Layer:
+    def _body(self, pose: str, joints: Mapping[str, Vec], head: bool = False,
+              whole: bool = False) -> Layer:
         """The body without its arms, or its head. Every pixel follows the bones close to it."""
         drawing, pieces = self.drawings[pose], self.pieces(pose)
-        art = pieces.head if head else pieces.body
+        art = pieces.head if head else drawing.image if whole else pieces.body
         old, new = _bones(drawing.joints, self.physique), _bones(joints, self.physique)
         if all(np.allclose(a.start, b.start, atol=1e-4) and np.allclose(a.end, b.end, atol=1e-4)
                for a, b in zip(old, new, strict=True)):
@@ -314,6 +365,7 @@ class Puppet:
         drawing = self.drawings[best]
         art = self.pieces(best).near if near else self.pieces(best).far
         source = _spots(drawing.ground, drawing.scale, bones(best))
+        art = _slim(art, source, 0.075 * self.physique.body.bulk * drawing.scale)
         if not hand:
             art = _cut_beyond(art, source, 0.012 * drawing.scale)
         layer = chain(art, source, _spots(ground, scale, goal), flip=bend * _bend(bones(best)) < 0)
@@ -337,7 +389,13 @@ class Puppet:
                     line = a + (b - a) * np.linspace(0, 0.9, 20)[:, None] + across * off * drawing.scale
                     x, y = np.round(line).astype(int).T
                     inside = (y >= 0) & (y < art.shape[0]) & (x >= 0) & (x < art.shape[1])
-                    missing += 20 - int((art[y[inside], x[inside], 3] > 128).sum())
+                    drawn = np.zeros(20, bool)
+                    drawn[inside] = art[y[inside], x[inside], 3] > 128
+                    missing += int((~drawn).sum())
+                    if b is elbow:  # without its shoulder an arm floats beside the body
+                        missing += 4 * int((~drawn[:6]).sum())
+                    elif not off:  # and the hand floats beside an arm that ends too soon
+                        missing += 6 * int((~drawn[14:]).sum())
             strange = 0.0
             if self.physique.creature:  # one hide all over; people have sleeves and bandages
                 hide = art[::4, ::4][art[::4, ::4, 3] > 200][:, :3].astype(float)
@@ -392,6 +450,27 @@ def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) 
     far = "l" if near == "r" else "r"
     return Hold(reach(near, other.near if other else None), other.blade if other else 0,
                 far=reach(far, other.far) if other and other.far else None)
+
+
+def _leaning(joints: Mapping[str, Vec], degrees: float) -> dict[str, Vec]:
+    """The same pose with the back bent forwards from the hips. The head keeps looking ahead."""
+    out = dict(joints)
+    if not degrees:
+        return out
+    base = _hips(joints)
+
+    def turn(way: Vec, by: float) -> Vec:
+        a = -math.radians(by)
+        return np.array([way[0] * math.cos(a) - way[1] * math.sin(a),
+                         way[0] * math.sin(a) + way[1] * math.cos(a), way[2]])
+
+    for k, v in joints.items():
+        if k.startswith(("shoulder", "elbow", "wrist")) or k == "neck":
+            out[k] = base + turn(v - base, degrees)
+    for k, v in joints.items():
+        if k.startswith(("nose", "eye", "ear")):
+            out[k] = out["neck"] + turn(v - joints["neck"], degrees * 0.35)
+    return out
 
 
 def _aim(joints: dict[str, Vec], side: str, half: float, goal: Reach) -> None:
@@ -584,6 +663,20 @@ def _whole(limb: Rgba) -> Rgba:
     out = limb.copy()
     out[~core] = 0
     out[~largest(out[..., 3] > 90)] = 0
+    return out
+
+
+def _slim(art: Rgba, arm: Sequence[Vec], radius: float) -> Rgba:
+    """An arm without the bits of a back or a chest that came along with its shoulder."""
+    y, x = np.mgrid[0:art.shape[0], 0:art.shape[1]].astype(np.float32)
+    beyond = arm[2] + (arm[2] - arm[1]) * 0.5  # the hand
+    far = np.full(art.shape[:2], np.inf)
+    for a, b in ((arm[0], arm[1]), (arm[1], beyond)):
+        way = b - a
+        share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1.0), 0, 1)
+        far = np.minimum(far, np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1]))
+    out = art.copy()
+    out[..., 3] = (out[..., 3] * np.clip(radius - far, 0, 1)).round()
     return out
 
 

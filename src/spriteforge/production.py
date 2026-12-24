@@ -39,7 +39,7 @@ from spriteforge.storage.artifacts import NotFound, write_json
 MINIMUM = (
     "fight_idle", "fight_forward", "fight_back", "fight_dash", "fight_backdash", "fight_crouch",
     "fight_crouch_idle", "fight_jump", "fight_jump_forward", "fight_jump_back", "fight_land",
-    "block_high", "block_low", "light_punch", "medium_punch", "heavy_punch", "light_kick",
+    "block_high", "block_low", "light_punch", "medium_punch", "heavy_punch",
     "medium_kick", "heavy_kick", "crouch_light_punch", "sweep", "air_punch", "air_kick", "grab", "throw",
     "special_projectile", "special_uppercut", "special_spin_kick", "super_beam", "hit_high", "hit_low",
     "hit_heavy", "hit_air", "knockdown", "lying", "get_up", "victory", "ko",

@@ -135,10 +135,6 @@ _add("elbow_strike", "Cotovelada", _N, 5, 55, GUARD, [
     (0, _p(twist=-30)), (0.5, _p(arm_r=92, elbow_r=135, twist=54, lean=20, leg_l=40, knee_l=30,
                                  leg_r=-34)), (1, {}),
 ], strike="elbow_r", active=(0.4, 0.75))
-_add("light_kick", "Chute fraco", _N, 5, 50, GUARD, [
-    (0, {}), (0.25, _p(leg_r=50, knee_r=88, lean=-4)), (0.5, _p(leg_r=58, knee_r=4, lean=-12)),
-    (0.75, _p(leg_r=46, knee_r=70, lean=-4)), (1, {}),
-], strike="ankle_r", active=(0.45, 0.6))
 _add("medium_kick", "Chute médio", _N, 6, [50, 60, 60, 70, 60, 60], GUARD, [
     (0, {}), (0.2, _p(leg_r=86, knee_r=112, lean=-8, twist=10)),
     (0.45, _p(leg_r=96, knee_r=2, lean=-24, twist=20, arm_l=20, arm_r=10, leg_l=6, knee_l=6)),

@@ -254,9 +254,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         foot = np.hypot(x - toes[0], y - toes[1])
         arms &= (foot > 0.09 * drawing.scale) | (
             np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands)) < foot)
-    if drawing.stuff is not None and not physique.creature:
-        torso = (labels == names.index(TORSO)) & (drawing.image[..., 3] > 0)
-        arms |= _bare_scraps(drawing, torso, labels == names.index("legs"), x, y)
+    arms |= bare_scraps(drawing, physique, labels)
+    if drawing.stuff is not None and not physique.creature:  # sleeveless: the jacket stays
+        jacket = arms & (drawing.stuff == MADE_OF.index("cloth"))
+        cloth = Image.fromarray(jacket.astype(np.uint8) * 255)
+        clear = np.asarray(cloth.filter(ImageFilter.MinFilter(15)).filter(ImageFilter.MaxFilter(15))) > 0
+        arms &= ~clear
     spread = Image.fromarray(arms.astype(np.uint8) * 255)
     wide, unsure = (np.asarray(spread.filter(ImageFilter.BoxBlur(r))) > 0 for r in (2, 7))
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
@@ -271,16 +274,23 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         hidden = wide & solid & (under == value + 1)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
         if drawing.stuff is not None and part != "head":  # skin and sashes do not spread over a jacket
-            most = np.bincount(drawing.stuff[source], minlength=len(MADE_OF)) if source.any() else [0]
-            source &= drawing.stuff == int(np.argmax(most))
+            source &= drawing.stuff == _mostly(drawing.stuff[source])
         if not hidden.any() or source.sum() < 200:
             continue
         source &= light > 0.7 * float(np.median(light[source]))  # nor does ink
         own = drawing.image.copy()
         own[~source] = 0
         filled = _fill(own, hidden, drawing)
+        if part == TORSO and drawing.stuff is not None and not physique.creature:
+            same = drawing.stuff == _mostly(drawing.stuff[source])
+            cloth = drawing.image[same & (light > 40)][:, :3]
+            if len(cloth):
+                tone = cloth.max(-1)
+                plain = np.median(cloth[tone >= np.median(tone)], 0)  # cloth without smears of shadow
+                filled[hidden, :3] = (filled[hidden, :3] * 0.3 + plain * 0.7).astype(np.uint8)
         out[hidden] = filled[hidden]
         made |= hidden
+    made |= _close_shoulders(drawing, physique, labels, out)
     if face is not None:
         seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
         out[seen] = face[seen]
@@ -291,20 +301,116 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     return out
 
 
-def _bare_scraps(drawing: Drawing, torso: np.ndarray, legs: np.ndarray, x: np.ndarray,
-                 y: np.ndarray) -> np.ndarray:
+def _mostly(stuff: np.ndarray) -> int:
+    """What most of a part is made of, however wide its sash is."""
+    counts = np.bincount(stuff, minlength=len(MADE_OF))
+    counts[MADE_OF.index("belt")] = 0
+    return int(np.argmax(counts))
+
+
+def _close_shoulders(drawing: Drawing, physique: Physique, labels: np.ndarray, body: Rgba) -> np.ndarray:
+    """Paint the neck and the jacket (or hide) up to both shoulders, where there is nothing yet.
+
+    An arm that moves away uncovers them, and no drawing shows them. Returns what is new.
+    """
+    size, scale = (labels.shape[1], labels.shape[0]), drawing.scale
+    at = {k: np.array(_spot(drawing, v)) for k, v in drawing.joints.items()}
+    neck, hip = at["neck"], (at["hip_r"] + at["hip_l"]) / 2
+    ears = [at[k] for k in ("ear_r", "ear_l") if k in at]
+    head = np.asarray(sum(ears) / len(ears)) if ears else at["nose"]
+    up = (neck - hip) / max(float(np.hypot(*(neck - hip))), 1e-6) * scale
+    ball = 0.036 * physique.body.bulk
+    top = neck + up * 0.06
+    trunk, throat = Image.new("L", size), Image.new("L", size)
+    pen = ImageDraw.Draw(trunk)
+
+    def stroke(on: ImageDraw.ImageDraw, a: np.ndarray, b: np.ndarray, radius: float) -> None:
+        r = radius * scale
+        on.line([*a, *b], fill=255, width=max(1, round(2 * r)))
+        for x, y in (a, b):
+            on.ellipse([x - r, y - r, x + r, y + r], fill=255)
+
+    waist = neck + (hip - neck) * 0.75
+    near = near_side(drawing.joints)
+    for side in "rl":
+        joint, r, low = at[f"shoulder_{side}"], ball, waist
+        if side != near:  # only as far as the arm behind it begins
+            out = joint - neck
+            reach = max(float(np.hypot(*out)), 1e-6)
+            joint = neck + out / reach * max(reach - 0.022 * physique.body.bulk * scale, reach * 0.5)
+            r, low = ball * 0.7, neck + (waist - neck) * 0.4
+        pen.polygon([*map(tuple, (top, joint + up * r, joint, low, neck))], fill=255)
+        stroke(pen, neck, joint, r)
+        stroke(pen, joint, joint + (low - joint) * 0.45, r * 0.8)
+    stroke(ImageDraw.Draw(throat), neck, head + (neck - head) * 0.3, 0.034 * physique.body.bulk ** 0.5)
+
+    empty = body[..., 3] < 128
+    whole = Image.fromarray((~empty).astype(np.uint8) * 255)  # notches in its sides are closed too
+    notch = round(0.012 * scale) * 2 + 1
+    whole = whole.filter(ImageFilter.MaxFilter(notch)).filter(ImageFilter.MinFilter(notch))
+    y, x = np.mgrid[: labels.shape[0], : labels.shape[1]]
+    below = (x - neck[0]) * up[0] + (y - neck[1]) * up[1] < -0.02 * scale ** 2
+    closed = (np.asarray(whole) > 0) & below & (labels != PARTS.index("head") + 1) & (
+        _along(x, y, neck, hip) < 0.13 * physique.body.bulk ** 0.5 * scale)
+    done = np.zeros(labels.shape, bool)
+    solid = drawing.image[..., 3] > 200
+    light = drawing.image[..., :3].max(-1)
+    parts = [((np.asarray(trunk) > 0) | closed, (labels == 0) & solid, "most")]
+    if drawing.stuff is not None and not physique.creature:
+        skin = drawing.stuff == MADE_OF.index("skin")
+        parts.insert(0, ((np.asarray(throat) > 0) & (np.asarray(trunk) == 0), skin & solid, "skin"))
+    for shape, source, kind in parts:
+        hole = shape & empty & ~done
+        if kind == "most" and drawing.stuff is not None and source.any():
+            source &= drawing.stuff == _mostly(drawing.stuff[source])
+        if hole.sum() < 4 or source.sum() < 100:
+            continue
+        usual = float(np.median(light[source]))
+        source &= (light > 0.75 * usual) & (light < 1.25 * usual)
+        own = drawing.image.copy()
+        own[~source] = 0
+        shade = 0.82 if kind == "skin" else 0.94  # it lies behind
+        colour = _fill(own, hole, drawing, solid=True)[hole]
+        body[hole, :3] = (colour[:, :3] * shade).astype(np.uint8)
+        body[hole, 3] = 255
+        done |= hole
+    return done
+
+
+def _throat(drawing: Drawing, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Where a jacket shows skin: the neck, and the opening below it."""
+    neck, nose = (np.array(_spot(drawing, drawing.joints[n])) for n in ("neck", "nose"))
+    ahead = 1.0 if nose[0] >= neck[0] else -1.0
+    below = neck + np.array([0.025 * ahead, 0.07]) * drawing.scale
+    chin = neck + (nose - neck) * 0.4
+    return np.asarray((_along(x, y, chin, nose) < 0.045 * drawing.scale)
+                      | (_along(x, y, neck, below) < 0.03 * drawing.scale))
+
+
+def _along(x: np.ndarray, y: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """How far every pixel is from a line between two points."""
+    way = b - a
+    share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1.0), 0, 1)
+    return np.asarray(np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1]))
+
+
+def bare_scraps(drawing: Drawing, physique: Physique, labels: np.ndarray) -> np.ndarray:
     """Bits of an arm that were taken for a jacket: bare skin or bandage away from neck and feet."""
-    if drawing.stuff is None or not torso.any():
-        return np.zeros_like(torso)
+    none = np.zeros(labels.shape, bool)
+    torso = (labels == 0) & (drawing.image[..., 3] > 0)
+    if drawing.stuff is None or physique.creature or not torso.any():
+        return none
     skin, cloth, wraps = (MADE_OF.index(m) for m in ("skin", "cloth", "wraps"))
     if (drawing.stuff[torso] == cloth).mean() < 0.5:  # a bare chest
-        return np.zeros_like(torso)
+        return none
+    y, x = np.mgrid[: labels.shape[0], : labels.shape[1]]
 
     def away(joint: str, least: float) -> np.ndarray:
         at = _spot(drawing, drawing.joints[joint])
         return np.asarray(np.hypot(x - at[0], y - at[1]) > least * drawing.scale)
 
-    bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & away("neck", 0.09)
+    legs = labels == PARTS.index("legs") + 1
+    bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & ~_throat(drawing, x, y)
     return np.asarray(bare & away("ankle_r", 0.16) & away("ankle_l", 0.16))
 
 
@@ -384,7 +490,7 @@ def largest(mask: np.ndarray, least: float = 1.0) -> np.ndarray:
     return np.asarray(mask & wide)
 
 
-def _fill(own: Rgba, holes: np.ndarray, base: Drawing) -> Rgba:
+def _fill(own: Rgba, holes: np.ndarray, base: Drawing, solid: bool = False) -> Rgba:
     """Paint what a removed part was hiding with the colours around it."""
     out = own.copy()
     known = own[..., 3] > 200
@@ -401,7 +507,7 @@ def _fill(own: Rgba, holes: np.ndarray, base: Drawing) -> Rgba:
         weight[new] = 1
     done = holes & (weight > 0)
     out[done, :3] = colour[done].clip(0, 255).round()
-    out[done, 3] = base.image[done, 3]
+    out[done, 3] = 255 if solid else base.image[done, 3]
     return out
 
 

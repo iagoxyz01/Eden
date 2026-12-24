@@ -13,7 +13,7 @@ português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o 
 
 ![Golpes de um jogo de luta](docs/luta.gif)
 
-*Alguns dos 61 golpes e movimentos do pacote de luta.*
+*Alguns dos 60 golpes e movimentos do pacote de luta.*
 
 > **In English:** SpriteForge turns a short description into consistent 2D sprites, animations and
 > tilesets. It runs without a GPU; SDXL, SD 1.5, FLUX.1 Schnell and Qwen-Image are optional. Prompts work
@@ -86,14 +86,14 @@ e os itens daquele gênero:
 
 ```bash
 spriteforge genres                                             # lista os tipos
-spriteforge moves                                              # lista as 131 animações
+spriteforge moves                                              # lista as 130 animações
 spriteforge game luta "lutador de karatê com faixa vermelha" --id ken
 spriteforge game corrida                                       # carros, motos e caminhões em 8 direções
 ```
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|
-| `luta` | de lado | 61 | 394 em 1 direção |
+| `luta` | de lado | 60 | 389 em 1 direção |
 | `briga_de_rua` | de lado | 29 | 172 em 1 direção |
 | `plataforma` | de lado | 23 | 256 em 2 direções |
 | `corrida_infinita` | de lado | 13 | 69 em 1 direção |
@@ -189,7 +189,7 @@ texto → CharacterSpec → esqueleto e pose → [modelo neural opcional] → pi
 
 | | Sem GPU | Com GPU NVIDIA |
 |---|---|---|
-| Personagens, 8 direções, 131 animações | sim | sim, com mais detalhe |
+| Personagens, 8 direções, 130 animações | sim | sim, com mais detalhe |
 | Objetos e armas | os [conhecidos](#o-que-o-modo-sem-gpu-entende) | qualquer objeto |
 | Efeitos, interface, cenários | sim | sim (sempre por código) |
 | Tilesets | 9 materiais | textura livre |
@@ -232,7 +232,7 @@ spriteforge play ID_DO_ASSET
 | `Shift` | investida | correr |
 | `F` | defender | defender |
 | `U` `I` `O` | socos fraco, médio e forte | |
-| `J` `K` `L` | chutes fraco, médio e forte | ataques; `J` repetido faz o combo |
+| `K` `L` | chutes médio e forte | ataques, com o `J` também; `J` repetido faz o combo |
 | `Q` | esquiva | rolar |
 | `1` a `9` | especiais | outros movimentos |
 

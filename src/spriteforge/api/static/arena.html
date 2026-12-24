@@ -205,8 +205,7 @@ const ACTIONS = {
   KeyU: { stand: ["light_punch"], crouch: ["crouch_light_punch"], air: ["air_punch"] },
   KeyI: { stand: ["medium_punch"], crouch: ["crouch_heavy_punch"], air: ["air_punch"] },
   KeyO: { stand: ["heavy_punch", "hook_punch"], crouch: ["crouch_heavy_punch"], air: ["air_punch"] },
-  KeyJ: { stand: ["light_kick"], crouch: ["crouch_light_kick"], air: ["air_kick"] },
-  KeyK: { stand: ["medium_kick"], crouch: ["sweep"], air: ["air_kick"] },
+  KeyK: { stand: ["medium_kick"], crouch: ["crouch_light_kick"], air: ["air_kick"] },
   KeyL: { stand: ["heavy_kick"], crouch: ["sweep"], air: ["air_kick"] },
   KeyH: { stand: ["grab"] },
 };
@@ -310,7 +309,7 @@ addEventListener("keyup", (e) => down.delete(e.code));
 addEventListener("blur", () => { down.clear(); $("#focus").hidden = false; });
 addEventListener("focus", () => { $("#focus").hidden = true; });
 $("#focus").onclick = () => $("#screen").focus({ preventScroll: true });
-$("#screen").onpointerdown = (e) => { $("#screen").focus({ preventScroll: true }); if (e.pointerType === "mouse") pressed(e.button === 2 ? "KeyK" : "KeyJ"); };
+$("#screen").onpointerdown = (e) => { $("#screen").focus({ preventScroll: true }); if (e.pointerType === "mouse") pressed(e.button === 2 ? "KeyK" : FIGHT ? "KeyU" : "KeyJ"); };
 $("#screen").oncontextmenu = (e) => e.preventDefault();
 $("#ask").oninput = filter;
 $("#ask").onkeydown = (e) => {
@@ -426,7 +425,7 @@ function rival(dt) {
   }
   foe.keep(foe.rest());
   if (clock < foe.next) return;
-  const moves = ["light_punch", "medium_punch", "light_kick", "medium_kick", "heavy_kick", "sweep", "uppercut", "special_rush", ...OWN, "attack",
+  const moves = ["light_punch", "medium_punch", "medium_kick", "heavy_kick", "sweep", "uppercut", "special_rush", ...OWN, "attack",
     "combo_1", "thrust", "shoot"].filter((n) => s.has(n));
   if (!moves.length) return;
   foe.play(moves[Math.floor(Math.random() * moves.length)], true);

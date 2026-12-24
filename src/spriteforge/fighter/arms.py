@@ -89,7 +89,7 @@ def _swing(wind: Sequence[Step], hits: Sequence[Step], after: Sequence[Step]) ->
 
 
 # --- swords ---------------------------------------------------------------------------------------
-_TWO = -0.1  # the far hand holds the end of the handle
+_TWO = 0.1  # the far hand holds the handle below the guard, the near one its end
 
 
 def _sword() -> dict[str, Clip]:
@@ -724,7 +724,7 @@ TRAVEL = {
 }
 
 _SWORD = Style(
-    stance=_h(-28, 0.62, 58, _TWO),
+    stance=_h(-42, 0.56, 52, _TWO),
     kick=_h(-128, 0.8, 196, None, (-12, 0.62)),
     hurt=_h(-40, 0.75, 24, None, (-24, 0.7)),
     whirl=_h(-20, 0.85, 6),
@@ -814,6 +814,8 @@ def armed_moves(weapon: str, clips: dict[str, Clip]) -> dict[str, Clip]:
         if step.breath:  # the weapon rises with the chest
             hold = replace(hold, blade=hold.blade + 1.6 * step.breath)
         # with its arms taken away, the winner is only half drawn: the arm hides the head
+        if step.into:
+            return replace(step, ends=(hold, hold))
         return replace(step, hold=hold, pose="taunt" if step.pose == "win" else step.pose)
 
     return {name: replace(clip, steps=[held(s) for s in clip.steps]) for name, clip in out.items()}

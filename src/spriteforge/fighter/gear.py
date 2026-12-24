@@ -21,7 +21,7 @@ from PIL import Image
 
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
-from spriteforge.fighter.clips import Clip, Step, fluid
+from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of
 from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
 from spriteforge.fighter.puppet import Layer, Puppet, Weapon
@@ -51,8 +51,8 @@ class Gear:
 
 
 GEAR: dict[str, Gear] = {g.name: g for g in (
-    Gear("katana", "Katana", "slash", .66, .13, r"katanas?|samurai|ninja\w*|ronin"),
-    Gear("espada", "Espada", "slash", .66, .1, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight"),
+    Gear("katana", "Katana", "slash", .66, .07, r"katanas?|samurai|ninja\w*|ronin"),
+    Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight"),
     Gear("machado", "Machado", "smash", .62, .16, r"machad(?:o|os|inho)|axe|viking|lenhador"),
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
     Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]"),
@@ -111,12 +111,15 @@ def dress(
     puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()}, physique, parts)
     if weapon:
         clips = armed_moves(weapon.name, clips)
+    stance = stance_of(physique.name)
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon)) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
     for name, clip in clips.items():
-        clip = fluid(clip, STYLES[weapon.name].stance if weapon else None)
+        if stance and not weapon:
+            clip = in_stance(clip, stance)
+        clip = fluid(clip, STYLES[weapon.name].stance if weapon else stance)
         steps = []
         total, clock = sum(s.ms for s in clip.steps), 0.0
         for step in clip.steps:

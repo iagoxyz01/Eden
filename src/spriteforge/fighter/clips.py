@@ -33,6 +33,7 @@ class Hold:
     two: float | None = None  # where the far hand holds it, in lengths of the weapon from the near hand
     far: Reach | None = None  # a free far hand; without it the arm of the drawing stays
     behind: bool = False  # the weapon passes behind the body
+    lean: float = 0  # degrees that the back bends forwards more than in the drawing
 
     def towards(self, other: Hold, t: float) -> Hold:
         last = self if t < 0.5 else other
@@ -40,7 +41,7 @@ class Hold:
         two = (self.two + (other.two - self.two) * t
                if self.two is not None and other.two is not None else last.two)
         return Hold(self.near.towards(other.near, t), self.blade + (other.blade - self.blade) * t,
-                    two, far, last.behind)
+                    two, far, last.behind, self.lean + (other.lean - self.lean) * t)
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,12 @@ def make_strike(
 
 
 _s, _strike = make_step, make_strike
+
+
+def _sink(ms: int, dx: float, share: float, breath: float = 0) -> Step:
+    return _s("idle", ms, dx, breath=breath, into="idle2", share=share)
+
+
 _FIST, _LEAD, _FOOT = "wrist_r", "wrist_l", "ankle_r"
 _STEPS = ["walk1", "walk2", "walk3", "walk4", "walk5", "walk6", "walk7", "walk8"]
 _WHIRL = [_s(p, 45) for p in ("spin_1", "spin_2", "spin_3", "spin_4")]
@@ -94,9 +101,9 @@ _FALL = [_s("hit_high", 60), _s("hit_high", 50, -.05, .03, rot=-14), _s("fall_1"
          _s("lying", 60, -.16, 0, sy=.92), _s("lying", 70, -.16, .06, rot=3), _s("lying", 60, -.16)]
 
 FIGHT_CLIPS: dict[str, Clip] = {
-    "fight_idle": Clip([_s("idle", 110), _s("idle", 80, .003, breath=.7),
-                        _s("idle", 90, .005, breath=1.6), _s("idle", 130, .006, breath=2.1),
-                        _s("idle", 90, .005, breath=1.4), _s("idle", 80, .002, breath=.6)], True),
+    "fight_idle": Clip([  # the knees give, and the shoulders sink with them
+        _s("idle", 90, breath=.8), _sink(60, .002, .14, .4), _sink(60, .005, .3), _sink(100, .007, .42),
+        _sink(60, .006, .33, .5), _sink(60, .003, .17, 1.1)], True),
     "fight_forward": Clip([_s(p, 44) for p in _STEPS], True),
     "fight_back": Clip([_s(p, 50) for p in reversed(_STEPS)], True),
     "fight_dash": Clip([_s("walk1", 40), _s("dash", 60, sx=1.05), _s("dash", 90, .02),
@@ -134,9 +141,6 @@ FIGHT_CLIPS: dict[str, Clip] = {
         [_s("idle3", 40), _s("upper_1", 80, sy=.97)],
         [_s("upper_2", 45, .02, .03, sy=1.05), _s("upper_2", 100, .02)],
         [_s("upper_2", 60, .01), _s("idle", 60)], _FIST),
-    "light_kick": _strike(
-        [_s("idle3", 30), _s("chamber", 45)], [_s("short", 45, .02), _s("short", 60, .015)],
-        [_s("chamber", 60, .01), _s("idle2", 60)], _FOOT),
     "medium_kick": _strike(
         [_s("idle3", 35), _s("chamber", 50), _s("chamber_2", 45, .01)],
         [_s("side_kick", 45, .04, sx=1.03), _s("side_kick", 95, .03)],
@@ -451,6 +455,25 @@ def moves_of(body: str) -> dict[str, Clip]:
     own = {slot: EXTRA_CLIPS[name] for slot, name in _OWN.get(style, {}).items()}
     out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in _STYLES[style]}}
     return {name: in_tempo(clip, _TEMPO.get(body, 1.0)) for name, clip in out.items()}
+
+
+# How a body stands and walks with empty hands, where the painted stance does not tell who it is.
+_STANCES = {"gorila": Hold(Reach(-66, .9), far=Reach(-46, .92), lean=17)}  # arms hang from a bent back
+_STANDING = {"idle", "idle2", "idle3", *_STEPS}
+
+
+def stance_of(body: str) -> Hold | None:
+    return _STANCES.get(body)
+
+
+def in_stance(clip: Clip, stance: Hold) -> Clip:
+    """The steps in which the fighter only stands or walks, with the arms and back of its own stance."""
+    def own(step: Step) -> Step:
+        if step.hold or step.pose not in _STANDING:
+            return step
+        return replace(step, ends=(stance, stance)) if step.into else replace(step, hold=stance)
+
+    return replace(clip, steps=[own(s) for s in clip.steps])
 
 
 def in_tempo(clip: Clip, tempo: float) -> Clip:

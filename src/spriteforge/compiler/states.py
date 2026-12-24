@@ -12,7 +12,7 @@ PRESSED: Table = [
     ("input_up", ("fight_jump", "jump")), ("input_dash", ("fight_dash", "dash", "roll")),
     ("input_backdash", ("fight_backdash",)), ("input_light_punch", ("light_punch",)),
     ("input_medium_punch", ("medium_punch", "attack", "combo_1")),
-    ("input_heavy_punch", ("heavy_punch", "smash", "combo_3")), ("input_light_kick", ("light_kick",)),
+    ("input_heavy_punch", ("heavy_punch", "smash", "combo_3")),
     ("input_medium_kick", ("medium_kick",)), ("input_heavy_kick", ("heavy_kick",)),
     ("input_grab", ("grab",)), ("input_special_01", ("special_projectile", "cast", "shoot")),
     ("input_special_02", ("special_uppercut",)), ("input_special_03", ("special_spin_kick",)),
