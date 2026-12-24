@@ -36,6 +36,7 @@ from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import heads, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
+from spriteforge.fighter.clothes import HORNED, PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, dress, gear_of
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
@@ -334,8 +335,14 @@ class SpriteForge:
             if missing:
                 raise BackendUnavailable(
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
-            head = None if physique.creature or "head" in parts else heads.chosen(
-                drawn, request.prompt, request.head_style)
+            named = read_colors(spec.prompt)[0]
+            pieces = {} if physique.creature else pieces_of(
+                request.prompt, spec.appearance.materials, named)
+            own_head = not physique.creature and "head" not in parts
+            head = heads.chosen(drawn, request.prompt, request.head_style) if own_head else None
+            hides_hair = "mask" in pieces and not head and not request.head_style
+            if hides_hair and "careca" in heads.styles(drawn):
+                head = "careca"  # a full mask leaves no hair outside
             hair = (f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
                     else "O corte de cabelo e a roupa são os desse físico")
             warnings.append(
@@ -343,8 +350,16 @@ class SpriteForge:
                 f"{hair}; para desenhos novos use o motor anime.")
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
-            trousers = read_colors(spec.prompt)[0].get("pants")
-            drawings = kit.paint(spec.appearance.materials, drawn, parts, trousers, head=head)
+            drawings = kit.paint(
+                spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
+            drawings = wear(drawings, pieces)
+            if pieces:
+                warnings.append("Vestido com: " + ", ".join(
+                    PIECES[p][0].lower() for p in pieces) + ".")
+            shown = ("chifres",) if physique.name in HORNED else ()
+            if left := not_drawn(request.prompt, shown):
+                warnings.append("Pedidos que o lutador pronto ainda não mostra: " + ", ".join(left)
+                                + ". Eles ficam na ficha, mas não no desenho.")
         else:
             refiner = Refiner(backend, self.workspace.cache, request)
 

@@ -15,9 +15,10 @@ from spriteforge.backends.base import BackendRequest, GenerationBackend
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, gear, heads, kit, pairs
-from spriteforge.fighter.assemble import Assembler, Drawing
+from spriteforge.fighter import arms, clips, clothes, gear, heads, kit, pairs
+from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
 from spriteforge.fighter.hybrid import (
@@ -590,3 +591,43 @@ def test_a_pair_shows_a_blade_in_each_hand(
         if hands == 2:
             for (one, scale), (other, _) in zip(drawn[::2], drawn[1::2], strict=True):
                 assert np.hypot(one[0] - other[0], one[1] - other[1]) > 0.05 * scale
+
+
+@pytest.mark.parametrize("text, pieces", [
+    ("boxeador de luvas vermelhas", {"gloves": "#c23b3b"}),
+    ("super-heroína de traje colado azul, faixa branca", {"gloves": "#e4e4ea", "sleeves": "#3a68c4"}),
+    ("lutador mexicano mascarado de máscara dourada", {"mask": "#e0ac35"}),
+    ("mulher de manga comprida verde e botas pretas", {"sleeves": "#3f9a4a", "shoes": "#34323f"}),
+    ("lutador sem luvas", {}), ("samurai com katana", {}),
+])
+def test_clothes_come_from_the_words(text, pieces):
+    materials = design_from_prompt(text, 1).appearance.materials
+    assert clothes.pieces_of(text, materials, read_colors(text)[0]) == pieces
+
+
+def test_what_cannot_be_drawn_is_told():
+    assert clothes.not_drawn("rei de capa vermelha e coroa, sem armadura") == ["capa", "coroa"]
+    assert clothes.not_drawn("lutador de quimono azul") == []
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante"])
+def test_gloves_and_sleeves_cover_the_whole_arm_and_nothing_else(body):
+    poses = ["idle", "fierce_3", "high_kick", "upper_2"]
+    before = kit.paint(COLOURS, body, poses=poses)
+    after = clothes.wear(before, {"gloves": "#00ff00", "sleeves": "#0000ff"})
+    for pose in poses:
+        old, new = before[pose], after[pose]
+        changed = (old.image != new.image).any(-1)
+        skin = old.stuff == MADE_OF.index("skin")
+        arms = np.isin(old.limbs, [2, 3])
+        assert (new.image[..., 3] == old.image[..., 3]).all()
+        assert changed[skin & arms & (old.image[..., 3] > 0)].mean() > 0.97, pose
+        assert not changed[np.isin(old.limbs, [1, 4]) & skin].any(), pose
+        rgb = new.image[skin & arms][:, :3].astype(int)
+        green = (rgb[:, 1] > rgb[:, 2] + 30).mean()
+        assert 0.05 < green < 0.7, (pose, green)  # a hand, not half of the arm
+
+
+def test_a_demon_has_no_feathers():
+    assert gear.gear_of("demônio vermelho com asas") == ["asa_dragao"]
+    assert gear.gear_of("anjo com asas") == ["asa_anjo"]

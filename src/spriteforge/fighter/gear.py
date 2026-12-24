@@ -57,6 +57,7 @@ class Gear:
 
 _ROLES = re.compile(
     r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*")
+_DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("katana", "Katana", "slash", .66, .07, r"katana|samurai|ninja\w*|ronin"),
@@ -98,7 +99,10 @@ def gear_of(prompt: str) -> list[str]:
             sure = 0 if gear.weapon and _ROLES.fullmatch(match.group()) else len(match.group())
             if slot not in found or sure > found[slot][0]:
                 found[slot] = (sure, gear.name)
-    return [name for _, name in found.values()]
+    names = [name for _, name in found.values()]
+    if "asa_anjo" in names and _DARK.search(text) and not re.search(r"\b(?:anjo|angel)\b", text):
+        names[names.index("asa_anjo")] = "asa_dragao"  # a demon has no feathers
+    return names
 
 
 @lru_cache(maxsize=32)

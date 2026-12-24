@@ -94,7 +94,8 @@ PHYSIQUES = {p.name: p for p in (
              "1boy, young man, muscular", "spiky"),
     Physique("feminino", "Mulher ágil", 0.94, _body(.138, .52, .385, .19, .84),
              "1girl, young woman, slender, toned arms", "ponytail",
-             r"lutadora|guerreira|mulher|feminin[oa]|garota|menina|moca|woman|female|girl",
+             r"lutadora|guerreira|mulher|feminin[oa]|garota|menina|moca|\w*heroina|princesa|rainha|bruxa|"
+             r"feiticeira|elfa|vampira|woman|heroine|princess|queen|witch|female|girl",
              avoid="1boy, cleavage, bare legs, navel, midriff, very muscular"),
     Physique("gigante", "Gigante musculoso", 1.24, _body(.12, .48, .42, .30, 1.42),
              "1boy, mature man, giant, huge muscles, broad shoulders",
@@ -140,6 +141,8 @@ def stature_of(prompt: str, physique: Physique) -> float:
     if physique.creature and re.search(
             rf"\b(?:{_HUGE}|(?:{physique.asked_by}) enorme|huge (?:{physique.asked_by}))\b", text):
         size *= 1.24
+    elif re.search(r"\b(?:criancas?|menin[oa]s?|child|kid)\b", text):
+        size *= 0.78
     if physique.name != "alto" and re.search(rf"\b{_TALL}\b", text):
         size *= 1.12
     if physique.name != "baixinho" and re.search(rf"\b(?:{_SHORT})\b", text):
