@@ -1,0 +1,7 @@
+# body pose+pose+pose seed
+robo walk1+walk2+walk3+walk4 5
+alto fierce_1+fierce_2+fierce_3 5
+robo high_kick+side_kick+short 5
+alto upper_1+upper_2+dragon 5
+robo fierce_1+fierce_2+fierce_3 5
+alto high_kick+side_kick+short 5
