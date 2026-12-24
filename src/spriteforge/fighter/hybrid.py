@@ -332,6 +332,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         top, left = max(dy, 0), max(dx, 0)
         part_ = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
         painted[top: top + part_.shape[0], left: left + part_.shape[1]] = part_
+        painted[under == names.index("legs") + 1] = 0  # trousers take the colours of the character
         shown = made & (painted[..., 3] > 200)
         out[shown, :3] = painted[shown, :3]
         # Half clear marks where the painter saw nothing, but an arm needs its shoulder to hang from.
