@@ -6,6 +6,7 @@ a long hold on the hit, and a calm recovery.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -449,11 +450,25 @@ _TEMPO = {"gigante": 1.1, "pesado": 1.06, "golem": 1.12, "touro": 1.05, "robo": 
 CLAWED = {"leao", "tigre", "lobo", "crocodilo", "dragao", "tubarao", "demonio"}
 
 
-def moves_of(body: str) -> dict[str, Clip]:
-    """The clips of one kind of body: beasts claw, the heavy ones stomp, the small ones are quick."""
+def moves_of(
+    body: str, school: tuple[str, ...] = (), instead: dict[str, str] | None = None,
+    also: Iterable[str] = (),
+) -> dict[str, Clip]:
+    """The clips of one kind of body: beasts claw, the heavy ones stomp, the small ones are quick.
+
+    A person fights by the school that the text names. A creature learns it on top of its own ways.
+    ``instead`` says how the school does a usual move, and ``also`` names moves asked for one by one.
+    """
     style = _STYLE_OF.get(body, "arts")
-    own = {slot: EXTRA_CLIPS[name] for slot, name in _OWN.get(style, {}).items()}
-    out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in _STYLES[style]}}
+    habits = _OWN.get(style, {})
+    extras = _STYLES[style]
+    if school:
+        creature = style not in ("arts", "quick", "heavy")
+        habits = {**(instead or {}), **habits} if creature else dict(instead or {})
+        extras = (*extras[:4], *school) if creature else school
+    own = {slot: EXTRA_CLIPS[name] for slot, name in habits.items()}
+    more = [*extras, *(n for n in also if n in EXTRA_CLIPS)]
+    out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in more}}
     return {name: in_tempo(clip, _TEMPO.get(body, 1.0)) for name, clip in out.items()}
 
 

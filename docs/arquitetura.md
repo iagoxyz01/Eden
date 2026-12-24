@@ -16,6 +16,7 @@ Card (PNG, JPG, WEBP, PDF, JSON, texto)
 |---|---|---|
 | Contratos | `contracts/` | Modelos com versão e JSON Schema. Outra versão principal é recusada com mensagem clara. |
 | Inteligência do personagem | `intelligence/` | Ler o Card, montar a ficha, guardar revisões, pesquisar na web, travar o que foi aprovado. |
+| Como o lutador luta | `fighter/talents.py`, `fighter/elements.py` | Lê elemento, estilo e golpes do Card; pinta fogo, gelo, raio e outros por cima de uma máscara. |
 | IA e desenho | `backends/`, `render/`, `fighter/` | Motores de imagem atrás de uma interface: por código, SD 1.5, SDXL, FLUX, Qwen e anime. |
 | Compilador | `compiler/` | Atlas, tempos em quadros de jogo, áreas, eventos, estados, licenças, hashes e conferência. |
 | Adaptadores | `adapters/` | Traduzem o pacote para Godot, Unity, Adam ou outra engine. Nunca mudam o conteúdo. |

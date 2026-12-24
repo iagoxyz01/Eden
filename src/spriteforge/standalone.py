@@ -14,6 +14,8 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import normalise
 from spriteforge.domain.tileset_spec import TilesetSpec
 from spriteforge.domain.view_spec import ViewSpec
+from spriteforge.fighter import elements
+from spriteforge.fighter.talents import element_of
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.pixel.palette import extract_palette
 from spriteforge.pixel.pipeline import pixelize
@@ -122,7 +124,14 @@ def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stan
     colour = request.colour or colour
     count = request.frames or 8
     binary = request.style == "pixel_art"
-    images = effect_frames(kind, colour, request.width, request.height, count, seed, binary)
+    element = element_of(f"poder {request.prompt}")
+    if element and not binary and kind in ("projectile", "impact"):
+        side = min(request.width, request.height)
+        images = [elements.icon(element, side, i) if kind == "projectile"
+                  else elements.impact(element, side, (i + 1) / count, i) for i in range(count)]
+        images = [_centred(im, request.width, request.height) for im in images]
+    else:
+        images = effect_frames(kind, colour, request.width, request.height, count, seed, binary)
     pivot = (request.width / 2, request.height / 2)
     frames = [SpriteFrame(
         f"{kind}_{i:02d}", im, pivot, animation=kind, index=i, duration_ms=80, loop=loop, seed=seed)
@@ -131,6 +140,13 @@ def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stan
     if refiner:
         warnings.append("Efeitos são sempre procedurais; o modelo neural não foi usado.")
     return _result(request, seed, frames, request.prompt, binary=binary, warnings=warnings)
+
+
+def _centred(image: Rgba, width: int, height: int) -> Rgba:
+    out = np.zeros((height, width, 4), dtype=np.uint8)
+    y, x = (height - image.shape[0]) // 2, (width - image.shape[1]) // 2
+    out[y:y + image.shape[0], x:x + image.shape[1]] = image
+    return out
 
 
 def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:

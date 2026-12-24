@@ -230,10 +230,12 @@ def fighter(
         "--parte", help="Ex.: head=tubarao arm_near=gorila arm_far=crocodilo legs=robo.")] = None,
     gear: Annotated[list[str] | None, typer.Option(
         "--equipar", help=f"{', '.join(GEAR)}. Vazio: pelo texto.")] = None,
+    talents: Annotated[str, typer.Option(
+        "--poderes", help='Ex.: "Estilo de luta: boxe. Poderes: fogo. Golpes: Bola de Fogo".')] = "",
 ) -> None:
     """Criar um lutador anime completo. Sem o modelo anime, usa o que vem pronto."""
     request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend,
-                                physique=physique, stature=stature, gear=gear or None,
+                                physique=physique, stature=stature, gear=gear or None, talents=talents,
                                 parts=cast(Any, dict(p.split("=", 1) for p in parts or ())))
 
     def show(fraction: float, message: str) -> None:

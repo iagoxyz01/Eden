@@ -504,7 +504,7 @@ function strike(a, b) {
 function hurt(a, b, name, at) {
   const away = SIDE ? Math.sign(b.x - a.x) || a.face : a.heading()[0];
   const guard = /^block/.test(b.clip);
-  sparks.push({ x: at[0], y: at[1], t: 0, guard });
+  sparks.push({ x: at[0], y: at[1], t: 0, guard, by: a });
   freeze = guard ? 50 : HEAVY.test(name) ? 110 : 70;
   b.slide = away * SIZE * (HEAVY.test(name) ? 1.8 : 0.9);
   if (guard && name !== "throw") { b.hp = Math.max(1, b.hp - 1); return; }
@@ -635,6 +635,17 @@ function draw() {
     }
   }
   for (const s of shots) {
+    const art = s.gun ? [] : s.by.sheet.shotImages;
+    if (art.length) {
+      const picture = art[Math.floor(clock / 70) % art.length], side = s.r * 7;
+      pen.save();
+      pen.translate(Math.round(s.x), Math.round(s.y));
+      pen.rotate(Math.atan2(s.vy, s.vx));
+      if (s.vx < 0) pen.scale(1, -1);
+      pen.drawImage(picture, -side * 0.6, -side / 2, side, side);
+      pen.restore();
+      continue;
+    }
     const tones = s.gun ? ["#e8702a", "#fff6cf"] : ["#2c6fd1", "#7fe3ff", "#ffffff"];
     tones.forEach((c, i) => {
       pen.fillStyle = c;
@@ -644,6 +655,12 @@ function draw() {
     });
   }
   for (const s of sparks) {
+    const art = s.guard || !s.by ? [] : s.by.sheet.burstImages;
+    if (art.length) {
+      const side = SIZE * 0.75;
+      pen.drawImage(art[Math.min(art.length - 1, Math.floor(s.t / 220 * art.length))], s.x - side / 2, s.y - side / 2, side, side);
+      continue;
+    }
     const r = SIZE * (0.05 + 0.13 * s.t / 220);
     pen.strokeStyle = s.guard ? "#8fc6ff" : "#ffe08a";
     pen.lineWidth = Math.max(1, SIZE / 48);
@@ -731,6 +748,8 @@ function start() {
   cast = await Promise.all(DATA.characters.map(async (c) => {
     const sheet = new Sheet(c, await get(c.sheet));
     sheet.floorImage = await get(c.floor);
+    sheet.shotImages = await Promise.all((c.shot || []).map(get));
+    sheet.burstImages = await Promise.all((c.burst || []).map(get));
     sheet.layerImages = await Promise.all(c.layers.map(get));
     return sheet;
   }));

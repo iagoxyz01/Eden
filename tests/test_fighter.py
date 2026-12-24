@@ -15,8 +15,9 @@ from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, gear, kit
+from spriteforge.fighter import arms, clips, gear, kit, pairs
 from spriteforge.fighter.assemble import Assembler, Drawing
+from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
 from spriteforge.fighter.hybrid import _capsules, _spot, graft, largest, near_side, parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, WORDS, joints_of
@@ -24,6 +25,15 @@ from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stature_of
 from spriteforge.fighter.puppet import Puppet
+from spriteforge.fighter.talents import (
+    _MOVES,
+    ELEMENTS,
+    SCHOOLS,
+    Element,
+    Talents,
+    known_moves,
+    talents_of,
+)
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.packing.exporters import playtest
 from spriteforge.storage.images import read_image
@@ -285,3 +295,54 @@ def test_trousers_have_their_own_colour() -> None:
     ground, scale = plain.ground[1], plain.scale
     belt = round(ground - (plain.joints["hip_r"][1] + 0.08) * scale)
     assert changed[belt:].any() and not changed[:belt].any()
+
+
+def test_lower_arms_fight_too() -> None:
+    puppet = Puppet(kit.paint(COLOURS, "gigante", {}), PHYSIQUES["gigante"], {})
+    two, four, moving = (puppet.draw(step, None, extra).image for step, extra in (
+        (clips.Step("guard", 40), False), (clips.Step("guard", 40), True),
+        (clips.Step("guard", 40, into="jab", share=0.6), True)))
+    assert (four[..., 3] > 128).sum() > 1.03 * (two[..., 3] > 128).sum()
+    assert moving.any()
+    assert pairs.lower_pair(clips.Step("jab", 40), False).first
+    assert pairs.lower_pair(clips.Step("jab", 40, hold=arms.STYLES["espada"].stance), True).first is None
+
+
+def test_talents_come_from_the_text() -> None:
+    card = ("Estilo de luta: muay thai; Poderes: controle da água, regeneração; "
+            "Golpes: Lança Glacial (projétil), Joelhada do Tigre, Dança estranha")
+    found = talents_of(card)
+    assert found.school and found.school.name == "muay_thai"
+    assert found.element and found.element.name == "agua"
+    assert found.names == {"special_projectile": "Lança Glacial", "flying_knee": "Joelhada do Tigre"}
+    assert found.unknown == ("Dança estranha",)  # it says so instead of making something up
+    assert talents_of("mulher de olhos de fogo e cabelo azul").element is None
+    assert talents_of("lutador de karate, faixa preta, pele clara") == Talents()
+    for name, element in ELEMENTS.items():
+        assert talents_of(f"guerreiro com poder de {element.label.lower()}").element == element, name
+
+
+def test_every_named_move_is_drawn() -> None:
+    known = known_moves()
+    assert {clip for _, found in _MOVES for clip in found} <= known
+    for school in SCHOOLS.values():
+        assert {*school.moves, *school.instead, *school.instead.values()} <= known, school.name
+        for body in ("atletico", "gorila"):
+            moves = clips.moves_of(body, school.moves, school.instead)
+            assert {*clips.FIGHT_CLIPS, *school.moves} <= set(moves)
+    assert "bite" in clips.moves_of("atletico", also=["bite"])
+
+
+@pytest.mark.parametrize("element", list(ELEMENTS.values()), ids=lambda e: e.name)
+def test_an_element_wraps_the_strong_blows(athlete: dict[str, Drawing], element: Element) -> None:
+    moves = {n: clips.FIGHT_CLIPS[n] for n in ("light_punch", "heavy_punch")}
+    frames = Assembler(athlete, 160, clips=moves, element=element).frames()
+    kinds = {n: {e.kind for f in frames if f.animation == n for e in f.effects} for n in moves}
+    assert "element" in kinds["heavy_punch"] and "element" not in kinds["light_punch"]
+    for f in frames:  # the element never touches the pixels of the body, nor the edge of the frame
+        for e in f.effects:
+            assert e.image[..., 3].any()
+            assert e.x >= 0 and e.y >= 0
+            assert e.x + e.image.shape[1] <= f.image.shape[1]
+            assert e.y + e.image.shape[0] <= f.image.shape[0]
+    assert icon(element, 96).shape == impact(element, 96, 0.5).shape == (96, 96, 4)

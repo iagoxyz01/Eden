@@ -17,6 +17,8 @@ from spriteforge.domain.base import canonical_json
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.metadata import AssetMetadata, FrameMetadata
 from spriteforge.fighter import arms, clips
+from spriteforge.fighter.elements import icon, impact
+from spriteforge.fighter.talents import Talents, told
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
@@ -80,13 +82,21 @@ TRAVEL = {k: round(v / 1.3, 2) for k, v in {**clips.TRAVEL, **arms.TRAVEL}.items
 OWN_MOVES = {**clips.LABELS, **arms.LABELS}
 
 
-def _label(name: str) -> list[str]:
+def _label(name: str, own: dict[str, str]) -> list[str]:
+    if name in own:  # what the card calls this move
+        return [own[name], "Golpes do personagem"]
     if name in OWN_MOVES:
         return list(OWN_MOVES[name])
     if name not in BUILTIN:
         return [name.replace("_", " "), "Próprias"]
     info = describe(name)
     return [info["label"], info["category"]]
+
+
+def _title(prompt: str, said: Talents) -> str:
+    if not said.element or told(prompt).element:
+        return prompt
+    return f"{prompt}, poder de {said.element.label.lower()}"
 
 
 def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[str, bytes]]]) -> str:
@@ -118,11 +128,25 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
         if painted:
             images["stage"] = _data_url(stage.read_bytes(), "webp")
             layers = ["stage"]
+        said = told(str(meta.request.get("prompt", "")), str(meta.request.get("talents", "")))
+        shot, burst = [], []
+        if said.element and meta.style != "pixel_art":
+            for beat in range(4):
+                key = f"shot_{said.element.name}_{beat}"
+                images[key] = images.get(key) or _data_url(png_bytes(icon(said.element, 192, beat)))
+                shot.append(key)
+            for age in range(6):
+                key = f"burst_{said.element.name}_{age}"
+                images[key] = images.get(key) or _data_url(
+                    png_bytes(impact(said.element, 192, (age + 1) / 6, age)))
+                burst.append(key)
         characters.append({
-            "title": meta.prompt or spec.id, "sheet": f"sheet{n}", "floor": f"floor_{floor}",
+            "title": _title(meta.prompt or spec.id, said), "sheet": f"sheet{n}",
+            "floor": f"floor_{floor}",
             "layers": layers, "painted": painted, "side": side, "size": size,
             "smooth": spec.style != "pixel_art",
-            "labels": {f.animation: _label(f.animation) for f in meta.frames},
+            "labels": {f.animation: _label(f.animation, said.names) for f in meta.frames},
+            "shot": shot, "burst": burst,
             "frames": [{
                 "a": f.animation, "d": f.direction, "i": f.index, "at": at, "w": f.w,
                 "h": f.h, "px": f.pivot[0], "py": f.pivot[1], "ms": f.duration_ms, "loop": f.loop,

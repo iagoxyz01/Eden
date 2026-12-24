@@ -155,6 +155,11 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
 - **Ataques de cada corpo:** oito golpes próprios além dos golpes comuns. O gorila esmaga e gira os braços,
   o leão arranha e dá o bote, o crocodilo morde e vira torpedo, a lutadora chuta em mortal.
+- **Poderes, estilo e golpes:** a ficha do Card, ou `--poderes "Estilo de luta: muay thai. Poderes: fogo.
+  Golpes: Bola de Fogo, Joelhada do Tigre"`, escolhe o elemento (fogo, gelo, raio, água, vento, terra, veneno,
+  sombra, luz ou sangue), o estilo (boxe, muay thai, chutes, capoeira, agarrão, kung fu, ninja ou selvagem) e
+  os golpes, que aparecem com o nome da ficha. Golpe forte, projétil e impacto usam o elemento, sempre como
+  efeito separado do corpo. Um golpe pedido que ainda não tem desenho é avisado, não inventado.
 - **Movimento:** entre os desenhos pintados entram desenhos intermediários, feitos dobrando o corpo e os
   braços. Um lutador armado tem cerca de 520 quadros.
 - **Cor:** nas criaturas, a cor pedida vale para a calça e a faixa. O pelo e a pele ficam como foram pintados.

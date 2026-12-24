@@ -40,6 +40,7 @@ from spriteforge.fighter.gear import GEAR, dress, gear_of
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stature_of
+from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
@@ -303,6 +304,15 @@ class SpriteForge:
                             "prontas: " + ", ".join(g.label.lower() for g in GEAR.values()
                                                     if g.weapon and g.ready) + ".")
         spec.equipment = Equipment(headgear=spec.equipment.headgear)
+        talents = told(request.prompt, request.talents)
+        if talents.unknown:
+            warnings.append("Golpes que ainda não têm desenho e ficaram de fora: "
+                            + ", ".join(talents.unknown) + ".")
+        read = [f"elemento {talents.element.label.lower()}"] if talents.element else []
+        read += [f"estilo {talents.school.label.lower()}"] if talents.school else []
+        read += [f"golpe {name}" for name in talents.names.values()]
+        if read:
+            warnings.append("Li no texto: " + ", ".join(read) + ".")
         body, parts, rest = parts_of(request.prompt)
         body = request.physique or body
         physique = PHYSIQUES[body] if body else physique_of(rest)
@@ -345,10 +355,15 @@ class SpriteForge:
             drawings = combine(physique, parts, draw)
         step(0.88, "Montando as animações")
         tall = round(FIGHTER_BODY * stature)
+        school = talents.school
         drawings, clips = dress(
-            drawings, moves_of(physique.name), gear, physique, parts)
+            drawings, moves_of(physique.name, school.moves if school else (),
+                               school.instead if school else None, talents.names),
+            gear, physique, parts)
+        if talents.element:
+            spec.appearance.materials["glow"] = talents.element.tones[1]
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
-                         claws=physique.name in CLAWED)
+                         claws=physique.name in CLAWED, element=talents.element)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
         spec.body_scale = round(tall / made.height, 3)
         frames = made.frames()

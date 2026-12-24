@@ -246,14 +246,18 @@ def test_designer_numbers_reach_the_package(tmp_path: Path) -> None:
 
 def test_painted_fighter_without_a_model(tmp_path: Path) -> None:
     made = factory(tmp_path)
-    made.canon.create(text=CARD.replace("azul sem", "vermelho sem"), character_id="kael")
+    made.canon.create(text=f"{CARD.replace('azul sem', 'vermelho sem')}\nPoderes: gelo\n"
+                      "Golpes: Palma Glacial, Mordida do Lobo", character_id="kael")
     made.canon.approve("kael")
     request = made.animation_request("kael", mode="CONSISTENT")
-    assert request.task == "fighter"
+    assert request.task == "fighter" and "Palma Glacial" in request.talents
     result = made.forge.generate(request)
     assert result.metadata.backend == "kit" and len({f.animation for f in result.metadata.frames}) > 50
     package = made.compile("kael")
     assert package["animations"] > 50
+    assert {"bite", "double_palm"} <= {f.animation for f in result.metadata.frames}
+    assert "elemento gelo" in " ".join(result.metadata.warnings)
+    assert "Palma Glacial" in made.forge.playtest([result.asset_id])
     recipe = made.bundle("kael").manifest.recipe
     assert (recipe.mode, recipe.model) == ("CONSISTENT", "spriteforge/fighter-kit")
 

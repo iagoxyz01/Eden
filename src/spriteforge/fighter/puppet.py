@@ -28,6 +28,7 @@ from spriteforge.fighter.hybrid import (
     without_arms,
 )
 from spriteforge.fighter.keyposes import TURNED
+from spriteforge.fighter.pairs import LowerPair, lower_pair
 from spriteforge.fighter.physique import PHYSIQUES, Physique
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
@@ -147,11 +148,12 @@ class Puppet:
 
     def draw(self, step: Step, weapon: Weapon | None = None, extra: bool = False) -> Drawing:
         """The drawing of one step, in-between ones too. ``extra`` adds a second pair of arms."""
+        pair = lower_pair(step, weapon is not None) if extra else None
         if not step.into:
             joints = self.drawings[step.pose].joints
             if step.hold:
-                return self.armed(step.pose, joints, step.hold, weapon, extra)
-            return self.bend(step.pose, joints, extra) if extra else self.drawings[step.pose]
+                return self.armed(step.pose, joints, step.hold, weapon, pair)
+            return self.bend(step.pose, joints, pair) if pair else self.drawings[step.pose]
         first, second, t = step.pose, step.into, step.share
         turn = 0.5 + 0.24 * ((second in FOLDED) - (first in FOLDED))
         pose = first if t < turn else second  # the one that bends better
@@ -163,12 +165,12 @@ class Puppet:
             near = t * _TEAR / spread if pose == first else 1 - (1 - t) * _TEAR / spread
             joints = self.between(first, second, near)
         if not any(step.ends):
-            made = self.bend(pose, joints, extra)
+            made = self.bend(pose, joints, pair)
             return made if {first, second} & AIRBORNE else self._standing(made)
         a, b = step.ends
         a = a or _as_held(self.drawings[first].joints, self.physique, b)
         b = b or _as_held(self.drawings[second].joints, self.physique, a)
-        made = self.armed(pose, joints, a.towards(b, t), weapon, extra)
+        made = self.armed(pose, joints, a.towards(b, t), weapon, pair)
         return made if {first, second} & AIRBORNE else self._standing(made)
 
     @staticmethod
@@ -186,19 +188,19 @@ class Puppet:
                 low = max(low, round(y - ankle[1] * drawing.scale) + rows[-1] + 1 - y)
         return replace(drawing, ground=(x, y + min(low, 0.12 * drawing.scale))) if low > 1 else drawing
 
-    def bend(self, pose: str, joints: dict[str, Vec], extra: bool = False) -> Drawing:
+    def bend(self, pose: str, joints: dict[str, Vec], pair: LowerPair | None = None) -> Drawing:
         """A pose moved onto another skeleton."""
         old = self.drawings[pose].joints
         side = near_side(old)
         other = "l" if side == "r" else "r"
-        if not extra and max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items()) < _SWAY:
-            return self._finish([self._body(pose, joints, whole=True)], pose, joints, extra)
+        if not pair and max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items()) < _SWAY:
+            return self._finish([self._body(pose, joints, whole=True)], pose, joints, pair)
         body = self._body(pose, joints)
         layers = [self._limb(pose, joints, other, body), body, self._limb(pose, joints, side, body)]
-        return self._finish(layers, pose, joints, extra)
+        return self._finish(layers, pose, joints, pair)
 
     def armed(self, pose: str, joints: dict[str, Vec], hold: Hold, weapon: Weapon | None,
-              extra: bool = False) -> Drawing:
+              pair: LowerPair | None = None) -> Drawing:
         """A pose with its arms somewhere else, and with the fingers closed over a handle."""
         drawing = self.drawings[pose]
         ground, scale = drawing.ground, drawing.scale
@@ -266,15 +268,17 @@ class Puppet:
         layers += [self.arm(joints, near, True, ground, scale), hand]
         if joints[f"elbow_{near}"][0] < joints[f"shoulder_{near}"][0] - half * 0.5:
             layers.append(self._body(pose, joints, head=True))  # drawn back, it passes behind the chin
-        return self._finish(layers, pose, joints, extra)
+        return self._finish(layers, pose, joints, pair)
 
-    def _finish(self, layers: list[Layer], pose: str, joints: dict[str, Vec], extra: bool) -> Drawing:
+    def _finish(
+        self, layers: list[Layer], pose: str, joints: dict[str, Vec], pair: LowerPair | None,
+    ) -> Drawing:
         """Lay the layers over each other, with a second pair of arms below the first if asked."""
         drawing = self.drawings[pose]
         body = next(i for i, layer in enumerate(layers) if layer.body)
         ys, xs = np.nonzero(layers[body].pixels[::8, ::8, 3] > 128)
         centre = (float(xs.mean()) * 8 + layers[body].x, float(ys.mean()) * 8 + layers[body].y)
-        if extra:
+        if pair:
             spine = joints["neck"] - _hips(joints)
             near = near_side(joints)
             half = self.physique.body.arm_length / 2
@@ -287,11 +291,20 @@ class Puppet:
                 angle = (math.degrees(math.atan2(way[1], way[0])) - 32 - tilt - rest.angle + 180) % 360
                 upper = Reach(rest.angle + tilt + angle - 180,
                               min(float(np.hypot(*way[:2])) / (2 * half), .98))
-                own = Reach(rest.angle + tilt, rest.reach)  # a pair of its own, which only follows
-                _aim(lower, side, half, own.towards(upper, 0.4))
-                limb = self.arm(lower, side, side == near, drawing.ground, drawing.scale, hand=True)
-                layers.insert(body + 1 if side == near else 0, limb)
-                body += side != near
+                own = Reach(rest.angle + tilt, rest.reach).towards(upper, pair.follow)
+                first, second = (ends[side != near] if ends else own
+                                 for ends in (pair.first, pair.second))
+                _aim(lower, side, half, first.towards(second, pair.share))
+                own_hand = side != near and not self.twins  # the arm of another animal
+                limbs = [self.arm(lower, side, side == near, drawing.ground, drawing.scale, own_hand,
+                                  tidy=True)]
+                if not own_hand:
+                    elbow, wrist = _spots(drawing.ground, drawing.scale, [lower[n] for n in names[1:]])
+                    turn = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
+                    limbs.append(self.hand(wrist, turn, 1.0 if side == near else _FAR_LIGHT)[0])
+                at = body + 1 if side == near else 0
+                layers[at:at] = limbs
+                body += len(limbs) if side != near else 0
         return _flat(layers, drawing, joints, centre)
 
     def _limb(self, pose: str, joints: Mapping[str, Vec], side: str, body: Layer) -> Layer:
@@ -368,7 +381,7 @@ class Puppet:
 
     # --- arms of other poses ----------------------------------------------------------
     def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
-            scale: float, hand: bool = False) -> Layer:
+            scale: float, hand: bool = False, tidy: bool = False) -> Layer:
         """An arm from the pose whose elbow is bent the most alike, with or without its own hand."""
         goal = [joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist")]
         bend = _bend(goal)
@@ -388,6 +401,8 @@ class Puppet:
         source = _spots(drawing.ground, drawing.scale, bones(best))
         source[2] = _drawn_wrist(art, source[1], source[2], drawing.scale)
         art = _slim(art, source, 0.075 * self.physique.body.bulk * drawing.scale)
+        if tidy:
+            art = _without_slivers(art, round(0.014 * drawing.scale))
         if not hand:
             art = _cut_beyond(art, source, 0.012 * drawing.scale)
         layer = chain(art, source, _spots(ground, scale, goal), flip=bend * _bend(bones(best)) < 0)
@@ -700,6 +715,16 @@ def _touches(limb: Layer, body: Layer, scale: float) -> bool:
     one, two = (layer.pixels[y0 - layer.y:y1 - layer.y, x0 - layer.x:x1 - layer.x, 3] > 128
                 for layer in (limb, body))
     return int((one & two).sum()) > (0.02 * scale) ** 2
+
+
+def _without_slivers(art: Rgba, radius: int) -> Rgba:
+    """An arm without the thin scraps of a neighbour that were cut out along with it."""
+    solid = Image.fromarray((art[..., 3] > 128).astype(np.uint8) * 255)
+    solid = solid.filter(ImageFilter.MinFilter(2 * radius + 1)).filter(
+        ImageFilter.MaxFilter(2 * radius + 5))
+    out = art.copy()
+    out[np.asarray(solid) == 0] = 0
+    return out
 
 
 def _slim(art: Rgba, arm: Sequence[Vec], radius: float) -> Rgba:

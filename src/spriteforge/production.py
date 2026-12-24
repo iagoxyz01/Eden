@@ -32,6 +32,7 @@ from spriteforge.domain.character_spec import Style
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult
 from spriteforge.engine import Progress, SpriteForge
+from spriteforge.fighter.talents import Element, from_card, told
 from spriteforge.intelligence.canon import Canon, identity_hash
 from spriteforge.observability import span
 from spriteforge.storage.artifacts import NotFound, write_json
@@ -116,8 +117,10 @@ class Production:
             if backend != "auto" and (
                     "fighter" not in create_backend(backend, self.forge.settings).capabilities):
                 raise ValueError(f"the backend {backend!r} has no CONSISTENT mode; use 'anime' or 'kit'")
+            canon = self.spec(character_id)
             return GenerationRequest(
-                task="fighter", character_id=character_id, prompt=self.spec(character_id).prompt,
+                task="fighter", character_id=character_id, prompt=canon.prompt,
+                talents=from_card({k: a.value for k, a in canon.combat.attributes.items()}),
                 backend=backend, physique=physique, stature=stature, parts=parts or {}, gear=gear)
         spec = self.render_spec(character_id, **options)
         names = animations or (
@@ -163,15 +166,18 @@ class Production:
         sheet = next((a for a in mine if a.task == "model_sheet"), None)
         return out, open_source(self.workspace, sheet.asset_id) if sheet else None
 
-    def effects(self, character_id: str, style: Style) -> list[Source]:
-        """Impact and projectile, as reusable effects in the colour of the character's energy."""
+    def effects(
+        self, character_id: str, style: Style, element: Element | None = None
+    ) -> list[Source]:
+        """Impact and projectile, as reusable effects in the element or energy of the character."""
         spec = self.workspace.load_character(character_id)
         glow = spec.appearance.materials.get("glow", "#7fe3ff")
         side = 64 if style == "pixel_art" else 192
         out = []
-        for prompt in ("impacto", "projétil de energia"):
+        for prompt in (("impacto", "projétil") if element else ("impacto", "projétil de energia")):
             made = self.forge.generate(GenerationRequest(
-                task="vfx", prompt=prompt, width=side, height=side, style=style, seed=spec.seed,
+                task="vfx", prompt=f"{prompt} de {element.label}" if element else prompt,
+                width=side, height=side, style=style, seed=spec.seed,
                 colour=glow))
             out.append(open_source(self.workspace, made.asset_id))
         return out
@@ -185,7 +191,9 @@ class Production:
             raise NotFound("gere pelo menos uma animação antes de montar o pacote")
         progress(0.2, "Preparando os efeitos")
         fights = any(f.hitbox for s in sources for f in s.meta.frames)
-        extra = self.effects(character_id, sources[0].meta.style) if fights else []
+        said = sources[0].meta.request
+        element = told(str(said.get("prompt", "")), str(said.get("talents", ""))).element
+        extra = self.effects(character_id, sources[0].meta.style, element) if fights else []
         main = sources[0].meta
         mode: Mode = "CONSISTENT" if main.backend in ("anime", "kit") else (
             "FAST" if main.request.get("profile") == "fast" else "PRODUCTION")

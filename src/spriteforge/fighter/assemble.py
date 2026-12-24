@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -10,7 +11,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
+from spriteforge.fighter import elements
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
+from spriteforge.fighter.talents import Element
 from spriteforge.packing.atlas import Overlay, SpriteFrame
 from spriteforge.parallel import spread
 from spriteforge.pixel.color import parse_hex
@@ -22,6 +25,9 @@ AIRBORNE = {"jump_up", "jump_top", "jump_down", "tuck", "dragon", "air_punch", "
 SWING_FROM = {"wrist": "shoulder", "ankle": "hip", "blade": "shoulder"}
 MIDDLE = {"wrist": "elbow", "elbow": "shoulder", "blade": "wrist", "ankle": "knee", "knee": "hip"}
 MADE_OF = ("other", "skin", "hair", "cloth", "belt", "wraps")
+STRONG = re.compile(r"heavy|special|super|uppercut|hundred|rush|flying|torpedo|slam|palm|spin_heel|flip|"
+                    r"claw|quake|leaping|dance|stomp")
+LARGEST = 1024  # pixels of a frame, see ``CharacterSpec``
 SOFT = 2  # frames are composed at twice the final size
 
 
@@ -55,12 +61,13 @@ class Placed:
 class Assembler:
     def __init__(
         self, drawings: dict[str, Drawing], body: int, energy: str = "#3fa9ff",
-        clips: dict[str, Clip] | None = None, claws: bool = False,
+        clips: dict[str, Clip] | None = None, claws: bool = False, element: Element | None = None,
     ) -> None:
         self.drawings = {k: d.settled(k.split("~")[0] in AIRBORNE) for k, d in drawings.items()}
         self.body = body
         self.energy = parse_hex(energy)
         self.clips = clips or FIGHT_CLIPS
+        self.element = element
         self.claws = claws  # a fist leaves three thin marks instead of one broad trail
         self.width, self.height, self.pivot = self._canvas()
 
@@ -89,8 +96,12 @@ class Assembler:
                 linear, offset = self._matrix(step, drawing)
                 spots = box @ linear.T + offset
                 low, high = np.minimum(low, spots.min(0)), np.maximum(high, spots.max(0))
-        left, up = (math.ceil(float(-v) * self.body) + 6 for v in low)
-        right, down = (math.ceil(float(v) * self.body) + 6 for v in high)
+        room = 6
+        if self.element:  # fire is larger than a fist, but a frame has a limit
+            free = LARGEST - 16 - float((high - low).max()) * self.body
+            room = max(room, min(round(0.17 * self.body), int(free / 2)))
+        left, up = (math.ceil(float(-v) * self.body) + room for v in low)
+        right, down = (math.ceil(float(v) * self.body) + room for v in high)
         width = (left + right + 15) // 16 * 16
         height = (up + down + 15) // 16 * 16
         return width, height, (left, height - down)
@@ -137,7 +148,7 @@ class Assembler:
         return Image.fromarray((a[low] * (1 - part) + a[low + 1] * part).round().astype(np.uint8))
 
     # --- effects ----------------------------------------------------------------------
-    def _trail(self, before: Placed, now: Placed, joint: str) -> Image.Image | None:
+    def _trail(self, before: Placed, now: Placed, joint: str, beat: int = 0) -> Image.Image | None:
         """The path of a fist or foot since the last drawing, as a tapering streak."""
         kind, _, side = joint.partition("_")
         origin = SWING_FROM.get(kind)
@@ -178,15 +189,37 @@ class Assembler:
                     outer.append(tuple(centre + way * (reach + apart + half)))
                     inner.append(tuple(centre + way * (reach + apart - half * 1.6)))
                 pen.polygon(outer + inner[::-1], fill=(*tone, alpha))
+                if self.element:
+                    path = (np.array(outer) + np.array(inner)) / 2
+                    return self._elemental(outer, inner, path, self.element, beat)
         return layer.filter(ImageFilter.GaussianBlur(1.2 * SOFT))
 
-    def _energy(self, placed: Placed, size: float) -> Image.Image:
+    def _elemental(
+        self, outer: list[tuple[float, ...]], inner: list[tuple[float, ...]], path: Vec,
+        element: Element, beat: int,
+    ) -> Image.Image:
+        """The same streak, twice as wide and made of the element of the character."""
+        unit = self.body * SOFT
+        mask = Image.new("L", (self.width * SOFT, self.height * SOFT))
+        pen = ImageDraw.Draw(mask)
+        for share, light in ((2.0, 150), (1.2, 215), (0.55, 255)):
+            edges = [path + (np.array(side) - path) * share for side in (outer, inner)]
+            pen.polygon([*map(tuple, edges[0]), *map(tuple, edges[1][::-1])], fill=light)
+        layer = elements.paint(
+            mask.filter(ImageFilter.GaussianBlur(0.012 * unit)), element, unit, beat)
+        elements.bits(layer, element, path, 0.05 * unit, unit, beat)
+        return layer
+
+    def _energy(self, placed: Placed, size: float, beat: int = 0) -> Image.Image:
         """Cel-shaded energy between the hands."""
         layer = Image.new("RGBA", placed.image.size)
         pen = ImageDraw.Draw(layer)
         hands = np.array([placed.points["wrist_r"], placed.points["wrist_l"]])
         x, y = hands.mean(0)
         r = 0.075 * size * self.body * SOFT
+        if self.element:
+            return elements.flare(
+                layer.size, (float(x), float(y)), 1.5 * r, self.element, self.body * SOFT, beat)
         points = []
         for i in range(24):
             reach = r * (1.75 if i % 2 else 1.2) * (1 + 0.18 * math.sin(i * 2.4 + size * 9))
@@ -197,6 +230,18 @@ class Assembler:
         for share, tone in ((1.0, self.energy), (0.78, light), (0.5, (255, 255, 255))):
             pen.ellipse([x - r * share, y - r * share, x + r * share, y + r * share], fill=(*tone, 235))
         return layer.filter(ImageFilter.GaussianBlur(0.8 * SOFT))
+
+    def _burning(self, placed: Placed, strike: str, beat: int) -> Image.Image:
+        """The fist, foot or blade of a strong blow, wrapped in the element."""
+        assert self.element
+        unit = self.body * SOFT
+        x, y = placed.points[strike]
+        if strike.startswith("blade"):
+            hand = placed.points[strike.replace("blade", "wrist")]
+            root = (hand[0] + (x - hand[0]) * 0.35, hand[1] + (y - hand[1]) * 0.35)
+            return elements.along(placed.image.size, root, (x, y), self.element, unit, beat)
+        return elements.flare(
+            placed.image.size, (x, y), 0.085 * unit, self.element, unit, beat)
 
     # --- frames -----------------------------------------------------------------------
     def frames(self) -> list[SpriteFrame]:
@@ -210,10 +255,12 @@ class Assembler:
             placed = self._place(step)
             effects = []
             if step.trail and before:
-                trail = self._trail(before, placed, step.trail)
+                trail = self._trail(before, placed, step.trail, i)
                 effects += [_overlay("trail", trail, True)] if trail else []
             if step.glow:
-                effects.append(_overlay("energy", self._energy(placed, step.glow), False))
+                effects.append(_overlay("energy", self._energy(placed, step.glow, i), False))
+            elif self.element and step.phase == "active" and clip.strike and STRONG.search(name):
+                effects.append(_overlay("element", self._burning(placed, clip.strike, i), False))
             canvas = _shrink(placed.image)
             if not step.into:  # a trail begins at the last key pose
                 before = placed

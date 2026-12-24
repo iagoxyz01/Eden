@@ -1,4 +1,4 @@
-import { $, api, fileUrl, learn, name, physiquePicker } from "./lib.js";
+import { $, api, el, fileUrl, learn, name, physiquePicker } from "./lib.js";
 
 let bodyPicker;
 const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
@@ -268,7 +268,8 @@ $("#character").onsubmit = (event) => {
     }
     if (["anime", "kit"].includes($("#backend").value)) {
       if (!genre || genre.name !== "luta") throw new Error("Este motor cria lutadores: escolha o tipo de jogo Luta");
-      await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, ...bodyPicker.values() }]);
+      await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, talents: $("#talents").value.trim(),
+        ...bodyPicker.values() }]);
       return;
     }
     const animations = [...form.querySelectorAll("[name=animation]:checked")].map((c) => c.value);
@@ -407,7 +408,10 @@ window.addEventListener("resize", draw);
       new Option("Automático", "auto"),
       ...ready.map((b) => new Option(b.neural ? `${b.name} (neural)` : b.name === "kit" ? "Lutador anime pronto" : "Desenho por código", b.name)));
     bodyPicker = physiquePicker(caps);
-    $("#body").replaceChildren(...bodyPicker.fields);
+    $("#body").replaceChildren(
+      el("label", {}, "Poderes, estilo de luta e golpes", el("textarea", { id: "talents", rows: 3, maxLength: 4000,
+        placeholder: "Estilo de luta: muay thai. Poderes: fogo. Golpes: Bola de Fogo, Joelhada do Tigre" })),
+      ...bodyPicker.fields);
     $("#backend").onchange = applyBackend;
     applyBackend();
     $("#engine").textContent = ready.some((b) => b.neural)
