@@ -138,6 +138,7 @@ class Take:
     backend: GenerationBackend
     torch_based: bool
     painted: Painted
+    tall: int  # height of the body in pixels
 
 
 class SpriteForge:
@@ -542,13 +543,14 @@ class SpriteForge:
         made = Assembler(drawings, tall, own["glow"], clips, claws=physique.name in CLAWED,
                          element=talents.element, strands=strands)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
-        spec.body_scale = round(tall / made.height, 3)
+        # A stooping gorilla is lower than the body standing up, so a move alone may need a lower canvas.
+        spec.body_scale = min(0.95, round(tall / made.height, 3))
         frames = made.frames()
         for frame in frames:
             frame.image = sweep_crumbs(frame.image)
         spec.anchors = frames[0].anchors
         self.workspace.save_character(spec)
-        return Take(spec, frames, names, warnings, backend, torch_based, sofar)
+        return Take(spec, frames, names, warnings, backend, torch_based, sofar, tall)
 
     @staticmethod
     def _draft_from(r: StandaloneResult) -> Draft:
