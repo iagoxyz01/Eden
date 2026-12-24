@@ -230,7 +230,9 @@ def _slot_at(word: str) -> str | None:
 
 def read_colors(text: str) -> tuple[dict[str, str], str | None]:
     """Return colours bound to a slot, and the first colour not bound to anything."""
-    words = re.findall(r"[a-z]+", normalise(text))
+    text = re.sub(r"black[ -]?power", "afro", normalise(text))  # a haircut, not a colour
+    text = re.sub(r"pele (?:negra|preta)|black skin", "", text)  # brown, see design_from_prompt
+    words = re.findall(r"[a-z]+", text)
     bound: dict[str, str] = {}
     free: str | None = None
     for i, word in enumerate(words):
@@ -300,8 +302,10 @@ def design_from_prompt(
         materials["gloves"] = preset["gloves"]
     if "hair_color" in preset:
         materials["hair"] = preset["hair_color"]
-    if re.search(r"pele (?:escura|negra)|dark skin", text):
+    if re.search(r"pele (?:escura|negra|preta)|(?:dark|black) skin", text):
         materials["skin"] = "#7a4a30"
+    elif re.search(r"pele (?:morena|parda|bronzeada)|tanned? skin|brown skin", text):
+        materials["skin"] = "#b3774c"
     elif re.search(r"pele clara|(?:light|pale) skin", text):
         materials["skin"] = "#f3c9a6"
 
@@ -317,6 +321,9 @@ def design_from_prompt(
         outfit = "robe"
 
     bound, free = read_colors(text)
+    if re.search(r"black[ -]?power|afro|dread|pele (?:escura|negra|preta)|(?:dark|black) skin", text) \
+            and "hair_color" not in preset:
+        materials["hair"] = "#33262a"  # what one pictures, unless the text gives another colour
     materials.update(bound)
     if free:
         if rig != "humanoid":

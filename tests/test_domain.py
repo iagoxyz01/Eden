@@ -90,3 +90,11 @@ def test_two_blades_and_typos(prompt: str, weapon: str, off_hand: str) -> None:
     design = design_from_prompt(prompt, 1)
     assert not design.unmatched
     assert (design.equipment.weapon, design.equipment.off_hand) == (weapon, off_hand)
+
+
+def test_black_power_is_a_haircut_and_a_black_person_is_brown() -> None:
+    text = "capoeirista de cabelo black power, roupa branca, faixa verde, pele negra"
+    colours = design_from_prompt(text, 5).appearance.materials
+    assert colours["skin"] == "#7a4a30"
+    assert colours["cloth"] == read_colors("roupa branca")[0]["cloth"]
+    assert "hair" not in read_colors(text)[0]
