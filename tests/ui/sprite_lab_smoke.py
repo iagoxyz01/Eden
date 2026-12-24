@@ -224,7 +224,7 @@ def main() -> None:
             page.get_by_text("Pacote com problemas: atlas corrompido (teste)").wait_for()
             assert page.get_by_role("button", name="Montar pacote").is_visible()
             assert page.locator('#view input[name="mode"][value="PRODUCTION"]').is_checked()
-            game = page.get_by_label("Tipo de jogo")
+            game = page.locator("#view").get_by_label("Tipo de jogo")
             game.select_option("rpg")
             page.locator('#view input[name="mode"][value="CONSISTENT"]').check()
             assert not game.is_visible()

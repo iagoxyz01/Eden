@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "src/spriteforge/production.py"
+      - "src/spriteforge/engine.py"
       - "src/spriteforge/compiler/**"
       - "src/spriteforge/storage/**"
       - "src/spriteforge/jobs/**"
@@ -38,10 +39,12 @@ jobs:
           tests/test_eden_genres.py
           tests/test_production.py::test_render_recipe_changes_backend_without_reusing_the_old_spec
           tests/test_production.py::test_package_sources_stay_with_the_current_character_and_recipe
+          tests/test_production.py::test_reference_approval_refuses_a_stale_model_sheet
           tests/test_production.py::test_compatible_partial_updates_preserve_other_animations
           tests/test_production.py::test_partial_direction_updates_keep_other_directions
           tests/test_production.py::test_consistent_mode_explicitly_requires_a_complete_fighter
           tests/test_production.py::test_painted_fighter_without_a_model
           tests/test_api.py::test_cache_does_not_return_an_incomplete_asset
+          tests/test_api.py::test_cache_redraws_an_invalid_character_snapshot
           tests/test_api.py::test_corrupt_job_record_does_not_block_recovery
           tests/test_api.py::test_cancel_during_last_uninterruptible_operation

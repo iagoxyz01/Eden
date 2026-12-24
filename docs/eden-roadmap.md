@@ -55,6 +55,17 @@ depende de pacotes estáveis, não de alterações na engine.
 - Smoke de todos os gêneros cadastrados: gerar um sprite procedural original e
   conferir se os PNGs têm as dimensões declaradas e pixels visíveis.
 
+## Rodada 4 — aprovação de referências e integridade do snapshot
+
+- Uma model sheet de uma receita anterior não pode ser aprovada como referência
+  do personagem atual; a ficha e a imagem antiga continuam no histórico.
+- O cache confere a identidade e o hash do snapshot de personagens, evitando reutilizar
+  um arquivo alterado ou pertencente a outra tarefa.
+- Regra de regressão: aprovação de sheet antigo e cache com snapshot inconsistente.
+
+Ainda falta congelar a receita de cada job na submissão, evitando que mudanças
+concorrentes de configuração entre a fila e a execução afetem pedidos pendentes.
+
 ## Como trabalhar
 
 O workflow **Eden quick regression** executa os testes focados e smoke dos gêneros

@@ -176,6 +176,23 @@ def test_cache_does_not_return_an_incomplete_asset(client: TestClient, tmp_path:
     assert frame.read_bytes() == original and repaired["message"] != "Já estava pronto"
 
 
+def test_cache_redraws_an_invalid_character_snapshot(client: TestClient, tmp_path: Path) -> None:
+    response = client.post(f"{V1}/characters", json={
+        "id": "cached", "prompt": "mago azul", "width": 32, "height": 32})
+    assert response.status_code == 201
+    request = {"task": "character_sprite", "character_id": "cached",
+               "directions": ["S"], "backend": "procedural"}
+    first = finish(client, request)
+    assert first["status"] == "succeeded"
+    snapshot = tmp_path / "artifacts" / str(first["asset_id"]) / "character.json"
+    document = json.loads(snapshot.read_text("utf-8"))
+    document["prompt"] = "another character"
+    snapshot.write_text(json.dumps(document), "utf-8")
+    repaired = finish(client, request)
+    assert repaired["status"] == "succeeded" and repaired["message"] != "Já estava pronto"
+    assert json.loads(snapshot.read_text("utf-8"))["prompt"] == "mago azul"
+
+
 def test_corrupt_job_record_does_not_block_recovery(tmp_path: Path) -> None:
     broken = tmp_path / "broken.json"
     broken.write_text('{"status":', "utf-8")

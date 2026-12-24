@@ -428,6 +428,17 @@ def test_package_sources_stay_with_the_current_character_and_recipe(tmp_path: Pa
         made.compile("kael")
 
 
+def test_reference_approval_refuses_a_stale_model_sheet(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    sheet = made.forge.generate(made.model_sheet_request("kael", backend="procedural", size=96))
+    current = made.render_spec("kael", backend="procedural", size=128)
+    with pytest.raises(ValueError, match="gere uma model sheet atual"):
+        made.forge.approve_references(sheet.asset_id)
+    assert made.workspace.load_character("kael") == current
+
+
 def test_compatible_partial_updates_preserve_other_animations(tmp_path: Path) -> None:
     made = factory(tmp_path)
     made.canon.create(text=CARD, character_id="kael")
@@ -445,8 +456,10 @@ def test_partial_direction_updates_keep_other_directions(tmp_path: Path) -> None
     made.canon.create(text=CARD, character_id="kael")
     made.canon.approve("kael")
     request = made.animation_request("kael", ["idle", "walk"], backend="procedural", genre="rpg")
-    old = made.forge.generate(request.model_copy(update={"directions": ["S", "N"]}))
-    fresh = made.forge.generate(request.model_copy(update={"directions": ["N"], "animations": ["walk"]}))
+    old = made.forge.generate(GenerationRequest.model_validate({
+        **request.model_dump(mode="json"), "directions": ["S", "N"]}))
+    fresh = made.forge.generate(GenerationRequest.model_validate({
+        **request.model_dump(mode="json"), "directions": ["N"], "animations": ["walk"]}))
     clips, _ = made.sources("kael")
     by_asset = {s.meta.asset_id: {(f.animation, f.direction) for f in s.meta.frames} for s in clips}
     assert by_asset == {old.asset_id: {("idle", "S"), ("idle", "N"), ("walk", "S")},

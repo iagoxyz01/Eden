@@ -60,7 +60,9 @@ class ResultCache:
             asset_id = path.read_text("utf-8")
             meta = workspace.load_metadata(asset_id)
             folder = workspace.asset_dir(asset_id)
-            if not meta.frames or (request.character_id and meta.character_id != request.character_id):
+            task = "character_animation" if request.task == "fighter" else request.task
+            if (not meta.frames or meta.asset_id != asset_id or meta.task != task
+                    or (request.character_id and meta.character_id != request.character_id)):
                 return None
             expected = [f"frames/{frame.name}.png" for frame in meta.frames]
             expected += [effect.image for frame in meta.frames for effect in frame.effects]
@@ -76,10 +78,12 @@ class ResultCache:
                 file = safe_join(folder, relative)
                 if not file.is_file() or file.stat().st_size == 0:
                     return None
-            if request.task == "fighter":  # the character has to match the sheet that is in use
+            spec = None
+            if meta.character_id:
                 spec = CharacterSpec.model_validate_json((folder / "character.json").read_text("utf-8"))
-                if spec.id != meta.character_id:
+                if spec.id != meta.character_id or spec.identity_hash() != meta.character_hash:
                     return None
+            if request.task == "fighter" and spec:  # the character must match the sheet in use
                 if workspace.character_exists(spec.id):
                     current = workspace.load_character(spec.id)
                     if current.model_dump(exclude={"version"}) != spec.model_dump(exclude={"version"}):
