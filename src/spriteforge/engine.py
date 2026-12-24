@@ -33,7 +33,7 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
-from spriteforge.fighter import armour, cloak, headgear, heads, kit
+from spriteforge.fighter import armour, cloak, headgear, heads, kit, torso
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
@@ -361,12 +361,17 @@ class SpriteForge:
             drawings = kit.paint(
                 spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
             armoured = not physique.creature and armour.asked(request.prompt)
+            shirtless = torso.asked(request.prompt) and not armoured and drawn in torso.BODIES
+            if shirtless:
+                drawings = torso.bare(drawings, drawn)
             if armoured:
                 pieces.setdefault("shoes", spec.appearance.materials["armor"])
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
             left = not_drawn(request.prompt)
             if physique.creature and armour.asked(request.prompt):
                 left.append("armadura")
+            if torso.asked(request.prompt) and not (shirtless or armoured or physique.creature):
+                left.append("peito nu")
             if own_head:
                 drawings = headgear.wear(drawings, on_head, spec.appearance.materials, drawn)
             else:  # an animal has the head that it was painted with
@@ -374,9 +379,10 @@ class SpriteForge:
                 on_head = []
             if armoured:
                 drawings = armour.wear(drawings, spec.appearance.materials["armor"], drawn)
-            if pieces or on_head or cloths:
+            if pieces or on_head or cloths or armoured or shirtless:
                 warnings.append("Vestido com: " + ", ".join(
-                    ["armadura"] * armoured + [cloak.KINDS[c.kind].label.lower() for c in cloths]
+                    ["armadura"] * armoured + ["calça, sem camisa"] * shirtless
+                    + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + [PIECES[p][0].lower() for p in pieces]
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
             if left:

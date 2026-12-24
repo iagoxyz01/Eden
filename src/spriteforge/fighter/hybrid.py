@@ -322,10 +322,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         out[hidden] = filled[hidden]
         made |= hidden
     made |= _close_shoulders(drawing, physique, labels, out)
-    if drawing.plated:  # the edges of the plates go on under the arm
-        from spriteforge.fighter.armour import seam_light
-
-        out[made, :3] = (out[made, :3] * seam_light(drawing)[made, None]).clip(0, 255).astype(np.uint8)
+    if drawing.relief:  # the edges of the plates, or the muscles, go on under the arm
+        light = drawing.relief(drawing)
+        chest = made & (under == names.index(TORSO) + 1)
+        out[chest, :3] = (out[chest, :3] * light[chest, None]).clip(0, 255).astype(np.uint8)
     if face is not None:
         seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
         out[seen] = face[seen]

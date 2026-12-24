@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -31,6 +32,9 @@ LARGEST = 1024  # pixels of a frame, see ``CharacterSpec``
 SOFT = 2  # frames are composed at twice the final size
 
 
+Relief = Callable[["Drawing"], np.ndarray]
+
+
 @dataclass
 class Drawing:
     """A cut-out key pose. ``joints`` are in body heights around the ground point."""
@@ -42,7 +46,7 @@ class Drawing:
     limbs: np.ndarray | None = None  # the part of every pixel, see ``hybrid.part_map``
     centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
-    plated: bool = False  # it wears a breastplate, see ``armour``
+    relief: Relief | None = None  # the light of plates or muscles that a plain chest lacks
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""

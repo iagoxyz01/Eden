@@ -43,14 +43,9 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     h, w = stuff.shape
     y, x = np.mgrid[:h, :w].astype(np.float32)
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
-    up, side, long = _chest(drawing)
-    hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
-    back = at["neck"][:2] - hips
-    thighs = np.minimum(*(_from(at[f"hip_{s}"][:2], at[f"knee_{s}"][:2], x, y) for s in "rl"))
-    belt = (stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5)
-    waist = max(0.12, float(np.median(up[belt]))) if belt.sum() > 60 else 0.12
-    chest = (stuff == _CLOTH) & (limbs != _LEGS) & (up > waist) & (
-        _from(hips + back * 0.2, at["neck"][:2], x, y) < thighs + 0.04)
+    up, side, long = chest_frame(drawing)
+    thighs = _thighs(at, x, y)
+    chest = chest_of(drawing, reach=0.04)
     if chest.sum() > 200:
         _metal(image, chest, base, drawing.scale, _edges(up, side, long))
         round_ = (side - np.median(side[chest])) * (1 if at["nose"][0] >= at["neck"][0] else -1)
@@ -75,7 +70,7 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     margin = round(0.1 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(image, (*pad, (0, 0))), np.pad(limbs, pad), np.pad(stuff, pad))
-    out = replace(drawing, image=image, limbs=limbs, stuff=stuff, plated=True,
+    out = replace(drawing, image=image, limbs=limbs, stuff=stuff, relief=seam_light,
                   ground=(drawing.ground[0] + margin, drawing.ground[1] + margin))
     for which in ("l" if near == "r" else "r", near):
         _shoulder(out, which, which == near, base, wide)
@@ -119,7 +114,7 @@ def _edges(up: np.ndarray, side: np.ndarray, long: float) -> list[np.ndarray]:
     return [(up - share + 1.6 * side ** 2) * long for share in (0.62, 0.46, 0.31)]
 
 
-def _chest(drawing: Drawing) -> tuple[np.ndarray, np.ndarray, float]:
+def chest_frame(drawing: Drawing) -> tuple[np.ndarray, np.ndarray, float]:
     """For each pixel its share of the way from the hips to the neck, and its distance from that line."""
     at = drawing.joints
     y, x = np.mgrid[:drawing.image.shape[0], :drawing.image.shape[1]].astype(np.float32)
@@ -132,9 +127,29 @@ def _chest(drawing: Drawing) -> tuple[np.ndarray, np.ndarray, float]:
     return up, (x - hips[0]) * spine[1] - (y - hips[1]) * spine[0], long
 
 
+def _thighs(at: Mapping[str, np.ndarray], x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    return np.asarray(np.minimum(
+        *(_from(at[f"hip_{s}"][:2], at[f"knee_{s}"][:2], x, y) for s in "rl")))
+
+
+def chest_of(drawing: Drawing, reach: float) -> np.ndarray:
+    """The jacket above the sash."""
+    assert drawing.stuff is not None and drawing.limbs is not None
+    at = drawing.joints
+    up, _, _ = chest_frame(drawing)
+    y, x = np.mgrid[:up.shape[0], :up.shape[1]].astype(np.float32)
+    x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
+    hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
+    back = at["neck"][:2] - hips
+    belt = (drawing.stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5)
+    waist = max(0.12, float(np.median(up[belt]))) if belt.sum() > 60 else 0.12
+    return np.asarray((drawing.stuff == _CLOTH) & (drawing.limbs != _LEGS) & (up > waist) & (
+        _from(hips + back * 0.2, at["neck"][:2], x, y) < _thighs(at, x, y) + reach))
+
+
 def seam_light(drawing: Drawing) -> np.ndarray:
     """How the edges of the breastplate change a plain surface, for the chest behind an arm."""
-    up, side, long = _chest(drawing)
+    up, side, long = chest_frame(drawing)
     tone, line = np.ones(up.shape), np.zeros(up.shape, bool)
     for seam in _edges(up, side, long):
         tone, line = _lit(tone, line, seam, drawing.scale)

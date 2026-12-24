@@ -793,7 +793,23 @@ def test_the_plates_go_on_behind_an_arm_that_moves_away() -> None:
     worn = armour.wear(kit.paint(COLOURS, "atletico", poses=["idle"]), "#a9b4c6")["idle"]
     lines = armour.seam_light(worn) < 0.3
     chest = without_arms(worn, who)
-    smooth = without_arms(replace(worn, plated=False), who)
+    smooth = without_arms(replace(worn, relief=None), who)
     under = lines & np.isin(worn.limbs, (2, 3)) & (chest[..., 3] > 200)
     assert under.sum() > 40
     assert np.median(chest[under][:, 1]) < 0.6 * np.median(smooth[under][:, 1])
+
+
+@pytest.mark.parametrize("body", ["atletico", "gigante"])
+def test_without_a_shirt_the_chest_is_skin_and_the_trousers_stay(body: str) -> None:
+    from spriteforge.fighter import torso
+
+    assert torso.asked("lutador sem camisa") and torso.asked("bárbaro ruivo")
+    assert not torso.asked("lutador de camisa azul")
+    before = kit.paint(COLOURS, body, poses=["fierce_3", "win"])
+    for pose, new in torso.bare(before, body).items():
+        old = before[pose]
+        jacket = (old.stuff == 3) & (old.limbs == 0)
+        assert (new.stuff[jacket] == 1).mean() > 0.7
+        trousers = (old.stuff == 3) & (old.limbs == 4)
+        assert (new.image[trousers] == old.image[trousers]).all(-1).mean() > 0.97
+        assert new.relief is not None and new.relief(new).shape == new.limbs.shape

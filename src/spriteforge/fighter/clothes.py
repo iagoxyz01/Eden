@@ -41,7 +41,7 @@ _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask
 _NOT_DRAWN = {
     "vestido ou saia": r"vestidos?|saias?|dress|skirt",
     "cicatriz": r"cicatriz(?:es)?|scars?", "tatuagem": r"tatua\w+|tattoos?",
-    "peito nu": r"sem camisa|peito nu|shirtless|topless", "mochila": r"mochilas?|backpack",
+    "mochila": r"mochilas?|backpack",
 }
 
 
@@ -69,7 +69,7 @@ def not_drawn(prompt: str) -> list[str]:
     text = plain(prompt)
     return [name for name, words in _NOT_DRAWN.items()
             if re.search(rf"\b(?:{words})\b", text)
-            and not (name != "peito nu" and re.search(rf"{_NO}(?:{words})\b", text))]
+            and not re.search(rf"{_NO}(?:{words})\b", text)]
 
 
 def wear(
