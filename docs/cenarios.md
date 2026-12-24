@@ -1,4 +1,4 @@
-# Cenários, objetos e efeitos anime
+# Cenários, objetos, interface e efeitos anime
 
 Peça com o estilo `anime` no estúdio (**Oficina > Objeto e cena** e **Oficina > Tiles**), no terminal ou na API.
 Nada disto precisa de placa de vídeo.
@@ -46,10 +46,30 @@ objeto vem em uma moldura de inventário.
   futebol e de basquete.
 - **Veículos:** carro, moto, caminhão, tanque, avião, barco, nave, disco voador, míssil.
 - **Armas:** espada, katana, machado, martelo, adaga, tridente, lança, foice, clava, cajado, bastão, arco, escopeta,
-  fuzil, pistola. São os mesmos desenhos que os lutadores seguram. E ainda escudo e elmo.
+  fuzil, pistola. São os mesmos desenhos que os lutadores seguram.
+- **Armaduras e equipamentos:** armadura completa, peitoral, ombreira, manopla (ou luva), bota, elmo, escudo, cinto,
+  coroa e anel. "Peitoral dourado" muda o metal; os enfeites continuam em ouro. São peças soltas, para loja,
+  inventário ou cenário. Para vestir um lutador, peça a armadura no texto do personagem.
 
 Os objetos têm um lado só. Para 4 ou 8 direções, o programa usa o modelo 3D desenhado por código.
 Um objeto fora da lista também usa o desenho por código, com aviso.
+
+## Interface
+
+Em **Oficina > Objeto e cena > Interface**, com o estilo `anime`. A peça é desenhada no tamanho pedido, então a borda
+fica nítida em qualquer largura.
+
+| Peça | O que vem |
+|---|---|
+| Botão | `normal`, `foco`, `apertado`, `desligado`. O texto pode pedir um sinal: jogar, pausa, fechar, confirmar, mais, menos, voltar, próximo, início, configurações, estrela, coração |
+| Barra | `vazia`, `p25`, `p50`, `p75`, `cheia` e `preenchimento`, só a cor, para a engine cortar na medida exata. Vida, mana, energia e XP têm cor e sinal próprios |
+| Painel, caixa de diálogo | a moldura vazia; a de diálogo tem a placa do nome |
+| Moldura de inventário | `normal` e `escolhido` |
+| Cursor | a seta |
+| Ícone | qualquer objeto das listas acima: "ícone de elmo azul" |
+
+A barra tem no máximo um quinto da largura em altura. O programa não escreve texto nas peças: a engine escreve por cima.
+Outros elementos usam o desenho antigo, com aviso.
 
 ## Plataformas e tiles
 
@@ -70,6 +90,6 @@ uma cor muda os tons: "explosão de gelo", "portal verde". Os efeitos em ciclo v
 As peças em `src/spriteforge/data/scenery` foram feitas para este projeto. Os cenários, a casa, as árvores e o
 arbusto foram pintados com o Animagine XL 4.0 e o LoRA SDXL-Lightning, sobre guias desenhados por código. A rua, os
 veículos e os outros objetos foram desenhados por código, com o traço das armas dos lutadores, porque a pintura
-desses saía com restos e formas quebradas. Nenhuma imagem de jogo existente foi usada. Os pesos não estão no
+desses saía com restos e formas quebradas. A interface é desenhada na hora, sem imagens guardadas. Nenhuma imagem de jogo existente foi usada. Os pesos não estão no
 repositório. Um lugar novo precisa de até três peças (`NOME_far`, `NOME_mid` e um chão), uma entrada no `index.json` e
 uma linha em `PLACES`, em `scenery/scene.py`.

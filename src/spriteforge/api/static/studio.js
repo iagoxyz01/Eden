@@ -588,9 +588,9 @@ $("#item").onsubmit = (event) => {
 };
 
 const ITEMS = { // size in pixel art, size in the other styles, examples
-  object: [[64, 64], [256, 256], ["baú de madeira", "carro azul", "nave verde", "plataforma de grama", "ícone de poção roxa"]],
+  object: [[64, 64], [256, 256], ["baú de madeira", "carro azul", "nave verde", "plataforma de grama", "peitoral dourado", "ícone de poção roxa"]],
   vfx: [[64, 64], [256, 256], ["explosão", "bola de fogo", "portal roxo", "espinhos de gelo", "raio"]],
-  ui: [[64, 28], [192, 84], ["botão azul", "barra de vida", "painel"]],
+  ui: [[64, 28], [192, 84], ["botão azul jogar", "barra de vida", "barra de mana", "painel", "caixa de diálogo", "ícone de elmo azul"]],
   background: [[320, 180], [960, 540], ["floresta ao entardecer", "cidade à noite com chuva e carro azul", "caverna com baú", "castelo com barril", "templo japonês com pétalas", "vulcão", "vila à noite", "fundo do mar com baú"]],
 };
 function applyItem() {
