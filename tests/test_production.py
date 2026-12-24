@@ -387,6 +387,59 @@ def test_adapters_only_translate(made: Production, adapter: str) -> None:
     assert made.bundle("kael").files == before
 
 
+def test_render_recipe_changes_backend_without_reusing_the_old_spec(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    original = made.render_spec("kael", backend="procedural")
+    same = made.render_spec("kael", backend="procedural")
+    assert same == original
+    changed = made.render_spec("kael", backend="mock")
+    assert changed.backend == "mock" and changed.version > original.version
+    assert changed.seed == original.seed and changed.body == original.body
+    assert made.render_spec("kael", backend="mock") == changed
+
+
+def test_package_sources_stay_with_the_current_character_and_recipe(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    options = {"backend": "procedural", "size": 128}
+    sheet = made.forge.generate(made.model_sheet_request("kael", **options))
+    made.forge.approve_references(sheet.asset_id)
+    idle = made.forge.generate(made.animation_request("kael", ["fight_idle"], **options))
+    hit = made.forge.generate(made.animation_request("kael", ["light_punch"], **options))
+    clips, reference = made.sources("kael")
+    assert {s.meta.asset_id for s in clips} == {idle.asset_id, hit.asset_id}
+    assert reference and reference.meta.asset_id == sheet.asset_id
+
+    # A change in size must not mix one new move with old, incompatible moves.
+    new = made.forge.generate(made.animation_request(
+        "kael", ["fight_idle"], backend="procedural", size=96))
+    clips, reference = made.sources("kael")
+    assert [s.meta.asset_id for s in clips] == [new.asset_id]
+    assert reference is None
+
+    # An edited, approved identity is not the same as the previously rendered one.
+    made.canon.edit("kael", {"hair": "preto"}, unlock=True)
+    made.canon.approve("kael")
+    assert made.sources("kael") == ([], None)
+    with pytest.raises(NotFound, match="configuração atuais"):
+        made.compile("kael")
+
+
+def test_compatible_partial_updates_preserve_other_animations(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    options = {"backend": "procedural", "genre": "plataforma"}
+    old = made.forge.generate(made.animation_request("kael", ["idle", "walk"], **options))
+    fresh = made.forge.generate(made.animation_request("kael", ["walk"], **options))
+    clips, _ = made.sources("kael")
+    by_asset = {s.meta.asset_id: {f.animation for f in s.meta.frames} for s in clips}
+    assert by_asset == {old.asset_id: {"idle"}, fresh.asset_id: {"walk"}}
+
+
 def test_designer_numbers_reach_the_package(tmp_path: Path) -> None:
     made = factory(tmp_path)
     made.canon.create(text=CARD, character_id="kael")

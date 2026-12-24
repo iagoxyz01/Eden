@@ -1,0 +1,42 @@
+# Eden — ciclo de evolução e qualidade
+
+Responsável pelo ciclo de 24/12/2026: ChatGPT (OpenAI), a pedido de Iago, continuando
+o trabalho de Claude. Escopo exclusivo: Eden/SpriteForge. **Não modificar Adam,
+seus adaptadores, SDK ou contratos de integração neste ciclo.** A integração futura
+depende de pacotes estáveis, não de alterações na engine.
+
+## Prioridades
+
+| Prioridade | Frente | Critério de aceite |
+| --- | --- | --- |
+| P0 | Integridade de identidade | Não misturar desenhos de personagens, aparências, resoluções, estilos ou modelos incompatíveis. Preservar animações ainda compatíveis. |
+| P0 | Fila/cache e recuperação de falhas | Um cache incompleto não pode impedir a geração; jobs cancelados ou interrompidos devem ter estado verificável. |
+| P0 | Validação do pacote | Laboratório não deve abrir um pacote inválido como se estivesse aprovado; regressões automatizadas. |
+| P1 | Variedade de jogos e direções | Testar plataforma, RPG/top-down, luta, shooter, isométrico e outros gêneros efetivamente suportados. Conferir direções, pivôs e alinhamento. |
+| P1 | Card para sprite | Evidências separadas de palpites; confirmar silhueta, roupa, cabelo, acessórios, visão e habilidades antes de gerar. |
+| P1 | Métricas visuais | Medir estabilidade de proporções/paleta, clipping, transparência, movimento e continuidade; não confundir aprovação estrutural com qualidade artística. |
+| P2 | Referências e modelos | Preparar dataset próprio/licenciado, protocolos de benchmark e comparação com GPU; não afirmar que houve treinamento sem execução e métricas. |
+| P2 | Laboratório | Preview, controle por frame, comparação, histórico, exportação e diagnóstico real de erros; manter acessibilidade e responsividade. |
+
+## Rodada 1 — integridade do pacote
+
+- A receita de renderização considera o backend resolvido e sua versão.
+- Seleção de sprites usa o snapshot da identidade renderizada, a receita e as dimensões;
+  um take pintado é indivisível para não misturar silhuetas e roupas.
+- Uma ficha alterada requer sprites atuais; a imagem antiga permanece no histórico.
+- O laboratório diferencia HTTP bem-sucedido de pacote validado e mostra o card
+  reconhecido pelo tipo `character_card`.
+- Regressões: troca de backend, resolução, aprovação de referência, alteração de
+  ficha e atualização parcial de animações.
+
+## Como trabalhar
+
+Cada alteração deve ter teste reproduzível. Executar testes unitários, lint, análise
+de tipos, CI completa e verificação visual do laboratório quando aplicável; corrigir
+regressões antes de avançar. Registrar as decisões e limitações. Não apagar assets
+para mascarar falhas. Trabalhar em branch/PR, sem merge automático.
+
+Os motores procedural e kit não são modelos neurais treinados. Medidas de consistência
+e qualidade visual no backend neural exigem execução com pesos e hardware adequados.
+Um ciclo de desenvolvimento é finito: sempre parar em um estado revisável, deixando
+as próximas prioridades documentadas.

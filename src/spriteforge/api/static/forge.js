@@ -141,7 +141,7 @@ function onlyOwn(self, body) {
 async function stepCreate(self, body) {
   if (!onlyOwn(self, body)) return;
   const { id, spec } = self;
-  const image = spec.sources.some((s) => ["image", "pdf"].includes(s.kind))
+  const image = spec.sources.some((s) => ["image", "pdf", "character_card"].includes(s.kind))
     ? el("img.card-picture", { src: `/v1/characters/${id}/card?v=${spec.revision}`, alt: "Card enviado" }) : null;
   const texts = spec.evidence.filter((e) => e.source === "card");
   body.append(el("div.two.left", {},
@@ -354,7 +354,13 @@ async function openLab(self, body, options) {
 
 async function stepAnimate(self, body) {
   const { id } = self;
-  const ready = await api(`/characters/${id}/validate`).then(() => true, () => false);
+  const validation = await api(`/characters/${id}/validate`).catch((error) => {
+    if (error.status !== 404) throw error;
+    return null;
+  });
+  const ready = validation?.passed === true;
+  if (validation && !ready) body.append(el("p.bad", {},
+    `Pacote com problemas: ${validation.problems.join("; ")}`));
   const assets = (await api(`/characters/${id}/assets`)).filter((a) => a.task === "character_animation");
   if (!ready && assets.length) {
     body.append(el("p.note", {}, "Há sprites prontos que ainda não estão no pacote. "), el("div.bar", {}, button("Montar pacote", async () => {
