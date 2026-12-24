@@ -770,6 +770,32 @@ def test_the_colour_of_a_hide_comes_from_the_text(body, text, colour):
     assert hide.asked(text, PHYSIQUES[body]) == colour
 
 
+def test_the_bent_back_of_the_short_master_is_whole_behind_his_arm():
+    from spriteforge.fighter.hybrid import without_arms
+
+    drawing = kit.paint(COLOURS, "baixinho", poses=["low_jab"])["low_jab"]
+    solid = without_arms(drawing, PHYSIQUES["baixinho"])[..., 3] > 128
+    hip = drawing.joints["hip_r"]
+    middle = round(drawing.ground[1] - (hip[1] + 0.12) * drawing.scale)
+    row = np.nonzero(solid[middle])[0]
+    assert len(row) > 0.95 * (row.max() - row.min())  # no gap between the back and the side
+
+
+def test_a_pale_crystal_does_not_swing_like_white_hair():
+    from PIL import Image
+
+    from spriteforge.fighter import follow
+
+    white = follow.hair((230, 230, 235))
+    art = np.zeros((400, 600, 4), np.uint8)
+    art[100:140, 210:260] = (230, 230, 235, 255)  # hair beside the nose at (200, 120)
+    art[100:140, 300:340] = (230, 230, 235, 255)  # the head of a staff
+    image = Image.fromarray(art)
+    follow.bend(image, (200, 120), 400, np.array([0.04, 0.0]), white)
+    assert np.array_equal(np.asarray(image)[:, 290:], art[:, 290:])
+    assert not np.array_equal(np.asarray(image), art)
+
+
 def test_a_blue_demon_keeps_its_horns_its_clothes_and_a_borrowed_arm():
     parts = {"arm_far": "leao"}
     red = {"idle": kit.paint(COLOURS, "demonio", parts, poses=["idle"])["idle"]}

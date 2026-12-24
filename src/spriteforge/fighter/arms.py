@@ -1106,8 +1106,11 @@ STYLES = {
 }
 
 
-def armed_moves(weapon: str, clips: dict[str, Clip]) -> dict[str, Clip]:
-    """The moves of a fighter with a weapon: its kicks stay, and the hands do what the weapon can."""
+def armed_moves(weapon: str, clips: dict[str, Clip], big_head: bool = False) -> dict[str, Clip]:
+    """The moves of a fighter with a weapon: its kicks stay, and the hands do what the weapon can.
+
+    With a ``big_head`` on short arms, a raised arm would cover the face: it goes up behind the head.
+    """
     style = STYLES[weapon]
     swings = {name: in_tempo(clip, style.tempo) for name, clip in style.clips().items()}
     more = {name: in_tempo(EXTRA_ARMED[name](), style.tempo) for name in style.extras}
@@ -1122,6 +1125,8 @@ def armed_moves(weapon: str, clips: dict[str, Clip]) -> dict[str, Clip]:
 
     def held(step: Step) -> Step:
         hold = step.hold or style.carry(step.pose)
+        if big_head and step.pose == "win" and not step.hold and hold.near.angle > 45:
+            hold = replace(hold, near=Reach(118, 0.96), behind=True)
         if step.breath:  # the weapon rises with the chest
             hold = replace(hold, blade=hold.blade + 1.6 * step.breath)
         # with its arms taken away, the winner is only half drawn: the arm hides the head
