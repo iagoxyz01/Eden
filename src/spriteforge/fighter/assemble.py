@@ -370,7 +370,7 @@ class Assembler:
                 fire = tuple(a + 2.6 * step.shot * (b - a)
                              for a, b in zip(points[barrel], points[aim], strict=True))
                 hit = self._box([points[barrel], (fire[0], fire[1])], 0.05)
-                anchors.append(("muzzle", barrel))
+                anchors += [("muzzle", barrel), ("aim", aim)]  # where it leaves, and a point ahead of it
             out.append(SpriteFrame(
                 name=f"{name}_E_{i:02d}", image=canvas,
                 pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,

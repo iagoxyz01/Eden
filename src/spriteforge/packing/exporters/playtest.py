@@ -18,6 +18,7 @@ from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.metadata import AssetMetadata, FrameMetadata
 from spriteforge.fighter import arms, clips
 from spriteforge.fighter.elements import icon, impact
+from spriteforge.fighter.gear import gear_of
 from spriteforge.fighter.talents import Talents, told
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.storage.images import Rgba, png_bytes
@@ -144,6 +145,8 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             "title": _title(meta.prompt or spec.id, said), "sheet": f"sheet{n}",
             "floor": f"floor_{floor}",
             "layers": layers, "painted": painted, "side": side, "size": size,
+            "arrow": "arco" in (
+                meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",
             "labels": {f.animation: _label(f.animation, said.names) for f in meta.frames},
             "shot": shot, "burst": burst,
@@ -153,7 +156,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                 "s": f.phase, "hurt": f.hurtbox or f.bbox, "hit": f.hitbox,
                 "fx": [[*extra[e.image], e.x, e.y, e.behind] for e in f.effects if e.image in extra],
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
-                      if k in ("hand_r", "hand_l", "weapon_tip")},
+                      if k in ("hand_r", "hand_l", "weapon_tip", "muzzle", "aim")},
             } for f, at in zip(meta.frames, places, strict=True)]})
     data = canonical_json({"characters": characters, "images": images, "own": sorted(OWN_MOVES),
                            "push": TRAVEL, "hop": clips.LEAP}).replace("<", "\\u003c")

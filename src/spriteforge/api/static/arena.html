@@ -46,6 +46,26 @@ aside input[type=search] { background: var(--ground); width: 100%; }
 h2 { font-size: .95rem; margin: .9rem 0 .4rem; color: var(--soft); }
 #moves section div { display: flex; flex-wrap: wrap; gap: .4rem; }
 #moves button { background: var(--ground); font-size: .9rem; padding: .35rem .6rem; min-height: 38px; }
+#pad { display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  justify-content: space-between; align-items: end; gap: 1rem; padding: .6rem .6rem .9rem; }
+.touch #pad { display: flex; }
+.touch #keys, .touch #focus { display: none; }
+#pad > div { display: grid; gap: .35rem; }
+#pad .way { flex: 0 1 198px; grid-template-columns: repeat(3, 1fr); }
+#pad .hit { flex: 0 1 266px; grid-template-columns: repeat(4, 1fr); }
+#pad button { min-height: 54px; padding: 0; text-align: center; font-weight: 650; font-size: .8rem; line-height: 1.1;
+  background: rgba(29, 26, 32, .82); touch-action: none; overflow: hidden; }
+#pad button.held { background: #c3202f; border-color: var(--accent); }
+#pad .gap { visibility: hidden; }
+#wait { position: absolute; inset: 40% 0 auto; text-align: center; line-height: 1.4; font-weight: 650; text-shadow: 0 1px 4px #000; }
+@media (max-width: 460px) { #pad button { font-size: .7rem; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .touch header { padding: .15rem .5rem; } .touch h1, .touch header label:nth-of-type(n+3) { display: none; }
+  .touch header select { min-height: 36px; padding-block: .2rem; max-width: 46vw; }
+  .touch main { grid-template-columns: minmax(0, 1fr); }
+  .touch #stage canvas { width: auto; height: calc(100vh - 46px); height: calc(100dvh - 46px); max-width: 100%; margin: auto; object-fit: contain; }
+  .touch #pad { position: absolute; inset: auto 0 0; line-height: 1.1; padding: .3rem .5rem .5rem; }
+  .touch #pad button { opacity: .72; } }
 @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } aside { border-left: 0; } #moves { max-height: none; } }
 </style>
 </head>
@@ -66,8 +86,10 @@ h2 { font-size: .95rem; margin: .9rem 0 .4rem; color: var(--soft); }
       <div id="life"><div>Você<span class="bar"><i id="hp0"></i></span></div>
         <div id="other">Adversário<span class="bar"><i id="hp1"></i></span></div></div>
       <div id="combo" aria-live="polite"></div>
+      <div id="wait" role="status" hidden>Carregando o personagem</div>
       <button id="focus" type="button" hidden>Clique aqui para usar o teclado</button>
     </div>
+    <div id="pad" aria-label="Botões de toque"><div class="way"></div><div class="hit"></div></div>
     <div id="now" role="status"></div>
     <ul id="keys"></ul>
   </div>
@@ -92,6 +114,7 @@ const load = (src) => new Promise((ok, fail) => {
 const DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]; // clockwise on screen, 45 degrees each
 const down = new Set();
 let cast, me, foe, W, H, SIZE, SIDE, FIGHT, floor, layers;
+const TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
 let shots = [], sparks = [], camera = 0, freeze = 0, want = null, combo = 0, comboUntil = 0, clock = 0, paused = false;
 
 // --- sprites --------------------------------------------------------------------------------
@@ -251,6 +274,7 @@ function bind() {
     li.append(k, text);
     return li;
   }));
+  pad(label);
   const groups = new Map();
   for (const [n, [text, group]] of Object.entries(sheet.labels)) (groups.get(group) || groups.set(group, []).get(group)).push([n, text]);
   $("#moves").replaceChildren(...[...groups].map(([group, moves]) => {
@@ -270,6 +294,42 @@ function bind() {
     return section;
   }));
   filter();
+}
+/** Buttons for a phone. Each one is a key that stays down while a finger rests on it. */
+function pad(label) {
+  if (!TOUCH) return;
+  document.body.classList.add("touch");
+  const key = (code, text, name) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    if (!code) { b.className = "gap"; b.tabIndex = -1; return b; }
+    b.textContent = text;
+    b.setAttribute("aria-label", name || text);
+    b.onpointerdown = (e) => {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      b.classList.add("held");
+      down.add(code);
+      pressed(code);
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { b.classList.remove("held"); down.delete(code); };
+    b.oncontextmenu = (e) => e.preventDefault();
+    return b;
+  };
+  const sheet = me ? me.sheet : cast[$("#character").value];
+  const move = (code, text) => {
+    const n = actions[code] && sheet.pick(...actions[code].stand);
+    return n ? key(code, text || label(n), label(n)) : key();
+  };
+  const run = sheet.pick("run", "fight_dash");
+  $("#pad .way").replaceChildren(key(run && "ShiftLeft", FIGHT ? "Corre" : "Correr", "Correr"), key(SIDE ? "Space" : "ArrowUp", "▲", SIDE ? "Pular" : "Para cima"),
+    key(sheet.pick("block", "block_high") && "KeyF", "Defesa"), key("ArrowLeft", "◀", "Para trás"), key("ArrowDown", "▼", SIDE ? "Abaixar" : "Para baixo"),
+    key("ArrowRight", "▶", "Para a frente"));
+  $("#pad .hit").replaceChildren(...(FIGHT
+    ? [move("Digit1", "Golpe 1"), move("Digit2", "Golpe 2"), move("Digit3", "Golpe 3"), move("KeyC", "Giro"),
+      move("KeyU", "Soco"), move("KeyI", "Médio"), move("KeyO", "Forte"), move("KeyZ", "Poder"),
+      move("KeyH", "Agarra"), move("KeyK", "Chute"), move("KeyL", "Chute forte"), move("KeyX", "Subida")]
+    : [move("KeyE"), move("KeyG"), move("KeyQ"), move("Digit1"), move("KeyJ"), move("KeyK"), move("KeyL"), key("Space", "Pular")]));
 }
 function request(name) {
   if (me.air) { me.z = 0; me.air = 0; }
@@ -306,7 +366,7 @@ addEventListener("keydown", (e) => {
   pressed(e.code);
 });
 addEventListener("keyup", (e) => down.delete(e.code));
-addEventListener("blur", () => { down.clear(); $("#focus").hidden = false; });
+addEventListener("blur", () => { down.clear(); $("#focus").hidden = TOUCH; });
 addEventListener("focus", () => { $("#focus").hidden = true; });
 $("#focus").onclick = () => $("#screen").focus({ preventScroll: true });
 $("#screen").onpointerdown = (e) => { $("#screen").focus({ preventScroll: true }); if (e.pointerType === "mouse") pressed(e.button === 2 ? "KeyK" : FIGHT ? "KeyU" : "KeyJ"); };
@@ -480,6 +540,16 @@ function finish(a) {
 
 const cross = (a, b) => a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 function fire(a) {
+  const muzzle = a.frame.p.muzzle, aim = a.frame.p.aim;
+  if (muzzle && aim) { // a gun or a bow: the bullet leaves the barrel the way it points
+    if (a.fired === a.index) return;
+    a.fired = a.index;
+    const [x, y] = a.point("muzzle"), [tx, ty] = a.point("aim");
+    const long = Math.hypot(tx - x, ty - y) || 1, arrow = a.sheet.arrow, speed = SIZE * (arrow ? 5 : 7);
+    shots.push({ x, y, vx: (tx - x) / long * speed, vy: (ty - y) / long * speed, r: SIZE * 0.03, by: a, gun: true, arrow,
+      ground: a.y, name: a.clip, life: 1600 });
+    return;
+  }
   const loop = LOOP_SHOTS.test(a.clip);
   if (!loop && !(SHOTS.test(a.clip) && a.frame.s === "active")) return;
   if (loop ? a.index % 2 || a.fired === a.index : a.fired >= 0) return;
@@ -492,7 +562,7 @@ function fire(a) {
     name: a.clip, life: 1600 });
 }
 function strike(a, b) {
-  if (!a.busy || !a.frame.hit || GUARDED.test(b.clip)) return;
+  if (!a.busy || !a.frame.hit || a.frame.p.aim || GUARDED.test(b.clip)) return;
   const again = MULTI.test(a.clip) ? a.struck !== a.index : a.struck < 0;
   if (!again || SHOTS.test(a.clip) && /shoot|cast/.test(a.clip)) return;
   if (!SIDE && Math.abs(a.y - b.y) > SIZE * 0.45) return;
@@ -619,11 +689,12 @@ function draw() {
     pen.save();
     pen.translate(Math.round(a.x), Math.round(a.y - a.z));
     if (a.flip) pen.scale(-1, 1);
+    const k = a.sheet.k; // a phone gets a smaller sheet
     const [sx, sy, sw, sh, left, top] = f.at;
     pen.imageSmoothingEnabled = a.sheet.smooth;
-    const glow = (behind) => { for (const [x, y, w, h, l, t, ox, oy, under] of f.fx) if (under === behind) pen.drawImage(a.sheet.image, x, y, w, h, ox + l - f.px, oy + t - f.py, w, h); };
+    const glow = (behind) => { for (const [x, y, w, h, l, t, ox, oy, under] of f.fx) if (under === behind) pen.drawImage(a.sheet.image, x * k, y * k, w * k, h * k, ox + l - f.px, oy + t - f.py, w, h); };
     glow(true);
-    pen.drawImage(a === foe && foe.tint || a.sheet.image, sx, sy, sw, sh, left - f.px, top - f.py, sw, sh);
+    pen.drawImage(a === foe && foe.tint || a.sheet.image, sx * k, sy * k, sw * k, sh * k, left - f.px, top - f.py, sw, sh);
     glow(false);
     pen.imageSmoothingEnabled = false;
     pen.restore();
@@ -644,6 +715,20 @@ function draw() {
       pen.rotate(Math.atan2(s.vy, s.vx));
       if (s.vx < 0) pen.scale(1, -1);
       pen.drawImage(picture, -side * 0.6, -side / 2, side, side);
+      pen.restore();
+      continue;
+    }
+    if (s.gun && s.by.sheet.smooth) {
+      const u = SIZE / 100;
+      pen.save();
+      pen.translate(s.x, s.y);
+      pen.rotate(Math.atan2(s.vy, s.vx));
+      for (const [x, y, w, h, colour] of s.arrow
+        ? [[-30, -1.6, 32, 3.2, "#1d1210"], [-29, -0.8, 30, 1.6, "#d9b27a"], [-31, -3, 8, 6, "#c8293a"], [0, -2.4, 6, 4.8, "#d8dee8"]]
+        : [[-16, -1.4, 18, 2.8, "#ff8a1e"], [-7, -1, 10, 2, "#fff6cf"]]) {
+        pen.fillStyle = colour;
+        pen.fillRect(x * u, y * u, w * u, h * u);
+      }
       pen.restore();
       continue;
     }
@@ -696,6 +781,7 @@ let last = 0;
 function loop(now) {
   const ms = Math.min(50, now - last) * Number($("#speed").value);
   last = now;
+  if (!me.sheet.image || foe && !foe.sheet.image) { requestAnimationFrame(loop); return; } // the next ones are on their way
   if (!paused) step(ms);
   draw();
   hud();
@@ -720,8 +806,32 @@ function tinted(image, smooth) {
   p.putImageData(data, 0, 0);
   return c;
 }
-function start() {
+/** The next character that fits: painted ones share one scale, so a giant can meet a small one. */
+const rivalOf = (sheet) => {
+  const at = cast.indexOf(sheet);
+  return [...cast.slice(at + 1), ...cast.slice(0, at)].find((c) => c.side === sheet.side && c.smooth === sheet.smooth
+    && (sheet.smooth || c.size === sheet.size) && c.has("fight_idle") === sheet.has("fight_idle"));
+};
+let turnOf = 0;
+/** Load the sheets that a fight needs, and let the others go: each one takes a lot of memory. */
+async function start() {
+  const mine = ++turnOf;
   const sheet = cast[$("#character").value];
+  const needed = [sheet, $("#rival").value !== "none" && rivalOf(sheet)].filter(Boolean);
+  $("#wait").hidden = needed.every((c) => c.image);
+  for (const c of cast) if (!needed.includes(c)) c.image = c.tint = null;
+  for (const c of needed) {
+    if (!c.image) {
+      const image = await load(TOUCH && DATA.images[`${c.sheet}_small`] || DATA.images[c.sheet]);
+      if (mine !== turnOf) return;
+      c.image = image;
+      c.k = image.width / (c.wide || image.width);
+    }
+  }
+  $("#wait").hidden = true;
+  begin(sheet);
+}
+function begin(sheet) {
   SIZE = sheet.size;
   SIDE = sheet.side;
   H = Math.round(SIZE * (SIDE ? 1.55 : 2.6));
@@ -731,15 +841,15 @@ function start() {
   layers = sheet.layerImages;
   const y = SIDE ? Math.round(H * 0.93) : Math.round(H * 0.6);
   $("#screen").style.imageRendering = sheet.smooth ? "auto" : "pixelated";
-  bind();
   me = new Actor(sheet, W * 0.8, y, "E");
+  bind();
   foe = null;
   camera = W * 0.4;
   shots = [];
   if ($("#rival").value !== "none") {
-    const others = cast.filter((c) => c !== sheet && c.side === SIDE && c.size === SIZE && c.has("fight_idle") === FIGHT);
-    foe = new Actor(others[0] || sheet, W * 1.12, y, "W");
-    if (!others.length) foe.tint = sheet.tint ||= tinted(sheet.image, sheet.smooth);
+    const other = rivalOf(sheet);
+    foe = new Actor(other || sheet, W * 1.12, y, "W");
+    if (!other) foe.tint = sheet.tint ||= tinted(sheet.image, sheet.smooth);
   }
   $("#other").hidden = !foe;
 }
@@ -747,7 +857,7 @@ function start() {
   const image = {};
   const get = (key) => image[key] ||= load(DATA.images[key]);
   cast = await Promise.all(DATA.characters.map(async (c) => {
-    const sheet = new Sheet(c, await get(c.sheet));
+    const sheet = new Sheet(c, null);
     sheet.floorImage = await get(c.floor);
     sheet.shotImages = await Promise.all((c.shot || []).map(get));
     sheet.burstImages = await Promise.all((c.burst || []).map(get));
@@ -758,9 +868,9 @@ function start() {
   $("#who").hidden = cast.length < 2;
   $("#character").onchange = $("#rival").onchange = (e) => { start(); e.target.blur(); $("#screen").focus({ preventScroll: true }); };
   $("#speed").onchange = (e) => { e.target.blur(); $("#screen").focus({ preventScroll: true }); };
-  start();
+  await start();
   $("#screen").focus({ preventScroll: true });
-  $("#focus").hidden = document.hasFocus();
+  $("#focus").hidden = TOUCH || document.hasFocus();
   self.arena = { state: () => ({ clip: me.clip, x: me.x, y: me.y, z: me.z, dir: me.dir, hp: me.hp, foe: foe && { clip: foe.clip, hp: foe.hp, x: foe.x } }) };
   requestAnimationFrame((t) => { last = t; loop(t); });
 })();

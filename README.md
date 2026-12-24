@@ -212,6 +212,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
   gorila e crocodilo. Os outros físicos humanos usam por
   enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
+- **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
@@ -219,6 +220,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Com duas adagas, duas espadas ou
   duas katanas, há uma em cada mão e os golpes alternam as duas. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Arena no celular:** a página de teste mostra botões de toque, aceita dois dedos ao mesmo tempo e carrega só os dois
+  personagens em uso. Balas e flechas voam na direção do cano, pelas âncoras `muzzle` e `aim`.
 - **Cajado mágico:** magos e feiticeiras já vêm com um cajado de cristal, usado com os golpes de haste.
 - **Arco e flecha:** "arqueira com arco e flecha" puxa a corda até o queixo, solta, tira outra flecha da aljava e atira em pé, agachada, no ar, para cima e em rolamento. A flecha que sai fica em uma camada separada e o quadro traz a âncora `muzzle`.
 - **Armas de fogo:** pistola, duas pistolas (atiram uma de cada vez), fuzil e escopeta atiram em pé, agachado, no ar, para cima e em rolamento, com coice,

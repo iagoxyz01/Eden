@@ -93,10 +93,12 @@ _ALSO = [
     (r"princesas?|princess(?:es)?", r"coroa|crown|tiara|chapeu|elmo", "coroa"),
     (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
      r"padres?|sacerdotes?|bispos?|priests?",
-     r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|tunicas?|robes?|batinas?|"
-     r"vestes?", "túnica longa"),
+     r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|robes?|batinas?|"
+     r"tunicas? (?:longas?|curtas?)", "túnica longa"),
     (r"reis?|kings?|imperador|emperor", r"capas?|mantos?|cape|cloak", "capa vermelha"),
     (r"principes?|princes?", r"capas?|mantos?|cape|cloak", "capa azul"),
+    (r"(?<!roupa )(?<!roupas )velh[oa]s?|velhinh[oa]|idos[oa]s?|anciao|ancia|vovo|old|elderly",
+     r"cabelos?|barbas?|bigodes?|loir[oa]|ruiv[oa]|hair|beard|careca", "cabelo branco"),
     (r"vampir[oae]s?|vampires?|dracula", r"capas?|mantos?|cape|cloak", "capa preta"),
     (r"vampir[oae]s?|vampires?|dracula", r"pele|skin", "pele clara"),
     (r"vampir[oae]s?|vampires?|dracula", r"cabelos?|loir[oa]|ruiv[oa]|hair|careca", "cabelo preto"),

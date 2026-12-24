@@ -945,7 +945,7 @@ def test_an_archer_draws_the_string_and_lets_the_arrow_go(body: str) -> None:
     assert shot.hold and not shot.hold.nocked
     frames = Assembler(drawings, 200, clips={"heavy_punch": made["heavy_punch"]}).frames()
     flying = [f for f in frames if any(e.kind == "muzzle" for e in f.effects)]
-    assert len(flying) == 1 and "muzzle" in flying[0].anchors and flying[0].hitbox
+    assert len(flying) == 1 and {"muzzle", "aim"} <= set(flying[0].anchors) and flying[0].hitbox
 
 
 def test_a_quiver_lies_on_the_back() -> None:
@@ -1121,6 +1121,7 @@ def test_what_goes_without_saying_is_added_to_the_text() -> None:
     assert skirt.asked(outfit.fuller("princesa guerreira de armadura"), "#ffffff") is None
     assert "coroa" in headgear.gear_of(outfit.fuller("princesa"))
     robe = skirt.asked(outfit.fuller("mago de roupa azul"), "#ffffff")
+    assert skirt.asked(outfit.fuller("mago velho de túnica azul"), "#ffffff").label == "túnica longa"  # type: ignore[union-attr]
     assert robe and robe.label == "túnica longa" and not skirt.shows_legs(outfit.fuller("mago"))
     assert skirt.shows_legs("mulher de saia azul") and not skirt.shows_legs("saia azul e meia-calça")
 
