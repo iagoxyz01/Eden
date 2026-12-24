@@ -33,6 +33,12 @@ class Physique:
     def creature(self) -> bool:
         return bool(self.hide)
 
+    @property
+    def red(self) -> bool:
+        """A strong red hide, which is close to the colour of the sash."""
+        r, g, b = (int(self.hide[i:i + 2], 16) if self.hide else 0 for i in (1, 3, 5))
+        return r > 2.5 * max(g, b)
+
 
 def _body(head: float, legs: float, arms: float, shoulders: float, bulk: float) -> BodyProportions:
     return BodyProportions(head=head, legs=legs, arm_length=arms, shoulder_width=shoulders,
@@ -72,11 +78,13 @@ _CREATURES = (
            "#d9a04a", r"lea(?:o|oes)|leoa|lion", 1.12, snout=.02, mane=True),
     _beast("lobo", "Lobo", "anthropomorphic wolf, werewolf, furry male, wolf head, grey fur, claws",
            "#7d8796", r"lob[oa]|lobisomem|wolf|werewolf|cao|cachorro", 1.06, _LEAN, snout=.06),
-    _beast("dragao", "Dragão", "anthropomorphic dragon, furry male, dragon head, horns, red scales",
-           "#b32d2a", r"drag(?:ao|oes|on)|draconic\w*", 1.18, snout=.09, neck=.07),
+    _beast("dragao", "Dragão", "anthropomorphic dragon, furry male, dragon head, long snout, horns, "
+           "red scales, yellow belly, claws, toe claws",
+           "#b32d2a", r"drag(?:ao|oes|on)|draconic\w*", 1.18, snout=.16, neck=.085),
     _beast("robo", "Robô", "robot, humanoid robot, mecha, white metal armor, joints, glowing blue visor",
            "#b9c6d6", r"robos?|robot|androide|android|mecha|automato|ciborgue|cyborg", 1.08),
-    _beast("demonio", "Demônio", "demon, oni, 1boy, red skin, black horns, fangs, glowing yellow eyes",
+    _beast("demonio", "Demônio", "demon, oni, 1boy, red skin, black horns, fangs, "
+           "glowing yellow eyes, black claws, toe claws",
            "#c23a35", r"demoni[oa]|diabo|oni|demon|devil|capeta", 1.12),
     _beast("esqueleto", "Esqueleto", "skeleton, skull, ribs, bones, undead, glowing eyes, no humans",
            "#e4dcc2", r"esqueleto|caveira|skeleton|ossos?", 1.0, _LEAN),
@@ -167,11 +175,16 @@ def physique_of(prompt: str) -> Physique:
     return PHYSIQUES[DEFAULT]
 
 
-def stand_in(physique: Physique, prompt: str) -> tuple[Physique, list[str]]:
-    """The person that plays a demon while it has no drawings, and what that person wears on the head."""
+def stand_in(physique: Physique, prompt: str, drawn: bool = False) -> tuple[Physique, list[str]]:
+    """The person that plays a demon with no drawings, and what that person wears on the head.
+
+    The ``drawn`` demon is a man, so a she-demon is still a woman with horns.
+    """
     if physique.name != "demonio":
         return physique, []
     text = plain(prompt)
     who = next((name for name in ("feminino", "gigante")
                 if re.search(rf"\b(?:{PHYSIQUES[name].asked_by})\b", text)), DEFAULT)
+    if drawn and who != "feminino":
+        return physique, []
     return PHYSIQUES[who], ["chifres"]

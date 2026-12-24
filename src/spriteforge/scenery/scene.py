@@ -69,6 +69,7 @@ PLACES: tuple[Place, ...] = (
         "chao_rocha",
         hour="sombrio",
         weather="brasas",
+        lamps=True,
     ),
     Place(
         "cemiterio",
