@@ -96,7 +96,8 @@ def _cell(picture: np.ndarray, feet: list[int], body: int, crop: str) -> Image.I
     image = Image.fromarray(picture)
     if crop == "head":
         x, y, wide = feet[0] + HEAD_AT * body, feet[1] - 0.66 * body, 0.36 * body
-        image = image.crop((round(x - wide / 2), round(y - wide * CELL[1] / CELL[0]), round(x + wide / 2), round(y)))
+        high = wide * CELL[1] / CELL[0]
+        image = image.crop((round(x - wide / 2), round(y - high), round(x + wide / 2), round(y)))
         return image.resize(CELL, Image.Resampling.LANCZOS)
     image.thumbnail(CELL, Image.Resampling.LANCZOS)
     cell = Image.new("RGBA", CELL)
@@ -125,7 +126,7 @@ def options(out: Path) -> None:
 
     found: dict[str, Any] = json.loads((ROOT / "mobile" / "options.json").read_text("utf-8"))
     bodies = {o["id"]: o["words"] for o in found["groups"][0]["options"]}
-    wanted: list[tuple[dict[str, Any], str, str]] = [(idea, idea["words"], "") for idea in found["ideas"]]
+    wanted: list[tuple[dict[str, Any], str, str]] = [(i, i["words"], "") for i in found["ideas"]]
     ready: list[tuple[dict[str, Any], Image.Image]] = []
     for group in found["groups"]:
         for option in group["options"]:
@@ -134,25 +135,29 @@ def options(out: Path) -> None:
             elif option.get("art"):
                 ready.append((option, _weapon(option.pop("art"))))
             elif "hex" not in option and group["id"] not in ("arm_near", "arm_far", "style"):
-                who = "" if group["id"] == "body" else bodies[option.get("bodies", ["atletico"])[0]] + ", "
-                wanted.append((option, who + option["words"], option.get("crop", group.get("crop", ""))))
+                who = bodies[option.get("bodies", ["atletico"])[0]] + ", "
+                words = option["words"] if group["id"] == "body" else who + option["words"]
+                wanted.append((option, words, option.get("crop", group.get("crop", ""))))
     with ProcessPoolExecutor() as pool:
-        for (option, _, crop), drawn in zip(wanted, pool.map(_guard, [w[1] for w in wanted]), strict=True):
+        pictures = pool.map(_guard, [words for _, words, _ in wanted])
+        for (option, _, crop), drawn in zip(wanted, pictures, strict=True):
             ready.append((option, _cell(*drawn, crop)))
     atlas = Image.new("RGBA", (ACROSS * CELL[0], -(-len(ready) // ACROSS) * CELL[1]))
     for i, (option, cell) in enumerate(ready):
         option["cell"] = i
         atlas.paste(cell, (i % ACROSS * CELL[0], i // ACROSS * CELL[1]))
     atlas.save(out / "opcoes.webp", quality=86, method=6)
-    (out / "opcoes.json").write_text(json.dumps({**found, "across": ACROSS}, ensure_ascii=False), "utf-8")
+    text = json.dumps({**found, "across": ACROSS}, ensure_ascii=False)
+    (out / "opcoes.json").write_text(text, "utf-8")
 
 
 def places(out: Path) -> None:
+    from spriteforge.fighter.physique import plain
     from spriteforge.scenery.scene import compose, find_place
 
     for place in json.loads((ROOT / "mobile" / "options.json").read_text("utf-8"))["places"]:
         if place["words"]:
-            where = find_place(place["words"])
+            where = find_place(plain(place["words"]))
             assert where, place["words"]
             image = Image.fromarray(compose(place["words"], where, *PLACE, seed=1).full)
         else:  # the arena has it painted whole
@@ -171,7 +176,8 @@ def main(pyodide: Path, out: Path) -> None:
     data.mkdir()
     app = {f"spriteforge/{p.relative_to(PACKAGE).as_posix()}": p.read_bytes() for p in PACKAGE.rglob("*")
            if p.is_file() and "__pycache__" not in p.parts and "static" not in p.parts
-           and (KIT not in p.parents or p.name == "poses.json")}
+           and (KIT not in p.parents or p.name == "poses.json")
+           and not (p.parent.name == "scenery" and p.suffix == ".webp")}  # the page has its own places
     app["spriteforge/data/MODEL_LICENSES.json"] = (ROOT / "MODEL_LICENSES.json").read_bytes()
     pack(app, data / "app.json")
     for body in sorted(p for p in KIT.iterdir() if p.is_dir()):

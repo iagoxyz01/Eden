@@ -75,7 +75,11 @@ function arrived({ notes, pixels, seconds }, { move }) {
   if (move === wanted || (move === FIRST[0] && !wanted)) show(move);
 }
 
-const said = (lines) => {
+const said = (all) => {
+  const lines = all.map((line) => { // the page has no other generator to recommend
+    const [, body, more = ""] = /^Lutador que vem pronto \(([^)]+)\)[^.]*\.(?: (Cabeça: [^.]+\.))?/.exec(line) || [];
+    return body ? `Corpo: ${body}. ${more}`.trim() : line;
+  });
   $("said").replaceChildren(...lines.map((textContent) => make("li", { textContent })));
   $("read").hidden = !lines.length;
 };
@@ -171,7 +175,7 @@ function list(found) {
   const own = (name) => /personagem|próprios|arma/.test(name); // what makes this fighter special comes first
   const sorted = [...groups].sort(([a], [b]) => own(b) - own(a));
   $("moves").replaceChildren(...sorted.map(([group, those], i) => {
-    const box = make("details", { open: own(group) || i < 2 });
+    const box = make("details", { open: own(group) || i < 2 || those.some((m) => FIRST.includes(m.name)) });
     box.append(make("summary", { textContent: `${group[0].toUpperCase()}${group.slice(1)} (${those.length})` }),
       make("div", {}, ...those.map((move) => {
         const button = make("button", { onclick: () => ask(move.name) }, make("canvas", { width: 76, height: 88 }), move.label);

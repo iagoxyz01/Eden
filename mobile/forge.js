@@ -75,7 +75,7 @@ const Forge = (() => {
       it.classList.toggle("used", options.groups.some((g) => g.tab === name && !g.need && words(g).length));
       return it;
     }));
-    $("groups").replaceChildren(...options.groups.filter((g) => g.tab === step && !closed(g) && (g.plain || offered(g).length)).map((g) => {
+    $("groups").replaceChildren(...options.groups.filter((g) => g.tab === step && (offered(g).length || (g.plain && !closed(g)))).map((g) => {
       const those = offered(g), dots = those[0]?.hex;
       const row = make("div", { className: dots ? "dots" : those[0]?.cell === undefined && !those[0]?.tones ? "picks plain" : "picks" });
       row.append(...those.map((option) => button(g, option)));
@@ -83,7 +83,7 @@ const Forge = (() => {
       if (g.colour && (g.plain || picked(g).length)) box.append(make("h3", { textContent: g.colour }), palette(g));
       return box;
     }));
-    if (!$("groups").children.length) $("groups").append(make("p", { className: "soft", textContent: "Este corpo já vem com a própria cabeça. Escolha outra parte." }));
+    if (!$("groups").children.length) $("groups").append(make("p", { className: "soft", textContent: "Este corpo já vem com a cabeça pronta. Escolha outra parte." }));
     if (held) document.querySelector(`[data-pick="${held}"]`)?.focus();
     keepNote("eden.chosen", chosen);
     wish();

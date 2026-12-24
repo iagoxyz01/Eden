@@ -22,6 +22,8 @@
    {"id": "gigante", "name": "Gigante", "words": "lutador gigante"},
    {"id": "pesado", "name": "Pesado", "words": "lutador pesado"},
    {"id": "baixinho", "name": "Baixinho", "words": "lutador baixinho"},
+   {"id": "alto", "name": "Alto e magro", "words": "lutador alto"},
+   {"id": "demonio", "name": "Demônio", "words": "demônio", "kind": "beast"},
    {"id": "gorila", "name": "Gorila", "words": "gorila", "kind": "beast"},
    {"id": "leao", "name": "Leão", "words": "leão", "kind": "beast"},
    {"id": "crocodilo", "name": "Crocodilo", "words": "crocodilo", "kind": "beast"}
@@ -36,14 +38,14 @@
    {"id": "leao", "name": "Leão", "words": "outro braço de leão", "not": ["leao"]},
    {"id": "crocodilo", "name": "Crocodilo", "words": "outro braço de crocodilo", "not": ["crocodilo"]}
   ]},
-  {"id": "skin", "people": true, "tab": "Corpo", "name": "Pele", "options": [
-   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0"},
-   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552"},
-   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e"},
-   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a"},
-   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4"},
-   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b"},
-   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96"}
+  {"id": "skin", "tab": "Corpo", "name": "Pele", "options": [
+   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "gorila", "leao", "crocodilo"]},
+   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "gorila", "leao", "crocodilo"]},
+   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "gorila", "leao", "crocodilo"]},
+   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo"]},
+   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo"]},
+   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "gorila", "leao", "crocodilo"]},
+   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo"]}
   ]},
   {"id": "hair", "people": true, "tab": "Cabeça", "name": "Cabelo", "crop": "head", "options": [
    {"id": "careca", "name": "Careca", "words": "careca", "bodies": ["atletico", "gigante"]},
@@ -105,8 +107,8 @@
    {"id": "sem_camisa", "name": "Sem camisa", "words": "sem camisa", "not": ["feminino"]}
   ]},
   {"id": "legs", "tab": "Roupa", "name": "Pernas", "colour": "Cor das pernas", "plain": {"words": "calça", "g": "f"}, "options": [
-   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["gorila", "leao", "crocodilo"]},
-   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["gorila", "leao", "crocodilo"]}
+   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "gorila", "leao", "crocodilo"]},
+   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "gorila", "leao", "crocodilo"]}
   ]},
   {"id": "back", "tab": "Roupa", "name": "Capa e cachecol", "colour": "Cor da capa", "options": [
    {"id": "capa", "name": "Capa", "words": "capa", "g": "f"},
@@ -175,6 +177,11 @@
   {"id": "castelo", "name": "Castelo", "words": "castelo à noite"},
   {"id": "templo", "name": "Templo", "words": ""},
   {"id": "cidade", "name": "Cidade", "words": "cidade à noite"},
+  {"id": "vulcao", "name": "Vulcão", "words": "vulcão"},
+  {"id": "cemiterio", "name": "Cemitério", "words": "cemitério"},
+  {"id": "ruinas", "name": "Ruínas", "words": "ruínas ao entardecer"},
+  {"id": "vila", "name": "Vila", "words": "vila ao entardecer"},
+  {"id": "praia", "name": "Praia", "words": "praia ao entardecer"},
   {"id": "floresta", "name": "Floresta", "words": "floresta ao amanhecer"},
   {"id": "caverna", "name": "Caverna", "words": "caverna de cristal"},
   {"id": "neve", "name": "Neve", "words": "neve à noite"},
