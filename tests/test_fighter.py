@@ -1154,7 +1154,7 @@ def test_the_chest_of_a_creature_behind_its_arms_is_painted() -> None:
     assert (without_arms(moved, who)[..., 3] > 0).sum() > 0.95 * (with_[..., 3] > 0).sum()
 
 
-@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho"])
+@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho", "alto"])
 def test_no_leg_blinks_from_one_pose_to_the_next(body: str, monkeypatch: pytest.MonkeyPatch) -> None:
     white = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#f0f0f0", "cape": "#222222",
              "pants": "#f0f0f0"}
