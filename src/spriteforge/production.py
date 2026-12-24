@@ -192,6 +192,18 @@ class Production:
             ignored.add("reference_hashes")
         return saved.model_dump(exclude=ignored) == current.model_dump(exclude=ignored)
 
+    def _last_drawn(self, drawn: list[AssetMetadata], prompt: str) -> RenderSpec | None:
+        """The body as it was in the newest animation, if that is still the approved character."""
+        newest = next((a for a in drawn if a.task == "character_animation"), None)
+        if newest is None:
+            return None
+        path = self.workspace.asset_dir(newest.asset_id) / "character.json"
+        try:
+            saved = RenderSpec.model_validate_json(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return saved if saved.prompt == prompt else None
+
     @staticmethod
     def _recipe(meta: AssetMetadata) -> tuple[Any, ...]:
         return (meta.backend, meta.model, meta.model_revision, meta.style,
@@ -209,8 +221,13 @@ class Production:
         if (canon and current.backend not in ("anime", "kit") and note.is_file()
                 and json.loads(note.read_text("utf-8")).get("identity") != identity_hash(canon)):
             return [], None
-        mine = [a for a in self.workspace.list_assets() if a.character_id == character_id
-                and a.task in ("character_animation", "model_sheet") and self._same_render(a, current)]
+        drawn = [a for a in self.workspace.list_assets() if a.character_id == character_id
+                 and a.task in ("character_animation", "model_sheet")]
+        mine = [a for a in drawn if self._same_render(a, current)]
+        if canon and not any(a.task == "character_animation" for a in mine):
+            # Another size or style was asked for and cancelled: the last drawings are still good.
+            before = self._last_drawn(drawn, canon.prompt)
+            mine = [a for a in drawn if before and self._same_render(a, before)]
         first = next((a for a in mine if a.task == "character_animation"), None)
         if first is None:
             return [], None
