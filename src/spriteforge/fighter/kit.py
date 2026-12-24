@@ -86,8 +86,18 @@ def _load(
                 dye(np.asarray(image.convert("RGBA")), stuff, colours, legs),
                 tuple(note["ground"]), note["scale"],
                 joints, parts >> 4,
-                stuff=stuff, belly=bool(note.get("belly")))
+                stuff=stuff, belly=bool(note.get("belly")),
+                chest=_chest(folder / f"{name}.chest.webp", note))
     return out
+
+
+def _chest(path: Path, note: dict[str, Any]) -> tuple[Rgba, tuple[float, float]] | None:
+    """What the arms hide in this pose, for the bodies that have it painted."""
+    if not path.is_file():
+        return None
+    with Image.open(path) as image:
+        x, y = note["chest"]
+        return np.asarray(image.convert("RGBA")), (note["ground"][0] - x, note["ground"][1] - y)
 
 
 def _trousers(parts: np.ndarray, joints: dict[str, np.ndarray], note: dict[str, Any]) -> np.ndarray:

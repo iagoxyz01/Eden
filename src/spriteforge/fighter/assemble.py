@@ -70,6 +70,8 @@ class Drawing:
     # A skirt, also where an arm of ``image`` covers it, and the ground point on that picture.
     under_arms: tuple[Rgba, tuple[float, float]] | None = None
     pack: Pack | None = None  # what the fighter carries on the back
+    # The chest as painted without the arms before it, and the ground point on that picture.
+    chest: tuple[Rgba, tuple[float, float]] | None = None
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""
@@ -77,7 +79,14 @@ class Drawing:
         if airborne or self.centre or not len(rows):
             return self
         miss = float(np.clip(rows.max() + 1 - self.ground[1], -0.05 * self.scale, 0.05 * self.scale))
-        return replace(self, ground=(self.ground[0], self.ground[1] + miss))
+
+        def moved(
+            layer: tuple[Rgba, tuple[float, float]] | None,
+        ) -> tuple[Rgba, tuple[float, float]] | None:
+            return layer and (layer[0], (layer[1][0], layer[1][1] + miss))
+
+        return replace(self, ground=(self.ground[0], self.ground[1] + miss),
+                       under_arms=moved(self.under_arms), chest=moved(self.chest))
 
 
 @dataclass

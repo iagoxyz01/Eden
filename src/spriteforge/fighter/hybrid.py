@@ -326,6 +326,20 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         out[hidden] = filled[hidden]
         made |= hidden
     made |= _close_shoulders(drawing, physique, labels, out)
+    if drawing.chest is not None and physique.creature:
+        chest, painted = drawing.chest[0], np.zeros_like(out)
+        dx, dy = (round(g - c) for g, c in zip(drawing.ground, drawing.chest[1], strict=True))
+        top, left = max(dy, 0), max(dx, 0)
+        part_ = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
+        painted[top: top + part_.shape[0], left: left + part_.shape[1]] = part_
+        shown = made & (painted[..., 3] > 200)
+        out[shown, :3] = painted[shown, :3]
+        # Half clear marks where the painter saw nothing, but an arm needs its shoulder to hang from.
+        empty = made & (painted[..., 3] > 60) & (painted[..., 3] < 140)
+        for side in "rl":
+            joint = _spot(drawing, drawing.joints[f"shoulder_{side}"])
+            empty &= np.hypot(x - joint[0], y - joint[1]) > 0.05 * drawing.scale
+        out[empty] = 0
     if drawing.relief:  # the edges of the plates, or the muscles, go on under the arm
         light = drawing.relief(drawing)
         chest = made & (under == names.index(TORSO) + 1)

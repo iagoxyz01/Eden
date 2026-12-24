@@ -1130,3 +1130,19 @@ def test_a_colour_that_belongs_to_nothing_leaves_the_named_clothes_alone() -> No
     made = design_from_prompt("punk de moicano verde e jaqueta preta", 1).appearance.materials
     named = read_colors("cabelo verde e roupa preta")[0]
     assert made["hair"] == named["hair"] and made["cloth"] == named["cloth"]
+
+
+def test_the_chest_of_a_creature_behind_its_arms_is_painted() -> None:
+    """An arm that moves away shows drawn muscles, and nothing where the painter saw nothing."""
+    from spriteforge.fighter.hybrid import without_arms
+
+    who = PHYSIQUES["crocodilo"]
+    drawing = kit.paint(design_from_prompt("lutador crocodilo").appearance.materials, "crocodilo",
+                        poses=["jab"])["jab"]
+    assert drawing.chest is not None
+    with_, plain = without_arms(drawing, who), without_arms(replace(drawing, chest=None), who)
+    assert (with_ != plain).any(-1).sum() > 2000
+    # Moved ground, as when the soles are put on the floor, keeps the paint on its place.
+    moved = replace(drawing, ground=(drawing.ground[0], drawing.ground[1] + 6.0),
+                    chest=(drawing.chest[0], (drawing.chest[1][0], drawing.chest[1][1] + 6.0)))
+    assert (without_arms(moved, who)[..., 3] > 0).sum() > 0.95 * (with_[..., 3] > 0).sum()
