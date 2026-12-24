@@ -133,10 +133,19 @@ def facts(text: str) -> dict[str, str]:
             ("hair", r"cabelos?|\bhair"), ("eyes", r"\bolhos?|\beyes?"), ("skin", r"\bpele|\bskin"),
             ("face", r"cicatriz\w*|\bscars?\b"),
             ("outfit", r"quimono|kimono|\bgi\b|armadura|armou?r\b|tunica|casaco|\bcoat|jaqueta|jacket|"
-                       r"\bmanto|\brobe|uniforme?|camisa|camiseta|shirt|vestido|\bdress")):
+                       r"\bmanto|\brobe|uniforme?|camisa|camiseta|shirt|vestido|\bdress|colete|\bvest\b|"
+                       r"\broupas?|\bcapa\b|\bcape|\bcalcas?|\bshorts?\b"),
+            ("species", r"\b(?:leao|leoa|lion(?:ess)?|gorila|gorilla|crocodil[oe]|jacare|lobo|wolf|"
+                        r"dragao|dragon|demonio|demon|robo|robot|esqueleto|skeleton|golem|tigre|tiger|"
+                        r"tubarao|shark|touro|minotauro|bull|zumbi|zombie|elf[oa]?|alien)\b"),
+            ("body_type", r"baixinh[oa]|\bgord[oa]|\bgigante|\bgiant|\bmagr[oa]|musculos[oa]|"
+                          r"\bfort(?:e|ao)\b|\bmuscular|\bfat\b|\bskinny|atletic[oa]|athletic")):
         match = re.search(noun, clean)
+        if name == "species" and len(set(re.findall(noun, clean))) > 1:
+            continue  # a mix of creatures is not one of them
         if match:
-            out[name] = _words_around(clean, match, 3)
+            out[name] = match.group() if name in ("species", "body_type") else (
+                _words_around(clean, match, 3))
     if "hair" not in out and any(re.search(p, clean) for p, _ in HAIR_WORDS[:1]):
         out["hair"] = "careca"
     off = next((m for p, _ in OFF_WORDS if (m := re.search(p, clean))), None)
@@ -157,7 +166,8 @@ def _words_around(text: str, match: re.Match[str], after: int) -> str:
         stop = {"with", "and", "a", "an", "the", "has", "wears", "his", "her"}
         near = [w for w in before if w.strip(",.") not in stop and not w.endswith((",", "."))]
         return " ".join([*near, match.group()])
-    return " ".join([text[start:match.start()], *words]).strip()
+    said = " ".join([text[start:match.start()], *words]).strip()
+    return re.sub(r"(?:\s+(?:de|do|da|dos|das|of|the))+$", "", said)
 
 
 def read_data(data: dict[str, Any], source: Source = "card") -> tuple[

@@ -248,7 +248,8 @@ class Canon:
         """Freeze the visual identity. By default every known visual attribute is locked."""
         spec = self.get(character_id)
         names = spec.attributes()
-        if not any(k in names for k in (*VISUAL, "archetype")):
+        known = any(k in names for k in (*VISUAL, "archetype"))
+        if not known and not is_sentence(self._description(spec)):
             raise ValueError("descreva a aparência ou o arquétipo antes de aprovar")
         chosen = locked if locked is not None else [k for k in VISUAL if k in names]
         missing = [k for k in chosen if k not in names]
