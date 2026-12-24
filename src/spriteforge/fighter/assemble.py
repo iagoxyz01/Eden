@@ -47,6 +47,7 @@ class Drawing:
     centre: tuple[float, float] | None = None  # the middle of the body, when it wears gear
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
     relief: Relief | None = None  # the light of plates or muscles that a plain chest lacks
+    belly: bool = False  # it hangs over the thighs, and ``limbs`` says exactly where it ends
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""

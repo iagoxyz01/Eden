@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
+from spriteforge.fighter.masks import waist_of
 from spriteforge.fighter.physique import plain
 
 _WORDS = r"armaduras?|armou?r(?:ed)?|cavaleir[oa]s?|knights?|paladin[oa]?s?|gladiador\w*"
@@ -136,15 +137,19 @@ def chest_of(drawing: Drawing, reach: float) -> np.ndarray:
     """The jacket above the sash."""
     assert drawing.stuff is not None and drawing.limbs is not None
     at = drawing.joints
-    up, _, _ = chest_frame(drawing)
+    up, side, _ = chest_frame(drawing)
     y, x = np.mgrid[:up.shape[0], :up.shape[1]].astype(np.float32)
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
     hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
     back = at["neck"][:2] - hips
     belt = (drawing.stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5)
-    waist = max(0.12, float(np.median(up[belt]))) if belt.sum() > 60 else 0.12
-    return np.asarray((drawing.stuff == _CLOTH) & (drawing.limbs != _LEGS) & (up > waist) & (
-        _from(hips + back * 0.2, at["neck"][:2], x, y) < _thighs(at, x, y) + reach))
+    found = waist_of(up, side, belt)
+    waist, wide = (0.12, 0.0) if found is None else (found[0] - 0.03, max(found[1] - 0.2, 0) / 2)
+    jacket = (drawing.stuff == _CLOTH) & (drawing.limbs != _LEGS) & (up > waist)
+    if drawing.belly:
+        return np.asarray(jacket)
+    return np.asarray(jacket & (
+        _from(hips + back * 0.2, at["neck"][:2], x, y) < _thighs(at, x, y) + reach + wide))
 
 
 def seam_light(drawing: Drawing) -> np.ndarray:

@@ -165,4 +165,4 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     return Drawing(image[y0:y1, x0:x1], (ground[0] - x0, ground[1] - y0), drawing.scale,
                    drawing.joints, limbs[y0:y1, x0:x1].astype(np.uint8),
-                   stuff=stuff[y0:y1, x0:x1].astype(np.uint8))
+                   stuff=stuff[y0:y1, x0:x1].astype(np.uint8), belly=drawing.belly)

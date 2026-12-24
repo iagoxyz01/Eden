@@ -19,6 +19,7 @@ from spriteforge.fighter import heads
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
+from spriteforge.fighter.masks import waist_of
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
@@ -85,7 +86,7 @@ def _load(
                 dye(np.asarray(image.convert("RGBA")), stuff, colours, legs),
                 tuple(note["ground"]), note["scale"],
                 joints, parts >> 4,
-                stuff=stuff)
+                stuff=stuff, belly=bool(note.get("belly")))
     return out
 
 
@@ -98,20 +99,25 @@ def _trousers(parts: np.ndarray, joints: dict[str, np.ndarray], note: dict[str, 
     y, x = np.mgrid[: parts.shape[0], : parts.shape[1]].astype(np.float32)
     x, y = (x - note["ground"][0]) / note["scale"], (note["ground"][1] - y) / note["scale"]
     up = (x - hips[0]) * spine[0] + (y - hips[1]) * spine[1]
-    aside = np.abs((y - hips[1]) * spine[0] - (x - hips[0]) * spine[1])
-    sash = up[(parts & 15 == MADE_OF.index("belt")) & (aside < 0.12) & (up > 0) & (up < 0.5 * long)]
+    side = (x - hips[0]) * spine[1] - (y - hips[1]) * spine[0]
+    belt = parts & 15 == MADE_OF.index("belt")
+    sash = up[belt & (np.abs(side) < 0.12) & (up > 0) & (up < 0.5 * long)]
     waist = float(np.median(sash)) if len(sash) > 50 else 0.03 * long
+    line, belly = waist_of(up, side, belt & (np.abs(up) < 0.5 * long)) or (waist, 0.0)
 
     def away(a: np.ndarray, b: np.ndarray) -> np.ndarray:
         way = b - a
         share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1e-6), 0, 1)
         return np.asarray(np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1]))
 
-    chest = away(hips + spine * waist, neck) / 0.09
+    chest = away(hips + spine * waist, neck) / max(0.09, 0.45 * belly)
     thigh = np.minimum(*(np.minimum(away(joints[f"hip_{s}"][:2], joints[f"knee_{s}"][:2]),
                                     away(joints[f"knee_{s}"][:2], joints[f"ankle_{s}"][:2]))
                          for s in "rl")) / 0.06
-    return np.asarray((up < waist) | (thigh < chest) | (parts >> 4 == LIMBS.index("legs") + 1))
+    legs = parts >> 4 == LIMBS.index("legs") + 1
+    if note.get("belly"):  # it hangs over the thighs, so the limbs were marked by hand
+        return np.asarray((up < line) | legs)
+    return np.asarray((up < line) | (thigh < chest) | legs)
 
 
 def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarray | None = None) -> Rgba:

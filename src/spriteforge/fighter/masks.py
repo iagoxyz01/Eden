@@ -31,3 +31,31 @@ def shrink(mask: Mask, side: int) -> Mask:
 def closed(mask: Mask, side: int) -> Mask:
     """The mask with its gaps and notches filled."""
     return shrink(grow(np.pad(mask, side), side), side)[side:-side, side:-side]
+
+
+def waist_of(up: np.ndarray, side: np.ndarray, belt: np.ndarray) -> tuple[np.ndarray, float] | None:
+    """How far up the sash is at each distance from the spine, and how wide it is.
+
+    Under a big belly it slopes. All three are pictures of the same size, ``belt`` a mask.
+    Its hanging ends do not count.
+    """
+    across, high = side[belt], up[belt]
+    if len(across) < 60:
+        return None
+    first, last = (float(v) for v in np.quantile(across, (0.03, 0.97)))
+    if last - first < 1e-3:
+        return None
+    share = np.clip((across - first) / (last - first) * 8, 0, 7.999).astype(int)
+    spots = [(float(np.median(across[share == i])), float(np.quantile(high[share == i], 0.8)))
+             for i in range(8) if (share == i).sum() >= 8]
+    if len(spots) < 4:
+        return None
+    x, y = np.array(spots).T
+    # The middle slope of all pairs, so that one odd spot does not turn the line.
+    slopes = [(y[j] - y[i]) / (x[j] - x[i])
+              for j in range(len(x)) for i in range(j) if x[j] > x[i] + 1e-6]
+    if not slopes:
+        return None
+    slope = float(np.median(slopes))
+    line = np.median(y - slope * x) + slope * np.clip(side, first, last)
+    return np.asarray(line), last - first

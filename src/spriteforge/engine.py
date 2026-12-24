@@ -358,10 +358,12 @@ class SpriteForge:
                 f"{hair}; para desenhos novos use o motor anime.")
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
-            drawings = kit.paint(
-                spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
             armoured = not physique.creature and armour.asked(request.prompt)
             shirtless = torso.asked(request.prompt) and not armoured and drawn in torso.BODIES
+            colours = dict(spec.appearance.materials)
+            if shirtless and "pants" in named:
+                colours["cloth"] = named["pants"]  # what stays of the clothes is trousers
+            drawings = kit.paint(colours, drawn, parts, named.get("pants"), head=head)
             if shirtless:
                 drawings = torso.bare(drawings, drawn)
             if armoured:

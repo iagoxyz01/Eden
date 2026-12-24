@@ -46,6 +46,7 @@ from spriteforge.fighter.talents import (
     known_moves,
     talents_of,
 )
+from spriteforge.fighter.torso import bare
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.packing.exporters import playtest
 from spriteforge.storage.images import read_image
@@ -815,6 +816,24 @@ def test_without_a_shirt_the_chest_is_skin_and_the_trousers_stay(body: str) -> N
         trousers = (old.stuff == 3) & (old.limbs == 4)
         assert (new.image[trousers] == old.image[trousers]).all(-1).mean() > 0.97
         assert new.relief is not None and new.relief(new).shape == new.limbs.shape
+
+
+def test_the_belly_wears_the_shirt_and_loses_it_whole() -> None:
+    colours = {**COLOURS, "cloth": "#e0e020", "pants": "#2030d0", "cape": "#a02030"}
+    poses = ["crouch", "chamber_2", "guard_low"]
+    painted = kit.paint(colours, "pesado", trousers="#2030d0", poses=poses)
+    shirtless = bare(painted, "pesado")
+
+    def yellow(image: np.ndarray) -> int:
+        rgb = image[..., :3].astype(int)
+        shirt = (rgb[..., 0] > 150) & (rgb[..., 1] > 150) & (rgb[..., 2] < 70)
+        return int((shirt & (image[..., 3] > 0)).sum())
+
+    for pose in poses:
+        drawing = painted[pose]
+        assert drawing.belly
+        assert yellow(drawing.image) > 5000, pose
+        assert yellow(shirtless[pose].image) < 0.03 * yellow(drawing.image), pose
 
 
 def test_glasses_stay_off_the_back_of_a_head() -> None:
