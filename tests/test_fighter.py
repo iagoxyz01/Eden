@@ -20,7 +20,16 @@ from spriteforge.fighter import arms, clips, gear, heads, kit, pairs
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
-from spriteforge.fighter.hybrid import _capsules, _spot, graft, largest, near_side, part_map, parts_of
+from spriteforge.fighter.hybrid import (
+    _capsules,
+    _spot,
+    graft,
+    largest,
+    near_side,
+    part_map,
+    parts_of,
+    turned_head,
+)
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
@@ -524,17 +533,14 @@ def test_no_fist_floats_beside_its_forearm() -> None:
 
 
 def test_a_mane_is_whole_when_the_raised_arm_moves_away() -> None:
-    drawings = kit.paint(COLOURS, "leao", {})
-    puppet = Puppet(drawings, PHYSIQUES["leao"])
-    mane = {pose: int((part_map(drawings[pose], PHYSIQUES["leao"]) == 1).sum())
-            for pose in ("idle", "win")}
-    assert mane["win"] < 0.7 * mane["idle"]  # the arm hides much of it in the drawing
-    body = puppet.pieces("win").body
-    nose = _spot(drawings["win"], drawings["win"].joints["nose"])
-    head = body[: int(nose[1]) + 10, :, 3] > 128
-    stance = drawings["idle"]
-    whole = stance.image[: int(_spot(stance, stance.joints["nose"])[1]) + 10, :, 3] > 128
-    assert head.sum() > 0.7 * whole.sum()
+    drawings, lion = kit.paint(COLOURS, "leao", {}), PHYSIQUES["leao"]
+    win = drawings["win"]
+    size = (win.image.shape[1], win.image.shape[0])
+    head = turned_head(drawings["idle"], lion, win.joints, win.ground, win.scale, size)
+    assert head is not None
+    solid = head[..., 3] > 200
+    assert (part_map(win, lion)[solid] == 1).mean() < 0.6  # the arm hides much of it in the drawing
+    assert (Puppet(drawings, lion).pieces("win").body[solid][:, 3] > 128).mean() > 0.97
 
 
 def test_a_crocodile_arm_on_a_lion_goes_on_behind_the_snout_it_had() -> None:
