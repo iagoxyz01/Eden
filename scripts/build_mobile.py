@@ -87,8 +87,8 @@ def main(pyodide: Path, out: Path) -> None:
     app["spriteforge/data/MODEL_LICENSES.json"] = (ROOT / "MODEL_LICENSES.json").read_bytes()
     pack(app, data / "app.json")
     for body in sorted(p for p in KIT.iterdir() if p.is_dir()):
-        pack({f"spriteforge/data/fighter_kit/{body.name}/{p.name}": p.read_bytes()
-              for p in body.iterdir()}, data / f"{body.name}.json")
+        pack({f"spriteforge/{p.relative_to(PACKAGE).as_posix()}": p.read_bytes()
+              for p in body.rglob("*") if p.is_file()}, data / f"{body.name}.json")
     for name, (prompt, move) in SAMPLES.items():
         notes, sheet = Studio(out / "tmp").make(prompt, [move])
         (data / f"{name}.json").write_text(notes, "utf-8")
