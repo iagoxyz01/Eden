@@ -14,6 +14,7 @@ from fastapi import APIRouter, Response, UploadFile, status
 from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import Field
 
+from spriteforge import client
 from spriteforge.adapters import ADAPTERS
 from spriteforge.api.deps import Factory, Forge, Queue
 from spriteforge.api.v1.schemas import Strict
@@ -341,6 +342,12 @@ def contracts() -> dict[str, Any]:
 @router.get("/contracts/{name}", tags=["contracts"])
 def contract(name: str) -> dict[str, Any]:
     return json_schema(name)
+
+
+@router.get("/sdk/python", tags=["contracts"])
+def sdk() -> FileResponse:
+    """The Python SDK as one file without dependencies, to copy into another project."""
+    return FileResponse(client.__file__, media_type="text/x-python", filename="spriteforge_client.py")
 
 
 @router.get("/system", tags=["health"])

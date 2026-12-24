@@ -241,6 +241,22 @@ _add("super_beam", "Rajada especial", _S, 12, 70, GUARD, [
     (0.52, {**_PUSH, "charge": 1.5}), (0.65, {**_PUSH, "charge": 1.2, "lean": 16}),
     (0.78, {**_PUSH, "charge": 1.5}), (0.9, {**_PUSH, "charge": 0}), (1, {}),
 ], strike="wrist_r", active=(0.5, 0.82))
+_add("super_combo", "Combo supremo", _S, 16, 55, {**GUARD, "lean": 12, "leg_l": 34}, [
+    (0, _p(charge=1.1, knee_r=50, knee_l=50, leg_r=20, leg_l=40)), (0.16, _p(charge=0.4)),
+    (0.26, _p(arm_l=88, elbow_l=0, arm_r=20, elbow_r=120, twist=-34)),
+    (0.38, _p(arm_r=92, elbow_r=0, arm_l=40, elbow_l=112, twist=34)),
+    (0.5, _p(arm_l=88, elbow_l=0, arm_r=20, elbow_r=120, twist=-34)),
+    (0.62, _p(arm_r=130, elbow_r=30, arm_l=30, elbow_l=112, twist=40, lift=0.04)),
+    (0.72, _p(arm_r=-40, elbow_r=90, twist=-50, charge=0.6)),
+    (0.8, _p(arm_r=92, elbow_r=0, twist=56, lean=28, leg_l=50, knee_l=40, leg_r=-44)), (1, {}),
+], strike="hands", active=(0.2, 0.9))
+_add("transform", "Transformação", _S, 12, 80, GUARD, [
+    (0, {}), (0.2, _p(knee_r=70, knee_l=70, leg_r=30, leg_l=50, lean=30, head=20, charge=0.3)),
+    (0.5, _p(knee_r=76, knee_l=76, leg_r=34, leg_l=54, lean=34, head=24, charge=0.9)),
+    (0.62, _p(arm_r=-40, arm_l=40, elbow_r=20, elbow_l=20, arm_r_out=50, arm_l_out=50, lean=-12,
+              head=-26, charge=1.5, twist=0)),
+    (0.85, _p(arm_r=-40, arm_l=40, elbow_r=20, elbow_l=20, arm_r_out=50, arm_l_out=50, lean=-10,
+              head=-22, charge=1.2, twist=0)), (1, _p(charge=0.6))])
 _add("grab", "Agarrar", _S, 5, 60, GUARD, [
     (0, {}), (0.5, {**BOTH_HANDS, **_p(twist=0, lean=18, leg_l=42, knee_l=34, leg_r=-34)}), (1, {}),
 ], strike="wrist_r", active=(0.4, 0.76))
@@ -300,6 +316,12 @@ _add("knockdown", "Queda", _D, 8, [60, 60, 60, 70, 70, 80, 80, 200], _FLAIL, [
                                          lift=0.12)),
     (0.55, _p(fall=84, leg_r=44, leg_l=58, knee_r=40, knee_l=20, squash=0.4)),
     (0.75, {**DOWN, **_p(leg_r=24, leg_l=36, knee_r=30, lift=0.03)}), (1, DOWN)])
+_add("thrown", "Ser arremessado", _D, 10, [60, 60, 60, 60, 60, 60, 70, 70, 80, 160], _FLAIL, [
+    (0, _p(lean=-20, head=-24, lift=0.04)),
+    (0.25, _p(fall=60, leg_r=50, leg_l=66, knee_r=40, lift=0.16)),
+    (0.45, _p(fall=84, leg_r=60, leg_l=70, knee_r=50, knee_l=40, lift=0.14)),
+    (0.65, _p(fall=86, leg_r=30, leg_l=44, knee_r=30, lift=0.03)),
+    (0.8, {**DOWN, **_p(leg_r=24, leg_l=36, knee_r=30, lift=0.05)}), (1, DOWN)])
 _add("lying", "Caído", _D, 2, 400, DOWN, [(0, {}), (0.5, _p(squash=1.25))], loop=True)
 _add("get_up", "Levantar", _D, 7, 75, GUARD, [
     (0, DOWN), (0.3, _p(fall=48, leg_r=88, leg_l=94, knee_r=126, knee_l=110, arm_r=-46, arm_l=-40,

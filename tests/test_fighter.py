@@ -420,3 +420,30 @@ def test_far_arm_of_a_hybrid_is_not_cut_off() -> None:
     made = graft(lion, PHYSIQUES["leao"], {
         "arm_far": (reptile, PHYSIQUES["crocodilo"]), "arm_near": (ape, PHYSIQUES["gorila"])})
     assert loose_share(made.image) < 0.01
+
+
+@pytest.mark.parametrize("body, weapon", [("atletico", None), ("gorila", None), ("gigante", "machado")])
+def test_supreme_chains_the_own_attacks(body: str, weapon: str | None) -> None:
+    moves = clips.moves_of(body)
+    if weapon:
+        moves = arms.armed_moves(weapon, moves)
+    supreme, last = moves["super_combo"], moves["heavy_punch"]
+    hits = [s for s in supreme.steps if s.phase == "active"]
+    assert len({s.strike for s in hits}) >= 2  # fists or a blade, and feet
+    assert [s.pose for s in hits][-1] == [s.pose for s in last.steps if s.phase == "active"][-1]
+    assert hits[-1].aura and not hits[0].aura
+    assert supreme.steps[-1].phase == "recovery"
+
+
+def test_transformation_burns_around_the_body() -> None:
+    from spriteforge.fighter import gear, kit
+    from spriteforge.fighter.assemble import Assembler
+
+    who = PHYSIQUES["atletico"]
+    moves = {n: clips.FIGHT_CLIPS[n] for n in ("transform", "defeat", "thrown")}
+    colours = {"skin": "#f0c8a0", "hair": "#e8e8f0", "cloth": "#27406e", "cape": "#e07a20"}
+    drawings, moves = gear.dress(kit.paint(colours), moves, [], who)
+    frames = Assembler(drawings, 160, clips=moves).frames()
+    kinds = {n: [e.kind for f in frames if f.animation == n for e in f.effects] for n in moves}
+    assert kinds["transform"].count("aura") > 12 and "flash" in kinds["transform"]
+    assert not kinds["defeat"] and not kinds["thrown"]

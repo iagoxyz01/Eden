@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from spriteforge.fighter.clips import Clip, Hold, Reach, Step, in_tempo
+from spriteforge.fighter.clips import Clip, Hold, Reach, Step, in_tempo, supreme
 from spriteforge.fighter.clips import make_step as _s
 from spriteforge.fighter.clips import make_strike as _strike
 
@@ -808,6 +808,8 @@ def armed_moves(weapon: str, clips: dict[str, Clip]) -> dict[str, Clip]:
         if c.strike and c.strike.startswith(("wrist", "elbow")) and n not in swings and n not in KEEP
     ]
     out = {n: c for n, c in clips.items() if n not in fists} | swings | more
+    if "super_combo" in clips:
+        out["super_combo"] = supreme({**clips, **out})
 
     def held(step: Step) -> Step:
         hold = step.hold or style.carry(step.pose)

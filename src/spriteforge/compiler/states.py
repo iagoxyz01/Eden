@@ -16,7 +16,8 @@ PRESSED: Table = [
     ("input_medium_kick", ("medium_kick",)), ("input_heavy_kick", ("heavy_kick",)),
     ("input_grab", ("grab",)), ("input_special_01", ("special_projectile", "cast", "shoot")),
     ("input_special_02", ("special_uppercut",)), ("input_special_03", ("special_spin_kick",)),
-    ("input_ultimate", ("super_beam",)), ("input_taunt", ("taunt",)),
+    ("input_ultimate", ("super_combo", "super_beam")),
+    ("input_transform", ("transform",)), ("input_taunt", ("taunt",)),
 ]
 CROUCHED: Table = [
             ("input_light_punch", ("crouch_light_punch",)),
@@ -25,11 +26,13 @@ CROUCHED: Table = [
             ("input_block", ("block_low",))]
 AIR: Table = [("input_light_punch", ("air_punch",)), ("input_light_kick", ("air_kick",))]
 HURT: Table = [("hit_light", ("hit_high", "hurt")), ("hit_heavy", ("knockdown", "hit_heavy", "hurt")),
-        ("health_empty", ("ko", "death"))]
+        ("thrown", ("thrown",)),
+        ("health_empty", ("ko", "death")),
+        ("time_over", ("defeat",))]
 JUMPS = ("fight_jump", "fight_jump_forward", "fight_jump_back", "jump")
-CHAIN = {"knockdown": "get_up", "fight_crouch": "fight_crouch_idle", "hit_air": "knockdown",
-         "crouch": "crouch"}
-FINAL = {"ko", "death"}
+CHAIN = {"knockdown": "get_up", "thrown": "get_up", "fight_crouch": "fight_crouch_idle",
+         "hit_air": "knockdown", "crouch": "crouch"}
+FINAL = {"ko", "death", "defeat"}
 
 
 def build(character_id: str, clips: dict[str, str], loops: set[str]) -> StateMachine:

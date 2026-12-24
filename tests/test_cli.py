@@ -66,5 +66,5 @@ def test_game_pack(tmp_path: Path) -> None:
     assert "luta" in cli(tmp_path, "genres") and "Rasteira" in cli(tmp_path, "moves")
     out = cli(tmp_path, "game", "jogo de luta", "ninja azul", "--id", "nin", "--size", "48",
               "--no-extras")
-    assert "397" in out and "aprovada" in out
+    assert "435" in out and "aprovada" in out
     assert "tipo de jogo desconhecido" in cli(tmp_path, "game", "xadrez", code=1)

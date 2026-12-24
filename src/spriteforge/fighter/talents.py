@@ -102,6 +102,8 @@ SCHOOLS: dict[str, School] = {s.name: s for s in (
 
 # Words of a move -> clips that show it, best first. The first rule that matches wins.
 _MOVES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (r"transforma\w*|forma final|despertar|modo (?:furia|deus|demonio)", ("transform",)),
+    (r"combo (?:supremo|final|cinematografico)|sequencia suprema", ("super_combo",)),
     (r"supremo|ultimate|super|raio de energia|rajada|laser|beam", ("super_beam",)),
     (r"rasteir[ao] de energia|onda (?:rasteira|no chao|de choque)|shockwave",
      ("low_wave", "ground_slam")),

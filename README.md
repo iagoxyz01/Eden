@@ -93,7 +93,7 @@ spriteforge game corrida                                       # carros, motos e
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|
-| `luta` | de lado | 61 | 397 em 1 direção |
+| `luta` | de lado | 64 | 435 em 1 direção |
 | `briga_de_rua` | de lado | 29 | 172 em 1 direção |
 | `plataforma` | de lado | 23 | 256 em 2 direções |
 | `corrida_infinita` | de lado | 13 | 69 em 1 direção |
@@ -165,6 +165,10 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Golpes de cada arma:** katana e espada cortam em sequência, lança, bastão e tridente estocam e giram,
   martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Supremo, transformação e derrota:** o combo supremo encadeia os golpes daquele lutador, com a arma
+  ou as garras dele, e termina no mais forte. A transformação junta a energia de joelhos e explode em uma
+  aura da cor ou do elemento do personagem. A aura e o clarão saem em camadas separadas do corpo. Há
+  também derrota de joelhos, ser arremessado, choque elétrico e defesa no ar.
 - **Ataques de cada corpo:** oito golpes próprios além dos golpes comuns. O gorila esmaga e gira os braços,
   o leão arranha e dá o bote, o crocodilo morde e vira torpedo, a lutadora chuta em mortal.
 - **Poderes, estilo e golpes:** a ficha do Card, ou `--poderes "Estilo de luta: muay thai. Poderes: fogo.

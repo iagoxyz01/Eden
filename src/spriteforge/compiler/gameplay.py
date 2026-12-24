@@ -24,7 +24,8 @@ ROLES = {
     "block_low": "crouch_block", "air_punch": "air_attack", "special_projectile": "special_01",
     "special_uppercut": "special_02", "special_spin_kick": "special_03", "super_beam": "ultimate",
     "hit_high": "hit_light", "hit_air": "launch", "lying": "grounded", "get_up": "recovery",
-    "ko": "defeat", "walk": "walk_forward", "attack": "medium_punch", "hurt": "hit_light",
+    "ko": "defeat", "defeat": "time_over",
+    "walk": "walk_forward", "attack": "medium_punch", "hurt": "hit_light",
     "death": "defeat",
 }
 # Speed in body heights per second while the clip plays.
@@ -32,6 +33,7 @@ SPEED = {
     "fight_forward": 0.95, "fight_back": -0.85, "fight_dash": 3.4, "fight_backdash": -2.8, "walk": 0.8,
     "run": 1.8, "dash": 3.6, "roll": 2.2, "slide": 2.6, "special_rush": 3.2, "special_spin_kick": 1.9,
     "special_uppercut": 0.6, "thrust": 0.9, "heavy_punch": 0.4, "knockdown": -1.1, "ko": -1.0,
+    "thrown": -1.6, "super_combo": 0.7,
     "hit_heavy": -0.7, "tech_roll": 1.8, "fight_jump_forward": 1.15, "fight_jump_back": -1.15,
     **clips.TRAVEL, **arms.TRAVEL,
 }

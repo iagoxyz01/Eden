@@ -44,6 +44,7 @@ MINIMUM = (
     "medium_kick", "heavy_kick", "crouch_light_punch", "sweep", "air_punch", "air_kick", "grab", "throw",
     "special_projectile", "special_uppercut", "special_spin_kick", "super_beam", "hit_high", "hit_low",
     "hit_heavy", "hit_air", "knockdown", "lying", "get_up", "victory", "ko",
+    "super_combo", "thrown", "defeat", "transform",
 )
 
 

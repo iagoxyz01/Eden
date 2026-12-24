@@ -127,7 +127,7 @@ class Sheet {
 const PUSH = {
   fight_dash: 3.4, fight_backdash: -2.8, dash: 3.6, roll: 2.2, slide: 2.6, special_rush: 3.2, special_spin_kick: 1.9,
   special_uppercut: 0.6, thrust: 0.9, combo_1: 0.4, combo_2: 0.4, combo_3: 0.8, heavy_punch: 0.4, knockdown: -1.1, ko: -1,
-  hit_heavy: -0.7, tech_roll: 1.8, goalkeeper_dive: 2.4, dribble: 1.6, sneak: 0.6, crawl: 0.4, fight_forward: 0.75,
+  hit_heavy: -0.7, tech_roll: 1.8, thrown: -1.6, super_combo: 0.7, goalkeeper_dive: 2.4, dribble: 1.6, sneak: 0.6, crawl: 0.4, fight_forward: 0.75,
   fight_back: -0.65, swim: 0.9, fly: 1.6, special_barrage: 0.3, run_shoot: 1.7, push: 0.4, pull: -0.35, carry_walk: 0.7,
 };
 const HOP = { special_uppercut: 0.75, special_spin_kick: 0.2, axe_kick: 0.05, combo_3: 0.15 };
@@ -135,8 +135,8 @@ Object.assign(PUSH, DATA.push);
 Object.assign(HOP, DATA.hop);
 const OWN = new Set(DATA.own); // attacks that only some characters have
 const HEAVY = /heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe_kick|throw|hammer|slam|stomp|clap|quake|leaping|reap|torpedo|charge|pounce|flip|knee|dive/;
-const MULTI = /barrage|spin_kick|spin_attack|super_beam|hundred|combo$|lariat|dance|wheel|double_kick|rake|rolling/;
-const GUARDED = /knockdown|lying|get_up|^ko$|death|tech_roll/;
+const MULTI = /barrage|spin_kick|spin_attack|super_beam|super_combo|hundred|combo$|lariat|dance|wheel|double_kick|rake|rolling/;
+const GUARDED = /knockdown|thrown|lying|get_up|^ko$|death|tech_roll/;
 const SHOTS = /^(special_projectile|low_wave|super_beam|cast|shoot|shoot_up|crouch_shoot|prone_shoot|jump_shoot|throw_item)$/;
 const LOOP_SHOTS = /^(shoot_auto|run_shoot)$/;
 const damage = (n) => /super/.test(n) ? 20 : /special|combo_3|throw/.test(n) ? 13 : HEAVY.test(n) ? 10 : /light/.test(n) ? 4 : 7;
@@ -225,7 +225,7 @@ function bind() {
   FIGHT = sheet.has("fight_idle");
   actions = { ...(FIGHT ? ACTIONS : COMMON), ...EXTRA };
   const used = new Set(Object.values(actions).flatMap((a) => [sheet.pick(...a.stand)]));
-  const favourite = ["special_projectile", "special_uppercut", "special_spin_kick", "special_rush", "special_barrage", "super_beam",
+  const favourite = ["special_projectile", "special_uppercut", "special_spin_kick", "special_rush", "special_barrage", "super_beam", "super_combo", "transform",
     "uppercut", "overhead_smash", "victory", "spin_attack", "charge_attack", "summon", "item_get", "wave", "dance", "cheer",
     "chop", "mine", "till", "water", "plant", "build", "fish_cast", "talk", "sit", "sleep", "goalkeeper_dive", "racket_swing"];
   const own = Object.keys(sheet.labels).filter((n) => OWN.has(n) && sheet.has(n));
@@ -464,7 +464,7 @@ function finish(a) {
   if (a.air) { a.busy = false; return; }
   const s = a.sheet;
   if (HOP[a.clip]) a.z = 0;
-  if (a.clip === "knockdown" && s.has("get_up")) { a.wait = (a.wait || 0) + 1; if (a.wait > 20) { a.wait = 0; a.play("get_up", true); } return; }
+  if (/^(knockdown|thrown)$/.test(a.clip) && s.has("get_up")) { a.wait = (a.wait || 0) + 1; if (a.wait > 20) { a.wait = 0; a.play("get_up", true); } return; }
   if (/^(ko|death)$/.test(a.clip)) {
     a.wait = (a.wait || 0) + 1;
     if (a.wait < 90) return;
@@ -514,7 +514,7 @@ function hurt(a, b, name, at) {
   const s = b.sheet;
   if (SIDE) b.dir = away > 0 ? "W" : "E";
   const low = /low|crouch/.test(b.clip);
-  let clip = b.hp <= 0 ? s.pick("ko", "death") : HEAVY.test(name) && !MULTI.test(name) ? s.pick("knockdown", "hit_heavy", "hurt")
+  let clip = b.hp <= 0 ? s.pick("ko", "death") : name === "throw" && s.has("thrown") ? "thrown" : HEAVY.test(name) && !MULTI.test(name) ? s.pick("knockdown", "hit_heavy", "hurt")
     : b.air ? s.pick("hit_air", "hurt") : low ? s.pick("hit_crouch", "hurt") : s.pick(/kick|medium/.test(name) ? "hit_low" : "hit_high", "hurt");
   if (b.hp <= 0) b.hp = 0;
   if (b.air) b.downed = true;

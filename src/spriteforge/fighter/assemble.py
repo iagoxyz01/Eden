@@ -231,6 +231,31 @@ class Assembler:
             pen.ellipse([x - r * share, y - r * share, x + r * share, y + r * share], fill=(*tone, 235))
         return layer.filter(ImageFilter.GaussianBlur(0.8 * SOFT))
 
+    def _aura(self, placed: Placed, size: float, beat: int) -> Image.Image:
+        """The energy or the element of the character, burning around the whole body."""
+        unit = self.body * SOFT
+        body = placed.image.getchannel("A")
+        less = 8  # the outline of a glow does not need more
+        small = body.resize((body.width // less, body.height // less), Image.Resampling.BOX)
+        wide = max(3, round(0.05 * size * unit / less) * 2 + 1)
+        soft = small.filter(ImageFilter.MaxFilter(wide)).filter(
+            ImageFilter.GaussianBlur(0.03 * size * unit / less))
+        # Held back, so that white stays a thin line beside the body.
+        mask = soft.point(lambda a: round(a * 0.74)).resize(body.size, Image.Resampling.BICUBIC)
+        dark, light = (tuple(round(c + (to - c) * share) for c in self.energy)
+                       for to, share in ((0, 0.25), (255, 0.55)))
+        tones = tuple("#{:02x}{:02x}{:02x}".format(*t) for t in (dark, self.energy, light))
+        return elements.paint(
+            mask, self.element or Element("fogo", "", (tones[0], tones[1], tones[2], "#ffffff"), ""),
+            unit, beat)
+
+    def _flash(self, placed: Placed, share: float) -> Image.Image:
+        """The body lit up in one flat tone."""
+        tone = tuple(round(c + (255 - c) * 0.85) for c in self.energy)
+        layer = Image.new("RGBA", placed.image.size, (*tone, 0))
+        layer.putalpha(placed.image.getchannel("A").point(lambda a: round(a * share)))
+        return layer
+
     def _burning(self, placed: Placed, strike: str, beat: int) -> Image.Image:
         """The fist, foot or blade of a strong blow, wrapped in the element."""
         assert self.element
@@ -253,19 +278,24 @@ class Assembler:
         before: Placed | None = None
         for i, step in enumerate(clip.steps):
             placed = self._place(step)
+            strike = clip.strike and (step.strike or clip.strike)
             effects = []
             if step.trail and before:
                 trail = self._trail(before, placed, step.trail, i)
                 effects += [_overlay("trail", trail, True)] if trail else []
+            if step.aura:
+                effects.append(_overlay("aura", self._aura(placed, step.aura, i), True))
+            if step.flash:
+                effects.append(_overlay("flash", self._flash(placed, step.flash), False))
             if step.glow:
                 effects.append(_overlay("energy", self._energy(placed, step.glow, i), False))
-            elif self.element and step.phase == "active" and clip.strike and STRONG.search(name):
-                effects.append(_overlay("element", self._burning(placed, clip.strike, i), False))
+            elif self.element and step.phase == "active" and strike and STRONG.search(name):
+                effects.append(_overlay("element", self._burning(placed, strike, i), False))
             canvas = _shrink(placed.image)
             if not step.into:  # a trail begins at the last key pose
                 before = placed
             points = {k: (x / SOFT, y / SOFT) for k, (x, y) in placed.points.items()}
-            hurt, hit = self._boxes(points, clip.strike if step.phase == "active" else None)
+            hurt, hit = self._boxes(points, strike if step.phase == "active" else None)
             out.append(SpriteFrame(
                 name=f"{name}_E_{i:02d}", image=canvas,
                 pivot=(float(self.pivot[0]), float(self.pivot[1])), animation=name,

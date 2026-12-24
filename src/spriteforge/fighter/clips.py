@@ -59,6 +59,9 @@ class Step:
     phase: Phase | None = None
     trail: str | None = None  # joint that leaves a trail from the previous step
     glow: float = 0  # size of the energy between the hands
+    aura: float = 0  # size of the energy around the whole body
+    flash: float = 0  # 0 to 1: how white the body lights up
+    strike: str | None = None  # joint that hits, where it is not the one of the clip
     hold: Hold | None = None
     into: str | None = None  # the drawing lies between ``pose`` and this one
     share: float = 0  # how far it has got on the way there
@@ -82,8 +85,8 @@ def make_strike(
     """Mark the phases, and put the trail on the first drawing that hits."""
     steps = [Step(**{**vars(s), "phase": "startup"}) for s in before]
     for i, s in enumerate(hits):
-        steps.append(Step(**{**vars(s), "phase": "active",
-                             "trail": joint if trail and i == 0 else s.trail}))
+        steps.append(replace(s, phase="active", strike=s.trail or s.strike,
+                             trail=joint if trail and i == 0 else s.trail))
     steps += [Step(**{**vars(s), "phase": "recovery"}) for s in after]
     return Clip(steps, strike=joint)
 
@@ -101,6 +104,9 @@ _WHIRL = [_s(p, 45) for p in ("spin_1", "spin_2", "spin_3", "spin_4")]
 _FALL = [_s("hit_high", 60), _s("hit_high", 50, -.05, .03, rot=-14), _s("fall_1", 80, -.10, .24),
          _s("fall_1", 60, -.14, .20, rot=-12), _s("fall_2", 70, -.16, .06), _s("fall_3", 80, -.16),
          _s("lying", 60, -.16, 0, sy=.92), _s("lying", 70, -.16, .06, rot=3), _s("lying", 60, -.16)]
+
+_BEATEN = Hold(Reach(-88, .97), far=Reach(-70, .9), lean=14)  # the arms hang and the back gives in
+_ROAR = Hold(Reach(-128, .8), far=Reach(-38, .8), lean=-8)  # both arms away from the body
 
 FIGHT_CLIPS: dict[str, Clip] = {
     "fight_idle": Clip([  # the knees give, and the shoulders sink with them
@@ -227,6 +233,17 @@ FIGHT_CLIPS: dict[str, Clip] = {
                     _s("idle3", 60)]),
     "tech_roll": Clip([*[_s("tuck", 45, 0, 0, rot=r) for r in (40, 110, 180, 250, 320)],
                        _s("crouch", 50), _s("idle3", 50)]),
+    "electrocuted": Clip([
+        _s("hit_high", 45, -.01, rot=-4, flash=.75), _s("hit_low", 45, .01, .01, rot=2),
+        _s("hit_high", 45, .01, .01, rot=-8, flash=.75), _s("hit_low", 45, -.01, rot=5)], True),
+    "thrown": Clip([
+        _s("hit_high", 60, -.02, .05, rot=-14), _s("fall_1", 60, -.06, .30, rot=-10),
+        _s("fall_1", 60, -.10, .46, rot=-50), _s("tuck", 45, -.12, .48, rot=-110),
+        _s("tuck", 45, -.14, .42, rot=-170), _s("tuck", 45, -.15, .32, rot=-230),
+        _s("fall_2", 60, -.16, .12), _s("fall_3", 70, -.16), _s("lying", 60, -.16, 0, sy=.88),
+        _s("lying", 70, -.16, .09, rot=4), _s("lying", 60, -.16, 0, sy=.95), _s("lying", 90, -.16)]),
+    "block_air": Clip([_s("jump_top", 30), _s("jump_top", 70, -.01, rot=-4, hold=Hold(
+        Reach(38, .5), far=Reach(24, .52)))]),
     "ko": Clip([Step(**{**vars(s), "ms": round(s.ms * 1.7)}) for s in _FALL]),
     "intro": Clip([_s("taunt", 160), _s("taunt", 120, breath=.6), _s("taunt", 160, breath=1),
                    _s("strong_1", 70), _s("idle3", 90)]),
@@ -234,7 +251,48 @@ FIGHT_CLIPS: dict[str, Clip] = {
                    _s("taunt", 90, .01, rot=1), _s("idle", 60)]),
     "victory": Clip([_s("crouch", 70), _s("upper_1", 60), _s("win", 60, 0, .05, sy=1.04),
                      _s("win", 140), _s("win", 120, breath=.6), _s("win", 160, breath=1)]),
+    "defeat": Clip([
+        _s("hit_low", 130, -.01, rot=2), _s("hit_low", 110, -.01, -.01, rot=5, sy=.98),
+        _s("rise", 60, 0, 0, sy=.95), _s("rise", 90, hold=_BEATEN),
+        _s("rise", 130, breath=.6, hold=_BEATEN),
+        _s("rise", 150, breath=1.1, hold=_BEATEN), _s("rise", 130, breath=.5, hold=_BEATEN),
+        _s("rise", 160, hold=_BEATEN)]),
+    "transform": Clip([  # gathers it on one knee, shakes, bursts and stands in it
+        _s("crouch", 60), _s("rise", 90, aura=.3), _s("rise", 70, .006, aura=.45),
+        _s("rise", 60, -.006, aura=.6, flash=.2), _s("rise", 50, .008, aura=.75),
+        _s("rise", 50, -.008, aura=.9, flash=.45), _s("rise", 45, .008, sy=.97, aura=1.05, flash=.7),
+        _s("idle2", 50, 0, .02, sy=1.05, aura=1.7, flash=1, hold=_ROAR),
+        _s("idle2", 60, 0, .01, sy=1.02, aura=1.55, flash=.55, hold=_ROAR),
+        *[_s("idle2", 65, .003 * (-1) ** i, aura=1.35 - .08 * i, hold=_ROAR) for i in range(4)],
+        _s("idle", 80, aura=.95), _s("idle", 80, breath=.6, aura=.85),
+        _s("idle", 80, breath=.8, aura=.8)]),
 }
+
+
+# --- the supreme: every fighter chains its own attacks ------------------------------------------
+_CHAIN = ("light_punch", "medium_punch", "medium_kick", "hook_punch", "heavy_kick", "uppercut")
+_FINISH = "heavy_punch"
+
+
+def supreme(clips: dict[str, Clip]) -> Clip:
+    """The attacks of this very fighter without a pause between them, and the strongest one last."""
+    steps = [_s("crouch", 60, phase="startup", aura=.4),
+             _s("crouch", 60, -.005, phase="startup", aura=.7),
+             _s("crouch", 60, .005, phase="startup", aura=1, flash=.5)]
+    for name in (*_CHAIN, _FINISH):
+        clip = clips[name]
+        last = name == _FINISH
+        before = [s for s in clip.steps if s.phase == "startup"][-3 if last else -1:]
+        for s in before:
+            steps.append(replace(s, ms=s.ms if last else min(s.ms, 45), aura=.7 if last else 0))
+        for s in (s for s in clip.steps if s.phase == "active"):
+            steps.append(replace(s, ms=round(s.ms * 1.5) if last else min(s.ms, 70),
+                                 strike=s.strike or clip.strike, aura=1.1 if last else 0))
+    steps += [s for s in clips[_FINISH].steps if s.phase == "recovery"]
+    return Clip(steps, strike=clips[_FINISH].strike)
+
+
+FIGHT_CLIPS["super_combo"] = supreme(FIGHT_CLIPS)
 
 
 # --- attacks that only some bodies have ---------------------------------------------------------
@@ -516,6 +574,7 @@ def moves_of(
     spare = [n for n in _SPARE[style] if n not in taken and n not in more]
     more += [*spare[:max(8, len(extras)) - len(more)], *(n for n in also if n in EXTRA_CLIPS)]
     out = {**FIGHT_CLIPS, **own, **{n: EXTRA_CLIPS[n] for n in more}}
+    out["super_combo"] = supreme(out)
     return {name: in_tempo(clip, _TEMPO.get(body, 1.0)) for name, clip in out.items()}
 
 
@@ -575,7 +634,8 @@ def fluid(clip: Clip, carry: Hold | None = None) -> Clip:
     steps = list(clip.steps)
     if clip.strike and steps[0].pose in _FROM_STAND:
         steps.insert(0, replace(steps[0], pose="idle", ms=0, dx=0, dy=0, rot=0, sx=1, sy=1, hold=carry,
-                                glow=0, trail=None))
+                                glow=0, aura=0, flash=0,
+                                strike=None, trail=None))
     if steps[-1].pose == "idle3" and clip.strike:
         steps.append(replace(steps[-1], pose="idle", ms=26, dx=0, rot=0, sx=1, sy=1, hold=carry))
     out: list[Step] = []
@@ -609,6 +669,7 @@ def _between(a: Step, b: Step, t: float, ms: int) -> Step:
     return replace(
         b, pose=a.pose, into=b.pose, share=t, ms=ms, dx=mix(a.dx, b.dx), dy=mix(a.dy, b.dy),
         rot=mix(a.rot, b.rot), sx=mix(a.sx, b.sx), sy=mix(a.sy, b.sy), breath=0, glow=0,
+        aura=mix(a.aura, b.aura), flash=0,
         phase="startup" if b.phase == "active" and a.phase == "startup" else b.phase,
         hold=None, ends=(a.hold, b.hold))
 

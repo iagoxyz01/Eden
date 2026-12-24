@@ -35,7 +35,7 @@ from spriteforge.storage.images import Rgba, png_bytes, read_image
 from spriteforge.storage.paths import check_id, safe_join
 
 PIPELINE = f"spriteforge-{__version__}"
-_MULTI = re.compile(r"barrage|spin|beam|flurry")
+_MULTI = re.compile(r"barrage|spin|beam|flurry|super_combo|hundred|rush_combo|double_kick")
 Mode = Literal["FAST", "CONSISTENT", "PRODUCTION"]
 
 
