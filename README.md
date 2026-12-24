@@ -1,5 +1,9 @@
 # SpriteForge AI
 
+> **Handoff (24/12/2026):** ChatGPT/OpenAI contribuiu para o EDEN Sprite Lab enquanto
+> Claude estava temporariamente indisponível. Escopo exclusivo Eden: **não alterar Adam**.
+> Consulte [AGENTS.md](AGENTS.md) e o [guia do laboratório](docs/sprite-lab.md).
+
 Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
 português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
 

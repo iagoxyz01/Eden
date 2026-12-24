@@ -101,7 +101,7 @@ async function dashboard() {
     location.hash = `#/forja/${spec.stable_id}/revisar`;
   }, "button.primary");
   view.replaceChildren(
-    el("h1", {}, "Do Card à luta"),
+    el("div.bar", {}, el("h1", {}, "EDEN Studio"), el("a.button.primary.end", { href: "#/oficina" }, "Abrir Sprite Lab")),
     el("div.two", {},
       el("section", { style: "display:grid;gap:16px" }, el("h2", {}, "Seus personagens"), roster(characters.slice(0, 8))),
       el("section.plate", {}, el("h2", {}, "Novo personagem"), cardDrop(fromCard), text, el("div.bar", {}, make))),
