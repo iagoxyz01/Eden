@@ -48,6 +48,7 @@ _HAND = 0.06  # from a wrist to the knuckles
 _SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
 _HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
 _FAR_LIGHT = 0.78  # the far side lies in the shade
+_TIP = 28.0  # degrees between a forearm and the short blade in its fist
 _CLAWS = "upper_2"  # the same for creatures
 
 # Legs that cover each other cannot unfold far.
@@ -250,7 +251,17 @@ class Puppet:
             if float(np.hypot(*(height(spot) - goal))) > 0.08:  # too far away: it lets go
                 both, helper = False, None
                 joints.update(free)
-        if not helper and hold.far:
+        second = None
+        if weapon and weapon.pair:
+            _aim(joints, far, half, hold.far or _reach_of(joints, far, half))
+            elbow, wrist = _spots(ground, scale, [joints[f"{n}_{far}"] for n in ("elbow", "wrist")])
+            arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
+            way_back = math.cos(math.radians(arm)) < 0
+            tip = arm + (-_TIP if way_back else _TIP)  # forwards along the arm, with the point raised
+            helper, spot = self.hand(wrist, _wrist(arm, tip), _FAR_LIGHT)
+            second = weapon.draw((float(spot[0]), float(spot[1])), tip, scale)
+            second.pixels[..., :3] *= _FAR_LIGHT
+        elif not helper and hold.far:
             _aim(joints, far, half, hold.far)
             helper, _ = fist(far, _FAR_LIGHT)
         body = self._body(pose, joints)
@@ -258,6 +269,8 @@ class Puppet:
             layers = [self._joined(joints, far, False, ground, scale, not self.twins, body)]
         else:
             layers = [self._limb(pose, joints, far, body)]
+        if second:
+            layers.insert(0, second)
         if helper and not both and self.twins:
             layers.append(helper)
         layers.append(body)
@@ -479,6 +492,7 @@ class Weapon(NamedTuple):
     length: float  # body heights
     beyond: float  # the share of it that lies in front of the hand
     draw: Callable[[tuple[float, float], float, float], Layer]
+    pair: bool = False  # the far hand has one too
 
 
 def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) -> Hold:
@@ -496,6 +510,13 @@ def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) 
     far = "l" if near == "r" else "r"
     return Hold(reach(near, other.near if other else None), other.blade if other else 0,
                 far=reach(far, other.far) if other and other.far else None)
+
+
+def _reach_of(joints: Mapping[str, Vec], side: str, half: float) -> Reach:
+    """Where an arm already is, in the terms of a hold."""
+    way = joints[f"wrist_{side}"][:2] - joints[f"shoulder_{side}"][:2]
+    return Reach(math.degrees(math.atan2(way[1], way[0])),
+                 min(float(np.hypot(*way)) / (2 * half), 0.98))
 
 
 def _leaning(joints: Mapping[str, Vec], degrees: float) -> dict[str, Vec]:

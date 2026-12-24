@@ -40,6 +40,11 @@ class Gear:
     length: float  # body heights
     hold: float  # where the hand holds it, as a share of the length
     asked_by: str
+    twin_of: str = ""  # one in each hand, with the drawing of the single one
+
+    @property
+    def art(self) -> str:
+        return self.twin_of or self.name
 
     @property
     def weapon(self) -> bool:
@@ -47,18 +52,26 @@ class Gear:
 
     @property
     def ready(self) -> bool:
-        return self.kind == "arms" or (FOLDER / f"{self.name}.webp").is_file()
+        return self.kind == "arms" or (FOLDER / f"{self.art}.webp").is_file()
 
 
+_ROLES = re.compile(
+    r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*")
+_TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
-    Gear("katana", "Katana", "slash", .66, .07, r"katanas?|samurai|ninja\w*|ronin"),
+    Gear("katana", "Katana", "slash", .66, .07, r"katana|samurai|ninja\w*|ronin"),
     Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight"),
     Gear("machado", "Machado", "smash", .62, .16, r"machad(?:o|os|inho)|axe|viking|lenhador"),
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
     Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]"),
     Gear("foice", "Foice", "slash", .95, .24, r"foices?|scythe|ceifador\w*"),
     Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|cajado|staff|bo"),
-    Gear("adaga", "Adaga", "slash", .32, .16, r"adagas?|facas?|punhal|dagger|knife"),
+    Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
+    Gear("adagas", "Duas adagas", "slash", .32, .16,
+         rf"(?:{_TWO} )?(?:adagas|facas|punhais|daggers|knives)", "adaga"),
+    Gear("espadas", "Duas espadas", "slash", .54, .07, rf"{_TWO} (?:espadas|laminas|swords|blades)|"
+         r"espadas (?:duplas|gemeas)|dual wield", "espada"),
+    Gear("katanas", "Duas katanas", "slash", .56, .07, rf"katanas|{_TWO} katanas", "katana"),
     Gear("tridente", "Tridente", "thrust", 1.1, .34, r"tridentes?|trident"),
     Gear("clava", "Clava", "smash", .66, .14, r"clavas?|porretes?|tacape|club|kanabo|mace"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
@@ -81,8 +94,10 @@ def gear_of(prompt: str) -> list[str]:
     for gear in GEAR.values():
         slot = "weapon" if gear.weapon else gear.kind
         for match in re.finditer(rf"\b(?:{gear.asked_by})\b", text):
-            if slot not in found or len(match.group()) > found[slot][0]:
-                found[slot] = (len(match.group()), gear.name)
+            # a weapon that is named counts for more than the usual one of a ninja or a knight
+            sure = 0 if gear.weapon and _ROLES.fullmatch(match.group()) else len(match.group())
+            if slot not in found or sure > found[slot][0]:
+                found[slot] = (sure, gear.name)
     return [name for _, name in found.values()]
 
 
@@ -113,7 +128,8 @@ def dress(
     if weapon:
         clips = armed_moves(weapon.name, clips)
     stance = stance_of(physique.name)
-    held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon)) if weapon else None
+    held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
+                  bool(weapon.twin_of)) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
@@ -195,9 +211,9 @@ def _put(
     light: float = 1.0,
 ) -> Image.Image:
     """The drawing turned around its handle. It is mirrored when it points back, so its edge leads."""
-    art = _art(gear.name)
+    art = _art(gear.art)
     h, w = art.shape[:2]
-    return _turned(art, (gear.hold * w, _note(gear.name)["y"] * h), size, at, angle, reach / w, light,
+    return _turned(art, (gear.hold * w, _note(gear.art)["y"] * h), size, at, angle, reach / w, light,
                    mirror=not gear.weapon)  # wings and tails are drawn for the back
 
 

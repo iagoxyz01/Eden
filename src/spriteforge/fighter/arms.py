@@ -783,7 +783,66 @@ _DAGGER = Style(
     extras=("rolling_stab", "backflip_cut", "leaping_cut"),
     tempo=0.9,
 )
+
+
+def _twins() -> dict[str, Clip]:
+    """One blade in each hand: they strike one after the other, and together to finish."""
+    ready, back = (-150, 0.55), _s("idle3", 45)
+    out, high = (4, 0.96), (62, 0.92)
+    both = _h(-6, 0.95, -4, None, (10, 0.96))
+    return _dagger() | {
+        "light_punch": _swing(
+            [_s("strong_1", 30, hold=_h(-130, 0.5, 20, None, ready))],
+            [
+                _s("strong_2", 30, 0.04, hold=_h(2, 0.97, 2, None, ready)),
+                _s("strong_2", 45, 0.05, hold=_h(-70, 0.6, 40, None, out)),
+            ],
+            [back],
+        ),
+        "medium_punch": _swing(
+            [_s("strong_1", 45, hold=_h(112, 0.7, 150, None, (128, 0.7)))],
+            [
+                _s("strong_2", 28, 0.05, hold=_h(24, 0.95, 20, None, high)),
+                _s("strong_2", 50, 0.06, hold=_h(-50, 0.88, -70, None, (-8, 0.95))),
+            ],
+            [back],
+        ),
+        "heavy_punch": _swing(
+            [_s("fierce_1", 55, -0.02, hold=_h(118, 0.8, 160, None, (108, 0.8)))],
+            [
+                _s("lunge", 30, 0.1, hold=both, sx=1.05, trail=_BLADE),
+                _s("lunge", 90, 0.1, hold=_h(-30, 0.93, -36, None, (-14, 0.95))),
+            ],
+            [_s("strong_2", 50, 0.04), back],
+        ),
+        "special_barrage": _swing(
+            [_s("strong_1", 45, -0.01, hold=_h(-130, 0.5, 20, None, ready))],
+            [
+                _s("strong_2", 40, 0.03 + 0.02 * i, trail=_BLADE, hold=(
+                    _h(angle, 0.96, angle, None, (-60, 0.45)) if i % 2 == 0
+                    else _h(-70, 0.5, 40, None, (angle, 0.96))))
+                for i, angle in enumerate((0, 6, 26, 30, -20, -14, 10, 14))
+            ] + [
+                _s("lunge", 34, 0.2, hold=both, sx=1.05, trail=_BLADE),
+                _s("lunge", 90, 0.2, hold=both),
+            ],
+            [_s("strong_2", 50, 0.1), back],
+        ),
+    }
+
+
+_TWINS = replace(
+    _DAGGER,
+    clips=_twins,
+    stance=_h(-50, 0.55, 34, None, (-4, 0.66)),
+    whirl=_h(-20, 0.9, 6, None, (170, 0.85)),
+    show=_h(80, 0.96, 92, None, (40, 0.9)),
+    extras=("blade_dance", "backflip_cut", "leaping_cut"),
+)
 STYLES = {
+    "adagas": _TWINS,
+    "espadas": _TWINS,
+    "katanas": _TWINS,
     "katana": _SWORD,
     "espada": _SWORD,
     "machado": _HEAVY,

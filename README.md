@@ -184,7 +184,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
 - **Golpes de cada arma:** katana e espada cortam em sequência, lança, bastão e tridente estocam e giram,
-  martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Cada arma tem também três
+  martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Com duas adagas, duas espadas ou
+  duas katanas, há uma em cada mão e os golpes alternam as duas. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
 - **Supremo, transformação e derrota:** o combo supremo encadeia os golpes daquele lutador, com a arma
   ou as garras dele, e termina no mais forte. A transformação junta a energia de joelhos e explode em uma

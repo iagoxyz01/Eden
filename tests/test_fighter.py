@@ -519,3 +519,37 @@ def test_sampling_at_the_very_edge_stays_inside() -> None:
     edge = np.nextafter(np.float32([400, 300]), np.float32(0))
     pixel = sample(art, edge[:1], edge[1:])
     assert pixel.shape == (1, 4) and pixel.max() < 1
+
+
+@pytest.mark.parametrize(("asked", "found"), [
+    ("ninja com duas adagas", ["adagas"]), ("ninja com adaga", ["adaga"]), ("samurai", ["katana"]),
+    ("viking com clava", ["clava"]), ("samurai com lança", ["lanca"]),
+    ("samurai com duas katanas", ["katanas"]), ("guerreiro com 2 espadas", ["espadas"]),
+    ("cavaleiro com espada", ["espada"]), ("knight with twin swords", ["espadas"]),
+])
+def test_a_pair_of_blades_is_read_from_the_text(asked: str, found: list[str]) -> None:
+    assert gear.gear_of(asked) == found
+
+
+def test_a_pair_shows_a_blade_in_each_hand(
+    athlete: dict[str, Drawing], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown = ("fight_idle", "heavy_punch", "medium_kick")
+    drawn: list[tuple[tuple[float, float], float]] = []
+    blade = gear._blade
+
+    def count(what: gear.Gear, at: tuple[float, float], angle: float, scale: float) -> gear.Layer:
+        drawn.append((at, scale))
+        return blade(what, at, angle, scale)
+
+    monkeypatch.setattr(gear, "_blade", count)
+    monkeypatch.setattr(gear, "spread", lambda work, jobs: [work(j) for j in jobs])
+    for name, hands in (("adaga", 1), ("adagas", 2)):
+        moves = arms.armed_moves(name, clips.FIGHT_CLIPS)
+        monkeypatch.setattr(gear, "armed_moves", lambda *_, m=moves: {n: m[n] for n in shown})
+        drawn.clear()
+        drawings, _ = gear.dress(athlete, moves, [name], PHYSIQUES["atletico"])
+        assert len(drawn) == hands * len(drawings)
+        if hands == 2:
+            for (one, scale), (other, _) in zip(drawn[::2], drawn[1::2], strict=True):
+                assert np.hypot(one[0] - other[0], one[1] - other[1]) > 0.05 * scale
