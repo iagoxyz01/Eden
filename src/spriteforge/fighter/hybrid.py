@@ -278,6 +278,16 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         value = names.index(part)
         hidden = wide & solid & (under == value + 1)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
+        if part == "head" and physique.creature:  # a neck wears the hide of the nape, not the bare face
+            nose = _spot(drawing, drawing.joints["nose"])
+            nape = source & (np.hypot(x - nose[0], y - nose[1]) > 0.11 * drawing.scale)
+            source = nape if nape.sum() >= 200 else source
+        if part == TORSO and physique.creature:  # bare above the sash, and the pale rim is no hide
+            bare = source & (light > 40)
+            if drawing.stuff is not None:
+                bare &= drawing.stuff != MADE_OF.index("cloth")
+            if bare.sum() >= 200:
+                source = bare & (light < 1.6 * float(np.median(light[bare])))
         if drawing.stuff is not None and part != "head":  # skin and sashes do not spread over a jacket
             source &= drawing.stuff == _mostly(drawing.stuff[source])
         if not hidden.any() or source.sum() < 200:
