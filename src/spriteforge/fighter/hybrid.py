@@ -176,6 +176,8 @@ def trace_parts(drawing: Drawing, physique: Physique) -> np.ndarray:
                 drawing, physique, without=("arm_near",), grow=1.4)[::step, ::step]
                 == PARTS.index("legs") + 2)
         belt = (red > green * 1.35) & (vivid > 0.62) & (red > 0.3) & near
+        if physique.red:  # its sash is orange, and nothing else is
+            belt &= green - blue > 0.18 * red
         small[np.isin(small, arms) & (cloth | belt) & solid] = PARTS.index("legs") + 2
     small = ndimage.median_filter(small, 5)
     for value in np.unique(small):  # a part is one piece, so a tooth far from an arm is not arm

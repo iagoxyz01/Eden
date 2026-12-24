@@ -186,7 +186,8 @@ girada ou espelhada.
   giros. É desenhada de novo em cada quadro. O cachecol voa sempre. Cada um tem a sua cor.
 - **Na cabeça:** chapéu de aba larga (o cowboy já vem com o dele), chapéu pontudo de bruxa ou mago, boné, elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
-- **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
+- **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
+  asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
@@ -212,7 +213,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo e baixinho. Os outros físicos humanos usam por
+  gorila, crocodilo, demônio e baixinho. Os outros físicos humanos usam por
   enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
