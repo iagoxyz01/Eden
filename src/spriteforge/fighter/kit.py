@@ -7,7 +7,7 @@ and uniform, and the colours follow the character.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -115,10 +115,12 @@ def save(drawings: dict[str, Drawing], physique: Physique) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     notes = {}
     for name, d in drawings.items():
-        d = replace(d, image=_one_piece(d.image))
+        feet = [(d.ground[0] + d.joints[f"ankle_{side}"][0] * d.scale,
+                 d.ground[1] - d.joints[f"ankle_{side}"][1] * d.scale) for side in "rl"]
+        d = replace(d, image=_one_piece(d.image, feet, 0.09 * d.scale))
         ys, xs = np.nonzero(d.image[..., 3])
         top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        Image.fromarray(_one_piece(d.image[top:bottom, left:right])).save(
+        Image.fromarray(d.image[top:bottom, left:right]).save(
             folder / f"{name}.webp", quality=90, method=6)
         limbs = trace_parts(d, physique)
         parts = find_parts(d) if not physique.creature else find_clothes(d, limbs, physique)
@@ -130,8 +132,8 @@ def save(drawings: dict[str, Drawing], physique: Physique) -> None:
     (folder / "poses.json").write_text(json.dumps(notes, indent=0), "utf-8")
 
 
-def _one_piece(image: Rgba) -> Rgba:
-    """Drop what the model drew away from the fighter."""
+def _one_piece(image: Rgba, feet: Iterable[tuple[float, float]] = (), reach: float = 0) -> Rgba:
+    """Drop what the model drew away from the fighter, but not a foot just below its cuff."""
     from scipy import ndimage
 
     step = 3  # a thread one pixel wide does not hold a hand
@@ -141,6 +143,12 @@ def _one_piece(image: Rgba) -> Rgba:
         return image
     sizes = np.asarray(ndimage.sum_labels(small, marks, range(count + 1)))
     others = small & (marks != int(sizes.argmax()))
+    y, x = np.mgrid[: small.shape[0], : small.shape[1]]
+    for spot in feet:
+        around = np.hypot(x * step - spot[0], y * step - spot[1]) < reach
+        for tag in np.unique(marks[others & around]):
+            if sizes[tag] > 0.01 * sizes.max():
+                others &= marks != tag
     drop = np.repeat(np.repeat(others, step, 0), step, 1)[: image.shape[0], : image.shape[1]]
     out = image.copy()
     out[ndimage.binary_dilation(drop, iterations=2)] = 0
