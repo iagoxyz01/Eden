@@ -21,8 +21,8 @@ from spriteforge.fighter.physique import plain
 
 Piece = Literal["gloves", "sleeves", "mask", "eyemask", "shoes"]
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
-_SUIT = (r"traje colado|macacao|collant|super.?hero(?:i|ina|is)?|superhero(?:ine)?|bodysuit|"
-         r"roupa colada|segunda pele")
+_HERO = r"super.?hero(?:i|ina|is)?|superhero(?:ine)?"
+_SUIT = rf"traje colado|collant|{_HERO}|bodysuit|roupa colada|segunda pele"
 PIECES: dict[Piece, tuple[str, str]] = {  # its name and the words that ask for it
     "gloves": ("Luvas", rf"luvas?|gloves?|boxeador[ae]?s?|boxe|boxer|pugilistas?|{_SUIT}"),
     "sleeves": ("Mangas compridas", rf"mangas? (?:comprida|longa)s?|long sleeves?|{_SUIT}"),
@@ -32,7 +32,8 @@ PIECES: dict[Piece, tuple[str, str]] = {  # its name and the words that ask for 
              r"rosto coberto|full mask|masked (?:wrestler|hero|fighter)"),
     "eyemask": ("Máscara nos olhos", r"mascara (?:n[oa]s? olhos?|de (?:bandido|ladrao|zorro|heroi\w*))|"
                 r"eye ?mask|domino mask"),
-    "shoes": ("Calçado", r"botas?|sapat\w+|tenis|coturnos?|boots?|shoes?|sneakers"),
+    "shoes": ("Calçado", r"botas?|sapat\w+|tenis|coturnos?|boots?|shoes?|sneakers|"
+              rf"{_HERO}"),
 }
 _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask", "eyemask": "mask",
                            "shoes": "boots"}
@@ -55,7 +56,8 @@ def pieces_of(
         slot = _SLOT[piece]
         if piece == "eyemask" and slot not in colours and "eye" in colours:
             slot = "eye"  # "a mask on the eyes, black": the colour is the mask's
-        suit = piece == "gloves" and slot not in colours and re.search(rf"\b(?:{_SUIT})\b", text)
+        suit = piece in ("gloves", "shoes") and slot not in colours and re.search(
+            rf"\b(?:{_SUIT})\b", text)
         if piece == "eyemask" and "mask" in out:
             continue
         out[piece] = materials["cape"] if suit else materials.get(slot, materials["cape"])

@@ -34,13 +34,37 @@ class Kind:
     words: str
     cloth: str | None = None  # None keeps the colour of the character
     pants: str | None = "#363646"  # None is the same as the cloth
-    belt: str = "#2b2326"
+    belt: str | None = "#2b2326"  # None keeps the sash
     boots: str | None = "#33292a"
     sleeves: str | None = "cloth"  # "cloth", a colour, or None for bare arms
     front: tuple[str, ...] = ()
+    arms: str | None = None  # the bandages of bare arms: a colour, or None for skin
 
 
 KINDS = [
+    Kind("roupa de vampiro", r"vampir[oae]s?|vampires?|dracula", "#2c2634", None, "#7a1f2c", "#1f1b22",
+         front=("shirt",)),
+    Kind("roupa real", r"reis?|kings?|imperador|emperor|principes?|princes?", None, "#38303f",
+         "#e0ac35", "#4a2e22"),
+    Kind("roupa de bombeiro", r"bombeir[oa]s?|firefighters?", "#b5422c", "#32323c", "#e8bd45",
+         "#26242a"),
+    Kind("roupa de princesa", r"princesas?|princess(?:es)?|rainhas?|queens?", None, None, "#e0ac35",
+         "#7a4a6a", None),
+    Kind("roupa de mago", r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|"
+         r"mages?|sorcer\w+", None, None, "#c8963a", "#3a2c3c"),
+    Kind("batina", r"padres?|sacerdotes?|bispos?|priests?|batinas?", "#26242e", None, "#7a1f2c",
+         "#1f1b22"),
+    Kind("macacão", r"macac(?:ao|oes)|mecanic[oa]s?|operari[oa]s?|encanador[ae]?s?|mechanics?|jumpsuit",
+         "#46658f", None, "#33292a", "#33292a"),
+    Kind("roupa de cozinha", r"cozinheir[oa]s?|chefs?|padeir[oa]s?", "#eeeeea", "#3a3a46", "#eeeeea"),
+    Kind("roupa de hospital", r"enfermeir[oa]s?|nurses?", "#cfe6ee", None, "#cfe6ee", "#eeeeee"),
+    Kind("roupa de ninja", r"ninjas?|shinobi|kunoichi", None, None, None, "#26242c", None,
+         arms="#4a4854"),
+    Kind("roupa de aventura", r"arqueir[oa]s?|cacador[ae]?s?|aventureir[oa]s?|explorador[ae]?s?|"
+         r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?", None, "#5a4632",
+         "#4a3020", "#5e3f2c", None, arms="#6e4c32"),
+    Kind("roupa velha", r"zumbis?|zombies?|mort[oa]s?.viv[oa]s?|mendig[oa]s?", None, "#4a4238",
+         "#352c28", None, None),
     Kind("terno", r"ternos?|paletos?|smoking|blazers?|empresari[oa]s?|executiv[oa]s?|mafios[oa]s?|"
          r"detetives?|agente secret[oa]|espi(?:ao|a)|businessm[ae]n|gangsters?|mobsters?|detectives?",
          "#343748", None, "#1f1c22", "#241d1f", front=("shirt", "tie")),
@@ -54,13 +78,28 @@ KINDS = [
          None, "#465a86", "#4a3020", "#5e3f2c", _WHITE, ("shirt",)),
     Kind("roupa de pirata", r"pirat[ae]s?|corsari[oa]s?", "#8c2f3a", "#34303c", "#4a3020", "#3d2a22",
          "cloth", ("shirt",)),
-    Kind("jaqueta", r"jaquetas?|casacos?|sobretudos?|motoqueir[oa]s?|motociclistas?|jackets?|"
-         r"(?<!lab )coats?|bikers?", None, front=("open",)),
+    Kind("jaqueta", r"jaquetas?|casacos?|sobretudos?|punks?|roqueir[oa]s?|motoqueir[oa]s?|"
+         r"motociclistas?|jackets?|(?<!lab )coats?|bikers?", None, front=("open",)),
     Kind("moletom", r"moletom|moletons|agasalhos?|hoodies?|sweaters?|sueter(?:es)?", None),
     Kind("uniforme de jogo", r"jogador[ae]?s?|surfistas?|atletas?|(?:soccer|basketball) players?|"
          r"athletes?", None, "#e8e8ec", boots="#2a2830", sleeves=None),
     Kind("camiseta", r"camisetas?|camisas?|regatas?|blusas?|t.?shirts?|shirts?|tank tops?", None,
          "#465a86", boots="#33292a", sleeves=None),
+]
+# Who, unless the text has one of these, wears what else, in the words that the other readers know.
+_ALSO = [
+    (r"princesas?|rainhas?|princess(?:es)?|queens?",
+     r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|guerreir[oa]", "vestido longo"),
+    (r"princesas?|princess(?:es)?", r"coroa|crown|tiara|chapeu|elmo", "coroa"),
+    (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
+     r"padres?|sacerdotes?|bispos?|priests?",
+     r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|tunicas?|robes?|batinas?|"
+     r"vestes?", "túnica longa"),
+    (r"reis?|kings?|imperador|emperor", r"capas?|mantos?|cape|cloak", "capa vermelha"),
+    (r"principes?|princes?", r"capas?|mantos?|cape|cloak", "capa azul"),
+    (r"vampir[oae]s?|vampires?|dracula", r"capas?|mantos?|cape|cloak", "capa preta"),
+    (r"vampir[oae]s?|vampires?|dracula", r"pele|skin", "pele clara"),
+    (r"vampir[oae]s?|vampires?|dracula", r"cabelos?|loir[oa]|ruiv[oa]|hair|careca", "cabelo preto"),
 ]
 NECKLACE = r"colar|colares|cordao|correntes? (?:de ouro|n[oa] pescoco)|necklaces?"
 TIE = r"gravatas?|neckties?|tie"
@@ -72,6 +111,14 @@ class Worn:
     front: list[str] = field(default_factory=list)
     trousers: str | None = None
     necklace: bool = False
+
+
+def fuller(prompt: str) -> str:
+    """The text with what goes without saying: a princess has a long dress and a king has a cape."""
+    text = plain(prompt)
+    more = [words for who, unless, words in _ALSO
+            if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
+    return ", ".join([prompt, *more])
 
 
 def asked(
@@ -92,7 +139,7 @@ def asked(
     out.label, out.front = kind.label, list(kind.front)
     if kind.cloth and "cloth" not in named:
         materials["cloth"] = kind.cloth
-    if "cape" not in named:
+    if kind.belt and "cape" not in named:
         materials["cape"] = kind.belt
     if "pants" not in named:
         out.trousers = kind.pants
@@ -100,7 +147,7 @@ def asked(
         pieces.setdefault("sleeves", materials["cloth"] if kind.sleeves == "cloth" else materials.get(
             "shirt", kind.sleeves))
     if not kind.sleeves and "gloves" not in named:
-        materials["gloves"] = materials["skin"]  # no bandage on the arms
+        materials["gloves"] = kind.arms or materials["skin"]  # no white bandage on the arms
     if kind.boots and not re.search(rf"\b(?:{_BARE_FEET})\b|{_NO}(?:botas?|sapatos?)\b", text):
         pieces.setdefault("shoes", materials["boots"] if "boots" in named else kind.boots)
     if says(TIE) and "tie" not in out.front:

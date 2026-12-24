@@ -35,6 +35,8 @@ COLORS_EN = {
 # noun stem -> material slot that a neighbouring colour applies to
 SLOTS = {
     "cabelo": "hair", "hair": "hair", "barba": "hair", "beard": "hair",
+    "moican": "hair", "topete": "hair", "tranca": "hair", "franja": "hair", "dread": "hair",
+    "coque": "hair", "chiquinha": "hair", "mohawk": "hair", "braid": "hair",
     "capa": "cape", "cape": "cape", "cloak": "cape", "manto": "cape",
     "tunica": "cloth", "tunic": "cloth", "roupa": "cloth", "clothes": "cloth",
     "camisa": "cloth", "shirt": "cloth", "blusa": "cloth", "blouse": "cloth", "regata": "cloth",
@@ -43,6 +45,7 @@ SLOTS = {
     "smoking": "cloth", "farda": "cloth", "jaleco": "cloth", "sobretudo": "cloth", "moleto": "cloth",
     "agasalho": "cloth", "jacket": "cloth", "vest": "cloth", "hoodie": "cloth", "coat": "cloth",
     "gravata": "tie", "necktie": "tie", "colar": "necklace", "necklace": "necklace",
+    "macac": "cloth", "traje": "cloth", "batina": "cloth", "vestes": "cloth",
     "cinto": "cape", "belt": "cape",
     "robe": "cloth", "outfit": "cloth", "armadura": "armor", "armor": "armor",
     "armour": "armor", "calca": "pants", "pants": "pants", "trousers": "pants",
@@ -351,7 +354,7 @@ def design_from_prompt(
         elif outfit == "bare":
             if "skin" not in preset or preset.get("pointy_ears") or preset.get("tail"):
                 materials["skin" if "skin" in preset else "pants"] = free
-        else:
+        elif "cloth" not in bound:
             materials["cloth"] = free
             if preset.get("headgear") in ("wizard_hat", "hood") and "hat" not in bound:
                 materials["hat"] = free

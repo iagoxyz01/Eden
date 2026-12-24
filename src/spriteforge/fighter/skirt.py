@@ -41,7 +41,8 @@ class Skirt:
 def asked(prompt: str, usual: str) -> Skirt | None:
     """The skirt of a text. ``usual`` is the colour of the clothes, for one without its own."""
     text = plain(prompt)
-    kinds = (("saia", r"minissaias?|saias?|skirt", 0.75), ("vestido", r"vestidos?|dress", 0.95))
+    kinds = (("saia", r"minissaias?|saias?|skirt", 0.75), ("vestido", r"vestidos?|dress", 0.95),
+             ("túnica longa", r"tunicas? longas?|vestes? longas?|robes?|batinas?|sotainas?", 1.7))
     for label, words, long in kinds:
         found = re.search(rf"\b({words})\b", text)
         if not found or re.search(rf"{_NO}(?:{words})\b", text):
@@ -54,6 +55,13 @@ def asked(prompt: str, usual: str) -> Skirt | None:
         own = read_colors(text.replace("minissaia", "saia"))[0].get("skirt") if label == "saia" else None
         return Skirt(label, own or usual, long)
     return None
+
+
+def shows_legs(prompt: str) -> bool:
+    """Nothing in the text covers the legs below the hem."""
+    text = plain(prompt)
+    return not re.search(r"\b(?:calcas?|leggings?|meias?|meia.calca|pants|trousers|stockings|tights|"
+                         r"tunicas? longas?|vestes? longas?|robes?|batinas?|sotainas?)\b", text)
 
 
 def wear(drawings: Mapping[str, Drawing], skirt: Skirt | None,

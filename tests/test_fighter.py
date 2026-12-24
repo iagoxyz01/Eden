@@ -611,7 +611,8 @@ def test_a_pair_shows_a_blade_in_each_hand(
 
 @pytest.mark.parametrize("text, pieces", [
     ("boxeador de luvas vermelhas", {"gloves": "#c23b3b"}),
-    ("super-heroína de traje colado azul, faixa branca", {"gloves": "#e4e4ea", "sleeves": "#3a68c4"}),
+    ("super-heroína de traje colado azul, faixa branca",
+     {"gloves": "#e4e4ea", "sleeves": "#3a68c4", "shoes": "#e4e4ea"}),
     ("lutador mexicano mascarado de máscara dourada", {"mask": "#e0ac35"}),
     ("mulher de manga comprida verde e botas pretas", {"sleeves": "#3f9a4a", "shoes": "#34323f"}),
     ("lutadora com máscara nos olhos preta", {"eyemask": "#34323f"}),
@@ -1064,3 +1065,22 @@ def test_shorts_leave_the_shin_bare_and_join_the_foot(body: str) -> None:
         assert (new.image[above] == old.image[above]).all(-1).mean() > 0.99, pose
         cloth = [(d.stuff == MADE_OF.index("cloth")).sum() for d in (old, new)]
         assert cloth[1] < cloth[0] * 0.85, pose
+
+
+def test_what_goes_without_saying_is_added_to_the_text() -> None:
+    assert outfit.fuller("lutador de quimono azul") == "lutador de quimono azul"
+    assert outfit.fuller("rei velho").endswith("capa vermelha")
+    assert "capa" not in outfit.fuller("rei sem capa").replace("sem capa", "")
+    princess = skirt.asked(outfit.fuller("princesa loira"), "#ffffff")
+    assert princess and princess.long > 1.5
+    assert skirt.asked(outfit.fuller("princesa guerreira de armadura"), "#ffffff") is None
+    assert "coroa" in headgear.gear_of(outfit.fuller("princesa"))
+    robe = skirt.asked(outfit.fuller("mago de roupa azul"), "#ffffff")
+    assert robe and robe.label == "túnica longa" and not skirt.shows_legs(outfit.fuller("mago"))
+    assert skirt.shows_legs("mulher de saia azul") and not skirt.shows_legs("saia azul e meia-calça")
+
+
+def test_a_colour_that_belongs_to_nothing_leaves_the_named_clothes_alone() -> None:
+    made = design_from_prompt("punk de moicano verde e jaqueta preta", 1).appearance.materials
+    named = read_colors("cabelo verde e roupa preta")[0]
+    assert made["hair"] == named["hair"] and made["cloth"] == named["cloth"]

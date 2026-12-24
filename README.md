@@ -176,7 +176,7 @@ girada ou espelhada.
 - **Sem camisa:** "sem camisa", "bárbaro" ou "sumô" tira a parte de cima e desenha peitoral, abdômen e costas (só nos
   corpos masculinos).
 - **Saia e vestido:** curtos, médios ou longos, da cor pedida. O tecido sai da faixa, estica em volta das coxas e acompanha
-  as pernas. Sem outra cor no pedido, a calça por baixo fica escura.
+  as pernas. Por baixo aparece a canela, ou a calça e a meia-calça se o pedido falar delas. A túnica longa do mago vai até o tornozelo.
 - **Mochila:** fica presa nas costas, com alça no peito, também quando o lutador cai ou gira.
 - **Armadura:** peitoral, ombreiras, braçadeiras, caneleiras e botas de metal, de qualquer cor ("armadura dourada"). "Cavaleiro"
   e "gladiador" já vêm com ela e com o elmo.
@@ -187,7 +187,7 @@ girada ou espelhada.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
-  pirata, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
+  pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
   pedido diz sempre vale mais: "policial descalço", "terno sem gravata", "cowboy de calça preta".
 - **Short ou bermuda:** a calça acaba no joelho e a canela aparece, desenhada em cada pose. Boxeador, muay thai e jogador já
   vêm de short, e os lutadores de ringue vêm sem camisa quando o pedido não fala de uma.

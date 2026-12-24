@@ -306,9 +306,11 @@ class SpriteForge:
         if not ready:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
+        text = outfit.fuller(request.prompt)
         spec, warnings = self.create_character(
-            request.prompt, character_id=ident, seed=request.seed, width=128, height=128,
+            text, character_id=ident, seed=request.seed, width=128, height=128,
             style="anime", view="side", backend=name, overwrite=True, genre="luta")
+        spec.prompt = request.prompt
         if spec.appearance.rig != "humanoid":
             raise ValueError("fighters need a humanoid body")
         asked = gear_of(request.prompt) if request.gear is None else request.gear
@@ -338,7 +340,9 @@ class SpriteForge:
             warnings = [w for w in warnings if w != UNKNOWN]
         stature = request.stature or stature_of(rest, physique)
         spec.body = physique.body
-        cloths, sash = cloak.worn(request.prompt, spec.appearance.materials["cape"])
+        if physique.creature:
+            text = request.prompt  # a lion king goes without the dress of a queen
+        cloths, sash = cloak.worn(text, spec.appearance.materials["cape"])
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
         if name == "kit":
@@ -351,18 +355,18 @@ class SpriteForge:
             if missing:
                 raise BackendUnavailable(
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
-            named = read_colors(spec.prompt)[0]
+            named = read_colors(text)[0]
             if sash:
                 spec.appearance.materials["cape"] = sash
             pieces = {} if physique.creature else pieces_of(
-                request.prompt, spec.appearance.materials, named)
-            armoured = not physique.creature and armour.asked(request.prompt)
-            shirtless = torso.asked(request.prompt) and not armoured and drawn in torso.BODIES
+                text, spec.appearance.materials, named)
+            armoured = not physique.creature and armour.asked(text)
+            shirtless = torso.asked(text) and not armoured and drawn in torso.BODIES
             worn = outfit.Worn() if physique.creature or armoured or shirtless else outfit.asked(
-                request.prompt, spec.appearance.materials, pieces, named)
+                text, spec.appearance.materials, pieces, named)
             own_head = not physique.creature and "head" not in parts
-            head = heads.chosen(drawn, request.prompt, request.head_style) if own_head else None
-            on_head = list(dict.fromkeys([*horns, *headgear.gear_of(request.prompt)]))
+            head = heads.chosen(drawn, text, request.head_style) if own_head else None
+            on_head = list(dict.fromkeys([*horns, *headgear.gear_of(text)]))
             hides_hair = ("mask" in pieces or "elmo" in on_head) and not head and not request.head_style
             if hides_hair and "careca" in heads.styles(drawn):
                 head = "careca"  # a full mask or a helmet leaves no hair outside
@@ -375,12 +379,12 @@ class SpriteForge:
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
             colours = dict(spec.appearance.materials)
-            bare_shins = not (physique.creature or armoured or skirt.asked(
-                request.prompt, "#000000")) and shorts.asked(request.prompt)
+            dress_or_skirt = None if physique.creature else skirt.asked(
+                text, spec.appearance.materials["cloth"])
+            bare_shins = not (physique.creature or armoured) and (
+                shorts.asked(text) if not dress_or_skirt else skirt.shows_legs(text))
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
-            dress_or_skirt = None if physique.creature else skirt.asked(
-                request.prompt, spec.appearance.materials["cloth"])
             below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
             painted = drawings = kit.paint(colours, drawn, parts, below, head=head)
             if shirtless:
@@ -391,21 +395,21 @@ class SpriteForge:
             if bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
             drawings = skirt.wear(drawings, dress_or_skirt, painted)
-            packed = not physique.creature and backpack.asked(request.prompt)
-            left = not_drawn(request.prompt)
-            if physique.creature and skirt.asked(request.prompt, "#000000"):
+            packed = not physique.creature and backpack.asked(text)
+            left = not_drawn(text)
+            if physique.creature and skirt.asked(text, "#000000"):
                 left.append("vestido ou saia")
-            drawn_on = [m for m in marks.asked(request.prompt, drawn)
+            drawn_on = [m for m in marks.asked(text, drawn)
                         if own_head or m == "tatuagem"] if not physique.creature else []
             if "mask" in pieces:  # it hides the face
                 drawn_on = [m for m in drawn_on if m == "tatuagem"]
-            beard = marks.beard_colour(request.prompt, spec.appearance.materials["hair"])
+            beard = marks.beard_colour(text, spec.appearance.materials["hair"])
             drawings = marks.wear(drawings, drawn_on, beard, drawn)
             if physique.creature:
-                left += [marks.MARKS[m][0].lower() for m in marks.asked(request.prompt)]
-            if physique.creature and armour.asked(request.prompt):
+                left += [marks.MARKS[m][0].lower() for m in marks.asked(text)]
+            if physique.creature and armour.asked(text):
                 left.append("armadura")
-            if torso.asked(request.prompt) and not (shirtless or armoured or physique.creature):
+            if torso.asked(text) and not (shirtless or armoured or physique.creature):
                 left.append("peito nu")
             if own_head:
                 drawings = headgear.wear(drawings, on_head, spec.appearance.materials, drawn)
@@ -423,7 +427,7 @@ class SpriteForge:
                     ["armadura"] * armoured + [worn.label] * bool(worn.label)
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
                     + ["sem camisa"] * shirtless
-                    + ["short"] * bare_shins
+                    + ["short"] * (bare_shins and not dress_or_skirt)
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + [PIECES[p][0].lower() for p in pieces]
