@@ -132,6 +132,19 @@ def save(drawings: dict[str, Drawing], physique: Physique) -> None:
     (folder / "poses.json").write_text(json.dumps(notes, indent=0), "utf-8")
 
 
+def _join(image: Rgba, spot: tuple[float, float], reach: float) -> None:
+    """Close the thin gap between a foot and its cuff with the darkest colour next to it."""
+    from scipy import ndimage
+
+    y, x = np.mgrid[: image.shape[0], : image.shape[1]]
+    near = np.hypot(x - spot[0], y - spot[1]) < reach
+    there = image[..., 3] > 200
+    gap = ndimage.binary_closing(there & near, np.ones((3, 3)), iterations=6) & near & ~there
+    dark = np.where(there & near, image[..., :3].max(-1).astype(int), 256)
+    ink = np.stack(np.unravel_index(int(dark.argmin()), dark.shape))
+    image[gap] = (*image[ink[0], ink[1], :3], 255)
+
+
 def _one_piece(image: Rgba, feet: Iterable[tuple[float, float]] = (), reach: float = 0) -> Rgba:
     """Drop what the model drew away from the fighter, but not a foot just below its cuff."""
     from scipy import ndimage
@@ -144,13 +157,14 @@ def _one_piece(image: Rgba, feet: Iterable[tuple[float, float]] = (), reach: flo
     sizes = np.asarray(ndimage.sum_labels(small, marks, range(count + 1)))
     others = small & (marks != int(sizes.argmax()))
     y, x = np.mgrid[: small.shape[0], : small.shape[1]]
+    out = image.copy()
     for spot in feet:
         around = np.hypot(x * step - spot[0], y * step - spot[1]) < reach
         for tag in np.unique(marks[others & around]):
             if sizes[tag] > 0.01 * sizes.max():
                 others &= marks != tag
+                _join(out, spot, reach * 1.5)
     drop = np.repeat(np.repeat(others, step, 0), step, 1)[: image.shape[0], : image.shape[1]]
-    out = image.copy()
     out[ndimage.binary_dilation(drop, iterations=2)] = 0
     return out
 
