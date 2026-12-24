@@ -217,10 +217,12 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo, lobo, demônio, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
+  gorila, crocodilo, lobo, demônio, robô, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
   compridos, com 58 poses próprias. Corrida, boxe, muay thai e agarrões ainda usam a pose mais próxima.
+- **Robô:** "robô", "androide" e parecidos têm um corpo só deles, de placas de metal e visor azul, com 74 poses
+  próprias. O braço, a cabeça ou as pernas dele também servem em outros corpos ("leão com braço de robô").
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
