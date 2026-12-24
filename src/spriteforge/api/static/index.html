@@ -95,12 +95,16 @@
       <div class="controls">
         <label>Clipe <select id="clip"></select></label>
         <label class="check" id="boxes" hidden><input type="checkbox"> Mostrar área de acerto</label>
+        <label class="check" id="onion" hidden><input type="checkbox"> Quadros vizinhos</label>
         <button id="play" type="button">Pausar</button>
+        <button id="back" type="button" aria-label="Quadro anterior">−1</button>
+        <button id="forth" type="button" aria-label="Próximo quadro">+1</button>
         <button id="toggle" type="button">Ver folha</button>
         <a id="arena" class="button" target="_blank" rel="noopener" hidden>Testar no teclado</a>
         <button id="delete" class="danger" type="button">Apagar</button>
         <a id="zip" class="button" download>Baixar tudo (.zip)</a>
       </div>
+      <p id="which" role="status"></p>
       <h2 id="title"></h2>
       <ul id="notes"></ul>
       <details id="equipment" hidden>

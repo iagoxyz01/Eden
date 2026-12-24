@@ -1,5 +1,5 @@
 // Animation lab: plays the compiled package and edits its combat data on one timeline.
-import { $, api, el, follow, name, picture, say } from "./lib.js";
+import { $, AFTER, api, BEFORE, el, follow, name, picture, say, shadow } from "./lib.js";
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const DIRECTION = /_(N|S|E|W|NE|NW|SE|SW)$/;
@@ -13,7 +13,7 @@ export class Lab {
     this.tick = 0;
     this.speed = 1;
     this.playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.shown = { boxes: true, effects: true };
+    this.shown = { boxes: true, effects: true, onion: false };
     this.past = [];
     this.build();
   }
@@ -36,7 +36,7 @@ export class Lab {
         el("div.bar", {}, this.playButton,
           el("button", { type: "button", onclick: () => this.step(-1), "aria-label": "Quadro anterior" }, "−1"),
           el("button", { type: "button", onclick: () => this.step(1), "aria-label": "Próximo quadro" }, "+1"),
-          speed, box("boxes", "Áreas"), box("effects", "Efeitos")),
+          speed, box("boxes", "Áreas"), box("effects", "Efeitos"), box("onion", "Quadros vizinhos")),
         this.time),
       this.side));
     this.canvas.onkeydown = (e) => {
@@ -225,6 +225,18 @@ export class Lab {
       const [sx, sy, sw, sh] = frame.region;
       pen.drawImage(part.image, sx, sy, sw, sh, x - frame.pivot[0] * zoom, y - frame.pivot[1] * zoom, sw * zoom, sh * zoom);
     };
+    if (this.shown.onion && this.kind === "clip") {
+      const { frames, loop } = this.model;
+      const now = frames.indexOf(this.frameAt(tick));
+      for (const [by, tint] of [[-1, BEFORE], [1, AFTER]]) {
+        const other = frames[loop ? (now + by + frames.length) % frames.length : now + by];
+        if (!other) continue;
+        const [sx, sy, sw, sh] = other.region;
+        pen.globalAlpha = 0.45;
+        pen.drawImage(shadow(this.art.image, sx, sy, sw, sh, tint), view.ox - other.pivot[0] * zoom, view.oy - other.pivot[1] * zoom, sw * zoom, sh * zoom);
+        pen.globalAlpha = 1;
+      }
+    }
     const layers = this.shown.effects ? this.model.events.flatMap((e) => {
       const art = this.sprites.get(e.target);
       const age = tick - e.frame;

@@ -1,4 +1,4 @@
-import { $, api, el, fileUrl, learn, name, physiquePicker } from "./lib.js";
+import { $, AFTER, api, BEFORE, el, fileUrl, learn, name, physiquePicker, shadow } from "./lib.js";
 
 let bodyPicker;
 const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
@@ -105,7 +105,7 @@ async function show(id) {
   $("#sheet").src = fileUrl(id, `${meta.name}.png`);
   $("#notes").replaceChildren(...meta.warnings.map((text) => {
     const li = document.createElement("li");
-    li.textContent = text;
+    li.textContent = text.replace(/\b[a-z]+(_[a-z0-9]+)+\b/g, name);
     return li;
   }));
   const clips = new Map();
@@ -150,7 +150,7 @@ function selectClip() {
   state.frames = state.clips.get($("#clip").value) || [];
   state.index = 0;
   state.due = 0;
-  $("#play").hidden = state.frames.length < 2;
+  for (const id of ["play", "back", "forth", "onion"]) $(`#${id}`).hidden = state.frames.length < 2;
   $("#boxes").hidden = !state.frames.some((f) => f.hurtbox);
   draw();
 }
@@ -166,7 +166,19 @@ function draw() {
   canvas.height = frame.h;
   canvas.style.width = `${frame.w * zoom}px`;
   const pen = canvas.getContext("2d");
+  if ($("#onion input").checked) {
+    const { frames, index } = state;
+    for (const [by, tint] of [[-1, BEFORE], [1, AFTER]]) {
+      const other = frames[frame.loop ? (index + by + frames.length) % frames.length : index + by];
+      if (!other) continue;
+      pen.globalAlpha = 0.45;
+      pen.drawImage(shadow(state.images.get(other.name), 0, 0, frame.w, frame.h, tint), 0, 0);
+      pen.globalAlpha = 1;
+    }
+  }
   pen.drawImage(state.images.get(frame.name), 0, 0);
+  const defects = Object.keys(DEFECTS).filter((key) => key in (frame.metrics || {})).map((key) => DEFECTS[key]);
+  $("#which").textContent = `Quadro ${state.index + 1} de ${state.frames.length}${defects.length ? `. Confira: ${defects.join(", ")}` : ""}`;
   if (!$("#boxes input").checked) return;
   for (const [box, colour] of [[frame.hurtbox, "#2f6bff"], [frame.hitbox, "#ff2f2f"]]) {
     if (!box) continue;
@@ -327,6 +339,7 @@ $("#tiles").onsubmit = (event) => {
   }));
 };
 
+const DEFECTS = { loose_part: "pedaço solto", strange_colour: "mancha de cor", size_pop: "tamanho pula" };
 const METRICS = {
   alpha_leakage: "Pixels meio transparentes", palette_violation_rate: "Cores fora da paleta",
   palette_coverage: "Uso da paleta", clipped_pixels: "Pixels cortados na borda",
@@ -338,8 +351,13 @@ const METRICS = {
 };
 
 async function heal(frames) {
+  const [clip, index] = [$("#clip").value, state.index];
   const made = await api("/regenerate", { asset_id: state.asset.asset_id, frames, region: "frame" });
   await show(made.asset_id);
+  $("#clip").value = clip;
+  selectClip();
+  state.index = index;
+  draw();
   await loadGallery();
 }
 $("#heal-one").onclick = () => guarded(() => heal([state.frames[state.index].name]));
@@ -391,10 +409,19 @@ $("#undo button").onclick = () => guarded(async () => {
 });
 $("#boxes input").onchange = draw;
 $("#clip").onchange = () => { showSheet(false); selectClip(); };
-$("#play").onclick = () => {
-  state.playing = !state.playing;
-  $("#play").textContent = state.playing ? "Pausar" : "Tocar";
-};
+function playing(on) {
+  state.playing = on;
+  $("#play").textContent = on ? "Pausar" : "Tocar";
+}
+for (const [id, by] of [["back", -1], ["forth", 1]]) {
+  $(`#${id}`).onclick = () => {
+    playing(false);
+    state.index = (state.index + by + state.frames.length) % state.frames.length;
+    draw();
+  };
+}
+$("#onion input").onchange = draw;
+$("#play").onclick = () => playing(!state.playing);
 $("#toggle").onclick = () => showSheet($("#sheet").hidden);
 window.addEventListener("resize", draw);
 

@@ -124,3 +124,21 @@ export function physiquePicker({ physiques, gear }) {
     }),
   };
 }
+
+// Onion skin: the frame before in red and the frame after in blue.
+export const [BEFORE, AFTER] = ["#ff4a3d", "#3d9bff"];
+const inks = new Map();
+export function shadow(image, x, y, w, h, tint) {
+  const key = [image.src, x, y, w, h, tint].join();
+  if (inks.has(key)) return inks.get(key);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const pen = canvas.getContext("2d");
+  pen.drawImage(image, x, y, w, h, 0, 0, w, h);
+  pen.globalCompositeOperation = "source-atop";
+  pen.globalAlpha = 0.6;
+  pen.fillStyle = tint;
+  pen.fillRect(0, 0, w, h);
+  if (inks.size > 80) inks.clear();
+  inks.set(key, canvas);
+  return canvas;
+}
