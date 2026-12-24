@@ -33,6 +33,7 @@ from spriteforge.contracts.models import CharacterSpec
 from spriteforge.contracts.schemas import CONTRACTS, IncompatibleVersion, json_schema, load, problems
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter import kit
 from spriteforge.fighter.anatomy import in_words
 from spriteforge.fighter.hybrid import parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, STAND_INS
@@ -41,6 +42,7 @@ from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of
 from spriteforge.intelligence import prose, web
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
+from spriteforge.intelligence.look import look_of
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
 from spriteforge.intelligence.web import Wikipedia
 from spriteforge.jobs.queue import CharacterTask, Job, JobStatus, LocalJobQueue
@@ -141,6 +143,48 @@ def test_card_becomes_a_draft_with_evidence(tmp_path: Path) -> None:
     hair = spec.attributes()["hair"]
     assert hair.value == "branco espetado" and hair.source == "card"
     assert any(e.id == hair.evidence_id and "branco" in e.text for e in spec.evidence)
+
+
+def drawn_card(**colours: str) -> Rgba:
+    """A painted fighter of the program on the plain background of a card."""
+    look = {"skin": "#f0c8a8", "hair": "#c2562a", "cloth": "#3f9a4a", "pants": "#3f9a4a",
+            "cape": "#e0ac35", "gloves": "#dee8f0"} | colours
+    figure = Image.fromarray(kit.paint(look, "feminino", poses=["idle"])["idle"].image)
+    card = Image.new("RGBA", (800, 1000), (60, 66, 90, 255))
+    card.alpha_composite(figure, (150, 200))
+    return np.asarray(card)
+
+
+def test_colours_of_the_drawing_fill_what_the_card_does_not_say(tmp_path: Path) -> None:
+    class Quiet(FakeReader):
+        def read(self, image: Rgba) -> list[Line]:
+            return [Line("Nome: Brisa", 0.9), Line("Cabelo: azul curto", 0.9)]
+
+    forge = SpriteForge(Settings(home=tmp_path))
+    canon = Canon(forge.workspace, Quiet(), Wikipedia(("pt",), encyclopedia))
+    out = io.BytesIO()
+    Image.fromarray(drawn_card()).save(out, "PNG")
+    canon.create(character_id="brisa")
+    canon.add_source("brisa", out.getvalue(), "card.png")
+    spec = canon.analyze("brisa")
+    found = spec.attributes()
+    assert found["hair"].value == "azul curto"  # words come before colours
+    assert (found["skin"].value, found["outfit"].value) == ("pele clara", "roupa verde")
+    assert found["skin"].source == "inferred" and found["skin"].confidence < 0.5
+    assert any("palpite" in w for w in spec.warnings)
+
+
+def test_a_look_is_only_told_when_there_is_a_face() -> None:
+    assert dict(look_of(drawn_card()).items()) == {
+        "skin": "pele clara", "hair": "cabelo ruivo", "outfit": "roupa verde"}
+    dark = dict(look_of(drawn_card(skin="#7a4a30", hair="#e4e4ea", cloth="#c23b3b",
+                                   pants="#c23b3b")).items())
+    assert dark == {"skin": "pele negra", "hair": "cabelo branco", "outfit": "roupa vermelha"}
+    parchment = np.full((300, 200, 4), (226, 196, 150, 255), np.uint8)
+    assert not look_of(parchment).items()
+    gorilla = kit.paint({"skin": "#e0b088", "hair": "#302028", "cloth": "#3a68c4", "pants": "#3a68c4",
+                         "cape": "#c23b3b", "gloves": "#dee8f0"}, "gorila", poses=["idle"])["idle"]
+    assert not look_of(gorilla.image).items()
 
 
 def test_approved_attributes_need_confirmation(tmp_path: Path) -> None:

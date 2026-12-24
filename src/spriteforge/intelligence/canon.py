@@ -24,6 +24,7 @@ from spriteforge.contracts.models import (
 from spriteforge.contracts.schemas import load
 from spriteforge.domain.base import sha256_bytes, sha256_json
 from spriteforge.intelligence.card import Card, read_card
+from spriteforge.intelligence.look import look_of
 from spriteforge.intelligence.normalise import palette_of, prompt_from, read_data, read_lines
 from spriteforge.intelligence.ocr import RapidReader, TextReader
 from spriteforge.intelligence.web import SearchProvider, Wikipedia, conflicts, research
@@ -166,6 +167,16 @@ class Canon:
         write_png(self.folder(spec.stable_id) / "references" / "card.png", card.pages[0])
         if not spec.visual.palette:
             spec.visual.palette = palette_of(card.pages[0])
+        seen = {name: value for name, value in look_of(card.pages[0]).items()
+                if name not in spec.attributes()}  # what the card says in words is surer
+        if not seen:
+            return
+        proof = Evidence(id="look", source="inferred", text="Cores vistas na imagem do Card")
+        guesses = {name: Attribute(value=value, confidence=0.4, source="inferred", evidence_id=proof.id)
+                   for name, value in seen.items()}
+        self._merge(spec, guesses, [proof])
+        spec.warnings.append("Tirei das cores da imagem: " + ", ".join(seen.values())
+                             + ". É um palpite, confira na revisão.")
 
     def _merge(
         self, spec: CharacterSpec, found: dict[str, Attribute], evidence: Iterable[Evidence]

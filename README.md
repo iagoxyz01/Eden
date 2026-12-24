@@ -400,8 +400,10 @@ spriteforge benchmark --calibrate
 
 ## Limites conhecidos
 
-- O Card é lido por OCR, então ele precisa ter texto. Um Card só com desenho cria uma ficha vazia, com a
-  paleta, para você completar.
+- O Card é lido por OCR. Do desenho saem só a paleta e um palpite da cor da pele, do cabelo e da roupa, por
+  regras de cor em volta do rosto, sem modelo de visão. Em 150 desenhos do próprio programa, com cores
+  sorteadas, ele acertou 95% das peles, 84% dos cabelos e 91% das roupas; com foto ou desenho de outro estilo
+  ainda não foi medido. Corte de cabelo, modelo da roupa e criaturas você completa na revisão.
 - A pesquisa na web lê a Wikipedia e o Wikidata por regras de palavras, sem modelo de linguagem: confira cada item antes de usar. Os testes automáticos usam respostas de exemplo.
 - Dano, tempos e áreas de fábrica são um ponto de partida, não um jogo balanceado.
 - O projeto é experimental. Consistência perfeita não é garantida, principalmente com modelos neurais.
