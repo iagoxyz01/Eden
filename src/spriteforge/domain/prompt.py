@@ -196,7 +196,7 @@ def fix_typos(text: str) -> str:
 
     def fix(match: re.Match[str]) -> str:
         word = match.group()
-        known = len(word) < 5 or _color_at(word) or _slot_at(word)
+        known = len(word) < 5 or word in ("braco", "bracos") or _color_at(word) or _slot_at(word)
         if known or any(re.search(p, word) for p in rules):
             return word
         return next(iter(difflib.get_close_matches(word, VOCABULARY, 1, 0.87)), word)

@@ -12,6 +12,7 @@ from typing import Annotated, Any
 import typer
 
 from spriteforge.adapters import ADAPTERS
+from spriteforge.client import SpriteForgeClient, SpriteForgeError
 from spriteforge.compiler.bundle import Bundle
 from spriteforge.compiler.check import check
 from spriteforge.contracts.models import CharacterSpec
@@ -174,6 +175,63 @@ def register(app: typer.Typer, character_app: typer.Typer, factory: Callable[[],
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
         typer.secho(f"OK  {len(files.files)} arquivos em {out}", fg="green")
+
+    @asset_app.command("versions")
+    def versions(character_id: Ident) -> None:
+        """Listar as versões guardadas do pacote. * = em uso."""
+        current, known = factory().versions(character_id)
+        for v in known:
+            typer.echo(f"{'*' if v.version == current else ' '} {v.version:4}  "
+                       f"{v.created_at:%Y-%m-%d %H:%M} UTC  {v.animations} animações, "
+                       f"{len(v.files)} arquivos, revisão {v.revision} da ficha")
+
+    @asset_app.command("use")
+    def use(
+        character_id: Ident, version: Annotated[int, typer.Argument(help="Número da versão.")],
+    ) -> None:
+        """Voltar para uma versão guardada do pacote."""
+        factory().use_version(character_id, version)
+        typer.secho(f"OK  versão {version} em uso", fg="green")
+
+    @asset_app.command("repair")
+    def repair(
+        character_id: Ident,
+        animation: Annotated[str | None, typer.Option("-a", help="Vazio = todas.")] = None,
+        frames: Annotated[str, typer.Option(help="Ex.: 0,3. Vazio = os marcados com defeito.")] = "",
+        seed: Annotated[int | None, typer.Option(help="Outra semente, para outro desenho.")] = None,
+    ) -> None:
+        """Refazer só alguns quadros e montar a próxima versão do pacote."""
+        chosen = [int(f) for f in frames.split(",") if f.strip()]
+        made = factory().repair(character_id, animation, chosen, seed, _progress)
+        typer.secho(f"OK  {len(made['redone'])} quadros refeitos, {len(made['changed'])} mudaram; "
+                    f"versão {made['version']}", fg="green")
+
+    @asset_app.command("sync")
+    def sync(
+        character_id: Ident,
+        out: Annotated[Path, typer.Option(help="Pasta do jogo.")],
+        engine: Annotated[str, typer.Option(help=", ".join(ADAPTERS))] = "generic",
+        watch: Annotated[bool, typer.Option(help="Continuar e importar cada mudança.")] = False,
+        overwrite_edits: Annotated[bool, typer.Option(help="Trocar também o que você editou.")] = False,
+        server: Server = SERVER,
+    ) -> None:
+        """Importar do servidor para a pasta do jogo só o que mudou."""
+        sdk = SpriteForgeClient(server)
+
+        def tell(done: dict[str, Any]) -> None:
+            typer.secho(f"OK  versão {done['version']}: {len(done['written'])} arquivos novos, "
+                        f"{len(done['removed'])} removidos", fg="green")
+            for path in done["edited"]:
+                typer.secho(f"  ! {path} foi editado à mão e ficou como está", fg="yellow")
+
+        try:
+            tell(sdk.sync(character_id, out, engine, overwrite_edits=overwrite_edits))
+            if watch:
+                typer.echo("Esperando mudanças. Ctrl+C para sair.")
+                for done in sdk.follow(character_id, out, engine):
+                    tell(done)
+        except SpriteForgeError as error:
+            raise ValueError(str(error)) from error
 
     @asset_app.command("pending")
     def pending(character_id: Ident) -> None:

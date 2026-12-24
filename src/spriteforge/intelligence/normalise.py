@@ -212,6 +212,38 @@ def palette_of(image: Rgba, count: int = 6) -> list[str]:
     return [to_hex((int(c[0]), int(c[1]), int(c[2]))) for c in out]
 
 
+def is_sentence(text: str) -> bool:
+    """A description in free words, not a card with labels."""
+    return bool(text.strip()) and not any(
+        _label(line) or ((match := _LABELLED.match(line)) and _label(match.group(1)))
+        for line in text.splitlines())
+
+
+def prompt_from_sentence(text: str, attributes: dict[str, Attribute]) -> str:
+    """The description itself, because the generator reads more in it than the attributes hold.
+
+    What someone changed on the sheet takes the place of the words that said it before.
+    """
+    told = facts(text)
+    said = " ".join(text.split())
+    changes = []
+    for key in PROMPT_ORDER:
+        value = prompt_from({key: attributes[key]}) if key in attributes else ""
+        was = told.get(key, "")
+        if value != (prompt_from({key: Attribute(value=_value(key, was), confidence=1, source="text")})
+                     if was else ""):
+            changes.append((was, value))
+    if changes:
+        said = normalise(said)
+        for was, value in changes:
+            if was and was in said:
+                said = said.replace(was, value, 1)
+            elif value:
+                said = f"{said}, {value}"
+        said = re.sub(r"\s*\b(?:com|e|with|and)?\s*(?=,|$)", "", said)  # what a removal left hanging
+    return re.sub(r"\s+", " ", said).strip(" ,")[:2000]
+
+
 def prompt_from(attributes: dict[str, Attribute], name: str = "") -> str:
     """A sentence in the generator's own vocabulary, in a fixed order so that it is stable."""
     parts = []

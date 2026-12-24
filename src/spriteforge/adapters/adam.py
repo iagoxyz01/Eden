@@ -215,7 +215,7 @@ class AdamAdapter(Adapter):
 
     name: ClassVar[str] = "adam"
     title: ClassVar[str] = "Adam (módulo Lua + PNG)"
-    verified: ClassVar[str] = "Luta jogada na Adam 1.0, no Linux e sem janela."
+    verified: ClassVar[str] = "Luta jogada na Adam 2.0, no Linux e sem janela."
 
     def export(self, bundle: Bundle) -> dict[str, bytes]:
         module = module_name(bundle.manifest.character_id)
