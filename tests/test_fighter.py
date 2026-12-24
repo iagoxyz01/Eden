@@ -18,7 +18,19 @@ from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, clothes, gear, headgear, heads, kit, marks, pairs
+from spriteforge.fighter import (
+    arms,
+    backpack,
+    clips,
+    clothes,
+    gear,
+    headgear,
+    heads,
+    kit,
+    marks,
+    pairs,
+    skirt,
+)
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
@@ -609,7 +621,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e coroa, com mochila, sem armadura") == ["mochila"]
+    assert clothes.not_drawn("rei de capa vermelha e coroa, com gravata, sem joias") == ["gravata"]
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 
@@ -834,6 +846,70 @@ def test_the_belly_wears_the_shirt_and_loses_it_whole() -> None:
         assert drawing.belly
         assert yellow(drawing.image) > 5000, pose
         assert yellow(shirtless[pose].image) < 0.03 * yellow(drawing.image), pose
+
+
+@pytest.mark.parametrize(("prompt", "body"), [
+    ("exploradora ruiva com mochila", "feminino"), ("maga de capa azul", "feminino"),
+    ("ladra de adaga", "feminino"), ("aventureira", "feminino"),
+    ("lutador com chute voadora", "atletico"), ("soldado com metralhadora", "atletico"),
+    ("explorador de barba", "atletico"),
+])
+def test_the_word_for_a_woman_gives_a_woman(prompt: str, body: str) -> None:
+    assert physique_of(prompt).name == body
+
+
+def test_skirts_come_from_the_text() -> None:
+    assert skirt.asked("lutadora de blusa branca", "#ffffff") is None
+    assert skirt.asked("guerreira sem saia", "#ffffff") is None
+    red = skirt.asked("lutadora de saia vermelha e blusa branca", "#ffffff")
+    assert red and red.label == "saia" and red.colour != "#ffffff"
+    long, short = (skirt.asked(t, "#334455") for t in ("vestido longo", "minissaia"))
+    assert long and short and long.long > red.long > short.long
+    assert long.colour == "#334455"
+
+
+@pytest.mark.parametrize("body", ["feminino", "pesado"])
+def test_a_skirt_covers_both_thighs_and_lies_behind_the_arms(body: str) -> None:
+    poses = ["idle", "ball_1", "side_kick"]
+    painted = kit.paint(COLOURS, body, trousers=skirt.LEGGINGS, poses=poses)
+    worn = skirt.wear(painted, skirt.Skirt("saia", "#20c040", 0.75))
+    for pose in poses:
+        before, after = painted[pose], worn[pose]
+        assert before.limbs is not None and after.under_arms is not None
+
+        def green(image: np.ndarray) -> np.ndarray:
+            rgb = image[..., :3].astype(int)
+            return (rgb[..., 1] > rgb[..., 0] + 40) & (rgb[..., 1] > rgb[..., 2] + 20)
+
+        assert green(after.image).sum() > 0.1 * (before.limbs == 4).sum(), pose
+        dx, dy = (round(a - b) for a, b in zip(after.ground, before.ground, strict=True))
+        h, w = before.limbs.shape
+        same = after.image[dy:dy + h, dx:dx + w]
+        skin = np.isin(before.limbs, (2, 3)) & (before.stuff == 1)
+        assert (same[skin] == before.image[skin]).mean() > 0.98, pose
+    bent = Puppet(worn, PHYSIQUES[body]).pieces("ball_1").body
+    assert bent.shape == worn["ball_1"].image.shape
+
+
+@pytest.mark.parametrize("body", ["atletico", "pesado"])
+def test_a_backpack_is_on_the_back_and_not_before_the_body(body: str) -> None:
+    assert backpack.asked("aventureiro com mochila marrom") and not backpack.asked("herói sem mochila")
+    poses = ["idle", "lying", "spin_3"]
+    painted = kit.paint(COLOURS, body, poses=poses)
+    worn = backpack.wear(painted, "#8a5a34", body)
+    for pose in poses:
+        before, after = painted[pose], worn[pose]
+        dx, dy = (round(a - b) for a, b in zip(after.ground, before.ground, strict=True))
+        h, w = before.image.shape[:2]
+        same = after.image[dy:dy + h, dx:dx + w]
+        full = before.image[..., 3] == 255
+        changed = (same[full] != before.image[full]).any(-1).mean()
+        added = (after.image[..., 3] > 128).sum() - (before.image[..., 3] > 128).sum()
+        assert changed < (0.25 if pose == "spin_3" else 0.1), pose  # one sees the back in the last
+        assert added > 400 or pose == "spin_3", pose
+    lying = worn["lying"].image[..., 3] > 128  # on the back, so the pack is under it
+    assert np.nonzero(lying.any(1))[0][-1] > np.nonzero(
+        (painted["lying"].image[..., 3] > 128).any(1))[0][-1] + 5
 
 
 def test_glasses_stay_off_the_back_of_a_head() -> None:

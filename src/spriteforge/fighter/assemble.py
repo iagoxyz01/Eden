@@ -35,6 +35,23 @@ SOFT = 2  # frames are composed at twice the final size
 Relief = Callable[["Drawing"], np.ndarray]
 
 
+@dataclass(frozen=True)
+class Pack:
+    """What lies behind the body and what goes over the chest, and the same pose without them."""
+
+    without: Drawing
+    under: Rgba
+    over: Rgba
+
+
+def layered(*pictures: Rgba) -> Rgba:
+    """Pictures of one size over each other, the lowest first."""
+    out = Image.fromarray(pictures[0])
+    for picture in pictures[1:]:
+        out = Image.alpha_composite(out, Image.fromarray(picture))
+    return np.array(out)
+
+
 @dataclass
 class Drawing:
     """A cut-out key pose. ``joints`` are in body heights around the ground point."""
@@ -48,6 +65,9 @@ class Drawing:
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
     relief: Relief | None = None  # the light of plates or muscles that a plain chest lacks
     belly: bool = False  # it hangs over the thighs, and ``limbs`` says exactly where it ends
+    # A skirt, also where an arm of ``image`` covers it, and the ground point on that picture.
+    under_arms: tuple[Rgba, tuple[float, float]] | None = None
+    pack: Pack | None = None  # what the fighter carries on the back
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""

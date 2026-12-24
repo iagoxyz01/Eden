@@ -175,6 +175,9 @@ girada ou espelhada.
   nos braços. A tatuagem acompanha o braço em todos os quadros.
 - **Sem camisa:** "sem camisa", "bárbaro" ou "sumô" tira a parte de cima e desenha peitoral, abdômen e costas (só nos
   corpos masculinos).
+- **Saia e vestido:** curtos, médios ou longos, da cor pedida. O tecido sai da faixa, estica em volta das coxas e acompanha
+  as pernas. Sem outra cor no pedido, a calça por baixo fica escura.
+- **Mochila:** fica presa nas costas, com alça no peito, também quando o lutador cai ou gira.
 - **Armadura:** peitoral, ombreiras, braçadeiras, caneleiras e botas de metal, de qualquer cor ("armadura dourada"). "Cavaleiro"
   e "gladiador" já vêm com ela e com o elmo.
 - **Capa e cachecol:** a capa pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
@@ -183,7 +186,7 @@ girada ou espelhada.
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 
-Vestido, mochila e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
+Colar, gravata e outros itens ainda não têm desenho nesse motor, e o programa avisa quando o
 pedido traz um deles.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com

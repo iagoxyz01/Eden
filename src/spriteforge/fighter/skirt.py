@@ -1,0 +1,217 @@
+"""A skirt or a dress on a painted fighter.
+
+The cloth falls from the sash over both thighs, so its outline is stretched around them and opens at the
+hem. It becomes part of the drawing of each pose and bends with the legs in the frames between two poses.
+"""
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from spriteforge.domain.prompt import read_colors
+from spriteforge.fighter.armour import chest_frame
+from spriteforge.fighter.assemble import MADE_OF, Drawing, layered
+from spriteforge.fighter.hybrid import PARTS
+from spriteforge.fighter.masks import grow, odd, shrink, waist_of
+from spriteforge.fighter.physique import plain
+from spriteforge.parallel import spread
+
+HEAD, LEGS = PARTS.index("head") + 1, PARTS.index("legs") + 1
+ARMS = (PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1)
+_NO = r"\b(?:sem|without|no) (?:\w+ )?"
+_LONG = r"long[ao]s?|compridos?|compridas?|long"
+_SHORT = r"curt[ao]s?|mini|short"
+LEGGINGS = "#2a2a34"  # what one sees of the legs below it, when the text names no trousers
+_PLEATS = 6
+_SCALE = 2  # drawn larger, then shrunk
+
+
+@dataclass(frozen=True)
+class Skirt:
+    label: str
+    colour: str
+    long: float  # 1 ends at the knees and 2 at the ankles
+
+
+def asked(prompt: str, usual: str) -> Skirt | None:
+    """The skirt of a text. ``usual`` is the colour of the clothes, for one without its own."""
+    text = plain(prompt)
+    kinds = (("saia", r"minissaias?|saias?|skirt", 0.75), ("vestido", r"vestidos?|dress", 0.95))
+    for label, words, long in kinds:
+        found = re.search(rf"\b({words})\b", text)
+        if not found or re.search(rf"{_NO}(?:{words})\b", text):
+            continue
+        near = text[found.start():found.end() + 24]
+        if re.search(rf"\b(?:{_LONG})\b", near):
+            long = 1.65
+        elif found[1].startswith("mini") or re.search(rf"\b(?:{_SHORT})\b", near):
+            long = 0.45
+        own = read_colors(text.replace("minissaia", "saia"))[0].get("skirt") if label == "saia" else None
+        return Skirt(label, own or usual, long)
+    return None
+
+
+def wear(drawings: Mapping[str, Drawing], skirt: Skirt | None,
+         painted: Mapping[str, Drawing] | None = None) -> dict[str, Drawing]:
+    """Every pose with the skirt on.
+
+    ``painted`` are the poses before anything else was put on, when the arms are not in sleeves yet.
+    """
+    if skirt is None:
+        return dict(drawings)
+    before = painted or drawings
+    return dict(zip(drawings, spread(
+        lambda pose: _dressed(drawings[pose], skirt, before[pose].stuff), drawings), strict=True))
+
+
+def _padded(drawing: Drawing, pad: int) -> Drawing:
+    assert drawing.limbs is not None and drawing.stuff is not None
+    return replace(drawing, image=np.pad(drawing.image, ((pad, pad), (pad, pad), (0, 0))),
+                   ground=(drawing.ground[0] + pad, drawing.ground[1] + pad),
+                   limbs=np.pad(drawing.limbs, pad), stuff=np.pad(drawing.stuff, pad))
+
+
+def _dressed(drawing: Drawing, skirt: Skirt, stuff: np.ndarray | None) -> Drawing:
+    if drawing.limbs is None or drawing.stuff is None or stuff is None:
+        return drawing
+    pad = round(0.12 * drawing.scale)
+    # Trousers that a hand rests on are marked as part of the arm in some drawings.
+    fabric = np.pad(stuff == MADE_OF.index("cloth"), pad)
+    drawing = _padded(drawing, pad)
+    assert drawing.limbs is not None and drawing.stuff is not None
+    arms = np.isin(drawing.limbs, ARMS) & ~fabric & (drawing.image[..., 3] > 0)
+    arms &= grow(shrink(arms, 5), 9)  # without the outlines of the trousers
+    cloth = _cloth(drawing, skirt, fabric)
+    belt = drawing.stuff == MADE_OF.index("belt")
+    cloth[(belt | (drawing.limbs == HEAD)) & (drawing.image[..., 3] > 0)] = 0
+    up, _, _ = chest_frame(drawing)
+    waist = up[belt & (np.abs(up) < 0.4)]
+    if len(waist) > 60:  # the sash goes on under an arm
+        cloth[arms & (up > np.median(waist) - 0.08)] = 0
+    shown = cloth.copy()
+    shown[arms] = 0
+    solid = shown[..., 3] > 128
+    return replace(
+        drawing, image=layered(drawing.image, shown), under_arms=(cloth, drawing.ground),
+        limbs=np.where(solid, LEGS, drawing.limbs).astype(np.uint8),
+        stuff=np.where(solid, MADE_OF.index("cloth"), drawing.stuff).astype(np.uint8))
+
+
+def _hull(points: np.ndarray) -> np.ndarray:
+    """The rubber band around some points."""
+    ordered = sorted({(float(x), float(y)) for x, y in points})
+
+    def half(way: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        for p in way:
+            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    return np.array(half(ordered) + half(ordered[::-1]))
+
+
+def _covered(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The thighs down to the hem, and the middle of the waist in pixels."""
+    assert drawing.limbs is not None and drawing.stuff is not None
+    at, scale = drawing.joints, drawing.scale
+    up, side, long = chest_frame(drawing)
+    belt = (drawing.stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.5)
+    found = waist_of(up, side, belt)
+    line = found[0] if found else np.full_like(up, 0.1)
+    y, x = np.mgrid[:up.shape[0], :up.shape[1]].astype(np.float32)
+    x, y = (x - drawing.ground[0]) / scale, (drawing.ground[1] - y) / scale
+    near, lifted = np.zeros(up.shape, bool), np.zeros(up.shape, bool)
+    for s in "rl":
+        for i, (a, b) in enumerate((("hip", "knee"), ("knee", "ankle"))):
+            start, way = at[f"{a}_{s}"][:2], at[f"{b}_{s}"][:2] - at[f"{a}_{s}"][:2]
+            share = ((x - start[0]) * way[0] + (y - start[1]) * way[1]) / max(float(way @ way), 1e-6)
+            off = np.hypot(x - start[0] - np.clip(share, 0, 1) * way[0],
+                           y - start[1] - np.clip(share, 0, 1) * way[1])
+            if skirt.long > i:
+                near |= (off < (0.13 if i else 0.2)) & (share < min(skirt.long - i, 1)) & (share > -0.6)
+                lifted |= (off < 0.1) & (share > 0.25)
+    low = up < line + 0.02
+    legs = near & (drawing.image[..., 3] > 128) & (drawing.stuff != MADE_OF.index("skin")) & (
+        ((drawing.limbs == LEGS) & (low | lifted)) | (fabric & low))
+    chest = side[fabric & (up > line + 0.05) & (up < line + 0.35) & (drawing.limbs == 0)]
+    if len(chest) > 60 and belt.sum() > 60:  # and up to the sash, but not to its loose ends
+        first, last = np.quantile(chest, (0.02, 0.98))
+        band = belt & (side > first) & (side < last)
+        if band.sum() > 30:
+            legs |= band & (up < np.median(up[band]))
+    hips = (at["hip_r"][:2] + at["hip_l"][:2]) / 2
+    spine = (at["neck"][:2] - hips) / max(long, 1e-6)
+    rise = float(np.median(line)) * long
+    middle = hips + spine * rise
+    return legs, np.array([drawing.ground[0] + middle[0] * scale, drawing.ground[1] - middle[1] * scale])
+
+
+def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
+    """The skirt alone, on the canvas of the drawing."""
+    legs, waist = _covered(drawing, skirt, fabric)
+    h, w = legs.shape
+    empty = np.zeros((h, w, 4), np.uint8)
+    rows = np.nonzero(legs.sum(1) > 2)[0]
+    if len(rows) < 8:
+        return empty
+    scale = drawing.scale
+    ends = [(x, y) for y in rows[::2] for x in np.nonzero(legs[y])[0][[0, -1]]]
+    edge = _hull(np.array(ends, float))
+    # It opens towards the hem, and its weight pulls the hem down.
+    way = edge - waist
+    far = np.hypot(*way.T)[:, None]
+    share = np.clip(far / (0.16 * scale), 0, 1) ** 1.5
+    edge = edge + way / np.maximum(far, 1) * share * 0.022 * scale + share * np.array([0, 0.012 * scale])
+    edge[:, 1] = np.minimum(edge[:, 1], drawing.ground[1] - 1)
+
+    big = Image.new("L", (w * _SCALE, h * _SCALE))
+    ImageDraw.Draw(big).polygon([(x * _SCALE, y * _SCALE) for x, y in edge], fill=1)
+    solid = np.asarray(big) > 0
+    y, x = np.mgrid[:h * _SCALE, :w * _SCALE].astype(np.float32) / _SCALE
+    down = -_spine(drawing) * np.array([1, -1])  # in pixels, away from the head
+    top = waist - down * 0.05 * scale
+    dx, dy = x - top[0], y - top[1]
+    turn = np.arctan2(dx * -down[1] + dy * down[0], dx * down[0] + dy * down[1])  # 0 is straight down
+    reach = np.hypot(dx, dy)
+    bins = 180
+    slot = np.clip(((turn + math.pi) / (2 * math.pi) * bins).astype(int), 0, bins - 1)
+    longest = np.zeros(bins)
+    np.maximum.at(longest, slot[solid], reach[solid])
+    kernel = np.ones(5) / 5
+    longest = np.maximum(np.convolve(np.pad(longest, 2, mode="edge"), kernel, "valid"), 1)
+    part = reach / np.interp((turn + math.pi) / (2 * math.pi) * bins - 0.5, np.arange(bins), longest)
+    below = solid & (part > 0.35)
+    if below.sum() < 50:
+        return empty
+    first, last = (float(v) for v in np.quantile(turn[below], (0.01, 0.99)))
+    u = np.clip((turn - first) / max(last - first, 1e-3), 0, 1)
+    wave = np.abs(np.sin(u * math.pi * _PLEATS))
+    solid &= (part < 0.975 + 0.025 * wave) | (np.abs(u - 0.5) > 0.4)  # a pleat is longest in its middle
+
+    base = np.array([int(skirt.colour[i:i + 2], 16) for i in (1, 3, 5)], float)
+    tone = np.ones(solid.shape, np.float32)
+    fold = (u * _PLEATS) % 1
+    open_ = np.clip((part - 0.3) / 0.7, 0, 1)
+    tone[(fold < 0.06 + 0.3 * open_) & (part > 0.34)] = 0.76
+    tone[(fold < 0.02 + 0.05 * open_) & (part > 0.5)] = 0.5
+    tone[(part < 0.42) & (u > 0.02)] *= 0.86  # below the sash lies its shade
+    thick = odd(0.0045 * scale * _SCALE)
+    tone[solid & ~shrink(np.pad(solid, 9), 2 * thick + 1)[9:-9, 9:-9]] = 0.16
+    rgb = np.clip(base * tone[..., None], 0, 255).astype(np.uint8)
+    picture = Image.fromarray(np.dstack([rgb, np.where(grow(solid, 3), 255, 0).astype(np.uint8)]))
+    return np.asarray(picture.resize((w, h), Image.Resampling.BOX)).copy()
+
+
+def _spine(drawing: Drawing) -> np.ndarray:
+    """Which way the chest points, with y up."""
+    at = drawing.joints
+    way = at["neck"][:2] - (at["hip_r"][:2] + at["hip_l"][:2]) / 2
+    return np.asarray(way / max(float(np.hypot(*way)), 1e-6))

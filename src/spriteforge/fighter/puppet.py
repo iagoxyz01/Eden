@@ -14,7 +14,7 @@ from typing import NamedTuple
 import numpy as np
 from PIL import Image, ImageFilter
 
-from spriteforge.fighter.assemble import AIRBORNE, MADE_OF, Drawing
+from spriteforge.fighter.assemble import AIRBORNE, MADE_OF, Drawing, layered
 from spriteforge.fighter.clips import Hold, Reach, Step
 from spriteforge.fighter.hybrid import (
     PARTS,
@@ -99,6 +99,9 @@ class Puppet:
     def pieces(self, pose: str) -> Pieces:
         if pose not in self._pieces:
             drawing = self.drawings[pose]
+            pack = drawing.pack
+            if pack:
+                drawing = replace(pack.without, ground=drawing.ground)
             labels = part_map(drawing, self.physique)
             face = None
             if pose not in TURNED:
@@ -110,6 +113,15 @@ class Puppet:
                     if behind.sum() < _COVERED * (face[..., 3] > 128).sum():
                         face = None
             body = without_arms(drawing, self.physique, face)
+            if drawing.under_arms is not None:
+                cloth, (x, y) = drawing.under_arms
+                below = Image.fromarray(body)
+                below.alpha_composite(Image.fromarray(cloth), (
+                    round(drawing.ground[0] - x), round(drawing.ground[1] - y)))
+                body = np.array(below)
+            head = cut_part(body, labels == HEAD)
+            if pack:
+                body = layered(pack.under, body, pack.over)
             solid = drawing.image[..., 3] > 0  # the parts go on over the empty background
             arms = [(labels == part) & solid for part in (NEAR, FAR)]
             arms[0] |= bare_scraps(drawing, self.physique, labels) & self._by_near_arm(drawing)
@@ -119,7 +131,7 @@ class Puppet:
                     scraps |= _chin(drawing)
                 arms = [mask & ~scraps for mask in arms]
             near, far = (_whole(cut_part(drawing.image, largest(mask))) for mask in arms)
-            self._pieces[pose] = Pieces(body, near, far, cut_part(body, labels == HEAD))
+            self._pieces[pose] = Pieces(body, near, far, head)
         return self._pieces[pose]
 
     @staticmethod

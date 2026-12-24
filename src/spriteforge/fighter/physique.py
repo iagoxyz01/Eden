@@ -95,7 +95,10 @@ PHYSIQUES = {p.name: p for p in (
     Physique("feminino", "Mulher ágil", 0.94, _body(.138, .52, .385, .19, .84),
              "1girl, young woman, slender, toned arms", "ponytail",
              r"lutadora|guerreira|mulher|feminin[oa]|garota|menina|moca|\w*heroina|princesa|rainha|bruxa|"
-             r"feiticeira|elfa|vampira|woman|heroine|princess|queen|witch|female|girl",
+             r"feiticeira|elfa|vampira|maga|ladra|monja|deusa|fada|dama|senhora|amazona|valquiria|"
+             r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
+             r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh)eira|"
+             r"(?!voadora|metralhadora|motosserradora|furadora)\w{2,}[aei]dora|woman|heroine|princess|queen|witch|female|girl",
              avoid="1boy, cleavage, bare legs, navel, midriff, very muscular"),
     Physique("gigante", "Gigante musculoso", 1.24, _body(.12, .48, .42, .30, 1.42),
              "1boy, mature man, giant, huge muscles, broad shoulders",
