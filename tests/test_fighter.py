@@ -1012,6 +1012,8 @@ def test_a_job_brings_its_own_clothes() -> None:
     worn, materials, pieces = _dressed("cowboy de colete vermelho, calça preta e botas brancas")
     assert worn.trousers is None and pieces["shoes"] == materials["boots"]
     assert pieces["sleeves"] != materials["cloth"]  # the shirt under the vest
+    _, materials, pieces = _dressed("pistoleiro de camisa azul e colete preto")
+    assert pieces["sleeves"] == materials["shirt"] == read_colors("roupa azul")[0]["cloth"]
     worn, _, pieces = _dressed("policial descalço")
     assert "badge" in worn.front and "shoes" not in pieces
     assert _dressed("empresário sem gravata")[0].front == ["shirt"]

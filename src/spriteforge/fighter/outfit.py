@@ -95,7 +95,8 @@ def asked(
     if "pants" not in named:
         out.trousers = kind.pants
     if kind.sleeves and not re.search(rf"{_NO}mangas?\b|regata|sleeveless", text):
-        pieces.setdefault("sleeves", materials["cloth"] if kind.sleeves == "cloth" else kind.sleeves)
+        pieces.setdefault("sleeves", materials["cloth"] if kind.sleeves == "cloth" else materials.get(
+            "shirt", kind.sleeves))
     if kind.boots and not re.search(rf"\b(?:{_BARE_FEET})\b|{_NO}(?:botas?|sapatos?)\b", text):
         pieces.setdefault("shoes", materials["boots"] if "boots" in named else kind.boots)
     if says(TIE) and "tie" not in out.front:
@@ -166,7 +167,7 @@ def _front(
         lapel = (gap < 0.021 * np.clip((up - low) * 5, 0, 1)) & (up > low)
         lay(lapel, materials["cloth"], 0.8)
         lay(lapel & (gap > 0.021 * np.clip((up - low) * 5, 0, 1) - thick), materials["cloth"], 0.3)
-        lay((gap < 0) & (up > low), _WHITE if "shirt" in parts else materials.get("shirt", _WHITE))
+        lay((gap < 0) & (up > low), materials.get("shirt", _WHITE))
         lay((np.abs(gap) < thick) & (up > low), "#221c26")
         if "shirt" in parts:  # it closes below the opening
             lay((np.abs(off) < thick * 0.8) & (up <= low), materials["cloth"], 0.35)

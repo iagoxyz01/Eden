@@ -236,11 +236,16 @@ def _slot_at(word: str) -> str | None:
     return next((slot for stem, slot in SLOTS.items() if word.startswith(stem)), None)
 
 
+_OVER_A_SHIRT = ("colete", "jaqueta", "casaco", "terno", "blazer", "palet", "jaleco", "sobretudo",
+                 "smoking", "jacket", "waistcoat", "coat")
+
+
 def read_colors(text: str) -> tuple[dict[str, str], str | None]:
     """Return colours bound to a slot, and the first colour not bound to anything."""
     text = re.sub(r"black[ -]?power", "afro", normalise(text))  # a haircut, not a colour
     text = re.sub(r"pele (?:negra|preta)|black skin", "", text)  # brown, see design_from_prompt
     words = re.findall(r"[a-z]+", text)
+    over = any(w.startswith(_OVER_A_SHIRT) for w in words)
     bound: dict[str, str] = {}
     free: str | None = None
     for i, word in enumerate(words):
@@ -260,6 +265,8 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
                 break
             slot = _slot_at(near)
             if slot:
+                if over and near.startswith(("camis", "blusa", "shirt", "blouse", "regata")):
+                    slot = "shirt"  # it shows under the vest
                 break
         if slot:
             bound.setdefault(slot, value)
@@ -301,6 +308,8 @@ def design_from_prompt(
     # The seed varies only what the text leaves open.
     materials["skin"] = rng.choice(["#f0c09a", "#e2a67e", "#c98a5e", "#9a6440", "#6e452d"])
     materials["hair"] = rng.choice(["#3a2a2a", "#6b4226", "#a8662f", "#d9a94a", "#8d3b25"])
+    if materials["skin"] in ("#9a6440", "#6e452d"):
+        materials["hair"] = "#33262a"  # what one pictures, as for "pele escura"
     if not matched:
         materials["cloth"] = rng.choice(["#3f74bd", "#4f8f4d", "#a8473f", "#7b539e", "#c28a35"])
     for key in ("skin", "cloth", "hat", "pants", "eye"):
