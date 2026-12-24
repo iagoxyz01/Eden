@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eden, forja de personagens</title>
+<meta name="claude:search" content="Sprite character generator for 2D fighting games, in Portuguese. A person writes a description, and the page paints the fighter and plays its moves on a dark gothic stage with a red moon, with frame by frame control, onion skin, hit boxes and sheets to download. The generator runs inside the browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Eden</h1>
+  <p id="engine" role="status">Abrindo o gerador</p>
+</header>
+<progress id="load" max="1" value="0" aria-label="Carregando o gerador"></progress>
+
+<main>
+  <section id="view" aria-label="Personagem">
+    <canvas id="stage" role="img" aria-label="Animação do personagem"></canvas>
+    <p id="caption"></p>
+    <p id="busy" hidden></p>
+  </section>
+
+  <div id="transport">
+    <button id="back" aria-label="Quadro anterior"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 5 9 12l10 7z"/></svg></button>
+    <button id="play" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+    <button id="next" aria-label="Próximo quadro"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 5l10 7-10 7z"/></svg></button>
+    <label>Velocidade <select id="speed"><option value="1">normal</option><option value="0.5">metade</option><option value="0.25">um quarto</option></select></label>
+  </div>
+  <div id="looks">
+    <button id="onion" aria-pressed="false">Quadros vizinhos</button>
+    <button id="boxes" aria-pressed="false">Áreas de golpe</button>
+    <button id="plain" aria-pressed="false">Fundo claro</button>
+  </div>
+
+  <section id="ask">
+    <label for="prompt">Descreva o personagem</label>
+    <textarea id="prompt" rows="3" maxlength="600" placeholder="Corpo, roupa, cores, arma e poder"></textarea>
+    <button id="make" class="primary" disabled>Criar personagem</button>
+    <div id="ideas" aria-label="Ideias de personagem"></div>
+  </section>
+
+  <section id="sheet">
+    <h2>Quadros deste golpe</h2>
+    <div id="frames"></div>
+    <div id="save" hidden>
+      <button id="png">Baixar folha PNG</button>
+      <button id="json">Baixar dados JSON</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Golpes do personagem</h2>
+    <p class="soft">Toque em um golpe para a IA desenhar.</p>
+    <div id="moves"></div>
+  </section>
+
+  <section id="read" hidden>
+    <h2>O que a IA leu no seu texto</h2>
+    <ul id="said"></ul>
+  </section>
+
+  <p class="soft" id="about">Este é o mesmo gerador do estúdio, rodando dentro do seu navegador. Ele monta e pinta cada quadro a partir de poses já pintadas, com as roupas, cores, armas e poderes do seu texto. Corpos prontos: atlético, mulher ágil, gigante, pesado, baixinho, gorila, leão e crocodilo, e partes deles misturadas. Lobo, dragão, robô, esqueleto e golem ainda não têm desenhos.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

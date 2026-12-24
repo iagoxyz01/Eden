@@ -77,7 +77,8 @@ spriteforge asset export heroi --engine godot --out meu_jogo
 ```
 
 Como as partes se encaixam: [`docs/arquitetura.md`](docs/arquitetura.md). Bibliotecas e licenças:
-[`docs/dependencias.md`](docs/dependencias.md).
+[`docs/dependencias.md`](docs/dependencias.md). Página para criar personagens no celular:
+[`docs/celular.md`](docs/celular.md).
 
 ## Tipos de jogo
 

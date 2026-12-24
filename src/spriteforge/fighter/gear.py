@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from importlib import resources
@@ -25,7 +25,7 @@ from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
-from spriteforge.fighter.puppet import Layer, Puppet, Weapon
+from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
 from spriteforge.parallel import spread
 from spriteforge.storage.images import Rgba
 
@@ -138,33 +138,52 @@ def _note(name: str) -> dict[str, float]:
     return out
 
 
+def timed(
+    clips: dict[str, Clip], names: Sequence[str], physique: Physique, drawn: Collection[str],
+) -> dict[str, Clip]:
+    """The clips as this fighter does them: with its weapon or its stance, and the steps in between."""
+    clips = with_stand_ins(clips, drawn)
+    weapon = next((n for n in names if GEAR[n].weapon), None)
+    stance = stance_of(physique.name)
+    if weapon:
+        clips, stance = armed_moves(weapon, clips), STYLES[weapon].stance
+    elif stance:
+        clips = {name: in_stance(clip, stance) for name, clip in clips.items()}
+    return {name: fluid(clip, stance) for name, clip in clips.items()}
+
+
+def poses_for(clips: Iterable[Clip]) -> set[str]:
+    """The painted poses behind these ``timed`` clips, and those that lend them a face or an arm."""
+    steps = [step for clip in clips for step in clip.steps]
+    return {*LENDERS, *(pose for step in steps for pose in (step.pose, step.into) if pose)}
+
+
 def dress(
     drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
     parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
+    only: Collection[str] | None = None, pieces: dict[str, Pieces] | None = None,
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
-    ``cloths`` hang from the neck: a cloak or a scarf.
+    ``cloths`` hang from the neck: a cloak or a scarf. ``only`` names the clips to make, and
+    ``drawings`` then needs no more than ``poses_for`` them. ``pieces`` keeps the poses that were cut
+    into parts, for the next call with the same fighter.
     """
     gears = [GEAR[n] for n in names]
-    clips = with_stand_ins(clips, drawings)
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
     extra = any(g.kind == "arms" for g in gears)
-    puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()}, physique, parts)
-    if weapon:
-        clips = armed_moves(weapon.name, clips)
-    stance = stance_of(physique.name)
+    puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()},
+                    physique, parts, pieces)
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
                   bool(weapon.twin_of), weapon.muzzle,
                   _bow if weapon.name == "arco" else None) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
-    for name, clip in clips.items():
-        if stance and not weapon:
-            clip = in_stance(clip, stance)
-        clip = fluid(clip, STYLES[weapon.name].stance if weapon else stance)
+    for name, clip in timed(clips, names, physique, drawings).items():
+        if only is not None and name not in only:
+            continue
         steps = []
         total, clock = sum(s.ms for s in clip.steps), 0.0
         for step in clip.steps:
