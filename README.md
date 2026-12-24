@@ -188,6 +188,8 @@ girada ou espelhada.
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
   asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
+- **Dragão:** cabeça de dragão, garras, asas e cauda de nascença. "Dragão verde" pinta escamas, asas e cauda de verde.
+  "Sem asas" e "sem cauda" tiram uma ou outra.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
@@ -213,7 +215,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo, demônio, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
+  gorila, crocodilo, demônio, dragão, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
 - **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
   compridos, com 58 poses próprias. Corrida, boxe, muay thai e agarrões ainda usam a pose mais próxima.
