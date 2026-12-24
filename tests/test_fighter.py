@@ -1114,7 +1114,7 @@ def test_shorts_leave_the_shin_bare_and_join_the_foot(body: str) -> None:
 
 def test_what_goes_without_saying_is_added_to_the_text() -> None:
     assert outfit.fuller("lutador de quimono azul") == "lutador de quimono azul"
-    assert outfit.fuller("rei velho").endswith("capa vermelha")
+    assert outfit.fuller("rei velho").endswith("capa vermelha, cabelo branco")
     assert "capa" not in outfit.fuller("rei sem capa").replace("sem capa", "")
     princess = skirt.asked(outfit.fuller("princesa loira"), "#ffffff")
     assert princess and princess.long > 1.5

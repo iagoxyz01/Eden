@@ -87,7 +87,7 @@ def _load(
                 tuple(note["ground"]), note["scale"],
                 joints, parts >> 4,
                 stuff=stuff, belly=bool(note.get("belly")),
-                chest=_chest(folder / f"{name}.chest.webp", note))
+                chest=_chest(folder / "chest" / f"{name}.webp", note))
     return out
 
 
