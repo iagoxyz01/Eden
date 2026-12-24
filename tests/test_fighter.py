@@ -16,7 +16,7 @@ from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import arms, clips, gear, kit, pairs
+from spriteforge.fighter import arms, clips, gear, heads, kit, pairs
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
@@ -483,3 +483,30 @@ def test_a_lifted_knee_wears_the_trousers() -> None:
                 if drawing.stuff[y, x] == kit.MADE_OF.index("cloth"):
                     red, _, blue, _ = drawing.image[y, x].astype(int)
                     assert blue >= red, (body, name, side)
+
+
+def test_a_text_chooses_the_haircut() -> None:
+    assert {"careca", "moicano", "longo", "coque"} <= set(heads.styles("atletico"))
+    for text, style in (("lutador careca de faixa preta", "careca"), ("punk de rua", "moicano"),
+                        ("cabelo branco comprido", "longo"), ("samurai com katana", "coque"),
+                        ("lutador de roupa azul", None)):
+        assert heads.chosen("atletico", text) == style, text
+    assert heads.chosen("atletico", "careca", "own") is None
+    with pytest.raises(ValueError, match="cabeça"):
+        heads.chosen("atletico", "", "peruca")
+
+
+def test_another_head_leaves_the_body_alone() -> None:
+    colours = {"skin": "#f0c8a0", "hair": "#c02020", "cloth": "#2040c0", "cape": "#e0c020"}
+    poses = ["idle", "guard", "spin_3", "hit_low", "fall_2"]
+    before = kit.paint(colours, poses=poses)
+    after = kit.paint(colours, poses=poses, head="careca")
+    hair = kit.MADE_OF.index("hair")
+    for pose, old in before.items():
+        new = after[pose]
+        assert old.stuff is not None and new.stuff is not None
+        assert (new.stuff == hair).sum() < 0.05 * (old.stuff == hair).sum(), pose
+        assert all((new.joints[k] == old.joints[k]).all() for k in old.joints)
+        for part in (3, 4):  # arms may only gain what hair was covering
+            left, had = (((d.limbs == part) & (d.image[..., 3] > 128)).sum() for d in (new, old))
+            assert left >= 0.9 * had, pose

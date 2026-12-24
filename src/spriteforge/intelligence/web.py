@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,7 +16,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from spriteforge import __version__
 from spriteforge.contracts.models import (
     Attribute,
     CharacterSpec,
@@ -25,8 +25,8 @@ from spriteforge.contracts.models import (
     now,
 )
 from spriteforge.domain.prompt import normalise
-from spriteforge.fighter.talents import element_of
 from spriteforge.intelligence.normalise import facts
+from spriteforge.intelligence.prose import read
 
 Fetch = Callable[[str], bytes]
 CONFIDENCE = 0.4  # a page on something else that mentions a word is a hint, not a fact
@@ -35,6 +35,10 @@ STATED = 0.85  # a statement of Wikidata
 PROTECTED = re.compile(
     r"\b(?:trademark|copyright|franchise|video ?game character|fictional character|personagem fictici|"
     r"personagem de|jogo eletronico|franquia|marca registrada|capcom|bandai|netherrealm|nintendo)")
+
+OWNED = ("A pesquisa encontrou um personagem de uma obra existente. Use só como referência de "
+         "estilo e jogabilidade, e crie um personagem original.")
+PATIENCE = (2.0, 5.0)  # seconds between tries when a site asks to slow down
 
 
 class SearchFailed(RuntimeError):
@@ -56,12 +60,24 @@ class SearchProvider(Protocol):
 
 
 def fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": f"SpriteForge/{__version__}"})
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            return bytes(response.read(2 * 2**20))
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise SearchFailed(f"a pesquisa não respondeu: {error}") from error
+    """The answer of a site. One that says "too many requests" is asked again, a little later."""
+    # a plain client name: the search says nothing about the person or the project
+    request = urllib.request.Request(url, headers={"User-Agent": "python-client/1.0"})
+    for wait in (*PATIENCE, None):
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                return bytes(response.read(2 * 2**20))
+        except urllib.error.HTTPError as error:
+            if error.code != 429:
+                raise SearchFailed(f"a pesquisa não respondeu: {error}") from error
+            if wait is None:
+                raise SearchFailed(
+                    "o site pediu para esperar; tente de novo em alguns minutos") from error
+            asked = str(error.headers.get("Retry-After", ""))
+            time.sleep(min(float(asked), 15.0) if asked.isdigit() else wait)
+        except (urllib.error.URLError, TimeoutError) as error:
+            raise SearchFailed(f"a pesquisa não respondeu: {error}") from error
+    raise AssertionError("unreachable")
 
 
 def _answer(raw: bytes) -> dict[str, Any]:
@@ -136,44 +152,17 @@ class Wikipedia:
 STATEMENTS = {"P1884": "hair", "P1340": "eyes", "P21": "gender_presentation", "P2563": "powers",
               "P520": "weapon", "P106": "archetype", "P641": "combat_style"}
 _MANY = ("powers", "combat_style", "archetype", "weapon")
+# Occupations that make a fighter; "writer" and "painter" say little to somebody who draws a sprite.
+_FIGHTER = re.compile(r"\b(?:samurai|ronin|guerreir|soldad|espadachim|lutador|ninja|cavaleir|pirata|"
+                      r"mercenari|militar|general|artista marcial|assassin|cacador|warrior|soldier|"
+                      r"swordsman|fighter|knight|pirate|mercenary|martial artist|hunter|monk|monge)")
 _LISTS = ("powers", "abilities", "moves")
-
-_ABLE = re.compile(
-    r"\b(?:capaz de|capacidade de|habilidades? de|poder(?:es)? de|consegue|domina|manipula\w*|"
-    r"pode (?:lancar|controlar|voar|criar|usar|disparar|gerar)|"
-    r"able to|ability to|power to|capable of|manipulat\w+|"
-    r"can (?:fire|control|fly|create|use|shoot|throw|generate))\b")
-_TEMPER = re.compile(
-    r"\b(?:personalidade|temperamento|carater|e (?:descrit[oa]|conhecid[oa]) como|personality|"
-    r"is (?:described|portrayed|depicted) as)\b")
-_FIGHTS = re.compile(
-    r"\b(?:karate|carate|judo|jiu.?jitsu|kung.?fu|wushu|muay ?thai|boxe|boxing|kickbox\w*|taekwondo|"
-    r"capoeira|sumo|sambo|ninjutsu|wing chun|krav maga|aikido|kendo|kenjutsu|esgrima|fencing|savate|"
-    r"luta livre|wrestling|artes marciais mistas|mixed martial arts|ansatsuken)\b")
-
 
 def about(title: str, query: str) -> bool:
     """Whether a page is on what was asked: "Miyamoto Musashi" for "musashi"."""
     asked = set(re.findall(r"\w+", normalise(query)))
     named = set(re.findall(r"\w+", normalise(re.sub(r"\(.*?\)", "", title))))
     return bool(asked) and (named <= asked or asked <= named)
-
-
-def _told(sentence: str, first: bool) -> dict[str, str]:
-    """What a sentence says besides looks: origin, temper, school and powers."""
-    clean = normalise(sentence)
-    out: dict[str, str] = {}
-    if first:
-        out["origin"] = sentence[:300]
-    if style := _FIGHTS.search(clean):
-        out["combat_style"] = style.group()
-    if _TEMPER.search(clean):
-        out["personality"] = sentence[:300]
-    if able := _ABLE.search(clean):
-        out["abilities"] = re.split(r"[;:]", sentence[able.start():])[0].strip(" .,")[:120]
-    if element := element_of(sentence):
-        out["powers"] = element.label
-    return out
 
 
 def research(
@@ -210,24 +199,28 @@ def research(
             known.add(page.item)
             try:
                 url, said = provider.entry(page.item)
-            except SearchFailed:  # the text of the page is still there
+            except SearchFailed as error:  # the text of the page is still there
                 url, said = "", []
+                notes.append(f"O Wikidata não respondeu, então faltam os dados de lá: {error}")
             grouped: dict[str, list[str]] = {}
             for name, value in said:
                 grouped.setdefault(name, []).append(value)
             for name, values in grouped.items():
+                if name == "archetype":
+                    values = [v for v in values if _FIGHTER.search(normalise(v))] or values
                 shown = ", ".join(values[:3]) if name in _MANY else values[0]
                 for value in values if name in _LISTS else [shown]:
                     keep(name, value, STATED, ", ".join(values), f"{page.title} (Wikidata)", url)
-        if PROTECTED.search(normalise(page.text)) and not notes:
-            notes.append(
-                "A pesquisa encontrou um personagem de uma obra existente. Use só como referência de "
-                "estilo e jogabilidade, e crie um personagem original.")
-        text = re.sub(r"\n?=+ [^=\n]+ =+\n?", "\n", page.text)
-        sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
-        for i, sentence in enumerate(sentences[:400 if named else 40]):
-            for name, value in {**facts(sentence), **(_told(sentence, i == 0) if named else {})}.items():
-                keep(name, value, ON_TOPIC if named else CONFIDENCE, sentence, page.title, page.url)
+        if not named:  # one page on the character is worth more than ten that mention a word of it
+            if not any(about(p.title, query) for p in pages):
+                for sentence in re.split(r"(?<=[.!?])\s+|\n+", page.text)[:40]:
+                    for name, value in facts(sentence).items():
+                        keep(name, value, CONFIDENCE, sentence, page.title, page.url)
+            continue
+        if PROTECTED.search(normalise(page.text[:900])) and OWNED not in notes:
+            notes.append(OWNED)
+        for told in read(page.title, page.text):
+            keep(told.attribute, told.value, ON_TOPIC, told.passage, page.title, page.url)
     if not found:
         notes.append("Nada útil foi encontrado para esta pesquisa.")
     return CharacterSpecSupplement(

@@ -125,7 +125,7 @@ Há dois caminhos, com os mesmos 53 movimentos de luta, rastros e energia:
 
 | Motor | O que faz | Precisa de |
 |---|---|---|
-| `kit` | Lutadores já pintados, nas cores do seu personagem: pele, cabelo, roupa, faixa e luvas. O corte de cabelo e o modelo da roupa não mudam. | qualquer computador |
+| `kit` | Lutadores já pintados, nas cores do seu personagem: pele, cabelo, roupa, faixa e luvas. O cabelo pode trocar entre os cortes já pintados; o modelo da roupa não muda. | qualquer computador |
 | `anime` | Pinta um lutador novo com o Animagine XL 4.0, pose por pose. | GPU NVIDIA ou processador de servidor |
 
 ```bash
@@ -159,6 +159,11 @@ treino só sai com arquivos conferidos e de licença permitida ([política](DATA
 treina nada, e este projeto ainda não treinou nenhum peso.
 
 ### Corpos, criaturas, armas e misturas
+
+O cabelo sai do texto ("lutador careca", "moicano", "cabelo comprido", "coque") ou do menu **Cabelo** no estúdio,
+e vale para todas as poses. Na linha de comando é `--cabeca careca`. Só aparecem os cortes já pintados para aquele
+corpo (`spriteforge` nunca finge um corte que não tem). Nas poses de costas ou de lado, a cabeça é a mesma,
+girada ou espelhada.
 
 Na tela **Anatomia** você monta o corpo peça por peça (cabeça, cada braço, pernas, cores), vê qualquer pose com
 o esqueleto por cima e onde cai o peso do corpo, e cria o personagem dali. O ponto de equilíbrio é uma conta

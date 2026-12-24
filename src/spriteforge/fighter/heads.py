@@ -1,0 +1,160 @@
+"""Other heads for the painted bodies: haircuts, masks and hats that a text can ask for.
+
+A head is one drawing seen from the side. It goes onto the neck of every pose, turned the way that
+the pose looks, so the face and the hair stay the same in all of the frames.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import replace
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.hybrid import PARTS, turned_head
+from spriteforge.fighter.physique import Physique, plain
+
+FOLDER = Path(__file__).parent.parent / "data" / "fighter_heads"
+OWN = "own"  # the head that the body was painted with
+_FLAGS = tuple(MADE_OF.index(k) for k in ("skin", "hair", "cloth"))
+HEAD = PARTS.index("head") + 1
+
+# style -> its name and the words that ask for it; the first match wins
+STYLES: dict[str, tuple[str, str]] = {
+    "ninja": ("Capuz de ninja", r"mascara (?:de )?ninja|capuz ninja|ninja mascarad\w+|"
+              r"ninja (?:mask|hood)"),
+    "kasa": ("Chapéu de palha", r"chapeu (?:de palha|japones|conico|chines)|kasa|straw hat"),
+    "careca": ("Careca", r"carecas?|calv[oa]|cabeca raspada|sem cabelo|bald|shaved head"),
+    "moicano": ("Moicano", r"moicano|punk|mohawk"),
+    "topete": ("Topete", r"topete|pompadour|rockabilly"),
+    "dreads": ("Dreads", r"dreads?|dreadlocks|rastafari"),
+    "afro": ("Black power", r"black power|afro|cabelo (?:crespo|cacheado)|curly hair"),
+    "chiquinhas": ("Maria-chiquinha", r"marias?.chiquinhas?|chiquinhas|twin ?tails|pigtails"),
+    "coques": ("Dois coques", r"(?:dois|2) coques|coques|odango|double buns?|two buns"),
+    "tranca": ("Trança", r"trancas?|trancad[oa]|braid(?:ed|s)?"),
+    "chanel": ("Chanel", r"chanel|bob cut"),
+    "coque": ("Coque de samurai", r"coque|topknot|chonmage|samurais?|man bun"),
+    "rabo": ("Rabo de cavalo", r"rabo de cavalo|ponytail"),
+    "longo": ("Cabelo comprido", r"(?:cabelos? |cabeleira )(?:\w+ ){0,2}?(?:long[oa]s?|comprid[oa]s?|"
+              r"solto)|cabelud[oa]|long (?:\w+ )?hair"),
+    "bandana": ("Faixa na cabeça", r"bandana|faixa (?:\w+ )?na (?:cabeca|testa)|headband"),
+    "curto": ("Cabelo curto", r"(?:cabelos? )(?:\w+ ){0,2}?(?:curt[oa]s?|raspad[oa]s?)|corte militar|"
+              r"short (?:\w+ )?hair|buzz ?cut|crew cut"),
+}
+
+
+@lru_cache
+def _notes() -> dict[str, dict[str, object]]:
+    path = FOLDER / "heads.json"
+    return dict(json.loads(path.read_text("utf-8"))) if path.is_file() else {}
+
+
+def styles(body: str) -> list[str]:
+    """The heads that are drawn for a body."""
+    return [s for s in STYLES if f"{body}_{s}" in _notes()]
+
+
+def chosen(body: str, text: str, asked: str | None = None) -> str | None:
+    """The head to draw: the one asked for by name, or else the one that the text describes."""
+    if asked == OWN:
+        return None
+    if asked and asked not in styles(body):
+        known = ", ".join(styles(body)) or "só a dele"
+        raise ValueError(f"este corpo não tem a cabeça {asked!r}; há: {known}")
+    return asked or style_of(text, body)
+
+
+def style_of(text: str, body: str) -> str | None:
+    """The head that a text asks for, among those drawn for this body."""
+    clean = plain(text)
+    drawn = styles(body)
+    if "ninja" in drawn and re.search(r"\b(?:ninjas?|shinobi)\b", clean) and not re.search(
+            r"cabelo|hair|careca|bald", clean):  # a hood would hide the hair that was asked for
+        return "ninja"
+    return next((s for s, (_, words) in STYLES.items()
+                 if s in drawn and re.search(rf"\b(?:{words})\b", clean)), None)
+
+
+def load(body: str, style: str) -> Drawing:
+    note: Mapping[str, object] = _notes()[f"{body}_{style}"]
+    path = FOLDER / f"{body}_{style}"
+    with Image.open(path.with_suffix(".webp")) as image, Image.open(path.with_suffix(".png")) as map_:
+        parts = np.asarray(map_)
+        joints = note["joints"]
+        ground = note["ground"]
+        assert isinstance(joints, dict) and isinstance(ground, list)
+        return Drawing(np.asarray(image.convert("RGBA")), (float(ground[0]), float(ground[1])),
+                       float(str(note["scale"])), {k: np.array(v) for k, v in joints.items()},
+                       np.where(parts >> 4, HEAD, 0).astype(np.uint8), stuff=parts & 15)
+
+
+def wear(drawings: Mapping[str, Drawing], physique: Physique, head: Drawing) -> dict[str, Drawing]:
+    """Every pose with another head. What an arm holds before the face stays before it."""
+    assert head.stuff is not None
+    # Each kind of stuff travels in its own colour, so that turning the head cannot blend two into
+    # a third: red skin, green hair, blue cloth, white for a band.
+    flags = [np.isin(head.stuff, (k, MADE_OF.index("belt"))) * 255 for k in _FLAGS]
+    kinds = replace(head, image=np.dstack([*flags, head.image[..., 3]]).astype(np.uint8))
+    away = _mirrored(head), _mirrored(kinds)
+    return {pose: _worn(drawing, physique, *(away if _looks_back(drawing) else (head, kinds)))
+            for pose, drawing in drawings.items()}
+
+
+def _stuff_of(flags: np.ndarray) -> np.ndarray:
+    seen = flags[..., :3]
+    kind = np.array(_FLAGS)[seen.argmax(-1)]
+    return np.asarray(np.where(seen.max(-1) < 100, 0, np.where(
+        seen.min(-1) > 127, MADE_OF.index("belt"), kind)))
+
+
+def _looks_back(drawing: Drawing) -> bool:
+    at = drawing.joints
+    ears = [at[k][0] for k in ("ear_r", "ear_l") if k in at]
+    return float(at["nose"][0]) < float(sum(ears) / len(ears))
+
+
+def _mirrored(head: Drawing) -> Drawing:
+    assert head.limbs is not None
+    return replace(head, image=head.image[:, ::-1], limbs=head.limbs[:, ::-1],
+                   ground=(head.image.shape[1] - 1 - head.ground[0], head.ground[1]),
+                   joints={k: v * np.array([-1, 1, 1][:len(v)]) for k, v in head.joints.items()})
+
+
+def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -> Drawing:
+    margin = round(0.35 * drawing.scale)
+    pad = ((margin, margin), (margin, margin))
+    image = np.pad(drawing.image, (*pad, (0, 0)))
+    assert drawing.limbs is not None and drawing.stuff is not None
+    limbs, stuff = np.pad(drawing.limbs, pad), np.pad(drawing.stuff, pad)
+    ground = (drawing.ground[0] + margin, drawing.ground[1] + margin)
+    size = (image.shape[1], image.shape[0])
+    face = turned_head(head, physique, drawing.joints, ground, drawing.scale, size)
+    kind = turned_head(kinds, physique, drawing.joints, ground, drawing.scale, size)
+    old = (limbs == HEAD) | (stuff == MADE_OF.index("hair"))
+    arms = np.isin(limbs, [PARTS.index(p) + 1 for p in ("arm_near", "arm_far")]) & ~old
+    arms &= image[..., 3] > 0
+    y, x = np.mgrid[: size[1], : size[0]]
+    neck = drawing.joints["neck"]
+    throat = np.hypot(x - ground[0] - neck[0] * drawing.scale, y - ground[1] + neck[1] * drawing.scale)
+    old &= ~((stuff == MADE_OF.index("skin")) & (throat < 0.05 * drawing.scale))
+    image = image.copy()
+    image[old] = 0
+    limbs[old] = stuff[old] = 0
+    alpha = face[..., 3:].astype(np.float32) / 255 * ~arms[..., None]
+    under = image[..., 3:].astype(np.float32) / 255
+    total = alpha + under * (1 - alpha)
+    rgb = (face[..., :3] * alpha + image[..., :3] * under * (1 - alpha)) / np.maximum(total, 1e-6)
+    image = np.dstack([rgb, total * 255]).round().astype(np.uint8)
+    new = alpha[..., 0] > 0.5
+    limbs, stuff = np.where(new, HEAD, limbs), np.where(new, _stuff_of(kind), stuff)
+    ys, xs = np.nonzero(image[..., 3])
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    return Drawing(image[y0:y1, x0:x1], (ground[0] - x0, ground[1] - y0), drawing.scale,
+                   drawing.joints, limbs[y0:y1, x0:x1].astype(np.uint8),
+                   stuff=stuff[y0:y1, x0:x1].astype(np.uint8))

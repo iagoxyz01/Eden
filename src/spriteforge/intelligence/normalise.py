@@ -131,7 +131,7 @@ def facts(text: str) -> dict[str, str]:
                 break
     for name, noun in (
             ("hair", r"cabelos?|\bhair"), ("eyes", r"\bolhos?|\beyes?"), ("skin", r"\bpele|\bskin"),
-            ("face", r"cicatriz\w*|\bscars?"),
+            ("face", r"cicatriz\w*|\bscars?\b"),
             ("outfit", r"quimono|kimono|\bgi\b|armadura|armou?r\b|tunica|casaco|\bcoat|jaqueta|jacket|"
                        r"\bmanto|\brobe|uniforme?|camisa|camiseta|shirt|vestido|\bdress")):
         match = re.search(noun, clean)

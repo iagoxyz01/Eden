@@ -292,7 +292,7 @@ function generator(self, done) {
   const neural = caps.backends.find((b) => b.name === "anime");
   const modes = [
     ["CONSISTENT", "Lutador anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
-      : `Lutador já pintado, com 53 movimentos, em ${caps.physiques.filter((p) => p.ready).length} corpos que podem ser misturados e nas cores da sua ficha. O corte de cabelo e a roupa são os do corpo.`],
+      : `Lutador já pintado, com 53 movimentos, em ${caps.physiques.filter((p) => p.ready).length} corpos que podem ser misturados e nas cores da sua ficha. A roupa é a do corpo; o cabelo pode mudar.`],
     ["PRODUCTION", "Desenho por esqueleto", "Qualquer personagem, arma, estilo e tipo de jogo, com traço mais simples."],
     ["FAST", "Prévia", "O mesmo do anterior, com menos passos nos modelos neurais."]];
   const radios = modes.map(([key, title, text], i) => el("label.check", { style: "align-items:start" },

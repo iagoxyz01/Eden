@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
+from spriteforge.fighter import heads
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, combine, rough_parts, trace_parts
@@ -34,12 +35,12 @@ def ready(physique: str) -> bool:
 
 def paint(
     materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None,
-    trousers: str | None = None, poses: Collection[str] | None = None,
+    trousers: str | None = None, poses: Collection[str] | None = None, head: str | None = None,
 ) -> dict[str, Drawing]:
     """Every pose of one body in the colours of a character, with parts of other bodies if asked.
 
     A person wears one colour from neck to ankles, unless ``trousers`` gives the legs their own.
-    ``poses`` asks for a few of them only, which is quick.
+    ``poses`` asks for a few of them only, which is quick. ``head`` is a style of ``heads``.
     """
     colours = {
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
@@ -53,7 +54,13 @@ def paint(
         beast = PHYSIQUES[name].creature  # it wears nothing but trousers
         if beast:
             return _load(name, {**colours, "cloth": materials["pants"]}, poses)
-        return _load(name, {**colours, "trousers": trousers} if trousers else colours, poses)
+        made = _load(name, {**colours, "trousers": trousers} if trousers else colours, poses)
+        if not head or name != physique:
+            return made
+        other = heads.load(name, head)
+        assert other.stuff is not None
+        worn = replace(other, image=dye(other.image, other.stuff, colours))
+        return heads.wear(made, PHYSIQUES[name], worn)
 
     return combine(PHYSIQUES[physique], parts or {}, load)
 

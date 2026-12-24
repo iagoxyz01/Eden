@@ -32,6 +32,7 @@ from spriteforge.domain.character_spec import Style
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult
 from spriteforge.engine import Progress, SpriteForge
+from spriteforge.fighter import heads
 from spriteforge.fighter.talents import Element, from_card, told
 from spriteforge.intelligence.canon import Canon, identity_hash
 from spriteforge.observability import span
@@ -107,7 +108,8 @@ class Production:
     def animation_request(
         self, character_id: str, animations: list[str] | None = None, mode: Mode = "PRODUCTION",
         *, physique: str | None = None, stature: float | None = None,
-        parts: dict[Any, str] | None = None, gear: list[str] | None = None, **options: Any,
+        parts: dict[Any, str] | None = None, gear: list[str] | None = None,
+        head_style: str | None = None, **options: Any,
     ) -> GenerationRequest:
         """PRODUCTION draws over a rig, CONSISTENT paints beside a reference, FAST does the first
         with fewer steps."""
@@ -118,11 +120,14 @@ class Production:
             if backend != "auto" and (
                     "fighter" not in create_backend(backend, self.forge.settings).capabilities):
                 raise ValueError(f"the backend {backend!r} has no CONSISTENT mode; use 'anime' or 'kit'")
+            if head_style not in (None, heads.OWN, *heads.STYLES):
+                raise ValueError(f"cabeça desconhecida: {head_style!r}; há: {', '.join(heads.STYLES)}")
             canon = self.spec(character_id)
             return GenerationRequest(
                 task="fighter", character_id=character_id, prompt=canon.prompt,
                 talents=from_card({k: a.value for k, a in canon.combat.attributes.items()}),
-                backend=backend, physique=physique, stature=stature, parts=parts or {}, gear=gear)
+                backend=backend, physique=physique, stature=stature, parts=parts or {}, gear=gear,
+                head_style=head_style)
         spec = self.render_spec(character_id, **options)
         names = animations or (
             list(MINIMUM) if spec.genre == "luta" else list(get_genre(spec.genre or "luta").animations))

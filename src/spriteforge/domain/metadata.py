@@ -52,6 +52,9 @@ class GenerationRequest(SpecModel):
         default=None, max_length=20, description="Body of a painted fighter. Empty: from the text")
     parts: dict[Literal["head", "arm_near", "arm_far", "legs"], str] = Field(
         default_factory=dict, description="Parts taken from other painted fighters, by body name")
+    head_style: str | None = Field(
+        default=None, max_length=20,
+        description="Haircut, mask or hat of a painted fighter; own: the one of the body")
     gear: list[str] | None = Field(
         default=None, description="Weapon, wings and tail of a painted fighter; none: from the text")
     stature: float | None = Field(

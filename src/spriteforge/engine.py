@@ -33,7 +33,7 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
-from spriteforge.fighter import kit
+from spriteforge.fighter import heads, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.gear import GEAR, dress, gear_of
@@ -334,13 +334,17 @@ class SpriteForge:
             if missing:
                 raise BackendUnavailable(
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
+            head = None if physique.creature or "head" in parts else heads.chosen(
+                drawn, request.prompt, request.head_style)
+            hair = (f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
+                    else "O corte de cabelo e a roupa são os desse físico")
             warnings.append(
-                f"Lutador que vem pronto ({physique.label.lower()}), com as cores do seu personagem. O "
-                "corte de cabelo e a roupa são os desse físico; para desenhos novos use o motor anime.")
+                f"Lutador que vem pronto ({physique.label.lower()}), com as cores do seu personagem. "
+                f"{hair}; para desenhos novos use o motor anime.")
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
             step(0.1, "Pintando as poses")
             trousers = read_colors(spec.prompt)[0].get("pants")
-            drawings = kit.paint(spec.appearance.materials, drawn, parts, trousers)
+            drawings = kit.paint(spec.appearance.materials, drawn, parts, trousers, head=head)
         else:
             refiner = Refiner(backend, self.workspace.cache, request)
 

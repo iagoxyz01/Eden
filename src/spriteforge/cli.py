@@ -22,6 +22,7 @@ from spriteforge.domain.metadata import GenerationRequest, GenerationResult, Val
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.fighter.gear import GEAR
+from spriteforge.fighter.heads import STYLES
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.hardware import detect
 from spriteforge.licenses import LicenseError
@@ -228,6 +229,8 @@ def fighter(
         "--altura", help="1 é a altura padrão; de 0.6 a 1.5. Vazio: a do físico.")] = None,
     parts: Annotated[list[str] | None, typer.Option(
         "--parte", help="Ex.: head=tubarao arm_near=gorila arm_far=crocodilo legs=robo.")] = None,
+    head: Annotated[str | None, typer.Option(
+        "--cabeca", help=f"{', '.join(STYLES)}; own é a do físico. Vazio: pelo texto.")] = None,
     gear: Annotated[list[str] | None, typer.Option(
         "--equipar", help=f"{', '.join(GEAR)}. Vazio: pelo texto.")] = None,
     talents: Annotated[str, typer.Option(
@@ -236,6 +239,7 @@ def fighter(
     """Criar um lutador anime completo. Sem o modelo anime, usa o que vem pronto."""
     request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend,
                                 physique=physique, stature=stature, gear=gear or None, talents=talents,
+                                head_style=head,
                                 parts=cast(Any, dict(p.split("=", 1) for p in parts or ())))
 
     def show(fraction: float, message: str) -> None:

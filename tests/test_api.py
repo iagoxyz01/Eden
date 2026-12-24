@@ -240,3 +240,8 @@ def test_studio_serves_the_sdk_and_the_export_screens(tmp_path: Path) -> None:
         page = http.get("/").text
         assert "#/exportar" in page and "#/integracao" in page
         assert "export async function integrate" in http.get("/static/deliver.js").text
+
+
+def test_the_api_offers_the_painted_haircuts(client: TestClient) -> None:
+    bodies = {b["name"]: b for b in client.get("/v1/capabilities").json()["physiques"]}
+    assert {"name": "careca", "label": "Careca"} in bodies["atletico"]["heads"]

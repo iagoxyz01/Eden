@@ -105,6 +105,15 @@ export function physiquePicker({ physiques, gear }) {
   const height = el("select", {}, new Option("Do corpo", ""),
     ...[["Muito baixo", 0.7], ["Baixo", 0.85], ["Médio", 1], ["Alto", 1.12], ["Muito alto", 1.25], ["Gigante", 1.4]]
       .map(([label, value]) => new Option(label, value)));
+  const head = el("select");
+  const fill = () => {
+    const own = usable.find((p) => p.name === body.value)?.heads || [];
+    const kept = head.value;
+    head.replaceChildren(new Option("Pelo texto", ""), new Option("Do corpo", "own"), ...own.map((h) => new Option(h.label, h.name)));
+    head.value = [...head.options].some((o) => o.value === kept) ? kept : "";
+  };
+  body.addEventListener("change", fill);
+  fill();
   const parts = [["head", "Cabeça"], ["arm_near", "Braço da frente"], ["arm_far", "Braço de trás"], ["legs", "Pernas"]]
     .map(([key, label]) => [key, label, list("Do corpo")]);
   const wear = [["weapon", "Arma"], ["wing", "Asas"], ["tail", "Cauda"], ["arms", "Braços"]]
@@ -114,11 +123,12 @@ export function physiquePicker({ physiques, gear }) {
   return {
     fields: [
       el("div.row", {}, wear.map(([label, select]) => el("label", {}, label, select))),
-      el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height)),
+      el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height), el("label", {}, "Cabelo", head)),
       el("details", {}, el("summary", {}, "Misturar partes"),
         el("div.row", {}, parts.map(([, label, select]) => el("label", {}, label, select))))],
     values: () => ({
       physique: body.value || null, stature: height.value ? Number(height.value) : null,
+      head_style: head.value || null,
       gear: wear.some(([, s]) => s.value) ? wear.map(([, s]) => s.value).filter((v) => v && v !== "-") : null,
       parts: Object.fromEntries(parts.filter(([, , s]) => s.value).map(([key, , s]) => [key, s.value])),
     }),

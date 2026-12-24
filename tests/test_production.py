@@ -8,8 +8,10 @@ import threading
 import time
 import zipfile
 from collections.abc import Iterator
+from email.message import Message
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
@@ -36,6 +38,7 @@ from spriteforge.fighter.hybrid import parts_of
 from spriteforge.fighter.keyposes import KEY_POSES, STAND_INS
 from spriteforge.fighter.kit import FOLDER, MADE_OF, dye
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of
+from spriteforge.intelligence import prose, web
 from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.card import CardRejected, read_card
 from spriteforge.intelligence.ocr import Line, TextReader, join_rows
@@ -185,13 +188,55 @@ def library_of_names(url: str) -> bytes:
     return json.dumps({"query": {"pages": [other, page]}}).encode()
 
 
+PROSE = """Tamiro Ishi (田; c. 1584 – 13 de junho de 1645) foi um espadachim e ronin do Japão.
+Ele nunca cortou o cabelo, segundo a lenda. O poder de Ieyasu no Japão crescia.
+Tamiro lutava com duas espadas. Sua espada era longa, e a espada curta ficava na outra mão.
+Ele tinha cabelos longos e pretos e uma cicatriz na testa. Era capaz de cortar uma flecha no ar.
+Seu livro saiu pela Arms and Armour Press, e as mudanças foram scarce.
+== Na cultura popular ==
+No filme ele tem olhos verdes, usa um machado e luta kung fu.
+=== Jogos ===
+Ele veste um casaco azul.
+"""
+
+
+def test_a_page_is_read_as_prose_and_not_as_a_card() -> None:
+    got: dict[str, list[str]] = {}
+    for told in prose.read("Tamiro Ishi", PROSE):
+        got.setdefault(told.attribute, []).append(told.value)
+    assert got["weapon"] == ["duas espadas"] and got["hair"] == ["cabelos longos e pretos"]
+    assert got["face"] == ["cicatriz na testa"] and "ronin" in got["archetype"][0]
+    assert got["abilities"] == ["cortar uma flecha no ar"]
+    assert got["origin"][0].endswith("ronin do Japão.") and "1584" not in got["origin"][0]
+    assert not {"eyes", "outfit", "combat_style", "accessories", "personality"} & set(got)
+
+
+def test_a_busy_site_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    def busy(request: Any, timeout: float) -> Any:
+        calls.append(request.get_header("User-agent"))
+        if len(calls) < 3:
+            raise HTTPError(request.full_url, 429, "Too Many Requests", Message(), None)
+        return io.BytesIO(b"{}")
+
+    monkeypatch.setattr(web, "PATIENCE", (0.0, 0.0))
+    monkeypatch.setattr(web.urllib.request, "urlopen", busy)
+    assert web.fetch("https://example.org") == b"{}" and len(calls) == 3
+    assert "spriteforge" not in str(calls).lower()
+    calls.clear()
+    monkeypatch.setattr(web, "PATIENCE", ())
+    with pytest.raises(web.SearchFailed, match="esperar"):
+        web.fetch("https://example.org")
+
+
 def test_research_on_a_name_becomes_a_character(tmp_path: Path) -> None:
     canon = factory(tmp_path).canon
     canon.provider = Wikipedia(("pt",), library_of_names)
     found = canon.look_up("Ryza")
     got = {k: a.value for k, a in found.attributes.items()}
     assert got["hair"] == "cabelo ruivo" and got["combat_style"] == "capoeira"
-    assert got["powers"] == ["Fogo"] and "lanca" in str(got["weapon"])
+    assert got["powers"] == ["Fogo"] and got["weapon"] == "lança"
     assert str(got["origin"]).startswith("Ryza Tanaka nasceu") and "calma" in str(got["personality"])
     assert found.attributes["hair"].confidence > found.attributes["weapon"].confidence
     assert not canon.all()  # nothing is a character before a person chooses
@@ -430,6 +475,8 @@ def test_card_to_playable_character_over_http(client: TestClient) -> None:
     assert client.patch(hero, json={"attributes": {"hair": "preto"}}).status_code == 409
     finish(client, "/characters/kael/model-sheet")
     finish(client, "/characters/kael/animations", {"animations": MOVES[:2]})
+    assert client.post(f"{hero}/animations", json={"mode": "CONSISTENT", "head_style": "peruca"}
+                       ).status_code == 422
     tuned = client.put(f"{hero}/combat/light_punch", json={"damage": 30})
     assert tuned.json()["light_punch"]["damage"] == 30
     finish(client, "/characters/kael/compile")
