@@ -277,7 +277,8 @@ def regenerate_animation(
     if made.backend in ("anime", "kit"):
         raise ValueError("num lutador pintado, troque quadros em .../repair ou crie outro")
     request = factory.animation_request(
-        character_id, [animation_id], genre=made.genre or "luta", style=made.style, size=made.width)
+        character_id, [animation_id], genre=made.genre or "luta", style=made.style,
+        backend=made.backend, size=made.width)
     return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s, reuse=False)
 
 

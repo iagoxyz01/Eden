@@ -440,6 +440,34 @@ def test_compatible_partial_updates_preserve_other_animations(tmp_path: Path) ->
     assert by_asset == {old.asset_id: {"idle"}, fresh.asset_id: {"walk"}}
 
 
+def test_partial_direction_updates_keep_other_directions(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    request = made.animation_request("kael", ["idle", "walk"], backend="procedural", genre="rpg")
+    old = made.forge.generate(request.model_copy(update={"directions": ["S", "N"]}))
+    fresh = made.forge.generate(request.model_copy(update={"directions": ["N"], "animations": ["walk"]}))
+    clips, _ = made.sources("kael")
+    by_asset = {s.meta.asset_id: {(f.animation, f.direction) for f in s.meta.frames} for s in clips}
+    assert by_asset == {old.asset_id: {("idle", "S"), ("idle", "N"), ("walk", "S")},
+                        fresh.asset_id: {("walk", "N")}}
+    made.compile("kael")
+    assert set(made.bundle("kael").animations()) == {"idle_S", "idle_N", "walk_S", "walk_N"}
+    repaired = made.repair("kael", "walk_N", [0])
+    assert len(repaired["redone"]) == 1
+    assert set(made.bundle("kael").animations()) == {"idle_S", "idle_N", "walk_S", "walk_N"}
+
+
+def test_consistent_mode_explicitly_requires_a_complete_fighter(tmp_path: Path) -> None:
+    made = factory(tmp_path)
+    made.canon.create(text=CARD, character_id="kael")
+    made.canon.approve("kael")
+    with pytest.raises(ValueError, match="exclusivo para jogos de luta"):
+        made.animation_request("kael", mode="CONSISTENT", genre="rpg")
+    with pytest.raises(ValueError, match="não aceita uma lista"):
+        made.animation_request("kael", ["idle"], mode="CONSISTENT")
+
+
 def test_designer_numbers_reach_the_package(tmp_path: Path) -> None:
     made = factory(tmp_path)
     made.canon.create(text=CARD, character_id="kael")

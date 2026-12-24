@@ -41,7 +41,24 @@ depende de pacotes estáveis, não de alterações na engine.
   apenas porque a operação terminou; arquivos já escritos podem continuar no histórico.
 - Regressões: cache com frame removido, recuperação de JSON truncado e cancelamento tardio.
 
+## Rodada 3 — produção para diferentes gêneros
+
+- Atualização incremental por par animação/direção: um novo norte não apaga o sul.
+- O compilador e o reparo usam o mesmo conjunto global de direções na composição
+  dos identificadores, evitando colisões entre sprites produzidos separadamente.
+- Refazer uma animação pela API mantém o backend da ficha de renderização.
+- A etapa Gerar começa no modo multigênero; o modo anime pintado é claramente
+  reservado a lutadores completos. Combinações não suportadas retornam erro
+  explícito em vez de gerar outro gênero ou ignorar movimentos solicitados.
+- Regressões: atualização em direções parciais, reparo, rejeição de modo incompatível
+  e fluxo de card/pacote inválido no smoke test de navegador.
+- Smoke de todos os gêneros cadastrados: gerar um sprite procedural original e
+  conferir se os PNGs têm as dimensões declaradas e pixels visíveis.
+
 ## Como trabalhar
+
+O workflow **Eden quick regression** executa os testes focados e smoke dos gêneros
+com limite de tempo, em paralelo com o CI completo.
 
 Cada alteração deve ter teste reproduzível. Executar testes unitários, lint, análise
 de tipos, CI completa e verificação visual do laboratório quando aplicável; corrigir

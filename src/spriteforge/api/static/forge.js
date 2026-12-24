@@ -293,10 +293,10 @@ function generator(self, done) {
   const modes = [
     ["CONSISTENT", "Lutador anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
       : `Lutador já pintado, com 53 movimentos, em ${caps.physiques.filter((p) => p.ready).length} corpos que podem ser misturados e nas cores da sua ficha. A roupa é a do corpo; o cabelo pode mudar.`],
-    ["PRODUCTION", "Desenho por esqueleto", "Qualquer personagem, arma, estilo e tipo de jogo, com traço mais simples."],
+    ["PRODUCTION", "Desenho por esqueleto", "Personagens e objetos compatíveis com o motor de rig, em diversos gêneros e estilos."],
     ["FAST", "Prévia", "O mesmo do anterior, com menos passos nos modelos neurais."]];
-  const radios = modes.map(([key, title, text], i) => el("label.check", { style: "align-items:start" },
-    el("input", { type: "radio", name: "mode", value: key, checked: !i}),
+  const radios = modes.map(([key, title, text]) => el("label.check", { style: "align-items:start" },
+    el("input", { type: "radio", name: "mode", value: key, checked: key === "PRODUCTION"}),
     el("span", {}, el("strong", {}, title), el("br"), el("span.soft", {}, text))));
   const genre = el("select", {}, games.map((g) => new Option(g.title, g.name)));
   const style = el("select", {}, [["pixel_art", "Pixel art"], ["anime", "Anime"], ["flat", "Flat"], ["painted", "Pintura"]].map(([v, t]) => new Option(t, v)));
@@ -315,11 +315,11 @@ function generator(self, done) {
   genre.onchange = fill;
   boxes.onchange = tell;
   fill();
-  const options = el("div", { hidden: true, style: "display:grid;gap:14px" },
+  const options = el("div", { style: "display:grid;gap:14px" },
     el("div.row", {}, el("label", {}, "Tipo de jogo", genre), el("label", {}, "Estilo", style), el("label", {}, "Tamanho", size)),
     el("details", {}, el("summary", {}, "Animações", count), boxes));
   const picker = physiquePicker(caps);
-  const looks = el("div", { style: "display:grid;gap:12px" }, picker.fields);
+  const looks = el("div", { hidden: true, style: "display:grid;gap:12px" }, picker.fields);
   for (const radio of radios) radio.onchange = () => {
     options.hidden = $("input", radio).value === "CONSISTENT";
     looks.hidden = !options.hidden;
@@ -329,7 +329,10 @@ function generator(self, done) {
     const mode = $("input[name=mode]:checked", node.closest("section")).value;
     if (mode !== "CONSISTENT" && !animations.length) throw new Error("Escolha pelo menos uma animação");
     await follow(await api(`/characters/${self.id}/animations`, {
-      animations: mode === "CONSISTENT" ? null : animations, mode, genre: genre.value, style: style.value, size: size.value ? Number(size.value) : null,
+      animations: mode === "CONSISTENT" ? null : animations, mode,
+      genre: mode === "CONSISTENT" ? "luta" : genre.value,
+      style: mode === "CONSISTENT" ? "anime" : style.value,
+      size: mode === "CONSISTENT" || !size.value ? null : Number(size.value),
       ...(mode === "CONSISTENT" ? picker.values() : {}),
     }), (job) => { node.textContent = `${Math.round(job.progress * 100)}% ${job.message || "Na fila"}`; });
     node.textContent = "Montando o pacote";

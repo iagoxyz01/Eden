@@ -93,7 +93,7 @@ def main() -> None:
         path = url.path
         if path == "/v1/events":
             return route.fulfill(status=200, content_type="text/event-stream", body=": test\n\n")
-        if "/files/" in path:
+        if "/files/" in path or path == "/v1/characters/fixture/card":
             return route.fulfill(content_type="image/png", body=image)
         if path == "/v1/capabilities":
             data = caps
@@ -105,6 +105,19 @@ def main() -> None:
                     for k, v in assets.items()]
         elif path.startswith("/v1/assets/"):
             data = assets[path.split("/")[3]]
+        elif path == "/v1/characters/fixture":
+            data = dict(stable_id="fixture", name="Personagem de teste", status="locked", revision=1,
+                        sources=[dict(kind="character_card", name="card.png")], evidence=[],
+                        prompt="lutador de teste")
+        elif path == "/v1/characters/fixture/revisions":
+            data = [1]
+        elif path == "/v1/characters/fixture/validate":
+            data = dict(passed=False, problems=["atlas corrompido (teste)"])
+        elif path == "/v1/characters/fixture/assets":
+            data = [assets["fighter"]]
+        elif path in ("/v1/characters/fixture/animations", "/v1/characters/fixture/compile"):
+            requests.append(route.request.post_data_json)
+            data = dict(id="test-forge", status="succeeded", finished_at="2026-01-01T00:00:00Z")
         elif path == "/v1/genres/corrida/requests":
             data = [dict(task="object", prompt="carro", view="overhead", backend="auto")]
         elif path == "/v1/jobs" and route.request.method == "POST":
@@ -202,6 +215,24 @@ def main() -> None:
             if os.environ.get("EDEN_SCREENSHOT"):
                 page.screenshot(path="sprite-lab-mobile.png", full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            # Card-to-character workflow: a failed validation is not a ready package.
+            page.set_viewport_size({"width": 1440, "height": 950})
+            page.evaluate('location.hash = "#/forja/fixture/criar"')
+            page.locator("#view img.card-picture").wait_for()
+            page.wait_for_function('document.querySelector("#view img.card-picture").naturalWidth > 0')
+            page.evaluate('location.hash = "#/forja/fixture/animar"')
+            page.get_by_text("Pacote com problemas: atlas corrompido (teste)").wait_for()
+            assert page.get_by_role("button", name="Montar pacote").is_visible()
+            assert page.locator('#view input[name="mode"][value="PRODUCTION"]').is_checked()
+            game = page.get_by_label("Tipo de jogo")
+            game.select_option("rpg")
+            page.locator('#view input[name="mode"][value="CONSISTENT"]').check()
+            assert not game.is_visible()
+            with page.expect_response("**/v1/characters/fixture/compile"):
+                page.get_by_role("button", name="Gerar animações").click()
+            page.get_by_role("button", name="Gerar animações").wait_for()
+            assert requests[-2]["genre"] == "luta" and requests[-2]["style"] == "anime"
+            assert requests[-2]["animations"] is None
             assert not errors, errors
             browser.close()
     finally:

@@ -134,6 +134,11 @@ class Production:
         with fewer steps."""
         backend = str(options.get("backend", "auto"))
         if mode == "CONSISTENT":
+            if options.get("genre", "luta") != "luta":
+                raise ValueError("CONSISTENT é exclusivo para jogos de luta; use PRODUCTION ou FAST")
+            if animations is not None:
+                raise ValueError(
+                    "CONSISTENT gera um lutador completo; não aceita uma lista de movimentos")
             if self.canon.exists(character_id) and self.canon.get(character_id).status != "locked":
                 raise NotApproved("aprove o personagem antes de gerar imagens")
             if backend != "auto" and (
@@ -209,7 +214,7 @@ class Production:
         first = next((a for a in mine if a.task == "character_animation"), None)
         if first is None:
             return [], None
-        taken: set[str] = set()
+        taken: set[tuple[str, str]] = set()
         out: list[Source] = []
         for meta in mine:  # newest first
             if meta.task != "character_animation" or self._recipe(meta) != self._recipe(first):
@@ -218,11 +223,11 @@ class Production:
                 talents = from_card({k: a.value for k, a in canon.combat.attributes.items()})
                 if meta.request.get("talents") != talents:
                     continue
-            new = {f.animation for f in meta.frames} - taken
+            new = {(f.animation, f.direction or "E") for f in meta.frames} - taken
             if new:
                 source = open_source(self.workspace, meta.asset_id)
                 source.meta = meta.model_copy(update={
-                    "frames": [f for f in meta.frames if f.animation in new]})
+                    "frames": [f for f in meta.frames if (f.animation, f.direction or "E") in new]})
                 out.append(source)
                 taken |= new
             if meta.backend in ("anime", "kit"):
@@ -371,12 +376,12 @@ class Production:
         if not sources:
             raise NotFound("gere pelo menos uma animação antes de refazer quadros")
         wanted: list[tuple[Source, list[str]]] = []
+        many = len({f.direction or "E" for source in sources for f in source.meta.frames}) > 1
         seen = False
         for source in sources:
             clips: dict[tuple[str, str], list[Any]] = {}
             for f in source.meta.frames:
                 clips.setdefault((f.animation, f.direction or "E"), []).append(f)
-            many = len({d for _, d in clips}) > 1
             names: list[str] = []
             for (name, direction), group in clips.items():
                 if animation not in (None, f"{name}_{direction}" if many else name):
