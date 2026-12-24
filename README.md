@@ -320,6 +320,21 @@ curl -o heroi.zip $API/characters/heroi/export/generic
 O progresso ao vivo sai em `/v1/events` (server-sent events), as métricas em `/v1/metrics` e os contratos em
 `/v1/contracts`. As rotas antigas de `/api/v1` continuam funcionando.
 
+Para um editor ou um script em Python há um cliente pronto, em um arquivo só e sem dependências
+(`src/spriteforge/client.py`, pode ser copiado para outro projeto):
+
+```python
+from spriteforge.client import SpriteForgeClient
+
+forge = SpriteForgeClient()
+pasta = forge.make("lutadora de fogo com espada", "assets/lutadora", adapter="generic",
+                   on_progress=lambda tarefa: print(tarefa["progress"], tarefa["message"]))
+```
+
+`make` faz tudo de uma vez e aprova a ficha sozinho. `create`, `send_card`, `edit`, `approve`, `animate`,
+`wait`, `cancel`, `replace_frames`, `compile` e `download` fazem um passo de cada vez. Uma engine em outra
+linguagem usa as mesmas rotas HTTP acima.
+
 A API não tem senha e atende só o próprio computador. Não a exponha na internet.
 
 ## Arquivos gerados

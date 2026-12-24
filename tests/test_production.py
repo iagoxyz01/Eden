@@ -442,3 +442,44 @@ def test_command_line(tmp_path: Path) -> None:
     assert runner.invoke(cli, [*home, "asset", "validate", str(out)]).exit_code == 1
     call("contracts", str(tmp_path / "schemas"))
     assert len(list((tmp_path / "schemas").glob("*.json"))) == len(CONTRACTS)
+
+
+def test_sdk_from_text_to_files(tmp_path: Path) -> None:
+    import socket
+    import threading
+
+    import uvicorn
+
+    from spriteforge.client import SpriteForgeClient, SpriteForgeError
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(
+        create_app(Settings(home=tmp_path / "home")), port=port, log_level="error"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    try:
+        while not server.started:
+            time.sleep(0.02)
+        sdk = SpriteForgeClient(f"http://127.0.0.1:{port}")
+        seen: list[float] = []
+        folder = sdk.make("ninja azul com espada", tmp_path / "ninja", character_id="ninja",
+                          animations=MOVES[:2], mode="PRODUCTION",
+                          on_progress=lambda job: seen.append(job["progress"]))
+        assert list(folder.rglob("manifest.json")) and 1.0 in seen
+        assert sdk.manifest("ninja")["character_id"] == "ninja"
+        assert "generic" in {a["name"] for a in sdk.adapters()}
+        card = tmp_path / "card.txt"
+        card.write_text(CARD, "utf-8")
+        sdk.create(character_id="kael")
+        sdk.wait(sdk.send_card("kael", card))
+        assert sdk.character("kael")["name"] == "Kael Veyra"
+        with pytest.raises(SpriteForgeError) as refused:
+            sdk.animate("kael")
+        assert refused.value.status == 409
+    finally:
+        server.should_exit = True
+        thread.join()
+    with pytest.raises(SpriteForgeError, match="spriteforge serve"):
+        sdk.character("kael")
