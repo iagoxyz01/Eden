@@ -751,7 +751,15 @@ window.addEventListener("resize", draw);
     $("#animations").onchange = countMoves;
     $("#character").genre.replaceChildren(
       new Option("Livre (eu escolho tudo)", ""), ...caps.genres.map((g) => new Option(g.title, g.name)));
-    $("#character").genre.onchange = applyGenre;
+    $("#character").genre.onchange = () => {
+      applyGenre();
+      // The painted fighters are the best that this computer can make, so a fighting game begins with them.
+      const engine = $("#backend");
+      if ($("#character").genre.value === "luta" && engine.value === "auto" && [...engine.options].some((o) => o.value === "kit")) {
+        engine.value = "kit";
+        applyBackend();
+      }
+    };
     applyGenre();
     const ready = caps.backends.filter((b) => b.ready && b.name !== "mock");
     $("#backend").replaceChildren(
