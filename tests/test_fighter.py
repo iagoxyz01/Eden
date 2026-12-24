@@ -799,7 +799,7 @@ def test_the_plates_go_on_behind_an_arm_that_moves_away() -> None:
     assert np.median(chest[under][:, 1]) < 0.6 * np.median(smooth[under][:, 1])
 
 
-@pytest.mark.parametrize("body", ["atletico", "gigante"])
+@pytest.mark.parametrize("body", ["atletico", "gigante", "pesado"])
 def test_without_a_shirt_the_chest_is_skin_and_the_trousers_stay(body: str) -> None:
     from spriteforge.fighter import torso
 
@@ -815,3 +815,12 @@ def test_without_a_shirt_the_chest_is_skin_and_the_trousers_stay(body: str) -> N
         trousers = (old.stuff == 3) & (old.limbs == 4)
         assert (new.image[trousers] == old.image[trousers]).all(-1).mean() > 0.97
         assert new.relief is not None and new.relief(new).shape == new.limbs.shape
+
+
+def test_glasses_stay_off_the_back_of_a_head() -> None:
+    painted = kit.paint(COLOURS, "pesado", poses=["idle", "spin_3"])
+    worn = headgear.wear(painted, ["oculos"], COLOURS, "pesado")
+    assert np.array_equal(worn["spin_3"].image, painted["spin_3"].image)
+    assert not np.array_equal(worn["idle"].image, painted["idle"].image)
+    crowned = headgear.wear(painted, ["coroa"], COLOURS, "pesado")
+    assert not np.array_equal(crowned["spin_3"].image, painted["spin_3"].image)

@@ -197,7 +197,8 @@ spriteforge fighter "leão com asas de dragão, cauda e quatro braços"
 spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar machado
 ```
 
-- **Corpos prontos no motor `kit`:** atlético, feminino, gigante, leão, gorila e crocodilo. Os outros físicos humanos usam por
+- **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
+  gorila e crocodilo. Os outros físicos humanos usam por
   enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 10 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos

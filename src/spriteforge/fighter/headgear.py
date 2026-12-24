@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from PIL import Image, ImageDraw
 
-from spriteforge.fighter.assemble import Drawing
+from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.physique import plain
 
@@ -93,6 +93,7 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 }
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
+_ON_THE_FACE = {"oculos", "tapa_olho"}
 _BACKS = {"spin_2", "spin_4"}  # a face that is not found there is on the other side
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a"}
@@ -116,7 +117,20 @@ def wear(
         return dict(drawings)
     colours = {**_COLOURS, "skin": materials["skin"], "metal": materials.get("armor", "#a9b4c6"),
                "trim": materials["cape"]}
-    return {pose: _with(drawing, shapes, colours, body, pose) for pose, drawing in drawings.items()}
+    round_the_head = [s for name in names if name not in _ON_THE_FACE for s in GEAR[name][2]]
+    return {pose: _with(drawing, round_the_head if _looks_away(drawing) else shapes, colours, body,
+                        pose) for pose, drawing in drawings.items()}
+
+
+def _looks_away(drawing: Drawing) -> bool:
+    """Only hair where the face would be."""
+    if drawing.stuff is None or drawing.limbs is None:
+        return False
+    y, x = np.mgrid[: drawing.limbs.shape[0], : drawing.limbs.shape[1]]
+    x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
+    nose = drawing.joints["nose"]
+    face = (drawing.limbs == _HEAD) & (np.hypot(x - nose[0], y - nose[1]) < 0.03)
+    return bool(face.any()) and float((drawing.stuff[face] == MADE_OF.index("hair")).mean()) > 0.8
 
 
 def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray, np.ndarray] | None:
@@ -151,7 +165,7 @@ def _up(ahead: np.ndarray) -> np.ndarray:
 def _with(
     drawing: Drawing, shapes: list[Shape], colours: Mapping[str, str], body: str, pose: str,
 ) -> Drawing:
-    seen = eye_of(drawing, body, pose)
+    seen = eye_of(drawing, body, pose) if shapes else None
     if seen is None:  # the back of a head
         return drawing
     eye, ahead = seen
