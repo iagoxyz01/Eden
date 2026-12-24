@@ -887,6 +887,7 @@ def test_the_word_for_a_woman_gives_a_woman(prompt: str, body: str) -> None:
 @pytest.mark.parametrize(("prompt", "weapon"), [
     ("cowboy de chapéu", "pistola"), ("soldado com metralhadora", "fuzil"),
     ("pistoleira com duas pistolas", "pistolas"), ("cowboy com dois revólveres", "pistolas"),
+    ("mago de fogo", "cajado"), ("feiticeira com adaga", "adaga"),
     ("arqueira elfa", "arco"), ("arqueiro com espada", "espada"), ("caçador de arco e flecha", "arco"),
     ("caçadora com escopeta", "escopeta"), ("pistoleiro com espada", "espada"),
 ])

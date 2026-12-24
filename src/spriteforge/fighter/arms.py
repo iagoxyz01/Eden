@@ -1099,6 +1099,7 @@ STYLES = {
     "clava": _HEAVY,
     "lanca": _POLE,
     "bastao": _POLE,
+    "cajado": _POLE,
     "tridente": _POLE,
     "foice": _SCYTHE,
     "adaga": _DAGGER,

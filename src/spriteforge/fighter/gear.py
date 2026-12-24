@@ -60,6 +60,7 @@ class Gear:
 _ROLES = re.compile(
     r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
+    r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
@@ -70,7 +71,9 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
     Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]"),
     Gear("foice", "Foice", "slash", .95, .24, r"foices?|scythe|ceifador\w*"),
-    Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|cajado|staff|bo"),
+    Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|staff|bo"),
+    Gear("cajado", "Cajado mágico", "thrust", 1.05, .34,
+         r"cajados?|mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage"),
     Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
     Gear("adagas", "Duas adagas", "slash", .32, .16,
          rf"(?:{_TWO} )?(?:adagas|facas|punhais|daggers|knives)", "adaga"),
