@@ -805,11 +805,13 @@ def test_without_a_shirt_the_chest_is_skin_and_the_trousers_stay(body: str) -> N
 
     assert torso.asked("lutador sem camisa") and torso.asked("bárbaro ruivo")
     assert not torso.asked("lutador de camisa azul")
-    before = kit.paint(COLOURS, body, poses=["fierce_3", "win"])
+    before = kit.paint({**COLOURS, "cloth": "#2040c0"}, body, poses=["fierce_3", "win"])
     for pose, new in torso.bare(before, body).items():
         old = before[pose]
         jacket = (old.stuff == 3) & (old.limbs == 0)
-        assert (new.stuff[jacket] == 1).mean() > 0.7
+        warm = new.image[..., 0].astype(int) > new.image[..., 2].astype(int) + 20
+        assert warm[jacket].mean() > 0.6
+        assert (new.stuff[jacket] == 3).mean() > 0.7  # so that an arm never takes a piece of the back
         trousers = (old.stuff == 3) & (old.limbs == 4)
         assert (new.image[trousers] == old.image[trousers]).all(-1).mean() > 0.97
         assert new.relief is not None and new.relief(new).shape == new.limbs.shape

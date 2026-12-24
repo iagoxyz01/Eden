@@ -62,7 +62,7 @@ def _undressed(drawing: Drawing, body: str, pose: str) -> Drawing:
     image[near, :3] = made[near].astype(np.uint8)
     image[edge, :3] = (tone * 0.2).astype(np.uint8)
     stuff, limbs = drawing.stuff.copy(), drawing.limbs.copy()
-    stuff[near] = _SKIN
+    stuff[near] = _CLOTH  # still told apart from the arms, which move on their own
     up = chest_frame(drawing)[0]  # a collar that stood up from the neck is no part of a back
     flap = near & (up > 0.72) & ~grow(shrink(drawing.image[..., 3] > 128, 27), 31)
     image[flap], stuff[flap], limbs[flap] = 0, 0, 0
