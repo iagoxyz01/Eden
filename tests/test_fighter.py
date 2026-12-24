@@ -698,6 +698,29 @@ def test_glasses_cover_the_eye_in_every_pose(body):
         assert new.image.shape[0] >= before[pose].image.shape[0], pose
 
 
+@pytest.mark.parametrize(("text", "pieces"), [
+    ("cowboy pistoleiro de colete vermelho", ["chapeu"]), ("detetive de chapéu preto", ["chapeu"]),
+    ("samurai de chapéu de palha", []), ("bruxa de chapéu preto", ["chapeu_mago"]),
+    ("mago sem chapéu", []), ("lutador de boné azul", ["bone"]), ("cowboy sem chapéu", [])])
+def test_hats_come_from_the_text(text, pieces):
+    assert headgear.gear_of(text) == pieces
+
+
+@pytest.mark.parametrize("name", ["chapeu", "chapeu_mago", "bone"])
+def test_a_hat_sits_on_the_hair_in_its_own_colour(name):
+    poses = ["idle", "fierce_3", "fall_1"]
+    before = {p: d for p, d in kit.paint(COLOURS, "atletico", poses=poses).items() if p in poses}
+    after = headgear.wear(before, [name], {**COLOURS, "hat": "#20c040"}, "atletico")
+    for pose in poses:
+        rgb, own = after[pose].image.astype(int), after[pose].limbs == 1
+        green = own & (rgb[..., 1] > rgb[..., 0] + 40) & (rgb[..., 1] > rgb[..., 2] + 40)
+        assert green.sum() > 600, pose
+        arms = [(np.isin(d[pose].limbs, [2, 3]) & (d[pose].image[..., 3] > 0)).sum()
+                for d in (before, after)]
+        assert arms[0] == arms[1], pose
+        assert not after[pose].image[[0, -1]][..., 3].all(-1).any(), pose
+
+
 def test_horns_rise_above_the_head_and_no_arm_is_covered():
     poses = ["idle", "win"]
     before = {p: d for p, d in kit.paint(COLOURS, "gigante", poses=poses).items() if p in poses}

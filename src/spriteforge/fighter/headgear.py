@@ -1,4 +1,4 @@
-"""Things on a head that are drawn as shapes: horns, long ears, a crown, glasses, an eye patch, a halo.
+"""Things on a head that are drawn as shapes: horns, long ears, a crown, a hat, a cap, glasses.
 
 Each one is laid on the key poses, turned with the face, so the in-between frames carry it along.
 Lengths are in body heights, measured from the eye: ``ahead`` runs towards the nose, ``up`` to the crown.
@@ -80,6 +80,42 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.038, 0.02), (0.038, 0.038), (-0.036, 0.042), (-0.12, 0.034), (-0.121, 0.016),
                (-0.036, 0.022)), "metal", 0.84),
         Shape(((0.038, 0.03), (0.026, 0.02), (0.028, -0.008), (0.038, -0.012)), "metal", 0.9)]),
+    "chapeu": ("Chapéu de aba larga", r"chapeus?(?! (?:de palha|japones|conico|chines|pontudo|de "
+               r"(?:brux[oa]|mag[oa])))|cowboys?|cowgirl|vaqueir[oa]|pistoleir[oa]|"
+               r"(?<!straw )(?<!wizard )(?<!witch )hat|fedora", [
+        Shape(((0.034, 0.05), (0.03, 0.1), (0.018, 0.138), (-0.004, 0.147), (-0.03, 0.136),
+               (-0.062, 0.146), (-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044)), "hat"),
+        Shape(((-0.004, 0.147), (-0.03, 0.136), (-0.062, 0.146), (-0.07, 0.128), (-0.036, 0.118),
+               (-0.01, 0.128)), "hat", 0.66, ink=False),
+        Shape(((-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044), (-0.094, 0.044), (-0.09, 0.09)),
+              "hat", 0.72, ink=False),
+        Shape(((0.034, 0.05), (0.033, 0.07), (-0.04, 0.066), (-0.122, 0.072), (-0.126, 0.044)),
+              "hat", 0.42),
+        Shape(((0.098, 0.062), (0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026),
+               (-0.176, 0.042), (-0.196, 0.072), (-0.168, 0.06), (-0.126, 0.052), (-0.04, 0.05),
+               (0.04, 0.054)), "hat"),
+        Shape(((0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026), (-0.176, 0.042),
+               (-0.13, 0.036), (-0.04, 0.036), (0.044, 0.04)), "hat", 0.66, ink=False)]),
+    "chapeu_mago": ("Chapéu pontudo", r"chapeu (?:pontudo|de (?:brux[oa]|mag[oa]))|brux[oa]s?|mag[oa]s?|"
+                    r"feiticeir[oa]s?|wizards?|witch(?:es)?|mages?|sorcer\w+", [
+        Shape(((0.034, 0.046), (0.014, 0.102), (-0.024, 0.158), (-0.076, 0.196), (-0.15, 0.198),
+               (-0.176, 0.176), (-0.13, 0.17), (-0.112, 0.12), (-0.128, 0.042)), "hat"),
+        Shape(((-0.076, 0.196), (-0.15, 0.198), (-0.176, 0.176), (-0.13, 0.17), (-0.112, 0.12),
+               (-0.128, 0.042), (-0.092, 0.042), (-0.086, 0.12), (-0.098, 0.168)), "hat", 0.7,
+              ink=False),
+        Shape(((0.034, 0.046), (0.027, 0.068), (-0.04, 0.062), (-0.124, 0.07), (-0.128, 0.042)), "gold"),
+        Shape(((0.1, 0.034), (0.05, 0.028), (-0.04, 0.026), (-0.13, 0.024), (-0.2, 0.026),
+               (-0.13, 0.05), (-0.04, 0.048), (0.05, 0.05)), "hat"),
+        Shape(((0.1, 0.034), (0.05, 0.028), (-0.04, 0.026), (-0.13, 0.024), (-0.2, 0.026),
+               (-0.13, 0.035), (-0.04, 0.034), (0.05, 0.036)), "hat", 0.66, ink=False)]),
+    "bone": ("Boné", r"bones?(?! (?:armou?r|sword))|baseball cap", [
+        Shape(((0.03, 0.036), (0.03, 0.068), (0.012, 0.1), (-0.024, 0.12), (-0.066, 0.12),
+               (-0.104, 0.098), (-0.124, 0.056), (-0.124, 0.028), (-0.04, 0.034)), "hat"),
+        Shape(((-0.066, 0.12), (-0.104, 0.098), (-0.124, 0.056), (-0.124, 0.028), (-0.092, 0.031),
+               (-0.09, 0.08)), "hat", 0.72, ink=False),
+        Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
+        Shape(((0.092, 0.03), (0.082, 0.044), (0.03, 0.056), (-0.012, 0.046), (-0.012, 0.032),
+               (0.034, 0.036)), "hat", 0.82)]),
     "oculos": ("Óculos", r"oculos|glasses|goggles|sunglasses", [
         Shape(((-0.02, 0.011), (0.017, 0.011), (0.013, -0.013), (-0.013, -0.013)), "glass"),
         Shape(((-0.012, 0.007), (-0.002, 0.007), (-0.008, -0.007), (-0.013, -0.004)), "glass", 2.2,
@@ -93,7 +129,9 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 }
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
+_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046}  # no hair shows above this height
 _ON_THE_FACE = {"oculos", "tapa_olho"}
+_ROOM = 0.27  # the tallest piece fits in this, around the eye
 _BACKS = {"spin_2", "spin_4"}  # a face that is not found there is on the other side
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a"}
@@ -102,9 +140,15 @@ _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#2
 def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
     """The pieces that a text asks for. An elf has long ears and a king has a crown."""
     text = plain(prompt)
-    return [name for name, (_, words, _) in GEAR.items()
-            if name not in but and re.search(rf"\b(?:{words})\b", text)
-            and not re.search(rf"{_NO}(?:{words})\b", text)]
+    found = [name for name, (_, words, _) in GEAR.items()
+             if name not in but and re.search(rf"\b(?:{words})\b", text)
+             and not re.search(rf"{_NO}(?:{words})\b", text)]
+    if "chapeu_mago" in found:
+        if re.search(rf"{_NO}(?:chapeu|hat)\b", text) or _HATS.keys() & set(found) == {"bone"}:
+            found.remove("chapeu_mago")
+        elif "chapeu" in found:  # the hat of a witch is one hat
+            found.remove("chapeu")
+    return found
 
 
 def wear(
@@ -116,7 +160,10 @@ def wear(
     if not shapes:
         return dict(drawings)
     colours = {**_COLOURS, "skin": materials["skin"], "metal": materials.get("armor", "#a9b4c6"),
-               "trim": materials["cape"]}
+               "trim": materials["cape"], "hat": materials.get("hat", "#5e3f2c")}
+    hats = [_HATS[name] for name in names if name in _HATS]
+    if hats:
+        drawings = {pose: _flat(d, min(hats), body, pose) for pose, d in drawings.items()}
     round_the_head = [s for name in names if name not in _ON_THE_FACE for s in GEAR[name][2]]
     return {pose: _with(drawing, round_the_head if looks_away(drawing) else shapes, colours, body,
                         pose) for pose, drawing in drawings.items()}
@@ -157,6 +204,22 @@ def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray
     return None if pose in _BACKS else (guess, ahead)
 
 
+def _flat(drawing: Drawing, height: float, body: str, pose: str) -> Drawing:
+    """The hair above this height goes under the hat."""
+    seen = eye_of(drawing, body, pose)
+    if seen is None or drawing.limbs is None:
+        return drawing
+    eye, ahead = seen
+    up = up_of(ahead)
+    y, x = np.mgrid[: drawing.limbs.shape[0], : drawing.limbs.shape[1]].astype(np.float32)
+    x = (x - drawing.ground[0]) / drawing.scale - float(eye[0])
+    y = (drawing.ground[1] - y) / drawing.scale - float(eye[1])
+    above = (drawing.limbs == _HEAD) & (x * up[0] + y * up[1] > height)
+    image, limbs = drawing.image.copy(), drawing.limbs.copy()
+    image[above], limbs[above] = 0, 0
+    return replace(drawing, image=image, limbs=limbs)
+
+
 def up_of(ahead: np.ndarray) -> np.ndarray:
     sign = 1.0 if ahead[0] >= 0 else -1.0
     return np.array([-sign * float(ahead[1]), sign * float(ahead[0])])
@@ -171,13 +234,13 @@ def _with(
     eye, ahead = seen
     assert drawing.limbs is not None and drawing.stuff is not None
     up = up_of(ahead)
-    margin = round(0.2 * drawing.scale)
+    margin = round(_ROOM * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(drawing.image, (*pad, (0, 0))), np.pad(drawing.limbs, pad),
                            np.pad(drawing.stuff, pad))
     ground = (drawing.ground[0] + margin, drawing.ground[1] + margin)
     middle = (ground[0] + eye[0] * drawing.scale, ground[1] - eye[1] * drawing.scale)
-    reach = round(0.2 * drawing.scale)
+    reach = round(_ROOM * drawing.scale)
     x0, y0 = max(int(middle[0]) - reach, 0), max(int(middle[1]) - reach, 0)
     x1, y1 = min(x0 + 2 * reach, image.shape[1]), min(y0 + 2 * reach, image.shape[0])
 

@@ -182,7 +182,7 @@ girada ou espelhada.
   e "gladiador" já vêm com ela e com o elmo.
 - **Capa e cachecol:** a capa pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
   giros. É desenhada de novo em cada quadro. O cachecol voa sempre. Cada um tem a sua cor.
-- **Na cabeça:** elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
+- **Na cabeça:** chapéu de aba larga (o cowboy já vem com o dele), chapéu pontudo de bruxa ou mago, boné, elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
 

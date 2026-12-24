@@ -114,6 +114,8 @@ def in_words(
 ) -> str:
     """The text that asks the generator for this very body. ``hybrid.parts_of`` reads it back."""
     def named(name: str) -> str:
+        if name == "pesado":  # "braço pesado" says how the arm feels, not whose it is
+            return "gordo"
         label = PHYSIQUES[name].label.lower()
         return label.split()[0] if name in ("gigante", "alto") else label
 
