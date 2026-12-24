@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from importlib import resources
@@ -19,13 +19,13 @@ from typing import Any, Literal
 import numpy as np
 from PIL import Image
 
-from spriteforge.fighter import bow, cloak
+from spriteforge.fighter import bow, cloak, hide
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
-from spriteforge.fighter.puppet import Layer, Puppet, Weapon
+from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
 from spriteforge.parallel import spread
 from spriteforge.storage.images import Rgba
 
@@ -43,6 +43,7 @@ class Gear:
     asked_by: str
     twin_of: str = ""  # one in each hand, with the drawing of the single one
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
+    tint: str = ""  # the colour of the hide, for the red wings and tail of a dragon that is not red
 
     @property
     def art(self) -> str:
@@ -100,11 +101,20 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("asa_anjo", "Asas de anjo", "wing", .62, 0, r"asas?|alad[oa]|anjo|angel|wings?|winged"),
     Gear("cauda_dragao", "Cauda de dragão", "tail", .6, 0,
          r"(?:cauda|rabo) de (?:dragao|crocodilo|jacare|lagarto|dinossauro)"),
+    Gear("cauda_dragao_rubra", "Cauda de dragão vermelho", "tail", .6, 0,
+         r"(?:cauda|rabo) de dragao vermelh[oa]"),
+    Gear("cauda_demonio", "Cauda de demônio", "tail", .56, 0,
+         r"(?:cauda|rabo) (?:de (?:demoni[oa]|diab[oa]|capeta)|pontud[oa])"),
     Gear("cauda_leao", "Cauda de leão", "tail", .5, 0,
          r"(?:cauda|rabo)(?: de (?:leao|touro)|(?! de cavalo))|(?<!pony )(?<!pig )tail"),
     Gear("cauda_raposa", "Cauda de raposa", "tail", .5, 0, r"(?:cauda|rabo) de (?:raposa|lobo)|kitsune"),
     Gear("cauda_escorpiao", "Cauda de escorpião", "tail", .6, 0, r"(?:cauda|rabo) de escorpiao"),
 )}
+# What a body is born with, unless the text names another or says that it has none.
+_BORN = {"dragao": ("asa_dragao", "cauda_dragao_rubra"), "demonio": ("cauda_demonio",)}
+_WITHOUT = {"wing": r"sem asas?|wingless|without wings",
+            "tail": r"sem (?:cauda|rabo)|without (?:a )?tail"}
+
 
 def gear_of(prompt: str) -> list[str]:
     """At most one weapon, one pair of wings, one tail and more arms, as named in a text."""
@@ -125,10 +135,22 @@ def gear_of(prompt: str) -> list[str]:
     return names
 
 
+def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
+    """``asked`` with the wings and the tail of a dragon, or the tail of a demon."""
+    text = plain(prompt)
+    out = [n for n in asked if n not in GEAR or not (
+        (no := _WITHOUT.get(GEAR[n].kind)) and re.search(rf"\b(?:{no})\b", text))]
+    kinds = {GEAR[n].kind for n in out if n in GEAR}
+    own = [n for n in _BORN.get(body, ()) if GEAR[n].kind not in kinds
+           and not re.search(rf"\b(?:{_WITHOUT[GEAR[n].kind]})\b", text)]
+    return [*out, *own]
+
+
 @lru_cache(maxsize=32)
-def _art(name: str) -> Rgba:
+def _art(name: str, tint: str = "") -> Rgba:
     with Image.open(FOLDER / f"{name}.webp") as image:
-        return np.asarray(image.convert("RGBA"))
+        art = np.asarray(image.convert("RGBA"))
+    return hide.dyed(art, tint) if tint else art
 
 
 @lru_cache(maxsize=32)
@@ -138,33 +160,55 @@ def _note(name: str) -> dict[str, float]:
     return out
 
 
+def timed(
+    clips: dict[str, Clip], names: Sequence[str], physique: Physique, drawn: Collection[str],
+) -> dict[str, Clip]:
+    """The clips as this fighter does them: with its weapon or its stance, and the steps in between."""
+    clips = with_stand_ins(clips, drawn)
+    weapon = next((n for n in names if GEAR[n].weapon), None)
+    stance = stance_of(physique.name)
+    if weapon:
+        clips, stance = armed_moves(weapon, clips, physique.body.head > 0.17), STYLES[weapon].stance
+    elif stance:
+        clips = {name: in_stance(clip, stance) for name, clip in clips.items()}
+    return {name: fluid(clip, stance) for name, clip in clips.items()}
+
+
+def poses_for(clips: Iterable[Clip]) -> set[str]:
+    """The painted poses behind these ``timed`` clips, and those that lend them a face or an arm."""
+    steps = [step for clip in clips for step in clip.steps]
+    return {*LENDERS, *(pose for step in steps for pose in (step.pose, step.into) if pose)}
+
+
 def dress(
     drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
     parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
+    only: Collection[str] | None = None, pieces: dict[str, Pieces] | None = None,
+    tint: str | None = None,
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
-    ``cloths`` hang from the neck: a cloak or a scarf.
+    ``cloths`` hang from the neck: a cloak or a scarf. ``only`` names the clips to make, and
+    ``drawings`` then needs no more than ``poses_for`` them. ``pieces`` keeps the poses that were cut
+    into parts, for the next call with the same fighter. ``tint`` is the colour of the hide, which the
+    wings and the tail that the body was born with share.
     """
-    gears = [GEAR[n] for n in names]
-    clips = with_stand_ins(clips, drawings)
+    born = _BORN.get(physique.name, ())
+    gears = [replace(GEAR[n], tint=tint) if tint and n in born else GEAR[n] for n in names]
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
     extra = any(g.kind == "arms" for g in gears)
-    puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()}, physique, parts)
-    if weapon:
-        clips = armed_moves(weapon.name, clips)
-    stance = stance_of(physique.name)
+    puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()},
+                    physique, parts, pieces)
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
                   bool(weapon.twin_of), weapon.muzzle,
                   _bow if weapon.name == "arco" else None) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
-    for name, clip in clips.items():
-        if stance and not weapon:
-            clip = in_stance(clip, stance)
-        clip = fluid(clip, STYLES[weapon.name].stance if weapon else stance)
+    for name, clip in timed(clips, names, physique, drawings).items():
+        if only is not None and name not in only:
+            continue
         steps = []
         total, clock = sum(s.ms for s in clip.steps), 0.0
         for step in clip.steps:
@@ -263,7 +307,7 @@ def _put(
     light: float = 1.0,
 ) -> Image.Image:
     """The drawing turned around its handle. It is mirrored when it points back, so its edge leads."""
-    art = _art(gear.art)
+    art = _art(gear.art, gear.tint)
     h, w = art.shape[:2]
     return _turned(art, (gear.hold * w, _note(gear.art)["y"] * h), size, at, angle, reach / w, light,
                    mirror=not gear.weapon)  # wings and tails are drawn for the back

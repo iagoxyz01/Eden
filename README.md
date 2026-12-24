@@ -1,5 +1,9 @@
 # SpriteForge AI
 
+> **Handoff (24/12/2026):** ChatGPT/OpenAI contribuiu para o EDEN Sprite Lab enquanto
+> Claude estava temporariamente indisponível. Escopo exclusivo Eden: **não alterar Adam**.
+> Consulte [AGENTS.md](AGENTS.md) e o [guia do laboratório](docs/sprite-lab.md).
+
 Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
 português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
 
@@ -77,7 +81,8 @@ spriteforge asset export heroi --engine godot --out meu_jogo
 ```
 
 Como as partes se encaixam: [`docs/arquitetura.md`](docs/arquitetura.md). Bibliotecas e licenças:
-[`docs/dependencias.md`](docs/dependencias.md).
+[`docs/dependencias.md`](docs/dependencias.md). Página para criar personagens no celular:
+[`docs/celular.md`](docs/celular.md).
 
 ## Tipos de jogo
 
@@ -185,7 +190,8 @@ girada ou espelhada.
   giros. É desenhada de novo em cada quadro. O cachecol voa sempre. Cada um tem a sua cor.
 - **Na cabeça:** chapéu de aba larga (o cowboy já vem com o dele), chapéu pontudo de bruxa ou mago, boné, elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
-- **Demônio:** enquanto não tem desenho próprio, é um corpo de gente com a pele da cor pedida e chifres.
+- **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
+  asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o
@@ -211,9 +217,10 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 ```
 
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
-  gorila, crocodilo e baixinho. Os outros físicos humanos usam por
-  enquanto os desenhos do atlético na altura pedida, com aviso; as outras criaturas pedem o motor `anime`.
+  gorila, crocodilo, lobo, demônio, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
+- **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
+  compridos, com 58 poses próprias. Corrida, boxe, muay thai e agarrões ainda usam a pose mais próxima.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
@@ -299,14 +306,15 @@ avisa.
 - **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol.
 
-No estilo **anime**, a floresta, sete objetos e a plataforma de grama saem de peças já pintadas, e os efeitos são desenhados com o
+No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o
 mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em
 [Cenários, objetos e efeitos anime](docs/cenarios.md).
 
 ## Arena de teste
 
 No estúdio, abra um personagem e clique em **Jogar no teclado**. A arena também sai em um
-arquivo HTML único, que abre sem internet e sem o servidor:
+arquivo HTML único, que abre sem internet e sem o servidor. Nos lutadores anime, a lista **Cenário** troca o lugar da
+luta por um dos cenários da IA (cidade com chuva, floresta, deserto, neve, caverna, castelo), com profundidade:
 
 ```bash
 spriteforge play ID_DO_ASSET
@@ -338,9 +346,9 @@ spriteforge generate sprite "baú de madeira"
 spriteforge generate sprite "explosão" --kind vfx
 spriteforge generate sprite "floresta" --kind background --width 320 --height 180
 spriteforge generate tileset "grama sobre terra" --layout blob47
-spriteforge generate sprite "floresta à noite com chuva" --kind background --style anime --width 960 --height 540
+spriteforge generate sprite "cidade à noite com chuva" --kind background --style anime --width 960 --height 540
 spriteforge generate sprite "explosão de gelo" --kind vfx --style anime --size 256
-spriteforge generate sprite "plataforma de grama" --style anime --width 384 --height 110
+spriteforge generate sprite "plataforma de pedra" --style anime --width 384 --height 110
 spriteforge generate tileset "grama" --style anime --view side --size 64    # para jogo de plataforma
 spriteforge play ID_DO_ASSET                                   # arena de teste com teclado
 spriteforge validate ID_DO_ASSET

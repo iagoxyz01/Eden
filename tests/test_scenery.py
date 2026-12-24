@@ -6,7 +6,7 @@ import pytest
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import normalise
 from spriteforge.engine import SpriteForge
-from spriteforge.scenery import effects, objects, scene, sky, terrain, weather
+from spriteforge.scenery import effects, interface, objects, scene, sky, terrain, weather
 from spriteforge.scenery.light import HOURS, dye
 from spriteforge.scenery.pieces import FOLDER, index, piece, resized
 from spriteforge.tiles.autotile import MASK_TO_TILE, neighbour_mask
@@ -17,11 +17,7 @@ def ask(forge: SpriteForge, task: str, prompt: str, w: int = 128, h: int = 128, 
         task=task, prompt=prompt, width=w, height=h, style="anime", seed=3, **more))  # type: ignore[arg-type]
 
 
-def need(*names: str) -> None:
-    """The pieces are painted in rounds: what is not in the program yet cannot be tested."""
-    missing = [n for n in names if n not in index()]
-    if missing:
-        pytest.skip(f"not painted yet: {', '.join(missing)}")
+ARMS = [t for t in objects.THINGS if t.turn is not None]
 
 
 def seam(image: np.ndarray) -> float:
@@ -36,6 +32,8 @@ def test_every_piece_is_whole_and_known() -> None:
     assert {p.stem for p in FOLDER.glob("*.webp")} == set(known)
     used = {t.name for t in objects.THINGS} | {n for p in scene.PLACES for n in p.pieces}
     used |= {n for n, _, _ in terrain.GROUNDS}
+    used -= {t.name for t in ARMS}  # drawings of the fighters
+    assert not used - set(known), "a piece that is missing"
     assert not {n for n in known if not n.startswith("tex_")} - used, "a piece that nothing uses"
     for name, facts in known.items():
         image = piece(name)
@@ -76,7 +74,6 @@ def test_element_and_colour_change_an_effect() -> None:
     ("uma caverna", "caverna", "dia"), ("vulcão", "vulcao", "sombrio"),
     ("cemitério", "cemiterio", "noite")])
 def test_places_and_hours(prompt: str, place: str, hour: str) -> None:
-    need(*next(p for p in scene.PLACES if p.name == place).pieces)
     found = scene.find_place(prompt)
     assert found and found.name == place
     assert scene.find_hour(normalise(prompt), found).name == hour
@@ -118,9 +115,24 @@ def test_sky_and_weather_wrap() -> None:
     ("baú de madeira", "bau"), ("carro azul", "carro"), ("espada com rubi", "espada"),
     ("nave espacial", "nave"), ("bola de futebol", "bola_futebol"), ("ícone de poção", "pocao")])
 def test_objects_are_read_from_the_text(prompt: str, name: str) -> None:
-    need(name)
     found = objects.find(prompt)
     assert found and found.name == name
+
+
+def test_objects_in_a_scene_have_their_own_colours() -> None:
+    named = objects.with_colours("floresta à noite com carro azul, espada verde e barril")
+    assert [(t.name, bool(c)) for t, c in named] == [
+        ("carro", True), ("espada", True), ("barril", False)]
+    assert named[0][1] != named[1][1]
+
+
+@pytest.mark.parametrize("thing", ARMS, ids=lambda t: t.name)
+def test_weapons_are_those_of_the_fighters(thing: objects.Thing) -> None:
+    found = objects.find(thing.name)
+    assert found == thing
+    plain, dyed = (objects.draw(thing, c, 120, 120) for c in (None, "#3a68c4"))
+    assert (plain[..., 3] > 128).sum() > 300
+    assert np.array_equal(plain[..., 3], dyed[..., 3]) and not np.array_equal(plain, dyed)
 
 
 def test_an_object_takes_the_colour_and_stands_on_its_pivot(forge: SpriteForge) -> None:
@@ -165,14 +177,8 @@ def test_platform_pieces_join(forge: SpriteForge) -> None:
     assert (right[..., 3] > 0).any()
 
 
-def side_materials() -> set[str]:
-    return {m for m in terrain.MATERIALS if terrain.MATERIALS[m] in index()}
-
-
 @pytest.mark.parametrize("material", list(terrain.MATERIALS))
 def test_side_tiles_join(forge: SpriteForge, material: str) -> None:
-    if material not in side_materials():
-        pytest.skip("not painted yet")
     size = 32
     result = ask(forge, "tileset", "", size, size, view="side", tileset={
         "material": material, "base": None, "tile_size": size, "seed": 2})
@@ -191,3 +197,73 @@ def test_painted_textures_make_top_down_tiles(forge: SpriteForge) -> None:
 def test_pixel_art_still_has_its_own_drawing(forge: SpriteForge) -> None:
     result = forge.generate(GenerationRequest(task="object", prompt="baú", width=48, height=48, seed=1))
     assert result.metadata.alpha_policy == "binary" and result.metadata.palette_locked
+
+
+@pytest.mark.parametrize(("prompt", "name"), [
+    ("peitoral dourado", "peitoral"), ("bota de ferro", "bota"), ("armadura azul", "armadura"),
+    ("golden pauldron", "ombreira"), ("manopla", "manopla"), ("cinto vermelho", "cinto"),
+    ("coroa", "coroa"), ("anel de rubi", "anel"),
+])
+def test_armour_is_read_from_the_text(prompt: str, name: str) -> None:
+    thing = objects.find(prompt)
+    assert thing and thing.name == name
+
+
+@pytest.mark.parametrize("prompt", ["botão azul", "luvas de boxe", "boxing ring", "armored car"])
+def test_armour_does_not_take_other_words(prompt: str) -> None:
+    thing = objects.find(prompt)
+    assert not thing or thing.name == "carro"
+
+
+@pytest.mark.parametrize(("prompt", "size", "states"), [
+    ("botão azul jogar", (160, 48), ["normal", "foco", "apertado", "desligado"]),
+    ("barra de vida", (200, 32), ["vazia", "p25", "p50", "p75", "cheia", "preenchimento"]),
+    ("painel", (200, 120), ["normal"]), ("caixa de diálogo", (300, 90), ["normal"]),
+    ("moldura de inventário", (64, 64), ["normal", "escolhido"]), ("cursor", (32, 32), ["normal"]),
+])
+def test_interface_in_anime(
+    forge: SpriteForge, prompt: str, size: tuple[int, int], states: list[str],
+) -> None:
+    made = ask(forge, "ui", prompt, *size)
+    assert [f.name.split("_", 1)[1] for f in made.metadata.frames] == states
+    drawn = [im for _, im in interface.frames(prompt, *size) or []]
+    assert all(im.shape == (size[1], size[0], 4) and im[..., 3].max() == 255 for im in drawn)
+    assert len({im.tobytes() for im in drawn}) == len(states)
+
+
+@pytest.mark.parametrize("size", [(16, 16), (24, 200), (512, 16), (96, 12)])
+@pytest.mark.parametrize("prompt", ["botão fechar", "barra de xp", "painel", "diálogo", "slot"])
+def test_interface_fits_any_size(prompt: str, size: tuple[int, int]) -> None:
+    for _, image in interface.frames(prompt, *size) or []:
+        assert image.shape[1] == size[0]
+        assert 0 < image.shape[0] <= size[1]
+        assert image[..., 3].any()
+
+
+def test_every_sign_is_inside_its_button() -> None:
+    plain = dict(interface.frames("botão", 64, 64) or [])["normal"]
+    for sign, _ in interface.SIGNS:
+        image = interface._button(64, 64, "#c2283c", sign, "normal")
+        assert (image != plain).any(), sign
+        assert np.array_equal(image[:8], plain[:8]) and np.array_equal(image[-8:], plain[-8:]), sign
+
+
+def test_a_bar_fills_in_order_and_takes_the_colour_of_the_text() -> None:
+    red = [im for _, im in interface.frames("barra de vida", 200, 40) or []]
+    filled = [int((im[..., 0] > 150).sum() - (im.min(-1) > 150).sum()) for im in red[:5]]
+    assert filled == sorted(filled) and filled[0] < filled[-1]
+    green = dict(interface.frames("barra de vida verde", 200, 40) or [])["cheia"]
+    middle = green[green.shape[0] // 2, 150, :3].astype(int)
+    assert middle[1] > middle[0] and middle[1] > middle[2]
+
+
+def test_an_interface_icon_is_the_object(forge: SpriteForge) -> None:
+    icon, thing = (ask(forge, t, "ícone de elmo azul", 64, 64).metadata for t in ("ui", "object"))
+    assert icon.content_sha256 == thing.content_sha256
+
+
+def test_interface_in_pixel_art_is_unchanged(forge: SpriteForge) -> None:
+    made = forge.generate(GenerationRequest(
+        task="ui", prompt="botão", width=64, height=24, style="pixel_art"))
+    states = ["normal", "hover", "pressed", "disabled"]
+    assert [f.name for f in made.metadata.frames] == [f"button_{s}" for s in states]

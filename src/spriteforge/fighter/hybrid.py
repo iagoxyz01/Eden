@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.keyposes import LEGS_ONLY
-from spriteforge.fighter.masks import grow, shrink
+from spriteforge.fighter.masks import closed, grow, shrink
 from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
@@ -176,6 +176,8 @@ def trace_parts(drawing: Drawing, physique: Physique) -> np.ndarray:
                 drawing, physique, without=("arm_near",), grow=1.4)[::step, ::step]
                 == PARTS.index("legs") + 2)
         belt = (red > green * 1.35) & (vivid > 0.62) & (red > 0.3) & near
+        if physique.red:  # its sash is orange, and nothing else is
+            belt &= green - blue > 0.18 * red
         small[np.isin(small, arms) & (cloth | belt) & solid] = PARTS.index("legs") + 2
     small = ndimage.median_filter(small, 5)
     for value in np.unique(small):  # a part is one piece, so a tooth far from an arm is not arm
@@ -257,6 +259,12 @@ def _calm(made: np.ndarray, body: np.ndarray) -> np.ndarray:
     return np.asarray((made * 0.25 + plain * 0.75).astype(np.uint8))
 
 
+def _left(mask: np.ndarray) -> np.ndarray:
+    """Where the row has a pixel of the mask at this place or before it."""
+    out: np.ndarray = np.maximum.accumulate(mask, 1)
+    return out
+
+
 def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None) -> Rgba:
     """The body with what its arms were hiding painted in, so that an arm can move away.
 
@@ -294,6 +302,11 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     for part in ("legs", TORSO, "head") if face is None else ("legs", TORSO):
         value = names.index(part)
         hidden = wide & solid & (under == value + 1)
+        if part == TORSO and not physique.creature:  # an arm before a bent back has jacket on both sides
+            back, lap = (shrink((labels == names.index(n)) & ~arms & solid, 5) for n in (TORSO, "legs"))
+            hidden |= (wide & solid & (under != names.index("legs") + 1)
+                       & _left(back | lap) & _left(back[:, ::-1])[:, ::-1])
+            hidden |= closed(hidden, 15) & wide & solid
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
         if part != TORSO and physique.creature:  # only what the seen part goes around
             across = 2 * round(0.04 * drawing.scale) + 1

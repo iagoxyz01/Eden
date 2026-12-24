@@ -1,41 +1,68 @@
 import { $, AFTER, api, BEFORE, el, fileUrl, learn, name, physiquePicker, shadow } from "./lib.js";
 
 let bodyPicker;
-const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0 };
+const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0, assets: [], selected: new Set(), busy: false };
+const TYPES = { character_animation: "Personagem animado", character_sprite: "Personagem", model_sheet: "Model sheet", fighter: "Lutador", object: "Objeto / arma", vfx: "Efeito", ui: "Interface", tileset: "Tileset", background: "Cenário" };
+const VIEWS = { side: "Lateral", topdown: "Superior", isometric: "Isométrica", overhead: "Aérea" };
+const isCharacter = (task) => ["character_animation", "character_sprite", "model_sheet", "fighter"].includes(task);
+const fighterBackend = (backend) => ["anime", "kit"].includes(backend);
 
 function options(select, values, chosen) {
   select.replaceChildren(...values.map((v) => new Option(name(v), v, false, v === chosen)));
 }
 
 function busy(on) {
-  document.querySelectorAll(".primary, #equip").forEach((b) => { b.disabled = on; });
+  state.busy = on;
+  for (const form of document.querySelectorAll("#workshop form")) form.inert = on;
+  for (const tab of document.querySelectorAll("#workshop [role=tab]")) tab.disabled = on;
+  document.querySelectorAll("#workshop .primary, #equip, #backend, #delete, #heal-one, #heal-all").forEach(b => { b.disabled = on; });
+  if (!on) $("#heal-all").disabled = !state.asset?.validation?.failed_frames?.length;
+  updateSelection();
   $("#job").hidden = !on;
 }
 
+function errorOf(error) {
+  $("#error").textContent = error.message;
+  $("#error").hidden = false;
+}
+
 async function guarded(work) {
+  if (state.busy) return;
   $("#error").hidden = true;
   $("#job progress").value = 0;
+  $("#job-percent").textContent = "0%";
   $("#job span").textContent = "Preparando";
+  state.cancelled = false;
   busy(true);
   try {
     await work();
   } catch (error) {
-    $("#error").textContent = error.message;
-    $("#error").hidden = false;
+    errorOf(error);
   } finally {
+    state.currentJob = null;
+    $("#cancel-job").hidden = true;
     busy(false);
   }
 }
 
 async function runJob(request) {
   let job = await api("/jobs", { backend: $("#backend").value, ...request });
+  state.currentJob = job.id;
+  $("#cancel-job").hidden = !["queued", "running"].includes(job.status);
+  $("#cancel-job").disabled = state.cancelled;
   while (job.status === "queued" || job.status === "running") {
-    $("#job progress").value = job.progress;
+    $("#job progress").value = job.progress || 0;
+    $("#job-percent").textContent = Math.round((job.progress || 0) * 100) + "%";
     $("#job span").textContent = (state.part || "") + (job.message || "Na fila");
-    await new Promise((done) => setTimeout(done, 250));
-    job = await api(`/jobs/${job.id}`);
+    await new Promise(done => setTimeout(done, 300));
+    job = await api("/jobs/" + job.id);
   }
+  state.currentJob = null;
+  $("#cancel-job").hidden = true;
   if (job.status !== "succeeded") throw new Error(job.error || "A geração foi cancelada");
+  $("#job progress").value = 1;
+  $("#job-percent").textContent = "100%";
+  $("#job span").textContent = "Asset pronto";
   await show(job.asset_id);
   await loadGallery();
   return job.asset_id;
@@ -43,12 +70,27 @@ async function runJob(request) {
 
 async function runAll(requests) {
   state.made = [];
-  for (const [i, request] of requests.entries()) {
-    state.part = requests.length > 1 ? `${i + 1} de ${requests.length}: ` : "";
-    state.made.push(await runJob({ ...request, backend: $("#backend").value }));
+  try {
+    for (const [i, request] of requests.entries()) {
+      if (state.cancelled) break;
+      state.part = requests.length > 1 ? (i + 1) + " de " + requests.length + ": " : "";
+      state.made.push(await runJob(request));
+    }
+  } finally {
+    state.part = "";
   }
-  state.part = "";
 }
+
+$("#cancel-job").onclick = async () => {
+  if (!state.currentJob) return;
+  state.cancelled = true;
+  $("#cancel-job").disabled = true;
+  try {
+    await api("/jobs/" + state.currentJob + "/cancel", {}, "POST");
+  } catch (error) {
+    errorOf(error);
+  }
+};
 
 const genreOf = (form) => state.capabilities.genres.find((g) => g.name === form.genre.value);
 
@@ -58,7 +100,22 @@ function countMoves() {
 }
 
 function applyBackend() {
-  $("#body").hidden = !["anime", "kit"].includes($("#backend").value);
+  if (!state.capabilities) return;
+  const form = $("#character");
+  const allowed = !form.hidden && form.genre.value === "luta";
+  const select = $("#backend");
+  for (const opt of select.options) opt.disabled = fighterBackend(opt.value) && !allowed;
+  if (fighterBackend(select.value) && !allowed) select.value = "auto";
+  const fighter = allowed && fighterBackend(select.value);
+  const genre = genreOf(form);
+  $("#body").hidden = !fighter;
+  $("#character-style").hidden = fighter;
+  form.view.closest(".row").hidden = fighter || form.hidden || Boolean(genre && !genre.animations.length);
+  $("#moves").hidden = fighter || Boolean(genre && !genre.animations.length);
+  form.eight.parentElement.hidden = fighter || Boolean(genre && !genre.animations.length);
+  $("#backend-help").textContent = fighter ? "Lutador anime: poses e resolução definidas pelo motor; extras usam modo automático."
+    : allowed ? "Escolha Kit/Anime para lutadores pintados; os demais motores usam a configuração acima."
+      : "Kit/Anime de lutadores é exclusivo do gênero Luta. Para outros jogos, use um motor geral.";
 }
 
 function applyGenre() {
@@ -81,29 +138,56 @@ function applyGenre() {
   form.prompt.placeholder = genre && genre.example ? genre.example : "cavaleiro com capa vermelha e machado";
   $("#character .primary").textContent = items ? `Criar pacote (${genre.extras} itens)`
     : genre ? "Criar pacote do jogo" : "Criar personagem";
+  $("#genre-info").textContent = genre ? (VIEWS[genre.view] || genre.view) + " · " + genre.animations.length + " animações · " + genre.extras + " extras" : "Defina a vista, o estilo e as animações livremente.";
   countMoves();
+  applyBackend();
 }
 
 async function show(id) {
   const view = ++state.view;
   const meta = await api(`/assets/${id}`);
-  const loaded = await Promise.all(meta.frames.map((f) => new Promise((done, fail) => {
-    const image = new Image();
-    image.onload = () => done([f.name, image]);
-    image.onerror = () => fail(new Error(`Não consegui abrir ${f.name}`));
-    image.src = fileUrl(id, `frames/${f.name}.png`);
-  })));
-  if (view !== state.view) return; // a newer click won
+  if (view !== state.view) return;
+  if (!meta.frames?.length) throw new Error("Este asset não contém quadros para visualizar.");
   state.asset = meta;
-  state.images = new Map(loaded);
+  state.images = new Map();
+  state.frames = [];
   $("#empty").hidden = true;
   $("#viewer").hidden = false;
   $("#title").textContent = meta.prompt || meta.name;
+  $("#asset-type").textContent = TYPES[meta.task] || name(meta.task);
+  $("#asset-meta").textContent = meta.width + " × " + meta.height + " px · " + meta.frames.length + " quadros · " + name(meta.style);
+  const verdict = $("#asset-verdict");
+  verdict.dataset.status = meta.validation ? meta.validation.passed ? "pass" : "fail" : "unknown";
+  verdict.textContent = meta.validation ? meta.validation.passed ? "Validação aprovada" : "Requer revisão" : "Sem validação";
+  $("#asset-id").textContent = meta.asset_id;
+  $("#asset-id").title = meta.asset_id;
+  const facts = [["Motor", meta.backend], ["Modelo", meta.model], ["Seed", meta.seed],
+    ["Estilo", name(meta.style)], ["Vista solicitada", VIEWS[meta.request?.view] || "—"],
+    ["Licença do modelo", meta.model_license], ["Quadros sinalizados", meta.validation ? meta.validation.failed_frames?.length || 0 : "—"],
+    ["Avisos", meta.warnings?.length || 0]];
+  $("#asset-facts").replaceChildren(...facts.map(([label, value]) =>
+    el("div", {}, el("dt", {}, label), el("dd", {}, String(value ?? "—")))));
+  const palette = $("#asset-palette");
+  palette.hidden = !meta.palette?.length;
+  palette.replaceChildren(el("span", {}, "Paleta · " + (meta.palette?.length || 0) + " cores"),
+    ...(meta.palette || []).slice(0, 64).map(colour => el("i", { title: colour, style: /^#[0-9a-f]{6}$/i.test(colour) ? "background:" + colour : "" })));
   $("#arena").hidden = meta.task !== "character_animation";
-  $("#arena").href = `/v1/assets/${id}/play`;
-  $("#zip").href = `/v1/assets/${id}/zip`;
-  $("#sheet").src = fileUrl(id, `${meta.name}.png`);
-  $("#notes").replaceChildren(...meta.warnings.map((text) => {
+  $("#arena").href = "/v1/assets/" + id + "/play";
+  $("#zip").href = "/v1/assets/" + id + "/zip";
+  $("#toggle").hidden = meta.request?.output?.spritesheet === false;
+  $("#sheet").removeAttribute("src");
+  $("#canvas").style.imageRendering = meta.style === "pixel_art" ? "pixelated" : "auto";
+  $("#sheet").style.imageRendering = $("#canvas").style.imageRendering;
+  $("#repeat-toggle").hidden = !meta.tileset;
+  $("#repeat-toggle input").checked = false;
+  $("#onion input").checked = false;
+  $("#boxes input").checked = false;
+  $("#pivot-toggle input").checked = false;
+  $("#backdrop").value = "checker";
+  $("#screen").dataset.backdrop = "checker";
+  playing(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  for (const button of $("#gallery").children) button.dataset.current = String(button.dataset.id === id);
+  $("#notes").replaceChildren(...(meta.warnings || []).map((text) => {
     const li = document.createElement("li");
     li.textContent = text.replace(/\b[a-z]+(_[a-z0-9]+)+\b/g, name);
     return li;
@@ -120,11 +204,11 @@ async function show(id) {
     return new Option(direction ? `${name(animation)}, ${name(direction)}` : name(animation), key);
   }));
   if (meta.task === "background") $("#clip").value = [...clips.keys()].at(-1);
+  showSheet(false);
   selectClip();
-  showSheet(Boolean(meta.tileset));
   const rows = (meta.validation?.metrics || []).map((m) => {
     const tr = document.createElement("tr");
-    const verdict = m.passed === null ? "medido" : m.passed ? "aprovado" : "reprovado";
+    const verdict = m.passed == null ? "medido" : m.passed ? "aprovado" : "reprovado";
     for (const text of [METRICS[m.name] || m.name.replaceAll("_", " "), String(m.value), verdict]) {
       tr.insertCell().textContent = text;
     }
@@ -136,8 +220,8 @@ async function show(id) {
   $("#heal-all").disabled = !meta.validation?.failed_frames?.length;
   $("#equipment").hidden = true;
   if (meta.character_id) {
-    const spec = await api(`/api/v1/characters/${meta.character_id}`);
-    if (view !== state.view || spec.appearance.rig !== "humanoid") return;
+    const spec = await api(`/api/v1/characters/${meta.character_id}`).catch(() => null);
+    if (view !== state.view || spec?.appearance?.rig !== "humanoid") return;
     for (const slot of ["weapon", "off_hand", "headgear"]) {
       options($(`#equipment [name=${slot}]`), state.capabilities.equipment[slot], spec.equipment[slot]);
     }
@@ -151,20 +235,92 @@ function selectClip() {
   state.index = 0;
   state.due = 0;
   state.clock = 0;
-  for (const id of ["play", "back", "forth", "onion"]) $(`#${id}`).hidden = state.frames.length < 2;
+  const animated = state.frames.length > 1;
+  for (const id of ["play", "back", "forth", "onion"]) $("#" + id).hidden = !animated;
   if (moving()) $("#play").hidden = false;
-  $("#boxes").hidden = !state.frames.some((f) => f.hurtbox);
+  $("#boxes").hidden = !state.frames.some(f => f.hurtbox || f.hitbox);
+  $("#effects-toggle").hidden = !state.frames.some(f => f.effects?.length);
+  $("#scrubber").max = Math.max(0, state.frames.length - 1);
+  $("#scrubber").disabled = !animated;
+  $("#clip-duration").textContent = state.frames.length + " quadros · " + state.frames.reduce((n, f) => n + f.duration_ms, 0) + " ms";
+  $("#frame-strip").replaceChildren(...state.frames.map((frame, i) =>
+    el("button", { type: "button", title: frame.name + " · " + frame.duration_ms + " ms",
+      "data-phase": frame.phase || "", "data-defect": String(isDefect(frame)), "aria-pressed": "false",
+      onclick: () => seek(i) }, String(i + 1), el("small", {}, frame.duration_ms + "ms"))));
   draw();
 }
 
-/** Whether the whole painted scene is shown, whose layers can move past each other. */
+function isDefect(frame) {
+  return Boolean(state.asset?.validation?.failed_frames?.includes(frame.name) ||
+    Object.keys(DEFECTS).some(key => key in (frame.metrics || {})));
+}
+
+function seek(index) {
+  if (!state.frames.length) return;
+  playing(false);
+  state.index = Math.min(Math.max(0, index), state.frames.length - 1);
+  state.due = 0;
+  showSheet(false);
+  // Scroll the strip only; do not pull the whole page away from the viewport.
+  const button = $("#frame-strip").children[state.index];
+  if (button) {
+    const strip = $("#frame-strip");
+    if (button.offsetLeft < strip.scrollLeft) strip.scrollLeft = button.offsetLeft;
+    else if (button.offsetLeft + button.offsetWidth > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = button.offsetLeft + button.offsetWidth - strip.clientWidth;
+  }
+}
+
 const moving = () => state.asset?.scene && state.frames[0]?.name === "cena";
+const framePath = frame => "frames/" + frame.name + ".png";
+
+// Demand-load a few frames rather than decoding hundreds of PNGs before first paint.
+// Bound the cache and ignore callbacks from an earlier asset.
+function imageAt(path) {
+  const images = state.images;
+  let entry = images.get(path);
+  if (entry) {
+    images.delete(path);
+    images.set(path, entry);
+    return entry;
+  }
+  const image = new Image();
+  entry = { image, status: "loading" };
+  images.set(path, entry);
+  while (images.size > 64) {
+    const oldest = [...images].find(([, item]) => item.status !== "loading");
+    if (!oldest) break;
+    images.delete(oldest[0]);
+  }
+  image.onload = () => {
+    entry.status = "ready";
+    if (state.images === images) draw();
+  };
+  image.onerror = () => {
+    entry.status = "error";
+    if (state.images === images) draw();
+  };
+  image.src = fileUrl(state.asset.asset_id, path);
+  return entry;
+}
+
+function readyImage(path) {
+  const item = imageAt(path);
+  return item.status === "ready" ? item.image : null;
+}
+
+function loading(text = "") {
+  const node = $("#preview-loading");
+  node.hidden = !text;
+  node.textContent = text;
+}
 
 function drawScene(pen, width, height) {
   const seconds = state.clock / 1000;
   const camera = seconds * height * 0.12;
-  for (const layer of state.asset.scene.layers) {
-    const image = state.images.get(layer.frame);
+  const layers = state.asset.scene.layers.map(layer => [layer, readyImage("frames/" + layer.frame + ".png")]);
+  if (layers.some(([, image]) => !image)) return false;
+  for (const [layer, image] of layers) {
     const [sx, sy] = layer.scroll_px_per_second;
     const wrap = (value, size) => ((value % size) + size) % size;
     const left = -wrap(camera * layer.parallax - sx * seconds, image.width);
@@ -173,108 +329,188 @@ function drawScene(pen, width, height) {
       for (let x = left; x < width; x += image.width) pen.drawImage(image, Math.round(x), Math.round(y));
     }
   }
+  return true;
 }
 
 function draw() {
   const frame = state.frames[state.index];
-  if (!frame) return;
   const canvas = $("#canvas");
   const room = $("#screen");
-  const fit = Math.min((room.clientWidth - 24) / frame.w, (room.clientHeight - 24) / frame.h);
-  const zoom = fit >= 1 ? Math.floor(fit) : fit;
-  canvas.width = frame.w;
-  canvas.height = frame.h;
-  canvas.style.width = `${frame.w * zoom}px`;
+  if (!frame || canvas.hidden || $("#workshop").hidden || !room.clientWidth) return;
+  const repeat = state.asset.tileset && $("#repeat-toggle input").checked ? 3 : 1;
+  const width = frame.w * repeat, height = frame.h * repeat;
+  const fit = Math.max(.05, Math.min((room.clientWidth - 24) / width, (room.clientHeight - 24) / height));
+  const zoom = $("#zoom").value === "fit" ? (state.asset.style === "pixel_art" && fit >= 1 ? Math.floor(fit) : fit)
+    : Number($("#zoom").value);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  canvas.style.width = width * zoom + "px";
+  canvas.style.height = height * zoom + "px";
+  $("#frame-size").textContent = frame.w + " × " + frame.h + " px · " + Math.round(zoom * 100) + "%";
+  $("#scrubber").value = state.index;
+  const buttons = $("#frame-strip").children;
+  if (state.marked !== buttons[state.index]) {
+    state.marked?.setAttribute("aria-pressed", "false");
+    state.marked = buttons[state.index];
+    state.marked?.setAttribute("aria-pressed", "true");
+  }
+  $("#frame-download").href = fileUrl(state.asset.asset_id, framePath(frame));
+  $("#frame-download").download = frame.name + ".png";
+  const defects = Object.keys(DEFECTS).filter(key => key in (frame.metrics || {})).map(key => DEFECTS[key]);
+  $("#which").textContent = "Quadro " + (state.index + 1) + "/" + state.frames.length + " · " + frame.duration_ms + " ms"
+    + (isDefect(frame) ? " · Revisar" : "") + (defects.length ? ": " + defects.join(", ") : "");
   const pen = canvas.getContext("2d");
-  if (moving() && state.clock) {
-    drawScene(pen, frame.w, frame.h);
-    $("#which").textContent = "A câmera anda e cada camada se move no seu ritmo";
+  pen.clearRect(0, 0, width, height);
+  pen.imageSmoothingEnabled = state.asset.style !== "pixel_art";
+  const entry = imageAt(framePath(frame));
+  if (entry.status !== "ready") {
+    loading(entry.status === "error" ? "Não foi possível carregar este quadro." : "Carregando quadro…");
     return;
   }
-  if ($("#onion input").checked) {
-    const { frames, index } = state;
+  loading();
+  if (moving() && state.clock && drawScene(pen, frame.w, frame.h)) {
+    $("#which").textContent = "Parallax · camadas em movimento";
+    return;
+  }
+  if ($("#onion input").checked && repeat === 1) {
     for (const [by, tint] of [[-1, BEFORE], [1, AFTER]]) {
-      const other = frames[frame.loop ? (index + by + frames.length) % frames.length : index + by];
+      const other = state.frames[frame.loop ? (state.index + by + state.frames.length) % state.frames.length : state.index + by];
       if (!other) continue;
-      pen.globalAlpha = 0.45;
-      pen.drawImage(shadow(state.images.get(other.name), 0, 0, frame.w, frame.h, tint), 0, 0);
+      const image = readyImage(framePath(other));
+      if (!image) continue;
+      pen.globalAlpha = 0.4;
+      pen.drawImage(shadow(image, 0, 0, frame.w, frame.h, tint), 0, 0);
       pen.globalAlpha = 1;
     }
   }
-  pen.drawImage(state.images.get(frame.name), 0, 0);
-  const defects = Object.keys(DEFECTS).filter((key) => key in (frame.metrics || {})).map((key) => DEFECTS[key]);
-  $("#which").textContent = `Quadro ${state.index + 1} de ${state.frames.length}${defects.length ? `. Confira: ${defects.join(", ")}` : ""}`;
-  if (!$("#boxes input").checked) return;
-  for (const [box, colour] of [[frame.hurtbox, "#2f6bff"], [frame.hitbox, "#ff2f2f"]]) {
-    if (!box) continue;
-    pen.strokeStyle = colour;
-    pen.strokeRect(box[0] + 0.5, box[1] + 0.5, box[2] - box[0] - 1, box[3] - box[1] - 1);
+  const effects = $("#effects-toggle input").checked ? frame.effects || [] : [];
+  const paintEffects = behind => {
+    for (const effect of effects.filter(e => e.behind === behind)) {
+      const image = readyImage(effect.image);
+      if (image) pen.drawImage(image, effect.x, effect.y, effect.w, effect.h);
+    }
+  };
+  paintEffects(true);
+  for (let y = 0; y < repeat; y++) for (let x = 0; x < repeat; x++)
+    pen.drawImage(entry.image, x * frame.w, y * frame.h);
+  paintEffects(false);
+  if ($("#boxes input").checked && repeat === 1) {
+    for (const [box, colour] of [[frame.hurtbox, "#2f9bff"], [frame.hitbox, "#ff4b5d"]]) {
+      if (!box) continue;
+      pen.strokeStyle = colour;
+      pen.strokeRect(box[0] + .5, box[1] + .5, box[2] - box[0] - 1, box[3] - box[1] - 1);
+    }
+  }
+  if ($("#pivot-toggle input").checked && frame.pivot && repeat === 1) {
+    const [x, y] = frame.pivot, size = Math.max(3, 8 / zoom);
+    pen.strokeStyle = "#f9cc58";
+    pen.lineWidth = Math.max(1, 1 / zoom);
+    pen.beginPath();
+    pen.moveTo(x - size, y); pen.lineTo(x + size, y);
+    pen.moveTo(x, y - size); pen.lineTo(x, y + size); pen.stroke();
+  }
+  // Warm only the next two frames of this clip, not the entire asset.
+  if (state.playing && state.frames.length > 1) for (let offset = 1; offset <= 2; offset++) {
+    imageAt(framePath(state.frames[(state.index + offset) % state.frames.length]));
   }
 }
 
 function tick(now) {
-  if (moving() && state.playing && !$("#canvas").hidden) {
-    state.clock += Math.min(now - (state.last || now), 100);
-    draw();
-  }
+  const visible = !$("#workshop").hidden && !$("#canvas").hidden && !$("#viewer").hidden;
+  const delta = Math.min(now - (state.last || now), 100);
   state.last = now;
-  if (state.playing && state.frames.length > 1 && now >= state.due) {
-    if (state.due) state.index = (state.index + 1) % state.frames.length;
-    const frame = state.frames[state.index];
-    const rest = !frame.loop && state.index === state.frames.length - 1 ? 500 : 0;
-    state.due = now + frame.duration_ms + rest;
-    draw();
+  if (visible && state.playing) {
+    const rate = Number($("#speed").value);
+    if (moving()) { state.clock += delta * rate; draw(); }
+    if (state.frames.length > 1 && now >= state.due) {
+      const next = state.due ? (state.index + 1) % state.frames.length : state.index;
+      const frame = state.frames[next];
+      const entry = imageAt(framePath(frame));
+      if (entry.status !== "loading") {
+        state.index = next;
+        const rest = !frame.loop && next === state.frames.length - 1 ? 500 : 0;
+        state.due = now + (frame.duration_ms + rest) / rate;
+        draw();
+      }
+    }
   }
   requestAnimationFrame(tick);
 }
 
 function showSheet(on) {
+  if (on && $("#toggle").hidden) on = false;
   $("#sheet").hidden = !on;
   $("#canvas").hidden = on;
   $("#toggle").textContent = on ? "Ver quadro" : "Ver folha";
-  if (!on) draw();
+  if (on && state.asset) {
+    loading("Carregando folha…");
+    const sheet = $("#sheet");
+    sheet.onload = () => { if (!sheet.hidden) loading(); };
+    sheet.onerror = () => { if (!sheet.hidden) loading("Folha indisponível para este asset."); };
+    if (!sheet.getAttribute("src")) sheet.src = fileUrl(state.asset.asset_id, state.asset.name + ".png");
+    else if (sheet.complete) loading(sheet.naturalWidth ? "" : "Folha indisponível para este asset.");
+  } else { loading(); draw(); }
 }
 
 async function loadGallery() {
-  const assets = await api("/assets?limit=40");
-  $("#gallery").replaceChildren(...assets.map((a) => {
-    const button = document.createElement("button");
-    const image = document.createElement("img");
-    const label = document.createElement("span");
-    const first = a.files.find((f) => f.startsWith("preview_"))
-      || a.files.find((f) => f === "frames/cena.png") || `${a.name}.png`;
-    image.src = fileUrl(a.asset_id, first);
-    image.loading = "lazy";
-    image.alt = "";
-    label.textContent = a.name.replaceAll("_", " ");
-    button.title = label.textContent;
-    button.append(image, label);
-    button.dataset.id = a.asset_id;
-    button.onclick = () => (state.picking ? pick(button) : guarded(() => show(a.asset_id)));
-    return button;
-  }));
-  $("#select").hidden = !assets.length;
-  if (!assets.length || state.picking) picking(false);
+  state.assets = await api("/assets?limit=500");
+  state.selected = new Set([...state.selected].filter(id => state.assets.some(a => a.asset_id === id)));
+  renderGallery();
 }
 
-const picked = () => [...document.querySelectorAll("#gallery [aria-pressed=true]")];
+function renderGallery() {
+  const term = $("#gallery-search").value.trim().toLocaleLowerCase("pt-BR");
+  const type = $("#gallery-type").value;
+  const assets = state.assets.filter(a => (!type || (type === "character" ? isCharacter(a.task) : a.task === type))
+    && (!term || a.name.replaceAll("_", " ").toLocaleLowerCase("pt-BR").includes(term)));
+  $("#gallery-count").textContent = assets.length + "/" + state.assets.length;
+  $("#gallery-empty").hidden = Boolean(assets.length);
+  $("#gallery").replaceChildren(...assets.map(a => {
+    const first = a.files.find(f => f === "frames/cena.png") ||
+      a.files.find(f => f.startsWith("frames/") && f.endsWith(".png")) ||
+      a.files.find(f => f.startsWith("preview_")) || a.name + ".png";
+    const title = a.name.replaceAll("_", " ");
+    const button = el("button", { type: "button", title, "data-id": a.asset_id,
+      "data-current": String(state.asset?.asset_id === a.asset_id) },
+      el("img", { src: fileUrl(a.asset_id, first), loading: "lazy", alt: "" }),
+      el("span", {}, title), el("small", {}, (TYPES[a.task] || name(a.task)) + (a.passed === false ? " · Revisar" : "")));
+    if (state.picking) button.setAttribute("aria-pressed", String(state.selected.has(a.asset_id)));
+    button.onclick = () => {
+      if (state.busy) return;
+      if (state.picking) pick(button);
+      else {
+        $("#error").hidden = true;
+        show(a.asset_id).catch(errorOf);
+      }
+    };
+    return button;
+  }));
+  $("#select").hidden = !state.assets.length;
+  updateSelection();
+}
+
+const picked = () => [...state.selected];
+
+function updateSelection() {
+  const count = state.selected.size;
+  $("#remove").disabled = state.busy || !count;
+  $("#remove").textContent = count ? "Apagar " + count : "Apagar";
+}
 
 function pick(button, on = button.getAttribute("aria-pressed") !== "true") {
   button.setAttribute("aria-pressed", String(on));
-  const count = picked().length;
-  $("#remove").disabled = !count;
-  $("#remove").textContent = count ? `Apagar ${count}` : "Apagar";
+  if (on) state.selected.add(button.dataset.id);
+  else state.selected.delete(button.dataset.id);
+  updateSelection();
 }
 
 function picking(on) {
   state.picking = on;
+  state.selected.clear();
   $("#select").textContent = on ? "Cancelar" : "Selecionar";
   $("#select").setAttribute("aria-pressed", String(on));
   $("#all").hidden = $("#remove").hidden = !on;
-  for (const button of $("#gallery").children) {
-    if (on) pick(button, false);
-    else button.removeAttribute("aria-pressed");
-  }
+  renderGallery();
 }
 
 async function remove(ids) {
@@ -291,6 +527,7 @@ async function remove(ids) {
     if (state.asset && gone.includes(state.asset.asset_id)) {
       state.view++;
       state.asset = null;
+      state.images = new Map();
       state.frames = [];
       $("#viewer").hidden = true;
       $("#empty").hidden = false;
@@ -304,18 +541,20 @@ $("#character").onsubmit = (event) => {
   const form = event.target;
   guarded(async () => {
     const genre = genreOf(form);
-    const seed = Date.now() % 100000;
-    const jobs = genre && form.extras.checked
+    const seed = form.seed.value === "" ? Date.now() % 4294967296 : Number(form.seed.value);
+    const backend = $("#backend").value;
+    const jobs = genre && (form.extras.checked || !genre.animations.length)
       ? await api(`/genres/${genre.name}/requests?seed=${seed}`) : [];
     if (genre && !genre.animations.length) {
-      await runAll(jobs);
-      await show(state.made[0]);
+      await runAll(jobs.map(job => ({ ...job, style: form.style.value, backend })));
+      if (state.made.length) await show(state.made[0]);
       return;
     }
     if (["anime", "kit"].includes($("#backend").value)) {
       if (!genre || genre.name !== "luta") throw new Error("Este motor cria lutadores: escolha o tipo de jogo Luta");
       await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, talents: $("#talents").value.trim(),
-        ...bodyPicker.values() }]);
+        ...bodyPicker.values() }, ...jobs.map(job => ({ ...job, style: "anime", backend: "auto" }))]);
+      if (state.made.length) await show(state.made[0]);
       return;
     }
     const animations = [...form.querySelectorAll("[name=animation]:checked")].map((c) => c.value);
@@ -325,14 +564,14 @@ $("#character").onsubmit = (event) => {
     const slug = prompt.normalize("NFD").replace(/[^\w ]/g, "").toLowerCase().trim().replace(/\W+/g, "_");
     const id = `${slug.replace(/^_+/, "").slice(0, 40) || "personagem"}_${Date.now().toString(36)}`;
     const { character } = await api("/api/v1/characters", {
-      prompt, id, width: size, height: size, view: form.view.value, style: form.style.value,
+      prompt, id, width: size, height: size, view: form.view.value, style: form.style.value, seed,
       directions: form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
         : genre && genre.view === form.view.value ? genre.directions : null,
       backend: $("#backend").value, genre: genre ? genre.name : null,
     });
     await runAll([{ task: "character_animation", character_id: character.id, animations },
-      ...jobs.map((job) => ({ ...job, style: form.style.value }))]);
-    if (jobs.length) await show(state.made[0]);
+      ...jobs.map((job) => ({ ...job, style: form.style.value, backend }))]);
+    if (jobs.length && state.made.length) await show(state.made[0]);
   });
 };
 
@@ -342,18 +581,21 @@ $("#item").onsubmit = (event) => {
   guarded(() => runJob({
     task: form.task.value, prompt: form.prompt.value, width: Number(form.width.value),
     height: Number(form.height.value), seed: Number(form.seed.value), style: form.style.value,
-    ...(form.task.value === "object" ? { view: "side" } : {}),
+    ...(form.task.value === "object" ? { view: form.view.value,
+      directions: form.directions.value === "8" ? ["S","SE","E","NE","N","NW","W","SW"]
+        : form.directions.value === "4" ? ["S","E","N","W"] : null } : {}),
   }));
 };
 
 const ITEMS = { // size in pixel art, size in the other styles, examples
-  object: [[64, 64], [256, 256], ["baú de madeira", "carro azul", "casa roxa", "plataforma de grama", "ícone de poção roxa"]],
+  object: [[64, 64], [256, 256], ["baú de madeira", "carro azul", "nave verde", "plataforma de grama", "peitoral dourado", "ícone de poção roxa"]],
   vfx: [[64, 64], [256, 256], ["explosão", "bola de fogo", "portal roxo", "espinhos de gelo", "raio"]],
-  ui: [[64, 28], [192, 84], ["botão azul", "barra de vida", "painel"]],
-  background: [[320, 180], [960, 540], ["floresta ao entardecer", "floresta à noite com chuva", "floresta ao amanhecer com névoa, barril e baú"]],
+  ui: [[64, 28], [192, 84], ["botão azul jogar", "barra de vida", "barra de mana", "painel", "caixa de diálogo", "ícone de elmo azul"]],
+  background: [[320, 180], [960, 540], ["floresta ao entardecer", "cidade à noite com chuva e carro azul", "caverna com baú", "castelo com barril", "templo japonês com pétalas", "vulcão", "vila à noite", "fundo do mar com baú"]],
 };
 function applyItem() {
   const form = $("#item");
+  $("#object-view").hidden = form.task.value !== "object";
   const [small, large, examples] = ITEMS[form.task.value];
   [form.width.value, form.height.value] = form.style.value === "pixel_art" ? small : large;
   form.prompt.placeholder = examples[0];
@@ -392,10 +634,9 @@ async function heal(frames) {
   const [clip, index] = [$("#clip").value, state.index];
   const made = await api("/regenerate", { asset_id: state.asset.asset_id, frames, region: "frame" });
   await show(made.asset_id);
-  $("#clip").value = clip;
+  if (state.clips.has(clip)) $("#clip").value = clip;
   selectClip();
-  state.index = index;
-  draw();
+  seek(index);
   await loadGallery();
 }
 $("#heal-one").onclick = () => guarded(() => heal([state.frames[state.index].name]));
@@ -424,9 +665,11 @@ document.querySelectorAll("[role=tab]").forEach((tab) => {
       t.setAttribute("aria-selected", String(t === tab));
       $(`#${t.dataset.tab}`).hidden = t !== tab;
     });
+    applyBackend();
   };
 });
 $("#import input").onchange = (event) => guarded(async () => {
+  if (!event.target.files[0]) return;
   const body = new FormData();
   body.append("file", event.target.files[0]);
   event.target.value = "";
@@ -439,7 +682,7 @@ $("#import input").onchange = (event) => guarded(async () => {
 $("#delete").onclick = () => guarded(() => remove([state.asset.asset_id]));
 $("#select").onclick = () => picking(!state.picking);
 $("#all").onclick = () => [...$("#gallery").children].forEach((b) => pick(b, true));
-$("#remove").onclick = () => guarded(() => remove(picked().map((b) => b.dataset.id)));
+$("#remove").onclick = () => guarded(() => remove(picked()));
 $("#undo button").onclick = () => guarded(async () => {
   for (const id of [...state.gone].reverse()) await api(`/assets/${id}/restore`, undefined, "POST");
   $("#undo").hidden = true;
@@ -449,24 +692,45 @@ $("#boxes input").onchange = draw;
 $("#clip").onchange = () => { showSheet(false); selectClip(); };
 function playing(on) {
   state.playing = on;
+  state.due = 0;
   $("#play").textContent = on ? "Pausar" : "Tocar";
 }
 for (const [id, by] of [["back", -1], ["forth", 1]]) {
   $(`#${id}`).onclick = () => {
-    playing(false);
-    state.index = (state.index + by + state.frames.length) % state.frames.length;
-    draw();
+    seek((state.index + by + state.frames.length) % state.frames.length);
   };
 }
 $("#onion input").onchange = draw;
 $("#play").onclick = () => playing(!state.playing);
 $("#toggle").onclick = () => showSheet($("#sheet").hidden);
+$("#backdrop").onchange = () => { $("#screen").dataset.backdrop = $("#backdrop").value; };
+$("#zoom").onchange = draw;
+$("#speed").onchange = () => { state.due = 0; };
+$("#pivot-toggle input").onchange = draw;
+$("#effects-toggle input").onchange = draw;
+$("#repeat-toggle input").onchange = () => showSheet(false);
+$("#scrubber").oninput = event => seek(Number(event.target.value));
+function filterGallery() {
+  state.selected.clear();
+  renderGallery();
+}
+$("#gallery-search").oninput = $("#gallery-type").onchange = filterGallery;
+$("#refresh-gallery").onclick = () => loadGallery().catch(errorOf);
+$("#empty-library").onclick = () => $("#library-heading").scrollIntoView({ block: "start" });
+$("#canvas").onkeydown = event => {
+  if (event.key === " " && !$("#play").hidden) playing(!state.playing);
+  else if (event.key === "ArrowLeft" && state.frames.length > 1) seek(state.index - 1);
+  else if (event.key === "ArrowRight" && state.frames.length > 1) seek(state.index + 1);
+  else return;
+  event.preventDefault();
+};
 window.addEventListener("resize", draw);
 
 (async () => {
   try {
     const caps = await api("/capabilities");
     state.capabilities = caps;
+    $("#genre-count").textContent = caps.genres.length + " gêneros";
     options($("#tiles").material, caps.materials, "grass");
     options($("#tiles").base, caps.materials, "dirt");
     learn(Object.fromEntries(caps.animation_info.map((a) => [a.name, a.label])));
@@ -487,7 +751,15 @@ window.addEventListener("resize", draw);
     $("#animations").onchange = countMoves;
     $("#character").genre.replaceChildren(
       new Option("Livre (eu escolho tudo)", ""), ...caps.genres.map((g) => new Option(g.title, g.name)));
-    $("#character").genre.onchange = applyGenre;
+    $("#character").genre.onchange = () => {
+      applyGenre();
+      // The painted fighters are the best that this computer can make, so a fighting game begins with them.
+      const engine = $("#backend");
+      if ($("#character").genre.value === "luta" && engine.value === "auto" && [...engine.options].some((o) => o.value === "kit")) {
+        engine.value = "kit";
+        applyBackend();
+      }
+    };
     applyGenre();
     const ready = caps.backends.filter((b) => b.ready && b.name !== "mock");
     $("#backend").replaceChildren(

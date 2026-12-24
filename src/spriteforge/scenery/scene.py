@@ -34,6 +34,7 @@ class Place:
     hour: str = "dia"
     closed: bool = False  # a cave or a hall has no sky
     weather: str = ""
+    lamps: bool = False  # its windows and torches stay lit at night
 
     @property
     def layers(self) -> tuple[str, str]:
@@ -68,6 +69,7 @@ PLACES: tuple[Place, ...] = (
         "chao_rocha",
         hour="sombrio",
         weather="brasas",
+        lamps=True,
     ),
     Place(
         "cemiterio",
@@ -91,6 +93,7 @@ PLACES: tuple[Place, ...] = (
         r"\bvilas?\b|vilarejo|aldeia|povoado|village|\btown\b|fazenda|\bfarm",
         "chao_grama",
         far="floresta_far",
+        lamps=True,
     ),
     Place(
         "caverna",
@@ -104,19 +107,23 @@ PLACES: tuple[Place, ...] = (
         "Castelo",
         r"castelo|castle|palacio|palace|\btrono|throne|fortaleza|calabouco",
         "chao_pedra",
+        middle="-",
         closed=True,
+        lamps=True,
     ),
     Place(
         "templo",
         "Templo japonês",
         r"templo|\bdojo|japon|japan|sakura|cerejeira|santuario|shrine|pagode",
         "chao_madeira",
+        lamps=True,
     ),
     Place(
         "cidade",
         "Cidade",
         r"cidade|\bcity|urban|\bruas?\b|street|\bbeco|predio|metropole|downtown",
         "chao_rua",
+        lamps=True,
     ),
     Place(
         "deserto",
@@ -247,13 +254,15 @@ def compose(prompt: str, place: Place, width: int, height: int, seed: int) -> Sc
         layers.append(
             Layer(
                 "meio",
-                relight(_onto(height, front, floor - foot + round(0.02 * height)), hour, lamp),
+                relight(
+                    _onto(height, front, floor - foot + round(0.02 * height)), hour, lamp, place.lamps
+                ),
                 0.6,
             )
         )
     things = _things(text, place, span, height, floor, rng)
     if things is not None:
-        layers.append(Layer("objetos", relight(things, hour, lamp * 0.8), 1.0))
+        layers.append(Layer("objetos", relight(things, hour, lamp * 0.8, lamps=True), 1.0))
     if place.ground != "-":
         soil = _painted(place.ground, height, rng)
         top = round(index()[place.ground]["ground"] * height / PAINTED)
@@ -277,14 +286,14 @@ def _things(
 ) -> Rgba | None:
     """Painted objects that the text puts into the scene, standing on the ground."""
     text = re.sub(place.words, " ", text)
-    named = objects.find_all(text)[:5]
+    named = objects.with_colours(text)[:5]
     if not named:
         return None
     canvas = Image.new("RGBA", (span, height))
     slots = rng.permutation(max(len(named) * 2, 4))
-    for i, thing in enumerate(named * (2 if len(named) < 3 else 1)):
+    for i, (thing, colour) in enumerate(named * (2 if len(named) < 3 else 1)):
         side = max(8, round(thing.height * height))
-        drawn = objects.draw(thing, None, round(side * 1.8), side)
+        drawn = objects.draw(thing, colour, round(side * 1.8), side)
         x = round((slots[i % len(slots)] + rng.uniform(0.3, 0.7)) / len(slots) * span)
         box = Image.fromarray(drawn).getbbox() or (0, 0, 1, 1)
         cut = Image.fromarray(drawn).crop(box)

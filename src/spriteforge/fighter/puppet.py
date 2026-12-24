@@ -52,6 +52,8 @@ _COVERED = 0.15  # the share of a head behind an arm from which the head of the 
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _TIP = 28.0  # degrees between a forearm and the short blade in its fist
 _CLAWS = "upper_2"  # the same for creatures
+# The poses that give parts to the others.
+LENDERS = frozenset({*_NEAR_ARMS, *_FAR_ARMS, _FINGERS, _CLAWS})
 
 # Legs that cover each other cannot unfold far.
 FOLDED = {"crouch", "jump_top", "tuck", "guard_low", "rise", "upper_1", "low_jab", "low_kick", "sweep",
@@ -86,7 +88,8 @@ class Puppet:
     """All the poses of one fighter, ready to be bent."""
 
     def __init__(self, drawings: Mapping[str, Drawing], physique: Physique,
-                 parts: Mapping[Part, str] | None = None) -> None:
+                 parts: Mapping[Part, str] | None = None,
+                 pieces: dict[str, Pieces] | None = None) -> None:
         self.drawings = drawings
         self.physique = physique
         near, far = ((parts or {}).get(part, physique.name) for part in PARTS[1:3])
@@ -94,7 +97,7 @@ class Puppet:
         self.grip = _CLAWS if PHYSIQUES[near].creature else _FINGERS
         self._gaps: dict[tuple[str, bool], float] = {}
         self._hand: tuple[Rgba, Vec, float, Vec] | None = None
-        self._pieces: dict[str, Pieces] = {}
+        self._pieces: dict[str, Pieces] = {} if pieces is None else pieces
 
     def pieces(self, pose: str) -> Pieces:
         if pose not in self._pieces:

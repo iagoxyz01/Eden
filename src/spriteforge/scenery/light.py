@@ -143,8 +143,9 @@ HOURS: dict[str, Hour] = {
 }
 
 
-def relight(image: Rgba, hour: Hour, share: float = 1.0) -> Rgba:
-    """Paint the light of the hour over a piece that was painted by day."""
+def relight(image: Rgba, hour: Hour, share: float = 1.0, lamps: bool = False) -> Rgba:
+    """Paint the light of the hour over a piece that was painted by day. ``lamps`` stay lit in the dark:
+    the pale yellow of a window or of a flame, the orange of lava."""
     if hour.name == "dia" or share <= 0:
         return image
     rgb = image[..., :3].astype(np.float32) / 255
@@ -153,6 +154,13 @@ def relight(image: Rgba, hour: Hour, share: float = 1.0) -> Rgba:
     made = made * np.array(hour.tint, np.float32)
     dark = np.array(parse_hex(hour.shade), np.float32) / 255
     made += (dark - made) * (0.45 * (1 - grey) ** 2)
+    if lamps and hour.name in ("noite", "sombrio"):
+        red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        lit = np.clip(np.minimum(red - 0.80, green - 0.56) / 0.12, 0, 1)
+        lit *= np.clip((red - blue - 0.25) / 0.1, 0, 1)
+        hot = np.clip(np.minimum((red - 0.86) / 0.08, (red - blue - 0.6) / 0.1), 0, 1)
+        lit = np.maximum(lit, hot * np.clip((green - 0.3) / 0.1, 0, 1))  # lava
+        made += (rgb - made) * (0.9 * lit[..., None])
     out = image.copy()
     out[..., :3] = np.rint(np.clip(rgb + (made - rgb) * share, 0, 1) * 255).astype(np.uint8)
     return out

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import gear_of
 from spriteforge.fighter.talents import Talents, told
 from spriteforge.render.background import background_layers, find_theme
+from spriteforge.scenery import scene as scenery
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.seamless import material_texture
 
@@ -80,10 +82,15 @@ def _compact(
 
 
 TRAVEL = {k: round(v / 1.3, 2) for k, v in {**clips.TRAVEL, **arms.TRAVEL}.items()}  # in arena sizes
+# Where painted fighters can meet, made by the generator of scenery: (name in the list, text).
+ARENAS = (("Cidade com chuva", "cidade à noite com chuva"), ("Templo", "templo japonês ao entardecer"),
+          ("Floresta", "floresta ao amanhecer com névoa"), ("Deserto", "deserto ao entardecer"),
+          ("Neve", "neve à noite, nevando"), ("Caverna", "caverna"), ("Castelo", "castelo"))
+ARENA_HEIGHT = 540
 OWN_MOVES = {**clips.LABELS, **arms.LABELS}
 
 
-def _label(name: str, own: dict[str, str]) -> list[str]:
+def move_label(name: str, own: dict[str, str]) -> list[str]:
     if name in own:  # what the card calls this move
         return [own[name], "Golpes do personagem"]
     if name in OWN_MOVES:
@@ -148,7 +155,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             "arrow": "arco" in (
                 meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",
-            "labels": {f.animation: _label(f.animation, said.names) for f in meta.frames},
+            "labels": {f.animation: move_label(f.animation, said.names) for f in meta.frames},
             "shot": shot, "burst": burst,
             "frames": [{
                 "a": f.animation, "d": f.direction, "i": f.index, "at": at, "w": f.w,
@@ -158,9 +165,42 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
                       if k in ("hand_r", "hand_l", "weapon_tip", "muzzle", "aim")},
             } for f, at in zip(meta.frames, places, strict=True)]})
-    data = canonical_json({"characters": characters, "images": images, "own": sorted(OWN_MOVES),
+    arenas = _arenas(images) if any(c["painted"] for c in characters) else []
+    data = canonical_json({"characters": characters, "images": images, "arenas": arenas,
+                           "own": sorted(OWN_MOVES),
                            "push": TRAVEL, "hop": clips.LEAP}).replace("<", "\\u003c")
     return TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)
+
+
+@lru_cache(maxsize=1)
+def _places() -> tuple[tuple[str, float, tuple[tuple[str, float, tuple[float, float], bool], ...]], ...]:
+    """The arenas, as ``(name, floor, layers)`` with the floor as a share of the height."""
+    out = []
+    for label, text in ARENAS:
+        place = scenery.find_place(text)
+        if place is None:  # its paintings are not in this copy
+            continue
+        scene = scenery.compose(text, place, 16, ARENA_HEIGHT, 3)
+        layers = []
+        for layer in scene.layers:
+            data = io.BytesIO()
+            Image.fromarray(layer.image).save(data, "WEBP", quality=82, method=4)
+            layers.append((_data_url(data.getvalue(), "webp"), layer.parallax, layer.scroll,
+                           layer.wraps_down))
+        out.append((label, scene.ground / ARENA_HEIGHT, tuple(layers)))
+    return tuple(out)
+
+
+def _arenas(images: dict[str, str]) -> list[dict[str, Any]]:
+    arenas = []
+    for n, (label, ground, layers) in enumerate(_places()):
+        notes = []
+        for i, (data, parallax, scroll, tiled) in enumerate(layers):
+            images[f"arena{n}_{i}"] = data
+            notes.append({"image": f"arena{n}_{i}", "parallax": parallax,
+                          "scroll": [s / ARENA_HEIGHT for s in scroll], "tiled": tiled})
+        arenas.append({"title": label, "ground": round(ground, 4), "layers": notes})
+    return arenas
 
 
 def _scene(images: dict[str, str], theme: str, size: int) -> list[str]:
