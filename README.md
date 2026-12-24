@@ -300,7 +300,7 @@ avisa.
 - **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol.
 
-No estilo **anime**, a floresta, sete objetos e a plataforma de grama saem de peças já pintadas, e os efeitos são desenhados com o
+No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o
 mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em
 [Cenários, objetos e efeitos anime](docs/cenarios.md).
 
@@ -339,9 +339,9 @@ spriteforge generate sprite "baú de madeira"
 spriteforge generate sprite "explosão" --kind vfx
 spriteforge generate sprite "floresta" --kind background --width 320 --height 180
 spriteforge generate tileset "grama sobre terra" --layout blob47
-spriteforge generate sprite "floresta à noite com chuva" --kind background --style anime --width 960 --height 540
+spriteforge generate sprite "cidade à noite com chuva" --kind background --style anime --width 960 --height 540
 spriteforge generate sprite "explosão de gelo" --kind vfx --style anime --size 256
-spriteforge generate sprite "plataforma de grama" --style anime --width 384 --height 110
+spriteforge generate sprite "plataforma de pedra" --style anime --width 384 --height 110
 spriteforge generate tileset "grama" --style anime --view side --size 64    # para jogo de plataforma
 spriteforge play ID_DO_ASSET                                   # arena de teste com teclado
 spriteforge validate ID_DO_ASSET

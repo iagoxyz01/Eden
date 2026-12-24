@@ -118,9 +118,29 @@ def test_sky_and_weather_wrap() -> None:
     ("baú de madeira", "bau"), ("carro azul", "carro"), ("espada com rubi", "espada"),
     ("nave espacial", "nave"), ("bola de futebol", "bola_futebol"), ("ícone de poção", "pocao")])
 def test_objects_are_read_from_the_text(prompt: str, name: str) -> None:
-    need(name)
+    if next(t for t in objects.THINGS if t.name == name).turn is None:
+        need(name)
     found = objects.find(prompt)
     assert found and found.name == name
+
+
+def test_objects_in_a_scene_have_their_own_colours() -> None:
+    named = objects.with_colours("floresta à noite com carro azul, espada verde e barril")
+    assert [(t.name, bool(c)) for t, c in named] == [
+        ("carro", True), ("espada", True), ("barril", False)]
+    assert named[0][1] != named[1][1]
+
+
+ARMS = [t for t in objects.THINGS if t.turn is not None]
+
+
+@pytest.mark.parametrize("thing", ARMS, ids=lambda t: t.name)
+def test_weapons_are_those_of_the_fighters(thing: objects.Thing) -> None:
+    found = objects.find(thing.name)
+    assert found == thing
+    plain, dyed = (objects.draw(thing, c, 120, 120) for c in (None, "#3a68c4"))
+    assert (plain[..., 3] > 128).sum() > 300
+    assert np.array_equal(plain[..., 3], dyed[..., 3]) and not np.array_equal(plain, dyed)
 
 
 def test_an_object_takes_the_colour_and_stands_on_its_pivot(forge: SpriteForge) -> None:
