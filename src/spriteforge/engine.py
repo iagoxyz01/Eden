@@ -37,6 +37,7 @@ from spriteforge.fighter import (
     armour,
     backpack,
     cloak,
+    follow,
     headgear,
     heads,
     kit,
@@ -61,6 +62,7 @@ from spriteforge.packing.exporters.generic import atlas_json, write_previews
 from spriteforge.packing.exporters.playtest import playtest_page
 from spriteforge.parallel import spread
 from spriteforge.pixel.cleanup import dilate
+from spriteforge.pixel.color import parse_hex
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
 from spriteforge.refine import Refiner
@@ -461,8 +463,11 @@ class SpriteForge:
             gear, physique, parts, cloths)
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
-        made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
-                         claws=physique.name in CLAWED, element=talents.element)
+        own = spec.appearance.materials
+        strands = [] if physique.creature else [
+            follow.hair(parse_hex(own["hair"])), follow.sash(parse_hex(own["cape"]))]
+        made = Assembler(drawings, tall, own["glow"], clips, claws=physique.name in CLAWED,
+                         element=talents.element, strands=strands)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
         spec.body_scale = round(tall / made.height, 3)
         frames = made.frames()
