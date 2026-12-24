@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import re
 import time
 import uuid
@@ -34,6 +35,9 @@ from spriteforge.production import NotApproved, Production
 from spriteforge.storage.artifacts import NotFound
 
 STATIC = Path(__file__).parent / "static"
+# Windows takes these from its registry, where they may be missing or wrong.
+for _kind, _ending in (("image/webp", ".webp"), ("text/javascript", ".js"), ("text/css", ".css")):
+    mimetypes.add_type(_kind, _ending)
 ERRORS: list[tuple[type[Exception], int]] = [
     (NotFound, 404), (FileExistsError, 409), (LicenseError, 403), (BackendUnavailable, 503),
     (QueueFull, 429), (Locked, 409), (NotApproved, 409), (ValueError, 422), (KeyError, 422),
