@@ -42,12 +42,14 @@ def _compose(
 
 
 def build_tileset(
-    spec: TilesetSpec, top: NDArray[np.uint8] | None = None
+    spec: TilesetSpec, top: NDArray[np.uint8] | None = None, under: NDArray[np.uint8] | None = None
 ) -> tuple[list[tuple[str, Rgba]], dict[str, Any]]:
-    """``top`` replaces the procedural material, for example with a neural texture."""
+    """``top`` and ``under`` replace the procedural materials, for example with painted textures."""
     size = spec.tile_size
     texture = material_texture(spec.material, size, spec.seed) if top is None else top
-    base = material_texture(spec.base, size, spec.seed) if spec.base else None
+    base = None
+    if spec.base:
+        base = material_texture(spec.base, size, spec.seed) if under is None else under
     rng = np.random.default_rng([spec.seed, 77])
     wobble = 0.5 + (fractal(size, size, 3, 2, rng) - 0.5) * 2 * spec.roughness
     meta: dict[str, Any] = {

@@ -14,8 +14,6 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import normalise
 from spriteforge.domain.tileset_spec import TilesetSpec
 from spriteforge.domain.view_spec import ViewSpec
-from spriteforge.fighter import elements
-from spriteforge.fighter.talents import element_of
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.pixel.palette import extract_palette
 from spriteforge.pixel.pipeline import pixelize
@@ -26,6 +24,7 @@ from spriteforge.render.effects import effect_frames, find_effect
 from spriteforge.render.props import build_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
+from spriteforge.scenery import effects, objects, scene, terrain
 from spriteforge.storage.images import Rgba
 from spriteforge.tiles.builder import build_tileset
 from spriteforge.tiles.seamless import make_seamless
@@ -46,6 +45,7 @@ class StandaloneResult:
     prompt: str = ""
     warnings: list[str] = field(default_factory=list)
     tileset: dict[str, Any] | None = None
+    scene: dict[str, Any] | None = None
     seamless: set[str] = field(default_factory=set)
 
 
@@ -72,7 +72,42 @@ def _result(request: GenerationRequest, seed: int, frames: list[SpriteFrame], na
         seed=seed, prompt=request.prompt, **more)
 
 
+def _is_painted(request: GenerationRequest, refiner: Refiner | None) -> bool:
+    """Whether the painted pieces are used. Pixel art and flat keep their own drawing."""
+    return refiner is None and request.style in ("anime", "painted")
+
+
+def _painted_object(request: GenerationRequest, seed: int) -> StandaloneResult | None:
+    """An object, vehicle, weapon, icon or platform out of the painted pieces, if there is one."""
+    w, h = request.width, request.height
+    name = slugify(request.prompt, "object")
+    if terrain.is_platform(request.prompt):
+        parts = terrain.platform(request.prompt, w, h, seed)
+        if parts:
+            frames = [SpriteFrame(f"{name}_{n}", im, (0.0, 0.0), n, seed=seed)
+                      for n, im in parts]
+            return _result(request, seed, frames, name, columns=4, binary=False)
+    thing = objects.find(request.prompt)
+    turned = [d.value for d in request.directions or []]
+    if not thing or set(turned) - {"E", "W"}:
+        return None  # the painting shows one side only
+    colour = objects.colour_of(request.prompt)
+    if objects.is_icon(request.prompt):
+        image = objects.icon(objects.draw(thing, colour, w, h), None)
+        return _result(request, seed, [SpriteFrame(name, image, (w / 2, h / 2), seed=seed)], name,
+                       binary=False)
+    image = objects.draw(thing, colour, w, h)
+    pivot = (float(w // 2), float(objects.foot(image)))
+    views = {"E": image, "W": image[:, ::-1].copy()} if turned else {"": image}
+    frames = [SpriteFrame(f"{name}_{d}" if d else name, im, pivot, direction=d or None, seed=seed)
+              for d, im in views.items() if not d or d in turned]
+    return _result(request, seed, frames, name, columns=4 if turned else None, binary=False)
+
+
 def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
+    painted = _painted_object(request, seed) if _is_painted(request, refiner) else None
+    if painted:
+        return painted
     scene, materials, kind = build_prop(request.prompt, seed)
     materials.setdefault("outline", "#1b1526")
     view = ViewSpec.preset(request.view)
@@ -120,33 +155,32 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
 
 
 def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
-    kind, colour, loop, known = find_effect(request.prompt)
-    colour = request.colour or colour
-    count = request.frames or 8
-    binary = request.style == "pixel_art"
-    element = element_of(f"poder {request.prompt}")
-    if element and not binary and kind in ("projectile", "impact"):
-        side = min(request.width, request.height)
-        images = [elements.icon(element, side, i) if kind == "projectile"
-                  else elements.impact(element, side, (i + 1) / count, i) for i in range(count)]
-        images = [_centred(im, request.width, request.height) for im in images]
-    else:
-        images = effect_frames(kind, colour, request.width, request.height, count, seed, binary)
-    pivot = (request.width / 2, request.height / 2)
-    frames = [SpriteFrame(
-        f"{kind}_{i:02d}", im, pivot, animation=kind, index=i, duration_ms=80, loop=loop, seed=seed)
-        for i, im in enumerate(images)]
-    warnings = [] if known else ["Efeito não reconhecido; usei um círculo mágico."]
+    warnings = []
     if refiner:
         warnings.append("Efeitos são sempre procedurais; o modelo neural não foi usado.")
+    pivot = (request.width / 2, request.height / 2)
+    binary = request.style == "pixel_art"
+    if request.style in ("anime", "painted"):
+        effect, tones = effects.find(request.prompt)
+        if not effect:
+            effect = next(e for e in effects.EFFECTS if e.name == "magic")
+            tones = tones or effect.tones
+            warnings.insert(0, "Efeito não reconhecido; usei um círculo mágico.")
+        tones = effects.tones_of(request.colour) if request.colour else tones
+        kind, loop, pause = effect.name, effect.loop, effect.duration
+        images = effects.frames(effect, tones, request.width, request.height,
+                                request.frames or effect.frames, seed)
+    else:
+        kind, colour, loop, known = find_effect(request.prompt)
+        pause = 80
+        images = effect_frames(kind, request.colour or colour, request.width, request.height,
+                               request.frames or 8, seed, binary)
+        if not known:
+            warnings.insert(0, "Efeito não reconhecido; usei um círculo mágico.")
+    frames = [SpriteFrame(
+        f"{kind}_{i:02d}", im, pivot, animation=kind, index=i, duration_ms=pause, loop=loop, seed=seed)
+        for i, im in enumerate(images)]
     return _result(request, seed, frames, request.prompt, binary=binary, warnings=warnings)
-
-
-def _centred(image: Rgba, width: int, height: int) -> Rgba:
-    out = np.zeros((height, width, 4), dtype=np.uint8)
-    y, x = (height - image.shape[0]) // 2, (width - image.shape[1]) // 2
-    out[y:y + image.shape[0], x:x + image.shape[1]] = image
-    return out
 
 
 def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
@@ -158,6 +192,13 @@ def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stand
 
 
 def _background(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
+    place = scene.find_place(request.prompt) if _is_painted(request, refiner) else None
+    if place:
+        made = scene.compose(request.prompt, place, request.width, request.height, seed)
+        shown = [*((x.name, x.image) for x in made.layers), ("cena", made.full)]
+        return _result(request, seed, [
+            SpriteFrame(n, im, (0.0, 0.0), n, seed=seed) for n, im in shown],
+            request.prompt, columns=1, binary=False, scene=made.facts())
     theme_name, theme, known = find_theme(request.prompt)
     layers = background_layers(
         theme, request.width, request.height, seed, theme_name == "night")
@@ -194,7 +235,19 @@ def tileset_from_prompt(prompt: str, seed: int, tile_size: int) -> TilesetSpec:
 
 def _tileset(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
     spec = request.tileset or tileset_from_prompt(request.prompt, seed, request.width)
-    texture = None
+    texture = under = None
+    if _is_painted(request, refiner) and request.view == "side" and spec.layout == "blob47":
+        cut = terrain.side_tiles(spec)
+        if cut:
+            pieces, facts = cut
+            frames = [SpriteFrame(n, im, (0.0, 0.0), index=i, seed=spec.seed)
+                      for i, (n, im) in enumerate(pieces)]
+            return _result(
+                request, seed, frames, spec.name, columns=spec.columns, tileset=facts,
+                seamless={"blob_255"}, binary=False)
+    if _is_painted(request, refiner):
+        texture = terrain.texture(spec.material, spec.tile_size)
+        under = terrain.texture(spec.base, spec.tile_size) if spec.base else None
     if refiner:
         # The model only paints the material. Connectivity stays procedural.
         asked = request.model_copy(update={"prompt": request.prompt or spec.material})
@@ -208,7 +261,7 @@ def _tileset(request: GenerationRequest, seed: int, refiner: Refiner | None) -> 
         else:
             texture = np.asarray(Image.fromarray(wrapped).convert("RGB").resize(
                 (size, size), Image.Resampling.BOX))
-    tiles, meta = build_tileset(spec, texture)
+    tiles, meta = build_tileset(spec, texture, under)
     seamless = {"seamless": {n for n, _ in tiles}, "wang16": {"wang_15"},
                 "blob47": {"blob_255"}}[spec.layout]
     pivot = (0.0, 0.0)

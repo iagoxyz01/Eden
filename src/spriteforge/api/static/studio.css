@@ -229,3 +229,5 @@ form { display: grid; gap: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   .roster img { transition: transform .35s; } .roster a:hover img { transform: scale(1.04); }
 }
+.ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+.ideas button { padding: 4px 10px; font-size: 13px; }

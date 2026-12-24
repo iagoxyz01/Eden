@@ -107,6 +107,7 @@ class Draft:
     prompt: str = ""
     warnings: list[str] = field(default_factory=list)
     tileset: dict[str, Any] | None = None
+    scene: dict[str, Any] | None = None
     seamless: set[str] = field(default_factory=set)
     experimental: bool = False
     spec: CharacterSpec | None = None
@@ -651,7 +652,7 @@ class SpriteForge:
             reference_hashes=draft.spec.reference_hashes if draft.spec else [], style=draft.style,
             width=draft.width, height=draft.height, palette=draft.palette,
             palette_locked=draft.locked, alpha_policy="binary" if draft.binary else "continuous",
-            experimental=draft.experimental, frames=frame_meta, tileset=draft.tileset,
+            experimental=draft.experimental, frames=frame_meta, tileset=draft.tileset, scene=draft.scene,
             validation=report, environment={**env, **facts, "profile": request.profile},
             warnings=draft.warnings, request=request.model_dump(mode="json"))
         folder = self.workspace.asset_dir(asset_id)
@@ -722,7 +723,7 @@ class SpriteForge:
         return meta, Draft(
             frames=frames, name=meta.name, style=meta.style, width=meta.width, height=meta.height,
             seed=meta.seed, palette=meta.palette, locked=meta.palette_locked,
-            binary=meta.alpha_policy == "binary", prompt=meta.prompt, tileset=info,
+            binary=meta.alpha_policy == "binary", prompt=meta.prompt, tileset=info, scene=meta.scene,
             seamless=seamless, columns=info["columns"] if info else None,
             experimental=meta.experimental, spec=spec, references=references)
 
