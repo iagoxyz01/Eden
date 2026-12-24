@@ -147,8 +147,10 @@ def _covered(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> tuple[np.nda
                 near |= (off < (0.13 if i else 0.2)) & (share < min(skirt.long - i, 1)) & (share > -0.6)
                 lifted |= (off < 0.1) & (share > 0.25)
     low = up < line + 0.02
+    # Cloth marked as part of an arm at the height of the sash is a cuff and not the trousers.
+    beside = np.isin(drawing.limbs, ARMS) & (up > line - 0.2)
     legs = near & (drawing.image[..., 3] > 128) & (drawing.stuff != MADE_OF.index("skin")) & (
-        ((drawing.limbs == LEGS) & (low | lifted)) | (fabric & low))
+        ((drawing.limbs == LEGS) & (low | lifted)) | (fabric & low & ~beside))
     chest = side[fabric & (up > line + 0.05) & (up < line + 0.35) & (drawing.limbs == 0)]
     if len(chest) > 60 and belt.sum() > 60:  # and up to the sash, but not to its loose ends
         first, last = np.quantile(chest, (0.02, 0.98))
