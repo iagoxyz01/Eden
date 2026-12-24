@@ -10,6 +10,9 @@ QUEUE has one job per line: ``body pose+pose+pose seed``. REFS holds ``body_ref.
 A ``looks.json`` beside QUEUE can give a body its own words: ``who`` and ``avoid`` as in its physique,
 ``swap`` (prompt text to replace), ``bones`` (an open rib cage), ``colours``, and ``strength`` per hard
 pose with a ``default``.
+A line ``fill SET/PICTURE seed`` repaints the masked part of a finished picture instead, such as the
+chest behind the arms. ``fills/SET/jobs.json`` beside QUEUE lists the pictures: ``image``, ``mask``,
+``prompt`` and ``negative_prompt``.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.config import Settings
 from spriteforge.engine import SpriteForge
@@ -45,6 +48,7 @@ HUMAN = {"smile", "smirk", "closed eyes", "angry", "open mouth", "shouting", "in
 PLAIN_MANNEQUIN = P.draw_mannequin
 PLAIN_TAGS, PLAIN_WORDS, PLAIN_HARD = P.tags, dict(P.WORDS), dict(P.HARD)
 STEPS, GUIDANCE, FULL_GUIDANCE_STEPS = 8, 3.0, 4
+FILL_STEPS, FILL_STRENGTH = 9, .8
 
 
 def same_noise_everywhere() -> None:
@@ -197,6 +201,29 @@ def dress(physique: Physique, look: dict[str, Any]) -> Physique:
     return dataclasses.replace(physique, **{k: look[k] for k in ("who", "avoid") if k in look})
 
 
+def find_fill(folder: Path, name: str) -> dict[str, Any]:
+    home, stem = (folder / name).parent, Path(name).name
+    for job in json.loads((home / "jobs.json").read_text()):
+        if Path(job["image"]).stem == stem:
+            return {**job, "image": home / job["image"], "mask": home / job["mask"]}
+    raise SystemExit(f"No picture to fill: {name}")
+
+
+@torch.no_grad()
+def fill(pipe: Any, job: dict[str, Any], seed: int) -> Image.Image:
+    """Repaint what the mask covers; everything else stays as it was."""
+    picture, mask = Image.open(job["image"]).convert("RGB"), Image.open(job["mask"]).convert("L")
+    words, avoid, pooled, pooled_avoid = pipe.encode_prompt(
+        job["prompt"], negative_prompt=job["negative_prompt"])
+    made = pipe(
+        prompt_embeds=words, negative_prompt_embeds=avoid, pooled_prompt_embeds=pooled,
+        negative_pooled_prompt_embeds=pooled_avoid, image=picture, mask_image=mask,
+        control_image=Image.new("RGB", picture.size), width=picture.width, height=picture.height,
+        strength=FILL_STRENGTH, num_inference_steps=FILL_STEPS, guidance_scale=GUIDANCE,
+        controlnet_conditioning_scale=0.0, generator=torch.Generator().manual_seed(seed)).images[0]
+    return Image.composite(made, picture, mask.filter(ImageFilter.GaussianBlur(2)))
+
+
 def character(physique: Physique, colours: dict[str, str]) -> Any:
     home = Settings(home=Path(tempfile.mkdtemp()))
     spec = SpriteForge(home).create_character("lutador de karate", character_id="k", width=128,
@@ -215,6 +242,10 @@ def jobs(queue: Path, refs: Path) -> list[tuple[str, list[str], int]]:
         if not line.strip() or line.startswith("#"):
             continue
         body, poses, seed = line.split()
+        if body == "fill":
+            find_fill(queue.with_name("fills"), poses)
+            out.append((body, [poses], int(seed)))
+            continue
         if body not in PHYSIQUES or not (refs / f"{body}_ref.png").exists():
             raise SystemExit(f"No body or reference: {line}")
         out.append((body, poses.split("+"), int(seed)))
@@ -235,14 +266,25 @@ def main() -> None:
     todo = jobs(args.queue, args.refs)[part::parts]
     args.out.mkdir(parents=True, exist_ok=True)
     start = time.time()
-    run = runner(load(args.device))
+    pipe = load(args.device)
+    run = runner(pipe)
     print(f"ready in {time.time() - start:.0f} s on {args.device}", flush=True)
     failed = 0
     for body, poses, seed in todo:
-        name = f"{body}_{'-'.join(poses)}@{seed}"
+        name = f"{body}_{'-'.join(poses)}@{seed}".replace("/", "_")
         if (args.out / f"{name}.png").exists():
             continue
         start, look = time.time(), looks.get(body, {})
+        if body == "fill":
+            try:
+                fill(pipe, find_fill(args.queue.with_name("fills"), poses[0]), seed).save(
+                    args.out / f"{name}.png")
+            except Exception:
+                traceback.print_exc()
+                failed += 1
+                continue
+            print(f"ok {name} {time.time() - start:.1f} s", flush=True)
+            continue
         physique = dress(PHYSIQUES[body], look)
         try:
             backend: Any = SimpleNamespace(pose_controlnet="pose", default_steps=STEPS)
