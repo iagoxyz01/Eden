@@ -33,7 +33,7 @@ from spriteforge.domain.palette_spec import PaletteSpec
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.domain.seeds import derive_seed
 from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
-from spriteforge.fighter import cloak, headgear, heads, kit
+from spriteforge.fighter import armour, cloak, headgear, heads, kit
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
@@ -347,9 +347,10 @@ class SpriteForge:
                 request.prompt, spec.appearance.materials, named)
             own_head = not physique.creature and "head" not in parts
             head = heads.chosen(drawn, request.prompt, request.head_style) if own_head else None
-            hides_hair = "mask" in pieces and not head and not request.head_style
+            on_head = list(dict.fromkeys([*horns, *headgear.gear_of(request.prompt)]))
+            hides_hair = ("mask" in pieces or "elmo" in on_head) and not head and not request.head_style
             if hides_hair and "careca" in heads.styles(drawn):
-                head = "careca"  # a full mask leaves no hair outside
+                head = "careca"  # a full mask or a helmet leaves no hair outside
             hair = ("A roupa é a desse físico" if "mask" in pieces else
                     f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
                     else "O corte de cabelo e a roupa são os desse físico")
@@ -360,17 +361,24 @@ class SpriteForge:
             step(0.1, "Pintando as poses")
             drawings = kit.paint(
                 spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
+            armoured = not physique.creature and armour.asked(request.prompt)
+            if armoured:
+                pieces.setdefault("shoes", spec.appearance.materials["armor"])
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
-            on_head = list(dict.fromkeys([*horns, *headgear.gear_of(request.prompt)]))
             left = not_drawn(request.prompt)
+            if physique.creature and armour.asked(request.prompt):
+                left.append("armadura")
             if own_head:
                 drawings = headgear.wear(drawings, on_head, spec.appearance.materials, drawn)
             else:  # an animal has the head that it was painted with
                 left += [headgear.GEAR[n][0].lower() for n in on_head]
                 on_head = []
+            if armoured:
+                drawings = armour.wear(drawings, spec.appearance.materials["armor"], drawn)
             if pieces or on_head or cape:
                 warnings.append("Vestido com: " + ", ".join(
-                    ["capa"] * bool(cape) + [PIECES[p][0].lower() for p in pieces]
+                    ["armadura"] * armoured + ["capa"] * bool(cape)
+                    + [PIECES[p][0].lower() for p in pieces]
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")
             if left:
                 warnings.append("Pedidos que o lutador pronto ainda não mostra: " + ", ".join(left)

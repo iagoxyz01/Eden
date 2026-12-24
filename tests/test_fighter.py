@@ -753,3 +753,27 @@ def test_the_cloak_hangs_trails_and_never_goes_under_the_floor() -> None:
         assert green(pose)[1].min() > -0.03
         body = plain[a[pose].steps[0].pose]
         assert worn[b[pose].steps[0].pose].scale == body.scale
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante"])
+def test_armour_covers_the_chest_and_the_shins_but_not_the_face(body: str) -> None:
+    from spriteforge.fighter import armour
+
+    assert armour.asked("cavaleiro de cabelo loiro") and not armour.asked("cavaleiro sem armadura")
+    before = kit.paint(COLOURS, body, poses=["idle", "crouch", "fall_1"])
+    after = armour.wear(before, "#00d060", body)
+    for pose, old in before.items():
+        new = after[pose]
+        assert abs(new.scale - old.scale) < 1e-6 and new.limbs.shape == new.image.shape[:2]
+        rgb = new.image[..., :3].astype(int)
+        metal = (rgb[..., 1] > rgb[..., 0] + 20) & (rgb[..., 1] > rgb[..., 2] + 20)
+        assert metal.sum() > 0.12 * (new.image[..., 3] > 0).sum()
+        face = (new.limbs == 1) & np.isin(new.stuff, (1, 2))
+        assert face.sum() > 1000 and (metal & face).sum() < 20
+
+
+def test_a_knight_wears_a_helmet() -> None:
+    from spriteforge.fighter import headgear
+
+    assert "elmo" in headgear.gear_of("cavaleiro de armadura dourada")
+    assert "elmo" not in headgear.gear_of("cavaleiro sem elmo de armadura dourada")

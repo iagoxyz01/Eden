@@ -64,6 +64,22 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
                (-0.03, 0.042)), "gold"),
         Shape(((-0.082, 0.052), (-0.084, 0.064), (-0.03, 0.054), (0.021, 0.062), (0.020, 0.050),
                (-0.03, 0.042)), "gold", 0.68, ink=False)]),
+    "elmo": ("Elmo", r"elmos?|capacetes?|helmets?|cavaleir[oa]s?|knights?|viking\w*|gladiador\w*", [
+        Shape(((-0.04, 0.112), (-0.072, 0.142), (-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04),
+               (-0.142, 0.012), (-0.128, 0.05), (-0.1, 0.09)), "trim"),
+        Shape(((-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04), (-0.142, 0.012), (-0.14, 0.05),
+               (-0.122, 0.095)), "trim", 0.7, ink=False),
+        Shape(((0.036, 0.02), (0.034, 0.052), (0.012, 0.088), (-0.026, 0.108), (-0.066, 0.108),
+               (-0.102, 0.086), (-0.122, 0.044), (-0.122, -0.012), (-0.108, -0.056), (-0.07, -0.062),
+               (-0.03, -0.054), (-0.014, -0.034), (-0.034, -0.022), (-0.042, 0.006), (-0.036, 0.022)),
+              "metal"),
+        Shape(((-0.066, 0.108), (-0.102, 0.086), (-0.122, 0.044), (-0.122, -0.012), (-0.108, -0.056),
+               (-0.078, -0.06), (-0.088, -0.01), (-0.088, 0.05)), "metal", 0.72, ink=False),
+        Shape(((0.0, 0.082), (-0.026, 0.098), (-0.042, 0.096), (-0.016, 0.07), (-0.004, 0.05),
+               (0.012, 0.05)), "metal", 1.2, ink=False),
+        Shape(((0.038, 0.02), (0.038, 0.038), (-0.036, 0.042), (-0.12, 0.034), (-0.121, 0.016),
+               (-0.036, 0.022)), "metal", 0.84),
+        Shape(((0.038, 0.03), (0.026, 0.02), (0.028, -0.008), (0.038, -0.012)), "metal", 0.9)]),
     "oculos": ("Óculos", r"oculos|glasses|goggles|sunglasses", [
         Shape(((-0.02, 0.011), (0.017, 0.011), (0.013, -0.013), (-0.013, -0.013)), "glass"),
         Shape(((-0.012, 0.007), (-0.002, 0.007), (-0.008, -0.007), (-0.013, -0.004)), "glass", 2.2,
@@ -98,7 +114,8 @@ def wear(
     shapes = [s for name in names for s in GEAR[name][2]]
     if not shapes:
         return dict(drawings)
-    colours = {**_COLOURS, "skin": materials["skin"]}
+    colours = {**_COLOURS, "skin": materials["skin"], "metal": materials.get("armor", "#a9b4c6"),
+               "trim": materials["cape"]}
     return {pose: _with(drawing, shapes, colours, body, pose) for pose, drawing in drawings.items()}
 
 
@@ -140,13 +157,13 @@ def _with(
     eye, ahead = seen
     assert drawing.limbs is not None and drawing.stuff is not None
     up = _up(ahead)
-    margin = round(0.16 * drawing.scale)
+    margin = round(0.2 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(drawing.image, (*pad, (0, 0))), np.pad(drawing.limbs, pad),
                            np.pad(drawing.stuff, pad))
     ground = (drawing.ground[0] + margin, drawing.ground[1] + margin)
     middle = (ground[0] + eye[0] * drawing.scale, ground[1] - eye[1] * drawing.scale)
-    reach = round(0.16 * drawing.scale)
+    reach = round(0.2 * drawing.scale)
     x0, y0 = max(int(middle[0]) - reach, 0), max(int(middle[1]) - reach, 0)
     x1, y1 = min(x0 + 2 * reach, image.shape[1]), min(y0 + 2 * reach, image.shape[0])
 
