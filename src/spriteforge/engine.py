@@ -6,7 +6,7 @@ import hashlib
 import logging
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -49,10 +49,11 @@ from spriteforge.fighter import (
 from spriteforge.fighter.assemble import Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
-from spriteforge.fighter.gear import GEAR, dress, gear_of
+from spriteforge.fighter.gear import GEAR, dress, gear_of, poses_for, timed
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
+from spriteforge.fighter.puppet import Pieces
 from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
@@ -114,6 +115,27 @@ class Draft:
     reference_hd: Rgba | None = None
 
 
+@dataclass
+class Painted:
+    """What was painted of a fighter, to make more of its moves without painting that again."""
+
+    poses: dict[str, Drawing] = field(default_factory=dict)
+    pieces: dict[str, Pieces] = field(default_factory=dict)
+
+
+@dataclass
+class Take:
+    """Some moves of a painted fighter, before anything is packed or saved."""
+
+    spec: CharacterSpec
+    frames: list[SpriteFrame]
+    moves: list[str]  # the names of all the moves that this fighter has, not only of these
+    warnings: list[str]
+    backend: GenerationBackend
+    torch_based: bool
+    painted: Painted
+
+
 class SpriteForge:
     """Entry point shared by the CLI, the API and Python scripts."""
 
@@ -127,10 +149,12 @@ class SpriteForge:
         width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
         directions: list[Direction] | None = None, backend: str = "auto",
         allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
+        fit: bool = True,
     ) -> tuple[CharacterSpec, list[str]]:
         """Turn a description into a saved spec. Returns it with any warnings.
 
-        ``genre`` sizes the body so that every move of that kind of game fits the canvas.
+        ``genre`` sizes the body so that every move of that kind of game fits the canvas. ``fit``
+        off skips that, for a painted fighter, whose canvas is made to measure afterwards.
         """
         game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
@@ -157,7 +181,8 @@ class SpriteForge:
             height=height, appearance=design.appearance, equipment=design.equipment,
             body=design.body, view=view_spec,
             alpha_policy="binary" if style == "pixel_art" else "continuous")
-        spec.body_scale = fit_body_scale(spec)
+        if fit:
+            spec.body_scale = fit_body_scale(spec)
         spec.palette = PaletteSpec(
             palette_id=f"{ident}_locked", locked=style == "pixel_art",
             max_colors=spec.palette.max_colors)
@@ -290,6 +315,30 @@ class SpriteForge:
 
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""
+        take = self.fighter_take(request, step)
+        spec = take.spec
+        done = request.model_copy(update={
+            "task": "character_animation", "character_id": spec.id, "style": "anime", "view": "side",
+            "width": spec.width, "height": spec.height, "animations": take.moves})
+        result = self._save(Draft(
+            frames=take.frames, name=slugify(f"{spec.id}_anime"), style="anime", width=spec.width,
+            height=spec.height, seed=spec.seed, binary=False, prompt=spec.prompt,
+            warnings=take.warnings, spec=spec, references=[take.frames[0].image]),
+            done, take.backend, take.torch_based)
+        step(1.0, "Pronto")
+        return result
+
+    def fighter_take(
+        self, request: GenerationRequest, step: Progress = _silent,
+        only: Collection[str] | None = None, before: Painted | None = None,
+    ) -> Take:
+        """Frames of a painted fighter: every move, or ``only`` a few, which is much quicker.
+
+        ``only`` works with the drawings that come along, not with a neural model. To go on with the
+        same request, hand back the ``painted`` of the last take. The canvas fits the moves made, so
+        two takes can differ in size; the pivot is the same point of the fighter in both.
+        """
+        before = before or Painted()
         if {request.physique or DEFAULT, *request.parts.values()} - set(PHYSIQUES):
             raise ValueError(f"físico desconhecido; use um destes: {', '.join(PHYSIQUES)}")
         if set(request.gear or ()) - set(GEAR):
@@ -309,10 +358,11 @@ class SpriteForge:
         text = outfit.fuller(request.prompt)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
-            style="anime", view="side", backend=name, overwrite=True, genre="luta")
+            style="anime", view="side", backend=name, overwrite=True, genre="luta",
+            fit=False)
         spec.prompt = request.prompt
         if spec.appearance.rig != "humanoid":
-            raise ValueError("fighters need a humanoid body")
+            raise ValueError("por enquanto só há lutadores de duas pernas, e o texto pede outro corpo")
         asked = gear_of(request.prompt) if request.gear is None else request.gear
         gear = [g for g in asked if g in GEAR and GEAR[g].ready]
         if spec.equipment.weapon != "none" and not any(GEAR[g].weapon for g in gear):
@@ -343,6 +393,11 @@ class SpriteForge:
         if physique.creature:
             text = request.prompt  # a lion king goes without the dress of a queen
         cloths, sash = cloak.worn(text, spec.appearance.materials["cape"])
+        school = talents.school
+        moves = moves_of(physique.name, school.moves if school else (),
+                         school.instead if school else None, talents.names)
+        if only is not None and name != "kit":
+            raise ValueError("só o motor kit faz alguns golpes de cada vez")
         torch_based = not backend.model_id.startswith("spriteforge/")
         apply_profile(request.profile, spec.seed, torch_based)
         if name == "kit":
@@ -355,6 +410,12 @@ class SpriteForge:
             if missing:
                 raise BackendUnavailable(
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
+            poses = None
+            if only is not None:
+                plan = timed(moves, gear, physique, kit.poses_of(drawn))
+                if set(only) - set(plan) or not only:
+                    raise ValueError(f"golpe desconhecido; use alguns destes: {', '.join(plan)}")
+                poses = poses_for(plan[n] for n in only) - set(before.poses)
             named = read_colors(text)[0]
             if sash:
                 spec.appearance.materials["cape"] = sash
@@ -386,7 +447,7 @@ class SpriteForge:
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
             below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
-            painted = drawings = kit.paint(colours, drawn, parts, below, head=head)
+            painted = drawings = kit.paint(colours, drawn, parts, below, poses, head)
             if shirtless:
                 drawings = torso.bare(drawings, drawn)
             if armoured:
@@ -453,11 +514,11 @@ class SpriteForge:
             drawings = combine(physique, parts, draw)
         step(0.88, "Montando as animações")
         tall = round(FIGHTER_BODY * stature)
-        school = talents.school
+        drawings = {**before.poses, **drawings}
+        names = list(timed(moves, gear, physique, drawings))
+        sofar = Painted(drawings, before.pieces)
         drawings, clips = dress(
-            drawings, moves_of(physique.name, school.moves if school else (),
-                               school.instead if school else None, talents.names),
-            gear, physique, parts, cloths)
+            drawings, moves, gear, physique, parts, cloths, only, sofar.pieces)
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         made = Assembler(drawings, tall, spec.appearance.materials["glow"], clips,
@@ -469,15 +530,7 @@ class SpriteForge:
             frame.image = sweep_crumbs(frame.image)
         spec.anchors = frames[0].anchors
         self.workspace.save_character(spec)
-        done = request.model_copy(update={
-            "task": "character_animation", "character_id": spec.id, "style": "anime", "view": "side",
-            "width": spec.width, "height": spec.height, "animations": list(clips)})
-        result = self._save(Draft(
-            frames=frames, name=slugify(f"{spec.id}_anime"), style="anime", width=spec.width,
-            height=spec.height, seed=spec.seed, binary=False, prompt=spec.prompt, warnings=warnings,
-            spec=spec, references=[frames[0].image]), done, backend, torch_based)
-        step(1.0, "Pronto")
-        return result
+        return Take(spec, frames, names, warnings, backend, torch_based, sofar)
 
     @staticmethod
     def _draft_from(r: StandaloneResult) -> Draft:
