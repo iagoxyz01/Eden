@@ -166,7 +166,7 @@ corpo (`spriteforge` nunca finge um corte que não tem). Nas poses de costas ou 
 girada ou espelhada.
 
 **Roupa por cima do desenho pronto.** O texto também veste o lutador com quatro peças, cada uma na cor que você
-pedir: luvas, mangas compridas, máscara inteira de luta livre e calçado justo. "Traje colado" ou "super-herói"
+pedir: luvas, mangas compridas, máscara (inteira de luta livre, ou só nos olhos) e calçado justo. "Traje colado" ou "super-herói"
 dá mangas e luvas. Elas pintam a pele desenhada, então seguem o corpo em todos os quadros, mas não têm volume
 próprio. Capa, vestido, armadura, óculos, elmo e outros itens ainda não têm desenho nesse motor, e o programa
 avisa quando o pedido traz um deles.

@@ -17,7 +17,7 @@ from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.physique import plain
 
-Piece = Literal["gloves", "sleeves", "mask", "shoes"]
+Piece = Literal["gloves", "sleeves", "mask", "eyemask", "shoes"]
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _SUIT = (r"traje colado|macacao|collant|super.?hero(?:i|ina|is)?|superhero(?:ine)?|bodysuit|"
          r"roupa colada|segunda pele")
@@ -28,9 +28,12 @@ PIECES: dict[Piece, tuple[str, str]] = {  # its name and the words that ask for 
              r"mascara (?:inteira|completa)|(?:lutador\w*|heroi|heroina|mexican[oa]) (?:\w+ )?"
              r"mascarad[oa]|"
              r"rosto coberto|full mask|masked (?:wrestler|hero|fighter)"),
+    "eyemask": ("Máscara nos olhos", r"mascara (?:n[oa]s? olhos?|de (?:bandido|ladrao|zorro|heroi\w*))|"
+                r"eye ?mask|domino mask"),
     "shoes": ("Calçado", r"botas?|sapat\w+|tenis|coturnos?|boots?|shoes?|sneakers"),
 }
-_SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask", "shoes": "boots"}
+_SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask", "eyemask": "mask",
+                           "shoes": "boots"}
 
 HORNED = ("demonio", "touro", "dragao")
 # What a text can ask for and the ready-made bodies cannot wear yet.
@@ -55,7 +58,11 @@ def pieces_of(
         if not re.search(rf"\b(?:{words})\b", text) or re.search(rf"{_NO}(?:{words})\b", text):
             continue
         slot = _SLOT[piece]
+        if piece == "eyemask" and slot not in colours and "eye" in colours:
+            slot = "eye"  # "a mask on the eyes, black": the colour is the mask's
         suit = piece == "gloves" and slot not in colours and re.search(rf"\b(?:{_SUIT})\b", text)
+        if piece == "eyemask" and "mask" in out:
+            continue
         out[piece] = materials["cape"] if suit else materials.get(slot, materials["cape"])
     return out
 
@@ -68,8 +75,10 @@ def not_drawn(prompt: str, but: Collection[str] = ()) -> list[str]:
             and not (name != "peito nu" and re.search(rf"{_NO}(?:{words})\b", text))]
 
 
-def wear(drawings: Mapping[str, Drawing], pieces: Mapping[Piece, str]) -> dict[str, Drawing]:
-    """Every pose with the pieces on."""
+def wear(
+    drawings: Mapping[str, Drawing], pieces: Mapping[Piece, str], trim: str | None = None,
+) -> dict[str, Drawing]:
+    """Every pose with the pieces on. ``trim`` is the colour around the eyes of a mask."""
     from spriteforge.fighter.kit import dye
 
     out = dict(drawings)
@@ -82,8 +91,34 @@ def wear(drawings: Mapping[str, Drawing], pieces: Mapping[Piece, str]) -> dict[s
             if piece == "gloves":  # the bandage of the forearm is the cuff
                 here[drawing.stuff == MADE_OF.index("wraps")] = MADE_OF.index("wraps")
             image = dye(image, here, {"skin": colour, "wraps": colour})
+            if piece == "mask" and trim:
+                around = np.where(bare[piece] & _eyes(drawing), here, 0)
+                image = dye(image, around, {"skin": trim})
         out[pose] = replace(drawing, image=image)
     return out
+
+
+def _eyes(drawing: Drawing) -> np.ndarray:
+    """A drop-shaped patch around the eye that is seen, with its tip towards the ear."""
+    assert drawing.stuff is not None and drawing.limbs is not None
+    head = drawing.limbs == PARTS.index("head") + 1
+    y, x = np.mgrid[: head.shape[0], : head.shape[1]].astype(np.float32)
+    x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
+    at = drawing.joints
+    ears = [at[k][:2] for k in ("ear_r", "ear_l") if k in at]
+    if not ears:
+        return np.zeros(head.shape, bool)
+    nose, ear = at["nose"][:2], np.asarray(sum(ears) / len(ears))
+    white = head & (drawing.stuff == 0) & (drawing.image[..., :3].min(-1) > 165) & (
+        drawing.image[..., 3] > 200) & (np.hypot(x - nose[0], y - nose[1]) < 0.07)
+    if white.sum() < 8:
+        return np.zeros(head.shape, bool)
+    eye = np.array([np.median(x[white]), np.median(y[white])])
+    back = (ear - nose) / max(float(np.hypot(*(ear - nose))), 1e-6)
+    along = (x - eye[0]) * back[0] + (y - eye[1]) * back[1]
+    aside = np.abs((x - eye[0]) * back[1] - (y - eye[1]) * back[0])
+    wide = 0.019 * np.clip(1 - np.maximum(along - 0.01, 0) / 0.045, 0, 1)
+    return np.asarray((aside < wide) & (along > -0.03))
 
 
 def _bare(drawing: Drawing) -> dict[Piece, np.ndarray]:
@@ -116,4 +151,4 @@ def _bare(drawing: Drawing) -> dict[Piece, np.ndarray]:
             hand |= mine & (from_hand < 0.095) & (from_hand < from_arm) & (along > cuff)
     chest = skin & (drawing.limbs == 0)  # an armpit or an open collar would show through
     return {"gloves": arms & hand, "sleeves": (arms & ~hand) | chest,
-            "mask": limb["head"], "shoes": limb["legs"]}
+            "mask": limb["head"], "eyemask": limb["head"] & _eyes(drawing), "shoes": limb["legs"]}

@@ -598,6 +598,7 @@ def test_a_pair_shows_a_blade_in_each_hand(
     ("super-heroína de traje colado azul, faixa branca", {"gloves": "#e4e4ea", "sleeves": "#3a68c4"}),
     ("lutador mexicano mascarado de máscara dourada", {"mask": "#e0ac35"}),
     ("mulher de manga comprida verde e botas pretas", {"sleeves": "#3f9a4a", "shoes": "#34323f"}),
+    ("lutadora com máscara nos olhos preta", {"eyemask": "#34323f"}),
     ("lutador sem luvas", {}), ("samurai com katana", {}),
 ])
 def test_clothes_come_from_the_words(text, pieces):
@@ -647,3 +648,14 @@ def test_a_mixed_body_keeps_its_sash_and_both_feet():
                          - whole.image[ys, xs, :3] < 40).all(-1) & (new.image[ys + dy, xs + dx, 3] > 128)
         behind = np.isin(new.limbs[ys + dy, xs + dx], [2, 3])  # an arm may hang before the legs
         assert there[ys, xs][~behind].mean() > 0.97, pose
+
+
+def test_a_mask_is_trimmed_around_the_eye_in_every_pose():
+    poses = ["idle", "fierce_3", "high_kick", "spin_3", "hit_high"]
+    bald = {p: d for p, d in kit.paint(COLOURS, poses=poses, head="careca").items() if p in poses}
+    for pose, drawing in clothes.wear(bald, {"mask": "#0000ff"}, trim="#00ff00").items():
+        face = (drawing.stuff == MADE_OF.index("skin")) & (drawing.limbs == 1)
+        rgb = drawing.image[face][:, :3].astype(int)
+        green = (rgb[:, 1] > rgb[:, 2] + 40).mean()
+        assert 0.03 < green < 0.25, (pose, green)
+        assert (rgb[:, 0] < 170).mean() > 0.97, pose  # no bare skin is left

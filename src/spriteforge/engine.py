@@ -343,7 +343,8 @@ class SpriteForge:
             hides_hair = "mask" in pieces and not head and not request.head_style
             if hides_hair and "careca" in heads.styles(drawn):
                 head = "careca"  # a full mask leaves no hair outside
-            hair = (f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
+            hair = ("A roupa é a desse físico" if "mask" in pieces else
+                    f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
                     else "O corte de cabelo e a roupa são os desse físico")
             warnings.append(
                 f"Lutador que vem pronto ({physique.label.lower()}), com as cores do seu personagem. "
@@ -352,7 +353,7 @@ class SpriteForge:
             step(0.1, "Pintando as poses")
             drawings = kit.paint(
                 spec.appearance.materials, drawn, parts, named.get("pants"), head=head)
-            drawings = wear(drawings, pieces)
+            drawings = wear(drawings, pieces, trim=spec.appearance.materials["cape"])
             if pieces:
                 warnings.append("Vestido com: " + ", ".join(
                     PIECES[p][0].lower() for p in pieces) + ".")
