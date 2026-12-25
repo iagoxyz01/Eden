@@ -1317,3 +1317,14 @@ def test_every_weapon_asks_only_for_poses_that_the_body_has(body: str) -> None:
         moves = gear.timed(clips.moves_of(body), [weapon], PHYSIQUES[body], drawn)
         asked = {p for c in moves.values() for s in c.steps for p in (s.pose, s.into) if p}
         assert asked <= drawn, weapon
+
+
+def test_a_fist_on_the_hip_hides_trousers() -> None:
+    from spriteforge.fighter.hybrid import without_arms
+
+    wolf = kit.paint(COLOURS, "lobo", poses=["fierce_3"])["fierce_3"]
+    x, y = wolf.joints["wrist_l"][:2] * wolf.scale
+    x, y = round(wolf.ground[0] + x), round(wolf.ground[1] - y)
+    whole = without_arms(wolf, PHYSIQUES["lobo"])
+    cloth = np.median(wolf.image[wolf.stuff == kit.MADE_OF.index("cloth")][:, :3], 0)
+    assert np.abs(np.median(whole[y + 24: y + 38, x + 20: x + 36, :3], (0, 1)) - cloth).max() < 40

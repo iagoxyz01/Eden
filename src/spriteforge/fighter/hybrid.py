@@ -299,6 +299,18 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
                         grow=1.12 if physique.creature else 0.86)
     solid = drawing.image[..., 3] > 0
+    lap_ = np.zeros_like(solid)
+    if physique.creature and drawing.stuff is not None:  # a fist on the hip hides trousers, not hide
+        under, size = under.copy(), ImageFilter.BoxBlur(round(0.05 * drawing.scale))
+
+        def about(stuff: str) -> np.ndarray:
+            there = solid & ~wide & (drawing.stuff == MADE_OF.index(stuff))
+            return np.asarray(Image.fromarray(there.astype(np.uint8) * 255).filter(size))
+
+        hips = [_spot(drawing, drawing.joints[f"hip_{s}"]) for s in "rl"]
+        lap_ = np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hips)) < 0.16 * drawing.scale
+        lap_ &= wide & (about("cloth") > about("skin")) & (under == names.index(TORSO) + 1)
+        under[lap_] = names.index("legs") + 1
     light = drawing.image[..., :3].max(-1)
     out = drawing.image.copy()
     out[arms] = 0
@@ -314,7 +326,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         source = (labels == value) & ~unsure & (drawing.image[..., 3] > 200)
         if part != TORSO and physique.creature:  # only what the seen part goes around
             across = 2 * round(0.04 * drawing.scale) + 1
-            hidden &= shrink(grow(labels == value, across), across)
+            hidden &= shrink(grow(labels == value, across), across) | lap_
         if part == "head" and physique.creature:  # a neck wears the hide of the nape, not the bare face
             nose = _spot(drawing, drawing.joints["nose"])
             nape = source & (np.hypot(x - nose[0], y - nose[1]) > 0.11 * drawing.scale)
