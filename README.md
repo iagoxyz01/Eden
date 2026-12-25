@@ -227,7 +227,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Robô:** "robô", "androide" e parecidos têm um corpo só deles, de placas de metal e visor azul, com 74 poses
   próprias. O braço, a cabeça ou as pernas dele também servem em outros corpos ("leão com braço de robô").
 - **Esqueleto:** "esqueleto" e "caveira" têm um corpo só deles, de ossos e costelas à mostra, com 76 poses próprias.
-- **Golem:** homem de pedra rachada, olhos que brilham em azul, calça e faixa nas cores do pedido. 75 poses próprias, e o peito pintado por trás dos braços para as armas.
+- **Golem:** monstro de pedra com a cabeça em blocos, olhos que brilham em azul, calça e faixa nas cores do pedido. 75 poses próprias, e o peito pintado por trás dos braços para as armas.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.

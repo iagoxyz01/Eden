@@ -1328,3 +1328,15 @@ def test_a_fist_on_the_hip_hides_trousers() -> None:
     whole = without_arms(wolf, PHYSIQUES["lobo"])
     cloth = np.median(wolf.image[wolf.stuff == kit.MADE_OF.index("cloth")][:, :3], 0)
     assert np.abs(np.median(whole[y + 24: y + 38, x + 20: x + 36, :3], (0, 1)) - cloth).max() < 40
+
+
+@pytest.mark.parametrize("pose", ["run3", "side_kick"])
+def test_a_fist_on_the_hip_leaves_no_hole_when_it_moves_away(pose: str) -> None:
+    from spriteforge.fighter.hybrid import without_arms
+
+    drawing = kit.paint(COLOURS, "golem", poses=[pose])[pose]
+    hip = (drawing.joints["hip_r"] + drawing.joints["hip_l"]) / 2
+    x = round(drawing.ground[0] + hip[0] * drawing.scale)
+    y = round(drawing.ground[1] - hip[1] * drawing.scale)
+    left = without_arms(drawing, PHYSIQUES["golem"])[y - 20: y + 20, x - 20: x + 20, 3]
+    assert (left > 128).mean() > 0.97
