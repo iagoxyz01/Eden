@@ -5,6 +5,7 @@ from fastapi import APIRouter, status
 from spriteforge.api.deps import Forge, Queue
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.jobs.queue import Job
+from spriteforge.storage.staging import RenderPlan
 
 router = APIRouter(tags=["jobs"])
 
@@ -14,10 +15,13 @@ def create_job(
     request: GenerationRequest, forge: Forge, queue: Queue, priority: int = 0,
     timeout_s: float | None = None, reuse: bool = True,
 ) -> Job:
+    plan = None
     if request.character_id:
-        forge.workspace.load_character(request.character_id)  # 404 now, not a failed job later
+        character = forge.workspace.load_character(request.character_id)
+        if request.task != "fighter":
+            plan = RenderPlan(character=character)
     return queue.submit(
-        request, priority=max(-10, min(priority, 10)), timeout_s=timeout_s, reuse=reuse)
+        request, priority=max(-10, min(priority, 10)), timeout_s=timeout_s, reuse=reuse, plan=plan)
 
 
 @router.get("/jobs")

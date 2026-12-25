@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import os
 from pathlib import Path
 
 import spriteforge
@@ -51,7 +50,7 @@ class ResultCache:
         return self.root / key[:2] / f"{key}.txt"
 
     def get(self, key: str, request: GenerationRequest) -> str | None:
-        """The asset made before, set as the newest of its character. None: it has to be drawn."""
+        """Find a reusable asset. Only the worker publishes it as the newest after success."""
         path = self._path(key)
         if not path.is_file():
             return None
@@ -91,7 +90,6 @@ class ResultCache:
                         workspace.save_character(spec)
                 else:
                     workspace.save_character(spec)
-            os.utime(folder / "metadata.json")
             return asset_id
         except (NotFound, OSError, ValueError):  # missing, incomplete or incompatible: draw again
             return None

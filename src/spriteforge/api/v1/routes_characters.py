@@ -35,6 +35,7 @@ from spriteforge.domain.character_spec import Style
 from spriteforge.hardware import detect
 from spriteforge.intelligence.canon import KNOWN, card_image
 from spriteforge.jobs.queue import CharacterTask, Job, JobQueue
+from spriteforge.jobs.worker import prepare_render
 from spriteforge.observability import METRICS
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import ImageRejected
@@ -254,17 +255,19 @@ def accept_research(character_id: str, body: Accept, factory: Factory) -> Charac
 # --- generation ---------------------------------------------------------------------------
 @router.post("/characters/{character_id}/model-sheet", status_code=ACCEPTED, tags=["generation"])
 def model_sheet(character_id: str, body: Look, factory: Factory, queue: Queue) -> Job:
-    request = factory.model_sheet_request(character_id, **body.options())
+    draft, plan = prepare_render(factory, character_id)
+    request = draft.model_sheet_request(character_id, **body.options())
     return queue.submit(
-        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse)
+        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse, plan=plan)
 
 
 @router.post("/characters/{character_id}/animations", status_code=ACCEPTED, tags=["generation"])
 def animate(character_id: str, body: Animate, factory: Factory, queue: Queue) -> Job:
-    request = factory.animation_request(character_id, body.animations, body.mode, **body.model_dump(
+    draft, plan = prepare_render(factory, character_id)
+    request = draft.animation_request(character_id, body.animations, body.mode, **body.model_dump(
         include={"physique", "stature", "parts", "gear", "head_style"}), **body.options())
     return queue.submit(
-        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse)
+        request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse, plan=plan)
 
 
 @router.post("/characters/{character_id}/animations/{animation_id}/regenerate", tags=["generation"],
@@ -276,10 +279,12 @@ def regenerate_animation(
     made = factory.workspace.load_character(character_id)
     if made.backend in ("anime", "kit"):
         raise ValueError("num lutador pintado, troque quadros em .../repair ou crie outro")
-    request = factory.animation_request(
+    draft, plan = prepare_render(factory, character_id)
+    request = draft.animation_request(
         character_id, [animation_id], genre=made.genre or "luta", style=made.style,
         backend=made.backend, size=made.width)
-    return queue.submit(request, priority=body.priority, timeout_s=body.timeout_s, reuse=False)
+    return queue.submit(
+        request, priority=body.priority, timeout_s=body.timeout_s, reuse=False, plan=plan)
 
 
 @router.post("/characters/{character_id}/repair", status_code=ACCEPTED, tags=["generation"])
@@ -296,7 +301,7 @@ def repair(character_id: str, body: Repair, factory: Factory, queue: Queue) -> J
 
 @router.get("/characters/{character_id}/assets", tags=["generation"])
 def assets(character_id: str, forge: Forge) -> list[dict[str, Any]]:
-    return [forge.summary(a.asset_id) for a in forge.workspace.list_assets()
+    return [forge.summary(a.asset_id, metadata=a) for a in forge.workspace.iter_assets()
             if a.character_id == character_id]
 
 

@@ -8,10 +8,11 @@ import logging
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from spriteforge.domain.base import sha256_bytes
 from spriteforge.domain.character_spec import CharacterSpec
@@ -49,15 +50,13 @@ def write_json(path: Path, value: Any) -> None:
     write_text_atomic(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
-def _readable(kind: type[Model], paths: list[Path]) -> list[Model]:
+def _readable(kind: type[Model], paths: list[Path]) -> Iterator[Model]:
     """Skip files written by an incompatible version, so that one cannot hide all the others."""
-    out = []
     for path in paths:
         try:
-            out.append(kind.model_validate_json(path.read_text("utf-8")))
-        except ValidationError:
-            log.warning("skipped %s: written by an incompatible version", path)
-    return out
+            yield kind.model_validate_json(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            log.warning("skipped unreadable or incompatible metadata: %s", path)
 
 
 class Workspace:
@@ -72,6 +71,11 @@ class Workspace:
     # --- characters -------------------------------------------------------------------
     def character_dir(self, character_id: str) -> Path:
         return safe_join(self.root / "characters", check_id(character_id))
+
+    def save_recipe(self, character_id: str, recipe: dict[str, Any]) -> None:
+        path = self.character_dir(character_id) / "render.json"
+        if not path.exists() or json.loads(path.read_text("utf-8")) != recipe:
+            write_json(path, recipe)
 
     def save_character(self, spec: CharacterSpec) -> None:
         folder = self.character_dir(spec.id)
@@ -89,7 +93,7 @@ class Workspace:
 
     def list_characters(self) -> list[CharacterSpec]:
         found = sorted((self.root / "characters").glob("*/spec.json"))
-        return _readable(CharacterSpec, found)
+        return list(_readable(CharacterSpec, found))
 
     def add_reference(self, character_id: str, image: Rgba) -> str:
         data = png_bytes(image)
@@ -113,16 +117,27 @@ class Workspace:
     def asset_dir(self, asset_id: str) -> Path:
         return safe_join(self.root / "artifacts", check_id(asset_id))
 
+    def output_dir(self, asset_id: str) -> Path:
+        return self.asset_dir(asset_id)
+
     def load_metadata(self, asset_id: str) -> AssetMetadata:
         path = self.asset_dir(asset_id) / "metadata.json"
         if not path.is_file():
             raise NotFound(f"asset {asset_id!r} does not exist")
         return AssetMetadata.model_validate_json(path.read_text("utf-8"))
 
+    def iter_assets(self) -> Iterator[AssetMetadata]:
+        """Visit newest first, parsing only as many entries as the caller needs."""
+        found = []
+        for path in (self.root / "artifacts").glob("*/metadata.json"):
+            try:
+                found.append((path.stat().st_mtime_ns, path))
+            except OSError:  # removed between listing and stat
+                continue
+        yield from _readable(AssetMetadata, [path for _, path in sorted(found, reverse=True)])
+
     def list_assets(self) -> list[AssetMetadata]:
-        found = (self.root / "artifacts").glob("*/metadata.json")
-        ordered = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
-        return _readable(AssetMetadata, ordered)
+        return list(self.iter_assets())
 
     def import_zip(self, data: bytes, max_bytes: int = 300 * 2**20) -> str:
         """Add an asset from the .zip that the studio downloads. Returns its id."""

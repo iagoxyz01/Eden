@@ -9,6 +9,7 @@ import time
 import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -21,6 +22,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.observability import METRICS, correlation
 from spriteforge.storage.artifacts import NotFound, write_json
 from spriteforge.storage.paths import check_id, safe_join
+from spriteforge.storage.staging import RenderPlan
 
 log = logging.getLogger("spriteforge.jobs")
 
@@ -76,6 +78,7 @@ class Job(BaseModel):
     status: JobStatus = JobStatus.QUEUED
     stage: Stage = Stage.QUEUED
     request: JobRequest
+    plan: RenderPlan | None = Field(default=None, exclude=True, repr=False)
     priority: int = Field(default=0, ge=-10, le=10, description="Higher runs first")
     timeout_s: float | None = Field(default=None, gt=0, le=24 * 3600)
     attempt: int = 1
@@ -99,7 +102,16 @@ class JobTimeout(Exception):
     pass
 
 
-Outcome = str | dict[str, Any] | None
+@dataclass
+class PendingAsset:
+    """A render waiting for the queue's last cancellation checkpoint."""
+
+    asset_id: str
+    publish: Callable[[], None]
+    close: Callable[[], None]
+
+
+Outcome = str | dict[str, Any] | PendingAsset | None
 # Runs a job and returns the asset id, or another result. It gets a progress callback and a
 # cancel check.
 Handler = Callable[[Job, Callable[[float, str], None], Callable[[], bool]], Outcome]
@@ -137,7 +149,7 @@ class JobQueue(ABC):
     @abstractmethod
     def submit(
         self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None,
-        reuse: bool = True) -> Job: ...
+        reuse: bool = True, plan: RenderPlan | None = None) -> Job: ...
 
     @abstractmethod
     def get(self, job_id: str) -> Job: ...
@@ -197,7 +209,10 @@ class LocalJobQueue(JobQueue):
                 self._save(job)
 
     def _save(self, job: Job) -> None:
-        write_json(safe_join(self.folder, f"{job.id}.json"), job.model_dump(mode="json"))
+        record = job.model_dump(mode="json")
+        if job.plan is not None and job.status != JobStatus.SUCCEEDED:
+            record["plan"] = job.plan.model_dump(mode="json")
+        write_json(safe_join(self.folder, f"{job.id}.json"), record)
 
     def _tell(self, job: Job) -> None:
         for listener in list(self.listeners):
@@ -220,11 +235,11 @@ class LocalJobQueue(JobQueue):
 
     def submit(
         self, request: JobRequest, *, priority: int = 0, timeout_s: float | None = None,
-        reuse: bool = True,
+        reuse: bool = True, plan: RenderPlan | None = None,
     ) -> Job:
         ident = uuid.uuid4().hex
         return self._enqueue(Job(
-            id=ident, request=request, priority=priority, timeout_s=timeout_s, reuse=reuse,
+            id=ident, request=request, priority=priority, timeout_s=timeout_s, reuse=reuse, plan=plan,
             correlation_id=correlation.get() or ident[:16]))
 
     def get(self, job_id: str) -> Job:
@@ -251,28 +266,27 @@ class LocalJobQueue(JobQueue):
 
     def cancel(self, job_id: str) -> Job:
         """A queued job stops at once; a running one stops at its next checkpoint."""
-        job = self.get(job_id)
-        if job.status in FINAL:
-            return job
         with self.lock:
+            job = self.get(job_id)
+            if job.status in FINAL:
+                return job
             live = self.jobs[job_id]
             self.cancelled.add(job_id)
-            queued = live.status is JobStatus.QUEUED
-        if queued:
-            self._finish(live, JobStatus.CANCELLED)
-        return self.get(job_id)
+            if live.status is JobStatus.QUEUED:
+                self._finish(live, JobStatus.CANCELLED)
+            return self.get(job_id)
 
     def retry(self, job_id: str) -> Job:
         """Run a failed or cancelled job again under the same id. The cache keeps what is done."""
-        job = self.get(job_id)
-        if job.status not in (JobStatus.FAILED, JobStatus.CANCELLED):
-            raise ValueError("only a failed or cancelled job can be run again")
-        job = job.model_copy(update={
-            "status": JobStatus.QUEUED, "stage": Stage.QUEUED, "attempt": job.attempt + 1,
-            "progress": 0.0, "message": "", "error": None, "started_at": None, "finished_at": None})
         with self.lock:
+            job = self.get(job_id)
+            if job.status not in (JobStatus.FAILED, JobStatus.CANCELLED):
+                raise ValueError("only a failed or cancelled job can be run again")
+            job = job.model_copy(update={
+                "status": JobStatus.QUEUED, "stage": Stage.QUEUED, "attempt": job.attempt + 1,
+                "progress": 0.0, "message": "", "error": None, "started_at": None, "finished_at": None})
             self.cancelled.discard(job_id)
-        return self._enqueue(job)
+            return self._enqueue(job)
 
     def events(
         self, job_id: str | None = None, wait: float = 15
@@ -319,6 +333,7 @@ class LocalJobQueue(JobQueue):
                          JobStatus.CANCELLED: Stage.CANCELLED}[status]
             if status is JobStatus.SUCCEEDED:
                 job.progress = 1.0
+                job.plan = None
                 kinds = ("analyze", "research")
                 if isinstance(job.request, CharacterTask) and job.request.kind in kinds:
                     job.stage = Stage.AWAITING_APPROVAL  # a person has to look at it now
@@ -358,10 +373,17 @@ class LocalJobQueue(JobQueue):
             return job.id in self.cancelled
 
         token = correlation.set(job.correlation_id)
+        outcome: Outcome = None
         try:
             outcome = self.handler(job, progress, is_cancelled)
-            if is_cancelled():
-                raise JobCancelled
+            # A cancel must happen before publication or observe a finished job.
+            with self.lock:
+                if is_cancelled():
+                    raise JobCancelled
+                if isinstance(outcome, PendingAsset):
+                    outcome.publish()
+                result = outcome.asset_id if isinstance(outcome, PendingAsset) else outcome
+                self._finish(job, JobStatus.SUCCEEDED, outcome=result)
         except JobCancelled:
             self._finish(job, JobStatus.CANCELLED)
         except JobTimeout:
@@ -369,7 +391,7 @@ class LocalJobQueue(JobQueue):
         except Exception as error:  # a bad job must not stop the worker
             log.exception("job %s failed", job.id)
             self._finish(job, JobStatus.FAILED, error=f"{type(error).__name__}: {error}")
-        else:
-            self._finish(job, JobStatus.SUCCEEDED, outcome=outcome)
         finally:
             correlation.reset(token)
+            if isinstance(outcome, PendingAsset):
+                outcome.close()

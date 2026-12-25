@@ -106,14 +106,13 @@ class Production:
                     current.backend, current.model_id, current.model_revision, current.genre,
                     current.style, current.width, current.height, current.prompt
             ) == (chosen.name, chosen.model_id, chosen.revision, genre, style, side, side, spec.prompt):
-                if old == wanted:
-                    write_json(note, {**wanted, **recipe})
+                self.workspace.save_recipe(character_id, {**wanted, **recipe})
                 return current
         made, _ = self.forge.create_character(
             spec.prompt, character_id=character_id, width=side, height=side,
             style=style, view=game.view, directions=list(game.directions), backend=chosen.name,
             overwrite=True, genre=genre)
-        write_json(note, {**wanted, **recipe})
+        self.workspace.save_recipe(character_id, {**wanted, **recipe})
         return made
 
     # --- requests ---------------------------------------------------------------------
@@ -221,7 +220,7 @@ class Production:
         if (canon and current.backend not in ("anime", "kit") and note.is_file()
                 and json.loads(note.read_text("utf-8")).get("identity") != identity_hash(canon)):
             return [], None
-        drawn = [a for a in self.workspace.list_assets() if a.character_id == character_id
+        drawn = [a for a in self.workspace.iter_assets() if a.character_id == character_id
                  and a.task in ("character_animation", "model_sheet")]
         mine = [a for a in drawn if self._same_render(a, current)]
         if canon and not any(a.task == "character_animation" for a in mine):

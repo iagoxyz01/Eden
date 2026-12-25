@@ -84,6 +84,7 @@ def main() -> None:
                 materials=["grass", "dirt"], physiques=[], gear=[], equipment={})
     requests: list[dict] = []
     errors: list[str] = []
+    gallery_queries: list[str] = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=STATIC))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     image = png()
@@ -100,8 +101,9 @@ def main() -> None:
         elif path == "/v1/contracts":
             data = {}
         elif path == "/v1/assets":
+            gallery_queries.append(url.query)
             data = [dict(asset_id=k, name=k, task=v["task"], passed=True,
-                         files=["frames/" + f["name"] + ".png" for f in v["frames"]])
+                         thumbnail="frames/" + v["frames"][0]["name"] + ".png")
                     for k, v in assets.items()]
         elif path.startswith("/v1/assets/"):
             data = assets[path.split("/")[3]]
@@ -119,7 +121,8 @@ def main() -> None:
             requests.append(route.request.post_data_json)
             data = dict(id="test-forge", status="succeeded", finished_at="2026-01-01T00:00:00Z")
         elif path == "/v1/genres/corrida/requests":
-            data = [dict(task="object", prompt="carro", view="overhead", backend="auto")]
+            data = [dict(task="object", prompt=part, view="overhead", backend="auto")
+                    for part in ("carro", "pneu")]
         elif path == "/v1/jobs" and route.request.method == "POST":
             payload = route.request.post_data_json
             requests.append(payload)
@@ -148,6 +151,7 @@ def main() -> None:
             page.locator("#character [name=genre]").select_option("luta")
             page.locator("#backend").select_option("kit")
             assert page.locator("#body").is_visible()
+            assert page.locator("#quick-preview").is_hidden()
             page.locator("#character [name=genre]").select_option("rpg")
             assert page.locator("#backend").input_value() == "auto"
             assert not page.locator("#body").is_visible()
@@ -183,10 +187,13 @@ def main() -> None:
             page.locator("#gallery-search").fill("")
             page.locator("#character [name=genre]").select_option("corrida")
             assert page.locator("#character-style").is_visible()
+            assert page.locator("#quick-preview").is_hidden()
+            before, sent = len(gallery_queries), len(requests)
             page.locator("#character .primary").click()
             page.wait_for_function('document.querySelector("#asset-id").textContent === "car"')
             page.wait_for_function('document.querySelector("#job").hidden')
             assert requests[-1]["view"] == "overhead"
+            assert len(requests) == sent + 2 and len(gallery_queries) == before + 1
             page.locator('[data-tab="item"]').click()
             page.locator("#item [name=task]").select_option("object")
             page.locator("#item [name=view]").select_option("overhead")
@@ -204,6 +211,23 @@ def main() -> None:
             page.locator("#gallery [data-id=fighter]").click()
             page.wait_for_function('document.querySelector("#asset-id").textContent === "fighter"')
             page.locator("#zoom").select_option("fit")
+            page.locator('[data-tab="character"]').click()
+            page.locator("#character [name=genre]").select_option("rpg")
+            page.locator("#character [name=prompt]").fill("Maga de manto vermelho")
+            page.locator("#character [name=size]").select_option("256")
+            page.locator("#character [name=eight]").check()
+            before = len(gallery_queries)
+            with page.expect_response("**/v1/jobs"):
+                page.locator("#quick-preview").click()
+            page.wait_for_function('document.querySelector("#job").hidden')
+            character, job = requests[-2:]
+            assert character["width"] == character["height"] == 64 and character["directions"] == ["S"]
+            assert job["backend"] == character["backend"] == "procedural"
+            assert job["profile"] == "fast" and job["animations"] == ["idle"]
+            assert str(character["seed"]) == page.locator("#character [name=seed]").input_value()
+            assert page.locator("#character [name=size]").input_value() == "256"
+            assert page.locator("#character [name=eight]").is_checked()
+            assert len(gallery_queries) == before + 1 and "compact=true" in gallery_queries[-1]
             page.evaluate("window.scrollTo(0,0)")
             if os.environ.get("EDEN_SCREENSHOT"):
                 page.locator('[data-tab="character"]').click()

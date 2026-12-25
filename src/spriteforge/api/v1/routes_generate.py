@@ -6,6 +6,7 @@ import base64
 import binascii
 import io
 import zipfile
+from itertools import islice
 from typing import Any
 
 from fastapi import APIRouter, Response, UploadFile, status
@@ -75,9 +76,9 @@ def upload_reference(character_id: str, file: UploadFile, forge: Forge) -> Chara
 
 
 @router.get("/assets", tags=["assets"])
-def list_assets(forge: Forge, limit: int = 50) -> list[dict[str, Any]]:
-    assets = forge.workspace.list_assets()[: max(1, min(limit, 500))]
-    return [forge.summary(a.asset_id) for a in assets]
+def list_assets(forge: Forge, limit: int = 50, compact: bool = False) -> list[dict[str, Any]]:
+    assets = islice(forge.workspace.iter_assets(), max(1, min(limit, 500)))
+    return [forge.summary(a.asset_id, metadata=a, compact=compact) for a in assets]
 
 
 @router.post("/assets/import", status_code=status.HTTP_201_CREATED, tags=["assets"])

@@ -733,7 +733,7 @@ class SpriteForge:
             experimental=draft.experimental, frames=frame_meta, tileset=draft.tileset, scene=draft.scene,
             validation=report, environment={**env, **facts, "profile": request.profile},
             warnings=draft.warnings, request=request.model_dump(mode="json"))
-        folder = self.workspace.asset_dir(asset_id)
+        folder = self.workspace.output_dir(asset_id)
         if folder.exists():
             shutil.rmtree(folder)  # same id = same inputs and same pixels
         folder.mkdir(parents=True)
@@ -960,13 +960,19 @@ class SpriteForge:
                 for f in meta.frames for e in f.effects}))
         return playtest_page(items)
 
-    def summary(self, asset_id: str) -> dict[str, Any]:
-        meta = self.workspace.load_metadata(asset_id)
+    def summary(
+        self, asset_id: str, *, metadata: AssetMetadata | None = None, compact: bool = False
+    ) -> dict[str, Any]:
+        meta = metadata or self.workspace.load_metadata(asset_id)
+        common = {
+            "asset_id": asset_id, "name": meta.name, "task": meta.task,
+            "character_id": meta.character_id,
+            "passed": meta.validation.passed if meta.validation else None}
+        if compact:
+            frame = next((f for f in meta.frames if f.name == "cena"), None)
+            if frame is None and meta.frames:
+                frame = meta.frames[0]
+            return {**common, "thumbnail": f"frames/{frame.name}.png" if frame else None}
         folder = self.workspace.asset_dir(asset_id)
         files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
-        return {
-            "asset_id": asset_id, "name": meta.name, "task": meta.task, "files": files,
-            "character_id": meta.character_id, "warnings": meta.warnings,
-            "passed": meta.validation.passed if meta.validation else None}
-
-
+        return {**common, "files": files, "warnings": meta.warnings}

@@ -63,8 +63,6 @@ async function runJob(request) {
   $("#job progress").value = 1;
   $("#job-percent").textContent = "100%";
   $("#job span").textContent = "Asset pronto";
-  await show(job.asset_id);
-  await loadGallery();
   return job.asset_id;
 }
 
@@ -78,6 +76,7 @@ async function runAll(requests) {
     }
   } finally {
     state.part = "";
+    if (state.made.length) await Promise.all([show(state.made[0]), loadGallery()]);
   }
 }
 
@@ -109,6 +108,8 @@ function applyBackend() {
   const fighter = allowed && fighterBackend(select.value);
   const genre = genreOf(form);
   $("#body").hidden = !fighter;
+  $("#preview-mode").hidden = fighter || Boolean(genre && !genre.animations.length) ||
+    !state.capabilities.backends.some(b => b.name === "procedural" && b.ready);
   $("#character-style").hidden = fighter;
   form.view.closest(".row").hidden = fighter || form.hidden || Boolean(genre && !genre.animations.length);
   $("#moves").hidden = fighter || Boolean(genre && !genre.animations.length);
@@ -453,7 +454,7 @@ function showSheet(on) {
 }
 
 async function loadGallery() {
-  state.assets = await api("/assets?limit=500");
+  state.assets = await api("/assets?limit=500&compact=true");
   state.selected = new Set([...state.selected].filter(id => state.assets.some(a => a.asset_id === id)));
   renderGallery();
 }
@@ -466,9 +467,10 @@ function renderGallery() {
   $("#gallery-count").textContent = assets.length + "/" + state.assets.length;
   $("#gallery-empty").hidden = Boolean(assets.length);
   $("#gallery").replaceChildren(...assets.map(a => {
-    const first = a.files.find(f => f === "frames/cena.png") ||
-      a.files.find(f => f.startsWith("frames/") && f.endsWith(".png")) ||
-      a.files.find(f => f.startsWith("preview_")) || a.name + ".png";
+    const files = a.files || [];
+    const first = a.thumbnail || files.find(f => f === "frames/cena.png") ||
+      files.find(f => f.startsWith("frames/") && f.endsWith(".png")) ||
+      files.find(f => f.startsWith("preview_")) || a.name + ".png";
     const title = a.name.replaceAll("_", " ");
     const button = el("button", { type: "button", title, "data-id": a.asset_id,
       "data-current": String(state.asset?.asset_id === a.asset_id) },
@@ -542,49 +544,50 @@ $("#character").onsubmit = (event) => {
   guarded(async () => {
     const genre = genreOf(form);
     const seed = form.seed.value === "" ? Date.now() % 4294967296 : Number(form.seed.value);
-    const backend = $("#backend").value;
-    const jobs = genre && (form.extras.checked || !genre.animations.length)
+    const preview = event.submitter?.id === "quick-preview" && !$("#preview-mode").hidden;
+    const backend = preview ? "procedural" : $("#backend").value;
+    const jobs = !preview && genre && (form.extras.checked || !genre.animations.length)
       ? await api(`/genres/${genre.name}/requests?seed=${seed}`) : [];
     if (genre && !genre.animations.length) {
       await runAll(jobs.map(job => ({ ...job, style: form.style.value, backend })));
-      if (state.made.length) await show(state.made[0]);
       return;
     }
     if (["anime", "kit"].includes($("#backend").value)) {
       if (!genre || genre.name !== "luta") throw new Error("Este motor cria lutadores: escolha o tipo de jogo Luta");
       await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, talents: $("#talents").value.trim(),
         ...bodyPicker.values() }, ...jobs.map(job => ({ ...job, style: "anime", backend: "auto" }))]);
-      if (state.made.length) await show(state.made[0]);
       return;
     }
     const animations = [...form.querySelectorAll("[name=animation]:checked")].map((c) => c.value);
     if (!animations.length) throw new Error("Escolha pelo menos uma animação");
-    const size = Number(form.size.value);
+    const size = preview ? Math.min(Number(form.size.value), 64) : Number(form.size.value);
+    const directions = genre?.view === form.view.value ? genre.directions : null;
+    const first = directions?.[0] || ({ side: "E", isometric: "SE" })[form.view.value] || "S";
+    if (preview) form.seed.value = String(seed);
     const prompt = form.prompt.value.trim();
     const slug = prompt.normalize("NFD").replace(/[^\w ]/g, "").toLowerCase().trim().replace(/\W+/g, "_");
     const id = `${slug.replace(/^_+/, "").slice(0, 40) || "personagem"}_${Date.now().toString(36)}`;
     const { character } = await api("/api/v1/characters", {
       prompt, id, width: size, height: size, view: form.view.value, style: form.style.value, seed,
-      directions: form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
-        : genre && genre.view === form.view.value ? genre.directions : null,
-      backend: $("#backend").value, genre: genre ? genre.name : null,
+      directions: preview ? [first] : form.eight.checked ? ["S", "SE", "E", "NE", "N", "NW", "W", "SW"] : directions,
+      backend, genre: genre ? genre.name : null,
     });
-    await runAll([{ task: "character_animation", character_id: character.id, animations },
+    await runAll([{ task: "character_animation", character_id: character.id, backend, view: form.view.value,
+      animations: preview ? animations.slice(0, 1) : animations, profile: preview ? "fast" : "balanced" },
       ...jobs.map((job) => ({ ...job, style: form.style.value, backend }))]);
-    if (jobs.length && state.made.length) await show(state.made[0]);
   });
 };
 
 $("#item").onsubmit = (event) => {
   event.preventDefault();
   const form = event.target;
-  guarded(() => runJob({
+  guarded(() => runAll([{
     task: form.task.value, prompt: form.prompt.value, width: Number(form.width.value),
     height: Number(form.height.value), seed: Number(form.seed.value), style: form.style.value,
     ...(form.task.value === "object" ? { view: form.view.value,
       directions: form.directions.value === "8" ? ["S","SE","E","NE","N","NW","W","SW"]
         : form.directions.value === "4" ? ["S","E","N","W"] : null } : {}),
-  }));
+  }]));
 };
 
 const ITEMS = { // size in pixel art, size in the other styles, examples
@@ -611,12 +614,12 @@ $("#tiles").onsubmit = (event) => {
   const { material, base } = { material: form.material.value, base: form.base.value };
   const size = Number(form.tile_size.value);
   const seed = Number(form.seed.value);
-  guarded(() => runJob({
+  guarded(() => runAll([{
     task: "tileset", width: size, height: size, seed, style: form.style.value, view: form.view.value, prompt: `${name(material)} sobre ${name(base)}`,
     tileset: {
       name: `${material}_${base}`, material, base, layout: form.layout.value, tile_size: size, seed,
     },
-  }));
+  }]));
 };
 
 const DEFECTS = { loose_part: "pedaço solto", strange_colour: "mancha de cor", size_pop: "tamanho pula", missing_limb: "mão ausente" };

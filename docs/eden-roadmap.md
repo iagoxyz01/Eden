@@ -80,6 +80,47 @@ concorrentes de configuração entre a fila e a execução afetem pedidos penden
 - Smoke local adicional: PDF real de três páginas (texto, imagem, texto),
   com leitor OCR simulado, confirmou a ordem e aviso para a página sem OCR.
 
+## Rodada 6 — fila de geração e prévia leve (25/12/2026)
+
+Intervenção do ChatGPT na Eden e no Sprite Lab. A branch anterior já recuperava
+os últimos desenhos para compilação. Agora a configuração de uma geração na fila
+só entra em uso quando o trabalho termina com sucesso.
+
+- A fila guarda a configuração de cada pedido para que dois tamanhos não se misturem.
+  Os arquivos novos ficam em uma pasta temporária até a última verificação de
+  cancelamento. O plano privado sobrevive a falha e nova tentativa, sem ir para a API.
+- Uma ficha desbloqueada ou com outra revisão exige um novo pedido. O teste de
+  gravação simula falta de espaço e verifica a versão anterior após a falha.
+- Em **Oficina → Personagem**, escolha um gênero com personagem e um motor geral.
+  **Prévia leve · CPU** usa desenho procedural, a primeira animação marcada,
+  uma direção, até 64 px e nenhum extra. A seed fica no formulário. Alterar motor
+  ou resolução pode mudar os pixels. Para Kit ou Anime de luta, use a geração completa.
+- A galeria pede apenas os dados de identificação, o resultado da validação
+  e o caminho da miniatura. Um lote atualiza a galeria uma vez ao terminar.
+  A resposta padrão de `GET /v1/assets` continua com arquivos e avisos.
+
+### Como conferir
+
+Rodar `python -m pytest -q tests/test_render_queue.py tests/test_eden_genres.py`
+e `python -m pytest -q tests/test_integration.py::test_a_job_is_cancelled_from_the_program_that_asked`.
+Com Playwright e Chromium instalados, rodar `python tests/ui/sprite_lab_smoke.py`.
+A interface usa respostas de teste. A fila e o compilador usam sprites procedurais reais.
+
+A proteção cobre geração na fila local de um processo, inclusive a reutilização
+do cache. Não oferece uma transação entre processos ou recuperação automática
+de queda de energia durante a publicação. O reparo e a compilação mantêm seus
+fluxos próprios. Próximos passos incluem medir RAM no Windows com acervos reais
+e testar a recuperação de uma interrupção forçada durante a publicação.
+
+### Arquivos desta rodada
+
+- Em `src/spriteforge/`, `engine.py`, `production.py`, `jobs/queue.py`, `jobs/worker.py`,
+  `storage/artifacts.py`, `storage/results.py` e `storage/staging.py`.
+- Em `src/spriteforge/api/`, `v1/routes_characters.py`, `v1/routes_jobs.py`,
+  `v1/routes_generate.py`, `static/index.html`, `static/studio.js` e `static/workshop.css`.
+- `tests/test_render_queue.py`, `tests/ui/sprite_lab_smoke.py`,
+  `.github/workflows/eden-quick-regression.yml` e `docs/eden-roadmap.md`.
+
 ## Como trabalhar
 
 O workflow **Eden quick regression** executa os testes focados e smoke dos gêneros

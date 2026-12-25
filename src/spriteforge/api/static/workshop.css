@@ -26,6 +26,9 @@
 #workshop .primary, #workshop #arena { clip-path:none; background:#b92338; border-color:#e34c5a; }
 #workshop .primary:hover:not(:disabled), #workshop #arena:hover { background:#d83245; }
 #workshop .field-hint { font-size:.8rem; color:var(--ash); margin-top:-8px; }
+#workshop #quick-preview { width:100%; border:1px solid #82604a; background:#302522; color:#ffe0bc; }
+#workshop #quick-preview:hover { background:#47332d; border-color:var(--ember); }
+#workshop #preview-help { margin:7px 0 0; line-height:1.45; }
 #workshop .row { gap:8px; grid-template-columns:repeat(auto-fit,minmax(83px,1fr)); }
 #workshop form { gap:12px; }
 #workshop #body { display:grid; gap:10px; }

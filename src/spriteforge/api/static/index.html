@@ -65,6 +65,11 @@
       <label class="check"><input type="checkbox" name="eight"> 8 direções</label>
       <label class="check" id="extras"><input type="checkbox" name="extras"> <span></span></label>
       <button class="primary">Criar personagem</button>
+      <div id="preview-mode" hidden>
+        <button type="submit" id="quick-preview" aria-describedby="preview-help">Prévia leve · CPU</button>
+        <p id="preview-help" class="field-hint">Gera e salva um teste procedural com a primeira animação
+          marcada, uma direção e até 64 px. Sem extras. A seed fica disponível para o pacote completo.</p>
+      </div>
     </form>
 
     <form id="item" hidden>
