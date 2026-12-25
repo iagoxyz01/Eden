@@ -30,6 +30,7 @@
    {"id": "lobo", "name": "Lobo", "words": "lobisomem", "kind": "beast"},
    {"id": "robo", "name": "Robô", "words": "robô", "kind": "beast"},
    {"id": "esqueleto", "name": "Esqueleto", "words": "esqueleto", "kind": "beast"},
+   {"id": "golem", "name": "Golem", "words": "golem", "kind": "beast"},
    {"id": "dragao", "name": "Dragão", "words": "dragão", "kind": "beast"}
   ]},
   {"id": "arm_near", "tab": "Corpo", "name": "Um braço de", "after": true, "options": [
@@ -38,6 +39,7 @@
    {"id": "crocodilo", "name": "Crocodilo", "words": "um braço de crocodilo", "not": ["crocodilo"]},
    {"id": "robo", "name": "Robô", "words": "um braço de robô", "not": ["robo"]},
    {"id": "esqueleto", "name": "Esqueleto", "words": "um braço de esqueleto", "not": ["esqueleto"]},
+   {"id": "golem", "name": "Golem", "words": "um braço de golem", "not": ["golem"]},
    {"id": "dragao", "name": "Dragão", "words": "um braço de dragão", "not": ["dragao"]}
   ]},
   {"id": "arm_far", "tab": "Corpo", "name": "O outro braço de", "after": true, "options": [
@@ -46,16 +48,17 @@
    {"id": "crocodilo", "name": "Crocodilo", "words": "outro braço de crocodilo", "not": ["crocodilo"]},
    {"id": "robo", "name": "Robô", "words": "outro braço de robô", "not": ["robo"]},
    {"id": "esqueleto", "name": "Esqueleto", "words": "outro braço de esqueleto", "not": ["esqueleto"]},
+   {"id": "golem", "name": "Golem", "words": "outro braço de golem", "not": ["golem"]},
    {"id": "dragao", "name": "Dragão", "words": "outro braço de dragão", "not": ["dragao"]}
   ]},
   {"id": "skin", "tab": "Corpo", "name": "Pele", "options": [
-   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]}
+   {"id": "clara", "name": "Clara", "words": "pele clara", "hex": "#f3cfb0", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "morena", "name": "Morena", "words": "pele morena", "hex": "#c08552", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "negra", "name": "Negra", "words": "pele negra", "hex": "#7a4a2e", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "verde", "name": "Verde", "words": "pele verde", "hex": "#3f9a4a", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "azul", "name": "Azul", "words": "pele azul", "hex": "#3a68c4", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "vermelha", "name": "Vermelha", "words": "pele vermelha", "hex": "#c23b3b", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "cinza", "name": "Cinza", "words": "pele cinza", "hex": "#868a96", "not": ["gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]}
   ]},
   {"id": "hair", "people": true, "tab": "Cabeça", "name": "Cabelo", "crop": "head", "options": [
    {"id": "careca", "name": "Careca", "words": "careca", "bodies": ["atletico", "gigante"]},
@@ -117,8 +120,8 @@
    {"id": "sem_camisa", "name": "Sem camisa", "words": "sem camisa", "not": ["feminino"]}
   ]},
   {"id": "legs", "tab": "Roupa", "name": "Pernas", "colour": "Cor das pernas", "plain": {"words": "calça", "g": "f"}, "options": [
-   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]},
-   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto"]}
+   {"id": "short", "name": "Short", "words": "short", "g": "m", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]},
+   {"id": "saia", "name": "Saia", "words": "saia", "g": "f", "not": ["demonio", "dragao", "gorila", "leao", "crocodilo", "lobo", "robo", "esqueleto", "golem"]}
   ]},
   {"id": "back", "tab": "Roupa", "name": "Capa e cachecol", "colour": "Cor da capa", "options": [
    {"id": "capa", "name": "Capa", "words": "capa", "g": "f"},

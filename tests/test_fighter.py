@@ -1289,3 +1289,31 @@ def test_only_the_hair_is_bent() -> None:
     end = [np.nonzero(a[:, 60, 3] > 128)[0].mean() for a in (before, after)]
     root = [np.nonzero(a[:, 188, 3] > 128)[0].mean() for a in (before, after)]
     assert end[1] - end[0] > 12 and abs(root[1] - root[0]) < 3
+
+
+def test_borrowed_legs_leave_the_trousers_on_the_hips() -> None:
+    lion = kit.paint(COLOURS, "leao", poses=["idle"])["idle"]
+    mixed = kit.paint(COLOURS, "leao", {"legs": "robo"}, poses=["idle"])["idle"]
+
+    def at_hips(drawing: Drawing) -> np.ndarray:
+        x, y = ((drawing.joints["hip_r"] + drawing.joints["hip_l"]) / 2)[:2] * drawing.scale
+        x, y = round(drawing.ground[0] + x), round(drawing.ground[1] - y)
+        return np.median(drawing.image[y: y + 24, x - 12: x + 12, :3], (0, 1))
+
+    assert np.abs(at_hips(mixed) - at_hips(lion)).max() < 40
+
+
+def test_a_part_of_a_body_with_fewer_poses_can_be_borrowed() -> None:
+    few, parts = kit.poses_of("lobo"), {"arm_near": "lobo"}
+    assert set(kit.poses_of("esqueleto")) - set(few)
+    made = kit.paint(COLOURS, "esqueleto", parts)
+    assert set(made) == set(kit.poses_of("esqueleto", parts)) <= set(few)
+
+
+@pytest.mark.parametrize("body", sorted(p.name for p in kit.FOLDER.iterdir() if p.is_dir()))
+def test_every_weapon_asks_only_for_poses_that_the_body_has(body: str) -> None:
+    drawn = set(kit.poses_of(body))
+    for weapon in (g.name for g in gear.GEAR.values() if g.weapon):
+        moves = gear.timed(clips.moves_of(body), [weapon], PHYSIQUES[body], drawn)
+        asked = {p for c in moves.values() for s in c.steps for p in (s.pose, s.into) if p}
+        assert asked <= drawn, weapon

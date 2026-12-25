@@ -431,7 +431,7 @@ class SpriteForge:
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
             poses = None
             if only is not None:
-                plan = timed(moves, gear, physique, kit.poses_of(drawn))
+                plan = timed(moves, gear, physique, kit.poses_of(drawn, parts))
                 if set(only) - set(plan) or not only:
                     raise ValueError(f"golpe desconhecido; use alguns destes: {', '.join(plan)}")
                 poses = poses_for(plan[n] for n in only) - set(before.poses)

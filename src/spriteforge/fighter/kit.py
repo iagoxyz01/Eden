@@ -37,9 +37,11 @@ def ready(physique: str) -> bool:
     return (FOLDER / physique / "poses.json").is_file()
 
 
-def poses_of(physique: str) -> list[str]:
-    """The names of the poses that are drawn for a body."""
-    return list(json.loads((FOLDER / physique / "poses.json").read_text("utf-8")))
+def poses_of(physique: str, parts: Mapping[Part, str] | None = None) -> list[str]:
+    """The names of the poses that are drawn for a body, and for the ones that lend it ``parts``."""
+    first, *others = (json.loads((FOLDER / name / "poses.json").read_text("utf-8"))
+                      for name in (physique, *(parts or {}).values()))
+    return [pose for pose in first if all(pose in other for other in others)]
 
 
 def paint(

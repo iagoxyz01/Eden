@@ -168,7 +168,8 @@ def timed(
     weapon = next((n for n in names if GEAR[n].weapon), None)
     stance = stance_of(physique.name)
     if weapon:
-        clips, stance = armed_moves(weapon, clips, physique.body.head > 0.17), STYLES[weapon].stance
+        clips = with_stand_ins(armed_moves(weapon, clips, physique.body.head > 0.17), drawn)
+        stance = STYLES[weapon].stance
     elif stance:
         clips = {name: in_stance(clip, stance) for name, clip in clips.items()}
     return {name: fluid(clip, stance) for name, clip in clips.items()}

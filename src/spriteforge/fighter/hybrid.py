@@ -228,6 +228,10 @@ def graft(
                 rough_parts(base, physique, without=(gone,)) == names.index(part) + 1)
             if part != gone and hidden.any():
                 hidden &= base.image[..., 3] > 0
+                if gone == "legs" and part == TORSO and physique.creature and base.stuff is not None:
+                    hips = hidden & (base.stuff != MADE_OF.index("skin"))  # its own trousers stay
+                    own[hips] = base.image[hips]
+                    hidden &= ~hips
                 source = own.copy()
                 if part == "legs" and base.stuff is not None:  # trousers, not feet
                     source[base.stuff != MADE_OF.index("cloth")] = 0
@@ -729,9 +733,11 @@ def combine(
     def lender(pose: str, part: Part, who: Physique) -> str:
         return who.arm_from if part.startswith("arm") and who.arm_from and pose in STANDING else pose
 
+    # A pose that a donor lacks is left out, and the moves use its stand-in for the whole body.
     return {pose: graft(drawing, body, {part: (kit[lender(pose, part, who)], who)
                                         for part, (kit, who) in donors.items()})
-            for pose, drawing in base.items()}
+            for pose, drawing in base.items()
+            if all(lender(pose, part, who) in kit for part, (kit, who) in donors.items())}
 
 
 # --- reading the text -------------------------------------------------------------------------
@@ -759,7 +765,8 @@ def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
         after = re.split(_ENDS, re.sub(r"^\s*,\s*(?=d[eoa]\b)", " ", text[match.end():]))[0]
         before = " ".join(re.split(r"[,;.]", text[:match.start()])[-1].split()[-2:])
         name, words = next(
-            ((n, m.group()) for n, w in known.items() if (m := re.search(rf"\b(?:{w})\b", after))),
+            ((n, m.group()) for n, w in known.items()  # all of "golem de pedra"
+             if (m := re.search(rf"\b(?:{w})(?: d[eo] (?:{w}))*\b", after))),
             (None, ""))
         if not name:  # "gorilla arm"
             name, words = next(
