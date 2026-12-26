@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, largest
-from spriteforge.fighter.masks import grow, shrink
+from spriteforge.fighter.masks import grow, odd, shrink
 from spriteforge.fighter.physique import PHYSIQUES, plain
 from spriteforge.validation.defects import pieces
 
@@ -31,9 +31,9 @@ _WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "cri
 _BEASTS = frozenset(n for n, p in PHYSIQUES.items() if p.creature)
 _ROLLED = {"gorila": ("tuck", "crouch")}
 # From the knee to the ankle: the shin in front and the calf behind, in body heights.
-_SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
-_SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
-_CALF = (0.030, 0.031, 0.038, 0.048, 0.044, 0.030, 0.022, 0.023, 0.023)
+_SHARE = (-0.2, -0.17, -0.12, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
+_SHIN = (0.0, 0.02, 0.031, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
+_CALF = (0.0, 0.018, 0.028, 0.031, 0.038, 0.048, 0.044, 0.030, 0.022, 0.023, 0.023)
 _CUT = 0.06  # the hem, as a share of the shin
 _SHAFT = 0.4  # and the top of a tall boot
 _FOLD = 0.6  # the distance from hip to ankle under which a leg kneels, as a share of its length
@@ -148,16 +148,21 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     gone &= ~(ink & grow(feet, 7) & ~grow(cloth, 5))  # the outline of the foot
     # The cuff of a shoe followed the wide trousers: what stands off the ankle goes with them.
     thin = feet & ~grow(shrink(feet, 11), 11)
-    gone |= thin & (share > 0.3) & (share < 1.2) & (first > 0.02) & (first < 0.09)
+    gone |= thin & (share > 0.3) & (share < 0.96) & (first > 0.02) & (first < 0.09)
     for side in folded:
         gone &= shins[side][1] > shins["l" if side == "r" else "r"][1]
         foot = spots[side][2]
         gone &= np.hypot(x - foot[0], y - foot[1]) > 0.11
+    if body not in _BEASTS and start == _CUT and any(_folded(drawing, s) for s in "rl"):
+        for side in "rl":  # the thighs of someone who kneels lie close to the shins, and stay
+            part, off = along(*spots[side][:2])
+            gone &= ~(cloth & (off < 0.055) & (part < 0.92) & (part > -0.1))
     if gone.sum() < 60:
         return drawing
     rest = (cloth | ink & ~grow(feet, 9)) & (drawing.limbs == _LEGS) & ~gone & (
         drawing.image[..., 3] > 0)
-    whole = largest(_round(grow(shrink(rest, 25), 25)), 0.25)  # not a strip that hangs over a bent leg
+    wide = odd(max(25, 0.05 * scale))
+    whole = largest(_round(grow(shrink(rest, wide), wide)), 0.25)  # no strip that hangs over a bent leg
     gone |= rest & ~whole & (np.maximum(shins["r"][0], shins["l"][0]) > 0.3) & (first < 0.12)
     if body in _BEASTS:
         left = cloth & (drawing.limbs == _LEGS) & ~gone & (drawing.image[..., 3] > 0)
@@ -178,6 +183,12 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         free &= np.hypot(x - ankle[0], y - ankle[1]) > 0.13
         spots[side][2] = ankle
     order = sorted("rl", key=lambda s: depth[s])
+    hidden = _hidden_foot(drawing, feet, x, y) if body not in _BEASTS and start == _CUT else None
+    if hidden:
+        image[feet & (np.hypot(x - at[f"ankle_{hidden}"][0], y - at[f"ankle_{hidden}"][1]) < 0.2)
+              & ~_near(feet, at[f"ankle_{'l' if hidden == 'r' else 'r'}"][:2], x, y)] = 0
+        spots[hidden][2] = at[f"ankle_{hidden}"][:2].copy()
+        spots[hidden][2][1] = -(drawing.image.shape[0] - drawing.ground[1]) / scale + 0.05
     for side in order:
         if side in folded:
             continue
@@ -189,6 +200,11 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         if bare is not None:  # the trousers end before the knee, so some of the thigh shows
             thigh = _shin(drawing, bare, knee, base * tone, _WIDE.get(body, 1.0) * fit * 1.15)
             leg = np.where(thigh[..., 3:] > leg[..., 3:], thigh, leg)
+        if side == hidden:
+            other = _tone_of_feet(drawing)  # it may wear a shoe
+            sole = np.array([int(other[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+            foot = _foot(drawing, ankle, sole * tone, _WIDE.get(body, 1.0) * fit)
+            leg = np.where(foot[..., 3:] > 0, foot, leg)
         over = leg[..., 3:] / 255
         behind = np.dstack([leg[..., :3] * over + behind[..., :3] * (1 - over),
                             np.maximum(leg[..., 3], behind[..., 3])])
@@ -202,6 +218,24 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     stuff[new], limbs[new] = MADE_OF.index("skin"), _LEGS
     made[~largest(made[..., 3] > 0, 0.01)] = 0  # scraps of cloth that hung from nothing
     return replace(drawing, image=made, stuff=stuff, limbs=limbs)
+
+
+def _near(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    return np.asarray(feet & (np.hypot(x - ankle[0], y - ankle[1]) < 0.13))
+
+
+def _hidden_foot(
+    drawing: Drawing, feet: np.ndarray, x: np.ndarray, y: np.ndarray,
+) -> str | None:
+    """The side of the foot on the floor that wide trousers hid, when the other one is there."""
+    at = drawing.joints
+    near = {s: _near(feet, at[f"ankle_{s}"][:2], x, y) for s in "rl"}
+    size = {s: int(m.sum()) for s, m in near.items()}
+    side, other = sorted("rl", key=lambda s: size[s])
+    down = at[f"knee_{side}"][:2] - at[f"ankle_{side}"][:2]
+    stands = down[1] > 0.8 * float(np.hypot(*down)) and _folded(drawing, other)
+    flat = size[side] > 0 and float(np.ptp(y[near[side]])) < 0.05  # only its toes look out
+    return side if stands and (flat or size[side] < 0.45 * size[other]) else None
 
 
 def _discs(cloth: np.ndarray) -> np.ndarray:
@@ -260,7 +294,7 @@ def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarr
     if not foot.any():
         return top
     into = np.array([float(x[foot].mean()), float(y[foot].mean())]) - top
-    far = 0.03 if nearest < 0.1 else 0.06
+    far = min(max(0.03, nearest), 0.09)
     return np.asarray(top + into * min(1.0, far / max(float(np.hypot(*into)), 1e-6)))
 
 
@@ -307,4 +341,30 @@ def _shin(
     pen.line(muscle, fill=tone(0.55), width=max(2, line // 2), joint="curve")
     for edge in (front, back):
         pen.line(edge, fill=tone(0.2), width=line, joint="curve")
+    return np.asarray(layer.resize((w, h), Image.Resampling.BOX)).astype(np.float32)
+
+
+def _foot(drawing: Drawing, ankle: np.ndarray, base: np.ndarray, wide: float) -> np.ndarray:
+    """A bare foot flat on the floor below ``ankle``, seen from the side."""
+    h, w = drawing.image.shape[:2]
+    ahead = -1 if drawing.joints["nose"][0] < drawing.joints["neck"][0] else 1
+
+    def spots(*points: tuple[float, float]) -> list[tuple[float, float]]:
+        return [((drawing.ground[0] + float(ankle[0] + ahead * a * wide) * drawing.scale) * _FINE,
+                 (drawing.ground[1] - float(ankle[1] + b) * drawing.scale) * _FINE) for a, b in points]
+
+    layer = Image.new("RGBA", (w * _FINE, h * _FINE))
+    pen = ImageDraw.Draw(layer)
+    line = max(2, round(0.0052 * drawing.scale * _FINE))
+    tones = [(*(int(v) for v in np.clip(base * light, 0, 255)), 255) for light in (1.0, 0.8, 0.2)]
+    edge = spots((-0.022, 0.03), (-0.026, 0.0), (-0.034, -0.022), (-0.034, -0.04), (-0.024, -0.047),
+                 (0.02, -0.044), (0.05, -0.047), (0.108, -0.047), (0.118, -0.04), (0.114, -0.029),
+                 (0.09, -0.02), (0.055, -0.006), (0.03, 0.012), (0.022, 0.03))
+    pen.polygon(edge, fill=tones[0])
+    pen.polygon(spots((-0.026, 0.0), (-0.034, -0.022), (-0.034, -0.04), (-0.024, -0.047),
+                      (0.02, -0.044), (0.05, -0.047), (0.108, -0.047), (0.06, -0.036), (0.0, -0.028)),
+                fill=tones[1])
+    pen.line(edge, fill=tones[2], width=line, joint="curve")
+    pen.line(spots((0.088, -0.034), (0.098, -0.029), (0.1, -0.024)), fill=tones[2],
+             width=max(2, line // 2))
     return np.asarray(layer.resize((w, h), Image.Resampling.BOX)).astype(np.float32)

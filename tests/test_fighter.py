@@ -69,6 +69,7 @@ from spriteforge.fighter.talents import (
 from spriteforge.fighter.torso import bare
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.packing.exporters import playtest
+from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import read_image
 from spriteforge.validation import defects
 from spriteforge.validation.defects import loose_share
@@ -1748,3 +1749,35 @@ def test_no_rim_of_trousers_floats_where_a_far_arm_was() -> None:
     drawing = kit.paint(COLOURS, "gigante", poses=["crouch"])["crouch"]
     seen = without_arms(drawing, PHYSIQUES["gigante"])[..., 3] > 0
     assert seen[184:225, 184:230].sum() < 500  # it was 1,112 with the rim
+
+
+@pytest.mark.parametrize("pose", ["crouch", "upper_1"])
+def test_a_kneeling_woman_in_a_dress_has_two_feet(pose: str) -> None:
+    bare = shorts.wear(kit.paint(COLOURS, "feminino", poses=[pose]), "#e2a67e", "feminino")[pose]
+    high, wide = bare.image.shape[:2]
+    x, y = np.arange(wide) - bare.ground[0], bare.ground[1] - np.arange(high)
+    for side in "rl":
+        at = bare.joints[f"ankle_{side}"]
+        near = np.hypot(x[None] / bare.scale - at[0], y[:, None] / bare.scale - at[1]) < 0.15
+        foot = near & (bare.stuff == 1) & (y[:, None] / bare.scale < at[1])
+        assert foot.sum() > 0.004 * bare.scale**2
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino"])
+def test_the_knee_does_not_leave_with_the_arm(body: str) -> None:
+    drawing = kit.paint(COLOURS, body, poses=["crouch"])["crouch"]
+    knee = drawing.joints["knee_l"]
+    column, row = (round(drawing.ground[0] + knee[0] * drawing.scale),
+                   round(drawing.ground[1] - (knee[1] - 0.05) * drawing.scale))
+    beside = np.s_[row - 6:row + 6, column - 6:column + 6]
+    assert set(np.unique(drawing.limbs[beside])) <= {0, 1, shorts._LEGS}
+
+
+def test_the_sash_goes_on_behind_the_arm_of_a_kick() -> None:
+    drawing = kit.paint(COLOURS, "pesado", poses=["thai_kick"])["thai_kick"]
+    body = Puppet({"idle": drawing, "thai_kick": drawing}, PHYSIQUES["pesado"], None, None).pieces(
+        "thai_kick").body
+    red = parse_hex(COLOURS["cape"])
+    sash = (np.abs(body[..., :3].astype(int) - red).max(-1) < 60) & (body[..., 3] > 0)
+    columns = np.nonzero(sash.any(0))[0]
+    assert np.diff(columns).max() < 0.03 * drawing.scale

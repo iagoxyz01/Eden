@@ -146,7 +146,10 @@ def _covered(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> tuple[np.nda
             off = np.hypot(x - start[0] - np.clip(share, 0, 1) * way[0],
                            y - start[1] - np.clip(share, 0, 1) * way[1])
             if skirt.long > i:
-                near |= (off < (0.13 if i else 0.2)) & (share < min(skirt.long - i, 1)) & (share > -0.6)
+                end = min(skirt.long - i, 1)
+                if not i and skirt.long > 0.9 and way[1] > -0.12:  # over the knee of a lifted leg
+                    end = 1.4
+                near |= (off < (0.13 if i else 0.2)) & (share < end) & (share > -0.6)
                 lifted |= (off < 0.1) & (share > 0.25)
     low = up < line + 0.02
     # Cloth marked as part of an arm at the height of the sash is a cuff and not the trousers.

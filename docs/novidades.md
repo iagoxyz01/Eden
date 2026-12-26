@@ -21,6 +21,8 @@
 - Roupa rasgada e calça jeans azul pelo texto nos lutadores anime.
 - Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
 - Motosserra e guarda-chuva como armas dos lutadores anime, com golpes próprios da motosserra e na cor do texto.
+- Quem luta de vestido, saia ou calção tem os dois pés ao agachar, e o vestido cobre o joelho dobrado.
+- Faixa inteira na cintura nos chutes, e a gola do lutador gordo não cobre mais a boca.
 - Mulheres musculosas, gigantes e gordas têm corpo próprio, com rosto e cabelo de mulher.
 - Ombro coberto quando o braço armado vai para trás, e menos sobras soltas onde um braço estava.
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
