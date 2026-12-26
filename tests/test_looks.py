@@ -35,6 +35,7 @@ PIECES = [
     *[("appearance", "wings", v) for v in ("feather", "bat")],
     *[("appearance", "extras", [v]) for v in get_args(cs.Extra)],
     *[("equipment", "headgear", v) for v in get_args(cs.Headgear) if v != "none"],
+    *[("equipment", "off_hand", v) for v in get_args(cs.OffHand) if v != "none"],
     *[("equipment", "weapon", v) for v in get_args(cs.Weapon) if v != "none"],
 ]
 
@@ -92,6 +93,10 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("vaqueiro", {"headgear": "cowboy_hat", "weapon": "none"}),
     ("tenista de saia branca", {"outfit": "skirt"}),
     ("bardo com alaúde", {"weapon": "lute"}),
+    ("menina com buquê de flores", {"off_hand": "flowers"}),
+    ("pirata com papagaio", {"extras": ["parrot"]}),
+    ("jogador de futebol com bola", {"off_hand": "ball"}),
+    ("papai noel", {"headgear": "beanie", "off_hand": "sack", "beard": True}),
     ("sereia", {"outfit": "fishtail"}),
     ("centauro com arco", {"mount": "centaur", "weapon": "bow"}),
     ("cavaleiro montado em cavalo branco", {"mount": "horse", "outfit": "armor"}),

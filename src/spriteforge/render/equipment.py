@@ -176,8 +176,8 @@ def add_weapon(
         s.tube(at(0, 0.08), at(0, 0.48), 0.036, 0.030, "glow", layer, "blade")
         s.tube(at(0, 0.10, 0.018), at(0, 0.46, 0.018), 0.019, 0.016, "eye_white", layer, "heart")
     elif kind == "lute":  # held across the belly
-        s.ellipsoid(at(0, 0.02, 0.02), (0.085, 0.105, 0.050), "wood", layer, f, "bowl")
-        s.ellipsoid(at(0, 0.03, 0.062), (0.026, 0.028, 0.016), "outline", layer, f, "hole")
+        s.ellipsoid(at(0, 0.02, 0.02), (0.088, 0.108, 0.078), "wood", layer, f, "bowl")
+        s.ellipsoid(at(0, 0.03, 0.090), (0.026, 0.028, 0.016), "outline", layer, f, "hole")
         s.tube(at(0, 0.10, 0.03), at(0, 0.34, 0.03), 0.020, 0.017, "leather", layer, "neck")
         s.ellipsoid(at(0, 0.36, 0.02), (0.034, 0.038, 0.022), "leather", layer, f, "head")
     elif kind == "scepter":
@@ -267,6 +267,45 @@ def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
                         group=f"fruit{i}")
         s.tube(hand, c + chest @ vec(0.075, 0.05, 0), 0.013, 0.013, "leather", layer, "arc")
         s.tube(hand, c + chest @ vec(-0.075, 0.05, 0), 0.013, 0.013, "leather", layer, "arc")
+    elif kind == "teddy":
+        c = hand - vec(0, 0.075, 0) + chest @ vec(0.03, 0, 0.05)
+        s.ellipsoid(c, (0.056, 0.062, 0.050), "teddy", layer, chest, "trunk")
+        s.ellipsoid(c + chest @ vec(0, 0.085, 0.005), (0.056, 0.050, 0.050), "teddy", layer, chest,
+                    "head")
+        s.ellipsoid(c + chest @ vec(0, 0.072, 0.045), (0.026, 0.022, 0.020), "straw", layer, chest,
+                    "nose")
+        for sign in (-1, 1):
+            s.ellipsoid(c + chest @ vec(sign * 0.046, 0.128, 0), (0.024, 0.024, 0.018), "teddy", layer,
+                        chest, f"ear{sign}")
+            s.ellipsoid(c + chest @ vec(sign * 0.036, -0.058, 0.025), (0.026, 0.028, 0.034), "teddy",
+                        layer,
+                        chest, f"foot{sign}")
+    elif kind == "flowers":
+        s.tube(hand - vec(0, 0.07, 0), hand + chest @ vec(0, 0.08, 0.03), 0.018, 0.045, "leaf", layer,
+               "stems")
+        for i, (x, y, z) in enumerate(((0, 0.15, 0.04), (-0.055, 0.12, 0.05), (0.055, 0.12, 0.05),
+                                       (0, 0.10, 0.09), (0, 0.12, -0.02))):
+            s.ellipsoid(hand + chest @ vec(x, y, z), (0.036,) * 3, "cape" if i % 2 else "blush", layer,
+                        group=f"flower{i}")
+    elif kind == "sack":
+        c = hand - vec(0, 0.13, 0) + chest @ vec(0.03, 0, 0.02)
+        s.ellipsoid(c, (0.092, 0.088, 0.086), "straw", layer, group="sack")
+        s.tube(c + vec(0, 0.06, 0), hand, 0.040, 0.022, "straw", layer, "neck")
+        s.ellipsoid(c + vec(0, 0.082, 0), (0.040, 0.014, 0.040), "leather", layer, group="rope")
+    elif kind == "ball":
+        c = hand + chest @ vec(0.03, -0.055, 0.05)
+        s.ellipsoid(c, (0.082,) * 3, "ball", layer, group="ball")
+        for x, y, z in ((0, 0, 1), (0.8, 0.45, 0.4), (-0.8, 0.45, 0.4), (0, 0.95, -0.2), (0.7, -0.5,
+                                                                                          -0.5),
+                        (-0.6, 0.1, -0.8)):
+            s.ellipsoid(c + chest @ vec(x, y, z) * 0.062, (0.030,) * 3, "outline", layer, group="patch")
+    elif kind == "surfboard":  # upright under the arm
+        c = hand + chest @ vec(0.075, 0.03, -0.02)
+        for t in np.linspace(-1, 1, 13):
+            wide = 0.105 * (1 - t * t) ** 0.5 + 0.012
+            s.ellipsoid(c + vec(0, 0.29 * t, 0), (0.022, 0.045, wide), "board", layer, chest, "board")
+        for t in np.linspace(-0.9, 0.9, 12):
+            s.ellipsoid(c + vec(0, 0.29 * t, 0), (0.026, 0.034, 0.018), "cape", layer, chest, "stripe")
     elif kind == "book":
         frame = chest @ rot_x(-28)
         c = hand + frame @ vec(-0.01, 0.03, 0.05)

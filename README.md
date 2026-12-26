@@ -364,7 +364,8 @@ avisa.
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
-  morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+  morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, gorila, macaco, jacaré, coruja,
+  águia, fênix, abelha, formiga, camelo, unicórnio, tubarão, boneco de neve, abóbora, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
   minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes e o escorpião lança veneno. "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
@@ -381,7 +382,8 @@ avisa.
   - Na cabeça e no rosto: chapéu de cowboy, de pirata e de cozinheiro, bandana, kabuto, elmo viking, óculos,
     óculos de aviador, tapa-olho, máscara, máscara de gás, cachecol, quepe, gorro, cocar, capacete espacial.
   - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete, espada de laser, cetro, vassoura, duas
-    pistolas, alaúde; na outra mão, lanterna ou cesta.
+    pistolas, alaúde; na outra mão, lanterna, cesta, ursinho, flores, saco, bola ou prancha;
+    papagaio no ombro.
   - Na fazenda, cada trabalho usa a sua ferramenta: enxada, regador, vara de pescar, machado, picareta, martelo.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".

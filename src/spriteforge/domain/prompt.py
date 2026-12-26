@@ -58,6 +58,7 @@ SLOTS = {
     "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
     "elmo": "hat", "capacete": "hat", "helmet": "hat", "bone": "hat",
+    "prancha": "board", "surfboard": "board", "bola": "ball", "ball": "ball",
     "gorro": "hat", "touca": "hat", "beanie": "hat", "quepe": "hat",
     "mascar": "mask", "mask": "mask", "luva": "gloves", "glove": "gloves",
     "faixa": "cape", "headband": "cape",
@@ -182,6 +183,32 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"gorilas?|king kong|gorillas?", "gorilla", 1.1, {
+        "skin": "#4a4757", "hair": "#34313f", "belly": "#8a7f88"}),
+    (r"macac[oa]s?|macaquinh[oa]s?|chimpanzes?|mic[oa]s?|monkeys?|chimp", "monkey", 0.9, {
+        "skin": "#8a5a38", "hair": "#5c3a28", "belly": "#e8bd92"}),
+    (r"jacares?|crocodilos?|crocodiles?|alligators?", "crocodile", 1.0, {
+        "skin": "#5c8a48", "hair": "#3c6238", "belly": "#d8d49a", "eye": "#e8b52a"}),
+    (r"corujas?|owls?", "owl", 0.95, {
+        "skin": "#8f6a48", "hair": "#5f4432", "belly": "#efe0c4", "wing": "#775539", "gold": "#e8a53a"}),
+    (r"aguias?|falc(?:ao|oes)|gavi(?:ao|oes)|corvos?|urubus?|eagles?|hawks?|falcons?|crows?", "eagle",
+     0.95, {
+        "skin": "#6f4c36", "hair": "#f2efe8", "belly": "#8a6246", "wing": "#5a3d2e", "gold": "#efb03a"}),
+    (r"fenix|phoenix", "phoenix", 1.05, {
+        "skin": "#d8432e", "hair": "#f0a030", "belly": "#f6b23c", "wing": "#c2352c", "gold": "#f0c23a"}),
+    (r"abelhas?|vespas?|marimbondos?|bees?|wasps?", "bee", 0.95, {
+        "skin": "#f0b92e", "hair": "#4a3428", "wing": "#d6ecf6", "eye": "#2a1f2b"}),
+    (r"formigas?|cupins?|ants?|termites?", "ant", 0.95, {
+        "skin": "#a8442e", "hair": "#6b2b28", "eye": "#241c33"}),
+    (r"boneco de neve|bonecos de neve|snowm[ae]n", "snowman", 1.0, {
+        "skin": "#eef2f8", "scarf": "#c8323a", "hat": "#34323f", "gold": "#ee8a2e", "wood": "#7a5236"}),
+    (r"aboboras?|pumpkins?|jack.o.lantern", "pumpkin", 1.0, {
+        "skin": "#e8812a", "hair": "#4f7f3a", "glow": "#ffe46a"}),
+    (r"unicornios?|unicorns?", "unicorn", 1.05, {
+        "skin": "#f1edf4", "hair": "#d884c4", "belly": "#f6dfe8", "boots": "#a58ab8",
+        "gold": "#f0c64a"}),
+    (r"camelos?|dromedarios?|camels?", "camel", 1.1, {
+        "skin": "#cf9c5c", "hair": "#8a5c36", "belly": "#e8c890"}),
     (r"vacas?|bois?|touros?|cows?|bull", "cow", 0.95, {
         "skin": "#efe9e2", "hair": "#3d3340", "belly": "#e8a69c", "boots": "#4a3b40"}),
     (r"urs[oa]s?|bears?|panda", "bear", 1.05, {
@@ -269,6 +296,7 @@ FOES: list[tuple[str, Preset]] = [
         "rig": "shell", "skin": "#8fbf4a", "cloth": "#3f7d4e"}),
     (r"torreta|turret|sentinela|sentry", {"rig": "turret", "eye": "#ff5a3c"}),
     (r"\bdrones?\b|robo voador|flying robot", {"rig": "drone"}),
+    (r"tubar(?:ao|oes)|shark", {"rig": "fish", "skin": "#6f8296", "height": 1.25}),
     (r"\bpeixe|piranha|\bfish\b", {"rig": "fish", "skin": "#e07a2e"}),
 ]
 
@@ -644,8 +672,7 @@ def design_from_prompt(
         if re.search(r"(?:duas|2|two|dual) (?:pistolas|armas|pistols|guns|revolveres)", text):
             weapon = off_hand = "pistol"
         elif off_hand == "none":
-            off_hand = "lantern" if re.search(r"lanterna|lampiao|lantern|flashlight", text) else \
-                "basket" if re.search(r"\bcesta|\bbasket\b", text) else "none"
+            off_hand = _pick(looks.HELD, text) or "none"
         if _pick(HAIR_WORDS, text) is None and not ({"hair"} & {*fine, *usual, *preset}) and (
                 looks.feminine(text)):
             hair = ("long", "ponytail", "long", "bun", "braid")[seed % 5]
@@ -683,7 +710,9 @@ def design_from_prompt(
     return Design(
         appearance=Appearance(
             rig=rig, hair=hair, outfit=outfit, materials=materials,  # type: ignore[arg-type]
-            beard=bool(re.search(r"\bbarba|\bbeard|barbud", text)) or preset.get("beard", False),
+            beard=bool(re.search(r"\bbarba|\bbeard|barbud", text)) or preset.get("beard",
+                                                                                 False) or usual.get(
+                "beard", False),
             pointy_ears=preset.get("pointy_ears", usual.get("pointy_ears", False)),
             tail=preset.get("tail", usual.get("tail", False)),
             skeletal=preset.get("skeletal", usual.get("skeletal", False)),
