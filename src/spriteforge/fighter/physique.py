@@ -111,7 +111,10 @@ PHYSIQUES = {p.name: p for p in (
              r"velhinha|idosa|gigantas?|grandona|palhaca|india|cowgirl|"
              r"(?:^|(?<=uma ))(?:velha|ancia|loira|ruiva|morena|negra)|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
-             r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh)eira|"
+             r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh|bomb|enferm|cozinh|pad|"
+             r"vaqu|engenh|fazend|garimp|roqu)eira|(?:policial|soldado|pirata|ninja|astronauta|zumbi|"
+             r"cientista|mercenari[oa]) feminina|(?<!clinica )medica|"
+             r"professora|imperatriz|noiva|freira|"
              r"(?!voadora|metralhadora|motosserradora|furadora)\w{2,}[aei]dora|woman|heroine|princess|queen|witch|female|girl",
              avoid="1boy, cleavage, bare legs, navel, midriff, very muscular"),
     Physique("gigante", "Gigante musculoso", 1.24, _body(.12, .48, .42, .30, 1.42),

@@ -23,6 +23,7 @@ from spriteforge.engine import SpriteForge
 from spriteforge.fighter import (
     arms,
     backpack,
+    bandage,
     clips,
     clothes,
     follow,
@@ -72,7 +73,7 @@ from spriteforge.packing.exporters import playtest
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import read_image
 from spriteforge.validation import defects
-from spriteforge.validation.defects import loose_share
+from spriteforge.validation.defects import loose_share, pieces
 
 
 class TracingBackend(GenerationBackend):
@@ -1781,3 +1782,51 @@ def test_the_sash_goes_on_behind_the_arm_of_a_kick() -> None:
     sash = (np.abs(body[..., :3].astype(int) - red).max(-1) < 60) & (body[..., 3] > 0)
     columns = np.nonzero(sash.any(0))[0]
     assert np.diff(columns).max() < 0.03 * drawing.scale
+
+
+def test_mummy_astronaut_and_uniforms_come_dressed() -> None:
+    assert bandage.asked("múmia gigante") and not bandage.asked("ninja")
+    assert "careca" in outfit.fuller("múmia")
+    space = headgear.gear_of(outfit.fuller("astronauta"))
+    assert space == ["capacete_espacial"]
+    assert headgear.gear_of("bombeiro com machado") == ["capacete_bombeiro"]
+    assert headgear.gear_of("policial") == ["quepe"]
+    assert headgear.gear_of("policial de boné") == ["bone"]
+    assert headgear.gear_of("soldado de capacete") == ["elmo"]
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "gigante"])
+def test_the_eye_of_a_mummy_shines_in_every_pose_that_shows_it(body: str) -> None:
+    linen = dict.fromkeys(COLOURS, bandage.LINEN)
+    whole = kit.paint(COLOURS | linen, body, poses=["idle", "strong_1", "jab", "win", "crouch"])
+    for pose, drawing in bandage.wear(whole, "#00ff00", body).items():
+        green = (drawing.image[..., 1] > 200) & (drawing.image[..., 0] < 60)
+        assert green.sum() > 5e-5 * drawing.scale**2, pose
+        puppet = without_arms(drawing, PHYSIQUES[body])
+        assert ((puppet[..., 1] > 200) & (puppet[..., 0] < 60)).any(), pose
+
+
+def test_no_piece_of_a_hand_stays_in_the_air() -> None:
+    boots = clothes.wear(kit.paint(COLOURS, "atletico", poses=["idle", "upper_1"]), {"shoes": "#222222"})
+    body = Puppet(boots, PHYSIQUES["atletico"]).pieces("upper_1").body
+    _, sizes = pieces(np.asarray(Image.fromarray(body[..., 3]).reduce(3)) > 60)
+    assert len(sizes) == 1
+
+
+def test_a_weapon_on_the_shoulder_never_blinks_over_the_face(tmp_path: Path) -> None:
+    engine = SpriteForge(Settings(home=tmp_path))
+    made = engine.fighter_take(GenerationRequest(
+        task="fighter", backend="kit", character_id="k", prompt="lutador com machado", seed=3),
+        only=["fight_idle"])
+    skin = []
+    for frame in made.frames:
+        top = frame.image[: frame.image.shape[0] // 2].astype(int)
+        skin.append(((top[..., 0] > top[..., 2] + 50) & (top[..., 3] > 200)).sum())
+    assert max(skin) < 1.12 * min(skin)
+
+
+@pytest.mark.parametrize(("text", "body"), [
+    ("bombeira com machado", "feminino"), ("enfermeira", "feminino"), ("bombeiro", "atletico"),
+    ("policial feminina", "feminino"), ("lutador com mão mecânica", "atletico")])
+def test_a_trade_tells_who_is_a_woman(text: str, body: str) -> None:
+    assert physique_of(text).name == body

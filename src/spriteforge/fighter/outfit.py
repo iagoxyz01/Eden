@@ -14,6 +14,7 @@ from functools import partial
 import numpy as np
 
 from spriteforge.domain.looks import jeans
+from spriteforge.fighter import bandage
 from spriteforge.fighter.armour import chest_frame, chest_of, waist_line
 from spriteforge.fighter.assemble import Drawing
 from spriteforge.fighter.clothes import Piece
@@ -27,6 +28,7 @@ _BARE_FEET = r"muay ?thai|kickboxers?|surfistas?|judocas?|karatecas?|descalc[oa]
 _WHITE = "#e9e6df"
 _ARMS = [PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1]
 _CLOWN = r"palhac[oa]s?|clowns?|bob[oa] da corte|jesters?"
+_SPACE = r"astronautas?|cosmonautas?|astronauts?|cosmonauts?|(?:traje|roupa) espacial|space ?suit"
 BACKS = {"spin_2", "spin_3"}  # but the woman turns one step later
 
 
@@ -44,6 +46,9 @@ class Kind:
 
 
 KINDS = [
+    Kind("faixas de múmia", rf"(?:{bandage.WORDS})", bandage.LINEN, None, "#c2b185", None, None,
+         arms=bandage.LINEN),
+    Kind("traje espacial", _SPACE, "#e4e7ee", None, "#d8702c", "#8d94a6"),
     Kind("roupa de vampiro", r"vampir[oae]s?|vampires?|dracula", "#2c2634", None, "#7a1f2c", "#1f1b22",
          front=("shirt",)),
     Kind("roupa real", r"reis?|kings?|imperador|emperor|principes?|princes?", None, "#38303f",
@@ -110,6 +115,11 @@ _ALSO = [
     (_CLOWN, r"pele|skin", "pele branca"),
     (_CLOWN, r"cabelos?|careca|chapeu|hair|bald", "cabelo vermelho black power"),
     (_CLOWN, r"luvas?|gloves?", "luvas brancas"),
+    (bandage.WORDS, r"cabelos?|hair|bald", "careca"),
+    (_SPACE, r"luvas?|gloves?", "luvas cinza"),
+    (_SPACE, r"mochilas?|backpack", "mochila"),
+    (_SPACE, r"cabelos?|capacete|helmet|hair", "careca"),
+    (_SPACE, r"capacete|helmet", "capacete de astronauta"),
     (r"cacique|paje|native chief", r"cocar|penacho|elmo|chapeu", "cocar"),
     (_NATIVE, r"cabelos?|careca|hair|bald", "cabelo preto longo"),
     (_NATIVE, r"pele|skin", "pele morena"),
@@ -138,6 +148,11 @@ def fuller(prompt: str) -> str:
     more = [words for who, unless, words in _ALSO
             if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
     return ", ".join([jeans(prompt), *more])
+
+
+def pack(worn: Worn, leather: str) -> str:
+    """The colour of the backpack: a space suit has its air in a grey one."""
+    return "#aab0c0" if worn.label == "traje espacial" else leather
 
 
 def asked(

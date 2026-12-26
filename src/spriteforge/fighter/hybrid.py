@@ -364,6 +364,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     for side in "rl":  # a foot kicked as high as the hands is still a foot
         knee, ankle = (np.array(_spot(drawing, drawing.joints[f"{n}_{side}"]))
                        for n in ("knee", "ankle"))
+        if drawing.limbs is not None and ankle[1] > drawing.ground[1] - 0.25 * drawing.scale:
+            continue  # a hand that hangs beside a foot on the floor is a hand
         toes = ankle + (ankle - knee) * 0.2
         hands = [_spot(drawing, drawing.joints[f"wrist_{s}"]) for s in "rl"]
         foot = np.hypot(x - toes[0], y - toes[1])

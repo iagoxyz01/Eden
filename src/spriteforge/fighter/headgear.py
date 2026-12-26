@@ -66,6 +66,13 @@ def _plume(root: Point, turn: float, long: float, light: float) -> list[Shape]:
             Shape((at(0.05, 0.0), at(0.76, 0.0)), "plume", 0.62 * light, line=True)]
 
 
+def _oval(x: float, y: float, wide: float, high: float, start: float = 0, stop: float = 360,
+          ) -> tuple[Point, ...]:
+    """Points around an ellipse, from ``start`` to ``stop`` in degrees, back again if that is smaller."""
+    turns = np.deg2rad(np.linspace(start, stop, 28, endpoint=stop - start != 360))
+    return tuple((x + wide * float(np.cos(a)), y + high * float(np.sin(a))) for a in turns)
+
+
 GEAR: dict[str, tuple[str, str, list[Shape]]] = {
     "chifres": ("Chifres", r"chifres?|chifrud[oa]|horns?|horned", [
         *_horn((0.022, 0.034), 0.72, True), *_horn((-0.014, 0.036), 1.0, False)]),
@@ -81,7 +88,9 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
                (-0.03, 0.042)), "gold"),
         Shape(((-0.082, 0.052), (-0.084, 0.064), (-0.03, 0.054), (0.021, 0.062), (0.020, 0.050),
                (-0.03, 0.042)), "gold", 0.68, ink=False)]),
-    "elmo": ("Elmo", r"elmos?|capacetes?|helmets?|cavaleir[oa]s?|knights?|viking\w*|gladiador\w*", [
+    "elmo": ("Elmo", r"elmos?|capacetes?(?! (?:de )?(?:astronauta|"
+             r"espacial|bombeir))|(?<!space )(?<!fire )helmets?|cavaleir[oa]s?|knights?|viking\w*|"
+             r"gladiador\w*", [
         Shape(((-0.04, 0.112), (-0.072, 0.142), (-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04),
                (-0.142, 0.012), (-0.128, 0.05), (-0.1, 0.09)), "trim"),
         Shape(((-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04), (-0.142, 0.012), (-0.14, 0.05),
@@ -97,6 +106,42 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.038, 0.02), (0.038, 0.038), (-0.036, 0.042), (-0.12, 0.034), (-0.121, 0.016),
                (-0.036, 0.022)), "metal", 0.84),
         Shape(((0.038, 0.03), (0.026, 0.02), (0.028, -0.008), (0.038, -0.012)), "metal", 0.9)]),
+    "capacete_espacial": ("Capacete espacial", r"capacete (?:de )?(?:astronauta|espacial)|"
+                          r"space helmet", [
+        Shape(_oval(-0.034, 0.012, 0.104, 0.108), "shell"),
+        Shape(_oval(-0.034, 0.012, 0.104, 0.108, 95, 265) + _oval(-0.020, 0.018, 0.088, 0.098, 265, 95),
+              "shell", 0.78, ink=False),
+        Shape(_oval(0.012, 0.012, 0.062, 0.070), "shell", 0.62),
+        Shape(_oval(0.017, 0.012, 0.054, 0.060), "visor"),
+        Shape(_oval(0.017, 0.012, 0.052, 0.058, 190, 350), "visor", 0.62, ink=False),
+        Shape(((0.0, 0.052), (0.018, 0.060), (-0.012, 0.0), (-0.024, 0.012)), "visor", 2.0, ink=False),
+        Shape(((0.032, 0.058), (0.040, 0.054), (0.012, 0.0), (0.004, 0.004)), "visor", 1.7, ink=False),
+        Shape(_oval(-0.088, 0.004, 0.020, 0.024), "shell", 0.7),
+        Shape(((0.030, -0.082), (0.026, -0.104), (-0.096, -0.104), (-0.106, -0.076), (-0.034, -0.094)),
+              "shell", 0.66)]),
+    "capacete_bombeiro": ("Capacete de bombeiro", r"(?:capacete (?:de )?)?bombeir[oa]s?|firefighters?|"
+                          r"fire helmet", [
+        Shape(((0.036, 0.036), (0.032, 0.076), (0.010, 0.112), (-0.030, 0.128), (-0.072, 0.120),
+               (-0.106, 0.092), (-0.124, 0.040)), "fire"),
+        Shape(((-0.072, 0.120), (-0.106, 0.092), (-0.124, 0.040), (-0.096, 0.040), (-0.088, 0.086)),
+              "fire", 0.7, ink=False),
+        Shape(((0.016, 0.110), (-0.030, 0.140), (-0.078, 0.130), (-0.110, 0.098), (-0.098, 0.092),
+               (-0.070, 0.116), (-0.030, 0.124)), "fire", 1.2),
+        Shape(((0.082, 0.032), (0.040, 0.024), (-0.040, 0.026), (-0.128, 0.018), (-0.186, -0.014),
+               (-0.176, 0.016), (-0.128, 0.046), (-0.040, 0.050), (0.040, 0.046)), "fire", 0.86),
+        Shape(((0.040, 0.046), (0.050, 0.084), (0.032, 0.112), (0.014, 0.084), (0.018, 0.048)), "gold"),
+        Shape(((0.034, 0.056), (0.040, 0.080), (0.031, 0.098), (0.024, 0.080)), "gold", 0.6,
+              ink=False)]),
+    "quepe": ("Quepe", r"quepes?|polici(?:al|ais)|police (?:cap|hat|officers?)|police(?:wo)?m[ae]n", [
+        Shape(((0.034, 0.044), (0.054, 0.092), (0.040, 0.118), (-0.010, 0.124), (-0.070, 0.112),
+               (-0.134, 0.088), (-0.140, 0.072), (-0.124, 0.036)), "navy"),
+        Shape(((-0.070, 0.112), (-0.134, 0.088), (-0.140, 0.072), (-0.124, 0.036), (-0.098, 0.038),
+               (-0.106, 0.074)), "navy", 0.66, ink=False),
+        Shape(((0.034, 0.044), (0.036, 0.066), (-0.040, 0.062), (-0.128, 0.058), (-0.126, 0.034),
+               (-0.040, 0.040)), "ink"),
+        Shape(((0.084, 0.018), (0.072, 0.038), (0.034, 0.052), (-0.008, 0.046), (-0.004, 0.034),
+               (0.040, 0.032)), "ink", 1.5),
+        Shape(((0.024, 0.060), (0.038, 0.084), (0.028, 0.106), (0.012, 0.086)), "gold")]),
     "chapeu": ("Chapéu de aba larga", r"chapeus?(?! (?:de palha|japones|conico|chines|pontudo|de "
                r"(?:brux[oa]|mag[oa])))|cowboys?|cowgirl|vaqueir[oa]|pistoleir[oa]|"
                r"(?<!straw )(?<!wizard )(?<!witch )hat|fedora", [
@@ -163,12 +208,14 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 }
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
-_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046}  # no hair shows above this height
+_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "quepe": 0.046,
+         "capacete_bombeiro": 0.046}  # no hair shows above this height
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
-            "plume": "#f0ece2", "red": "#d8322c", "blue": "#2f62c4"}
+            "plume": "#f0ece2", "red": "#d8322c", "blue": "#2f62c4", "shell": "#e4e7ee",
+            "visor": "#c98a2a", "fire": "#c9352a", "navy": "#2c3862"}
 
 
 def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
@@ -182,6 +229,9 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
             found.remove("chapeu_mago")
         elif "chapeu" in found:  # the hat of a witch is one hat
             found.remove("chapeu")
+    own = [name for name in found if name in ("capacete_bombeiro", "quepe")]
+    if own and {"elmo", "chapeu", "bone", "capacete_espacial"} & set(found):
+        found = [name for name in found if name not in own]  # the text gives the head something else
     return found
 
 

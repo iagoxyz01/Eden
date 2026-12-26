@@ -38,6 +38,7 @@ from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import (
     armour,
     backpack,
+    bandage,
     boxing,
     cloak,
     follow,
@@ -575,8 +576,8 @@ class SpriteForge:
             if physique.name in hide.BODIES:  # it has horns of its own
                 on_head = [n for n in on_head if n != "chifres"]
             bald = heads.SHE + "careca" if she else "careca"
-            hides_hair = ("mask" in pieces or "elmo" in on_head) and not request.head_style and (
-                head in (None, heads.SHE + "longo"))
+            shut = "mask" in pieces or {"elmo", "capacete_espacial"} & set(on_head)
+            hides_hair = shut and not request.head_style and head in (None, heads.SHE + "longo")
             if hides_hair and bald in heads.styles(drawn):
                 head = bald  # a full mask or a helmet leaves no hair outside
             hair = ("A roupa é a desse físico" if "mask" in pieces else
@@ -587,6 +588,9 @@ class SpriteForge:
                 f"{hair}; para desenhos novos use o motor anime.")
             spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard and not she
             step(0.1, "Pintando as poses")
+            wrapped = bandage.asked(text) and not (physique.creature or armoured)
+            if wrapped:  # the head and a beard are under the linen too
+                spec.appearance.materials.update(dict.fromkeys(("skin", "hair"), bandage.LINEN))
             colours = dict(spec.appearance.materials)
             dress_or_skirt = None if physique.creature else skirt.asked(
                 text, spec.appearance.materials["cloth"])
@@ -667,11 +671,14 @@ class SpriteForge:
                 torn = tuple(t for t in torn if t != ("legs" if dress_or_skirt else "chest"))
             drawings = rags.wear(drawings, torn, None if physique.creature else (
                 spec.appearance.materials["skin"]))
+            if wrapped:
+                drawings = bandage.wear(drawings, named.get("eye", "#f0c53a"), face)
             if lent:
                 drawings = kit.lend(drawings, colours, drawn, lent, poses, bare_shins or (
                     lent.get("legs") == "robo" and not shorts.long_trousers(text)))
             if packed:  # the last, because it keeps the pose without it
-                drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
+                drawings = backpack.wear(drawings, outfit.pack(
+                    worn, spec.appearance.materials["leather"]), drawn, quiver)
             if any((pieces, boxer, worn.label, worn.front, worn.necklace, on_head, cloths, armoured,
                     shirtless, bare_shins, drawn_on, dress_or_skirt, packed, wide_sleeves, gems, torn)):
                 warnings.append("Vestido com: " + ", ".join(

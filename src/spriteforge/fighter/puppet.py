@@ -33,6 +33,7 @@ from spriteforge.fighter.pairs import LowerPair, lower_pair
 from spriteforge.fighter.physique import PHYSIQUES, Physique
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
+from spriteforge.validation.defects import pieces as islands
 
 NEAR, FAR = PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1
 HEAD = PARTS.index("head") + 1
@@ -50,6 +51,7 @@ _SWAY = 0.05  # joints that move less than this take the whole drawing along, un
 _NO_HAND, _FIST_DRAWN = 12, 0.12  # what a missing hand counts for, and the share that must show
 _MOSTLY = 0.88  # of a borrowed arm stays when it is cleaned
 _HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
+_CRUMBS = 0.0025  # the most that bits floating beside a body cover, in squares of its height
 _COVERED = 0.15  # the share of a head behind an arm from which the head of the stance replaces it
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _TIP = 28.0  # degrees between a forearm and the short blade in its fist
@@ -121,6 +123,7 @@ class Puppet:
                     if behind.sum() < _COVERED * (face[..., 3] > 128).sum():
                         face = None
             body = without_arms(drawing, self.physique, face)
+            body = _without_crumbs(body, _CRUMBS * drawing.scale**2)
             if drawing.under_arms is not None:
                 cloth, (x, y) = drawing.under_arms
                 below = Image.fromarray(body)
@@ -346,6 +349,8 @@ class Puppet:
                 tip = tip + over * weapon.muzzle
                 joints["aim_r"] = np.array([*(tip + way * 0.1), 0.0])
             joints["blade_r"] = np.array([*tip, 0.0])
+            if not hold.behind and way[0] < -0.17 and way[1] > 0:  # carried on the shoulder
+                layers.append(self._body(pose, joints, head=True))  # the face stays in sight
         if helper and both:
             layers.append(helper if self.twins else layers.pop(0 if not hold.behind else 1))
         layers += [self.arm(joints, near, True, ground, scale), hand]
@@ -658,6 +663,19 @@ def _leaning(joints: Mapping[str, Vec], degrees: float, look: float = 0) -> dict
     for k, v in joints.items():
         if k.startswith(("nose", "eye", "ear")):
             out[k] = out["neck"] + turn(v - joints["neck"], degrees * 0.35 - look)
+    return out
+
+
+def _without_crumbs(body: Rgba, most: float) -> Rgba:
+    """The body without the small bits that float beside it: what is left of an arm that is gone."""
+    small = np.asarray(Image.fromarray(body[..., 3]).reduce(3)) > 8
+    marks, sizes = islands(small)
+    if len(sizes) < 2:
+        return body
+    crumb = np.concatenate([[False], (sizes * 9 < most) & (sizes < sizes.max())])[marks]
+    gone = crumb.repeat(3, 0).repeat(3, 1)[: body.shape[0], : body.shape[1]]
+    out = body.copy()
+    out[gone] = 0
     return out
 
 
