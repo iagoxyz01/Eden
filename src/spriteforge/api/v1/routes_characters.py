@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Response, UploadFile, status
-from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
 from pydantic import Field
 
 from spriteforge import client
@@ -167,6 +167,15 @@ def every_character(factory: Factory) -> list[dict[str, Any]]:
 @router.get("/characters/{character_id}", tags=["characters"])
 def read(character_id: str, factory: Factory) -> CharacterSpec:
     return factory.spec(character_id)
+
+
+@router.get("/characters/{character_id}/level.html", tags=["characters"], response_class=HTMLResponse)
+def level(character_id: str, factory: Factory, genre: str = "") -> HTMLResponse:
+    """A level to play with this character. Without ``genre``, the one of its own kind of game."""
+    forge = factory.forge
+    if forge.workspace.character_exists(character_id):
+        return HTMLResponse(forge.level(genre, spec=forge.workspace.load_character(character_id)))
+    return HTMLResponse(forge.level(genre, hero=factory.spec(character_id).prompt))  # not drawn yet
 
 
 @router.patch("/characters/{character_id}", tags=["characters"])

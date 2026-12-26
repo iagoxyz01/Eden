@@ -65,6 +65,7 @@ from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_
 from spriteforge.fighter.puppet import Pieces
 from spriteforge.fighter.roles import Cast, Picked, special_moves
 from spriteforge.fighter.talents import told
+from spriteforge.level import LEVELS, level_page
 from spriteforge.licenses import check_license
 from spriteforge.overworld import cast as overworld
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
@@ -1105,6 +1106,13 @@ class SpriteForge:
                 e.image: safe_join(folder, e.image).read_bytes()
                 for f in meta.frames for e in f.effects}))
         return playtest_page(items)
+
+    def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None) -> str:
+        """An HTML page with a level to play. A character plays the one of its own kind of game."""
+        genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
+        if genre not in LEVELS:
+            raise NotFound(f"no level for {genre!r}; there are levels for: {', '.join(LEVELS)}")
+        return level_page(genre, hero, spec)
 
     def summary(
         self, asset_id: str, *, metadata: AssetMetadata | None = None, compact: bool = False

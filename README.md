@@ -99,6 +99,7 @@ spriteforge game corrida                                       # carros, motos e
 spriteforge game fazenda "fazendeira de camisa vermelha" --foes  # com vaca, porco, ovelha, galinha e cavalo
 spriteforge game acao --foes                                   # com inimigos e o chefe, num quadro com o dobro do lado
 spriteforge map fazenda --out mapa                             # mapa pronto: imagem e planta em JSON
+spriteforge level plataforma "raposa ninja com espada"          # fase jogável numa página HTML
 ```
 
 Os jogos vistos de cima (`rpg`, `fazenda`, `sobrevivencia`, `acao`, `tiro_topo`, `estrategia`,
@@ -106,6 +107,13 @@ Os jogos vistos de cima (`rpg`, `fazenda`, `sobrevivencia`, `acao`, `tiro_topo`,
 teclado" abre esse mapa com o personagem: água e paredes seguram, animais passeiam e inimigos atacam. Uma
 engine lê a planta em `GET /v1/genres/{tipo}/map` (chão de cada célula, objetos com posição, criaturas e
 células fechadas) e a imagem em `/map.png`. O mapa é fixo por tipo; `seed` só muda árvores e pedras de lugar.
+
+Quatro jogos vistos de lado (`plataforma`, `tiro`, `corrida_infinita` e `nave_lateral`) têm uma fase jogável
+em pixel art, com inimigos, itens, som e controles de toque; as fases têm chefe, menos a corrida, que não acaba.
+`spriteforge level` escolhe o herói pelo texto ou por `--character ID` (a nave só pelo texto); no estúdio é o
+botão "Jogar uma fase". O personagem salvo é redesenhado em pixel art no tamanho da fase, e na fase de tiro recebe
+um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{tipo}/level` e as páginas em
+`/v1/genres/{tipo}/level.html?hero=...` e `/v1/characters/{id}/level.html?genre=...`.
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|

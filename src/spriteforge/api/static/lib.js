@@ -72,6 +72,7 @@ export function say(text, bad = false) {
 
 const LABELS = {
   katana: "Katana", greatsword: "Espadão", scythe: "Foice", mace: "Maça", trident: "Tridente", club: "Porrete",
+  bat: "Taco de beisebol", pipe: "Cano de ferro", wrench: "Chave inglesa", crowbar: "Pé de cabra", bottle: "Garrafa quebrada",
   cowboy_hat: "Chapéu de cowboy", pirate_hat: "Chapéu de pirata", bandana: "Bandana", kabuto: "Kabuto",
   viking_helmet: "Elmo viking", chef_hat: "Chapéu de cozinheiro", goggles: "Óculos de aviador",
   pistol: "Pistola", rifle: "Fuzil", headband: "Faixa", cap: "Boné",

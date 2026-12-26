@@ -28,6 +28,7 @@ Headgear = Literal[
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
     "katana", "greatsword", "scythe", "mace", "trident", "club",
+    "bat", "pipe", "wrench", "crowbar", "bottle",
 ]
 OffHand = Literal["none", "shield", "torch", "book", "sword", "dagger"]
 
