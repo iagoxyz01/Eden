@@ -8,14 +8,18 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import replace
+from functools import partial
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
+from spriteforge.fighter.finish import LIGHT
 from spriteforge.fighter.hybrid import PARTS
-from spriteforge.fighter.masks import waist_of
+from spriteforge.fighter.masks import grow, odd, shrink, waist_of
 from spriteforge.fighter.physique import plain
+from spriteforge.storage.images import Rgba
+from spriteforge.validation.defects import pieces
 
 _WORDS = r"armaduras?|armou?r(?:ed)?|cavaleir[oa]s?|knights?|paladin[oa]?s?|gladiador\w*"
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
@@ -23,6 +27,9 @@ _CLOTH, _WRAPS, _SKIN = (MADE_OF.index(n) for n in ("cloth", "wraps", "skin"))
 _NEAR, _FAR, _LEGS = (PARTS.index(n) + 1 for n in ("arm_near", "arm_far", "legs"))
 _WIDE = {"feminino": 0.05, "gigante": 0.084, "pesado": 0.085}  # half a shoulder plate, in body heights
 _FINE = 3
+# The light on a tube of polished metal, from its dark side to the side of the light.
+_ROUND = ((-1, -0.6, -0.55, 0.0, 0.05, 0.3, 0.36, 0.56, 0.62, 0.88, 0.94, 1),
+          (0.5, 0.56, 0.74, 0.82, 1.0, 1.02, 1.62, 1.62, 1.02, 0.94, 0.7, 0.66))
 
 
 def asked(prompt: str) -> bool:
@@ -46,9 +53,13 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
     up, side, long = chest_frame(drawing)
     thighs = _thighs(at, x, y)
-    chest = chest_of(drawing, reach=0.04)
+    chest, relief = chest_of(drawing, reach=0.04), None
     if chest.sum() > 200:
-        _metal(image, chest, base, drawing.scale, _edges(up, side, long))
+        back = at["neck"][:2] - (at["hip_r"][:2] + at["hip_l"][:2]) / 2
+        sunny = _sunny(-back)
+        _metal(image, chest, base, drawing.scale, _edges(up, side, long), side, sunny)
+        low, high = np.quantile(side[chest], (0.03, 0.97))
+        relief = partial(_breastplate, base=base, low=float(low), high=float(high), sunny=sunny)
         round_ = (side - np.median(side[chest])) * (1 if at["nose"][0] >= at["neck"][0] else -1)
         ends = np.quantile(side[chest], (0.05, 0.95))
         dark = chest & (round_ < -0.35 * (ends[1] - ends[0]))
@@ -64,14 +75,25 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
             own < thighs + 0.01)
         if mine.sum() > 150:
             _metal(image, mine, base * (1 if leg == near else 0.8), drawing.scale,
-                   [(along - 0.12) * size, (along - 0.55) * size])
+                   [(along - 0.12) * size, (along - 0.55) * size],
+                   _beside(knee, shin / size, x, y), _sunny(shin))
     wraps = stuff == _WRAPS
-    if wraps.sum() > 60:
-        _metal(image, wraps, base, drawing.scale, [])
+    for arm, limb in (("r", _NEAR if near == "r" else _FAR), ("l", _NEAR if near == "l" else _FAR)):
+        mine = wraps & (limbs == limb)
+        if mine.sum() < 60:
+            continue
+        elbow, wrist = at[f"elbow_{arm}"][:2], at[f"wrist_{arm}"][:2]
+        fore = wrist - elbow
+        size = max(float(np.hypot(*fore)), 0.04)
+        along = ((x - elbow[0]) * fore[0] + (y - elbow[1]) * fore[1]) / size
+        first, last = (float(v) for v in np.quantile(along[mine], (0.05, 0.95)))
+        _metal(image, mine, base * (1 if arm == near else 0.8), drawing.scale,
+               [along - first - 0.012, along - last + 0.022] if last - first > 0.06 else [],
+               _beside(elbow, fore / size, x, y), _sunny(fore))
     margin = round(0.1 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(image, (*pad, (0, 0))), np.pad(limbs, pad), np.pad(stuff, pad))
-    out = replace(drawing, image=image, limbs=limbs, stuff=stuff, relief=seam_light,
+    out = replace(drawing, image=image, limbs=limbs, stuff=stuff, relief=relief,
                   ground=(drawing.ground[0] + margin, drawing.ground[1] + margin))
     for which in ("l" if near == "r" else "r", near):
         _shoulder(out, which, which == near, base, wide)
@@ -83,22 +105,54 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
                    ground=(out.ground[0] - left, out.ground[1] - top))
 
 
+def _beside(root: np.ndarray, way: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """How far every pixel is to the side of a limb."""
+    return np.asarray((x - root[0]) * way[1] - (y - root[1]) * way[0])
+
+
+def _sunny(way: np.ndarray) -> int:
+    """The side of a limb, as the sign of ``_beside``, that looks to the light above and behind."""
+    return 1 if way[1] * LIGHT[0] + way[0] * LIGHT[1] >= 0 else -1
+
+
+def _whole(where: np.ndarray, opaque: np.ndarray, scale: float) -> np.ndarray:
+    """The plate without its frayed edge and without drops of colour beside it."""
+    even = (_blur(where * 1.0, 0.006 * scale) > 0.5) & opaque
+    marks, sizes = pieces(even)
+    return np.isin(marks, 1 + np.nonzero(sizes > 0.12 * sizes.max(initial=0))[0])
+
+
+def _blend_in(image: Rgba, drops: np.ndarray, metal: np.ndarray, scale: float) -> None:
+    """What fell beside a plate becomes part of the clothes around it."""
+    around = (image[..., 3] > 128) & ~grow(metal, 3)
+    near = _blur(around * 1.0, 0.012 * scale)
+    drops = drops & (image[..., 3] > 0) & (near > 0.02)
+    for c in range(3):
+        tint = _blur(np.where(around, image[..., c], 0).astype(np.float32), 0.012 * scale)
+        image[drops, c] = np.minimum(tint[drops] / near[drops], 255)
+
+
 def _metal(
     image: np.ndarray, where: np.ndarray, base: np.ndarray, scale: float, seams: list[np.ndarray],
+    across: np.ndarray, sunny: int,
 ) -> None:
-    """Cloth into metal: broad planes of light, a sharp shine, and the edges of the plates."""
+    """Cloth into metal: a round surface with a sharp shine, and the edges of the plates."""
     light = image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
     weight = np.maximum(_blur(where * 1.0, 7), 0.02)
     smooth = _blur(np.where(where, light, 0), 7) / weight
     level = smooth / max(float(np.quantile(smooth[where], 0.85)), 1.0)
-    tone = np.select([level > 1.04, level > 0.84, level > 0.6], [1.12, 1.0, 0.78], 0.56)
-    ink = light < 0.34 * smooth  # the strong lines of the drawing stay
-    line = np.zeros(where.shape, bool)
+    ink = where & (light < 0.34 * smooth)  # the strong lines of the drawing stay
+    plate = _whole(where, image[..., 3] > 128, scale)
+    if not plate.any():
+        return
+    low, high = np.quantile(across[plate], (0.03, 0.97))
+    tone = _tube(across, float(low), float(high), sunny) * np.interp(level, (0.55, 0.9), (0.8, 1.0))
+    line = plate & ~shrink(plate, odd(0.006 * scale))
     for seam in seams:
         tone, line = _lit(tone, line, seam, scale)
-    tone = np.where(ink | line, 0.2, tone)
-    made = np.clip(tone[..., None] * base, 0, 255)
-    image[where, :3] = made[where].astype(np.uint8)
+    made = _dyed(np.where(ink | line, 0.2, tone), base)
+    _blend_in(image, where & ~plate, where, scale)
+    image[plate, :3] = made[plate].astype(np.uint8)
 
 
 def _lit(
@@ -159,14 +213,26 @@ def chest_of(drawing: Drawing, reach: float) -> np.ndarray:
         _from(hips + back * 0.2, at["neck"][:2], x, y) < _thighs(at, x, y) + reach + wide))
 
 
-def seam_light(drawing: Drawing) -> np.ndarray:
-    """How the edges of the breastplate change a plain surface, for the chest behind an arm."""
+def _breastplate(drawing: Drawing, base: np.ndarray, low: float, high: float, sunny: int) -> Rgba:
+    """The plate as it goes on behind an arm. It is clear below the waist."""
     up, side, long = chest_frame(drawing)
-    tone, line = np.ones(up.shape), np.zeros(up.shape, bool)
+    tone, line = _tube(side, low, high, sunny), np.zeros(up.shape, bool)
     for seam in _edges(up, side, long):
         tone, line = _lit(tone, line, seam, drawing.scale)
-    out: np.ndarray = np.where(line, 0.2, tone)
-    return out
+    shown = up > waist_line(drawing)
+    return np.dstack((_dyed(np.where(line, 0.2, tone), base), shown * 255)).astype(np.uint8)
+
+
+def _tube(across: np.ndarray, low: float, high: float, sunny: int) -> np.ndarray:
+    turn = sunny * (2 * (across - low) / max(high - low, 1e-6) - 1)
+    return np.asarray(np.interp(turn, *_ROUND))
+
+
+def _dyed(tone: np.ndarray, base: np.ndarray) -> np.ndarray:
+    """Above 1 the metal turns white instead of a brighter hue."""
+    tone = tone[..., None]
+    made = base * np.minimum(tone, 1) + (255 - base) * np.maximum(tone - 1, 0)
+    return np.asarray(made.clip(0, 255))
 
 
 def _shoulder(drawing: Drawing, side: str, near: bool, base: np.ndarray, wide: float) -> None:

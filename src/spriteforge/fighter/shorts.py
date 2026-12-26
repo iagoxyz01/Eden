@@ -19,7 +19,8 @@ from spriteforge.fighter.masks import grow
 from spriteforge.fighter.physique import plain
 
 WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|kickboxers?|muay ?thai|"
-         r"jogador[ae]?s? de (?:futebol|basquete|volei)|surfistas?|(?:soccer|basketball) players?")
+         r"lutador\w* de boxe|jogador[ae]?s? de (?:futebol|basquete|volei)|surfistas?|"
+         r"(?:soccer|basketball) players?")
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LEGS = PARTS.index("legs") + 1
 _FINE = 4

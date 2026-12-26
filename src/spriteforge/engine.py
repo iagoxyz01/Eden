@@ -37,6 +37,7 @@ from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.fighter import (
     armour,
     backpack,
+    boxing,
     cloak,
     follow,
     headgear,
@@ -49,7 +50,7 @@ from spriteforge.fighter import (
     skirt,
     torso,
 )
-from spriteforge.fighter.assemble import Assembler, Drawing
+from spriteforge.fighter.assemble import LARGEST, Assembler, Drawing
 from spriteforge.fighter.clips import CLAWED, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for, timed
@@ -475,6 +476,9 @@ class SpriteForge:
             if armoured:
                 pieces.setdefault("shoes", spec.appearance.materials["armor"])
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
+            # A hand that holds a weapon has to close around it, so it keeps the thin glove.
+            if not physique.creature and not any(GEAR[g].weapon for g in gear) and boxing.asked(text):
+                drawings = boxing.wear(drawings, named.get("gloves", boxing.RED), drawn)
             if bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
             drawings = skirt.wear(drawings, dress_or_skirt, painted)
@@ -546,8 +550,17 @@ class SpriteForge:
         own = spec.appearance.materials
         strands = [] if physique.creature else [
             follow.hair(parse_hex(own["hair"])), follow.sash(parse_hex(own["cape"]))]
-        made = Assembler(drawings, tall, own["glow"], clips, claws=physique.name in CLAWED,
-                         element=talents.element, strands=strands)
+
+        def assembled(tall: int) -> Assembler:
+            return Assembler(drawings, tall, own["glow"], clips, claws=physique.name in CLAWED,
+                             element=talents.element, strands=strands)
+
+        made = assembled(tall)
+        if request.definition == "hd":  # as large as a frame may be, up to half as large again
+            grown = min(1.5, (LARGEST - 24) / max(made.width, made.height))
+            if grown > 1:
+                tall = round(tall * grown)
+                made = assembled(tall)
         spec.width, spec.height, spec.pivot = made.width, made.height, made.pivot
         # A stooping gorilla is lower than the body standing up, so a move alone may need a lower canvas.
         spec.body_scale = min(0.95, round(tall / made.height, 3))

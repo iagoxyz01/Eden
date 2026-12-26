@@ -1,0 +1,75 @@
+"""The last pass over a painted frame, and the larger frames of ``definition="hd"``."""
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw
+
+from spriteforge.config import Settings
+from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.engine import SpriteForge
+from spriteforge.fighter import armour, boxing, kit
+from spriteforge.fighter.finish import finish
+from spriteforge.fighter.hybrid import without_arms
+from spriteforge.fighter.physique import PHYSIQUES
+
+UNIT = 400.0
+COLOURS = {"skin": "#e0a070", "hair": "#402010", "cloth": "#ffffff", "cape": "#c02020",
+           "pants": "#2050c0"}
+
+
+def _figure(shift: int = 0) -> Image.Image:
+    picture = Image.new("RGBA", (300, 300))
+    ImageDraw.Draw(picture).rounded_rectangle((80 + shift, 40, 200 + shift, 260), 40, (200, 90, 60, 255))
+    return picture
+
+
+def test_the_contour_is_dark_and_the_inside_keeps_its_colour() -> None:
+    made = np.asarray(finish(_figure(), UNIT)).astype(int)
+    assert abs(made[150, 140, :3] - (200, 90, 60)).max() < 25
+    row = made[150][made[150, :, 3] > 200]
+    for side in (row[:4], row[-4:]):
+        assert side[:, :3].max(1).min() < 130
+    assert made[150, 60, 3] == made[150, 230, 3] == 0
+
+
+def test_a_figure_that_moves_keeps_every_pixel() -> None:
+    """Otherwise light and lines would shimmer from frame to frame."""
+    still, moved = (np.asarray(finish(_figure(by), UNIT)) for by in (0, 20))
+    assert np.array_equal(still[:, 40:240], moved[:, 60:260])
+
+
+def test_an_empty_frame_stays_empty() -> None:
+    assert finish(Image.new("RGBA", (40, 40)), UNIT).getbbox() is None
+
+
+@pytest.mark.parametrize("prompt", ["cavaleiro com armadura dourada e espada", "golem gigante de pedra"])
+def test_hd_frames_are_larger_and_fit(tmp_path, prompt: str) -> None:
+    forge = SpriteForge(Settings(home=tmp_path))
+    takes = [forge.fighter_take(GenerationRequest(
+        task="fighter", prompt=prompt, backend="kit", seed=1, definition=which), only=["fight_idle"])
+        for which in ("normal", "hd")]
+    small, large = takes
+    assert large.tall == pytest.approx(1.5 * small.tall, abs=1)
+    assert max(large.frames[0].image.shape[:2]) <= 1024
+    assert len(large.frames) == len(small.frames)
+
+
+def test_a_boxer_wears_gloves_that_replace_the_fists() -> None:
+    assert boxing.asked("lutador de boxe") and boxing.asked("boxeadora de luvas azuis")
+    assert not boxing.asked("boxeador sem luvas") and not boxing.asked("ninja de luvas vermelhas")
+    bare = kit.paint(COLOURS, "atletico", {}, None, ["idle"])["idle"]
+    worn = boxing.wear({"idle": bare}, boxing.RED, "atletico")["idle"]
+    red = (worn.image[..., 0] > 150) & (worn.image[..., 1] < 80) & (worn.image[..., 3] > 200)
+    assert red.sum() > 1500
+    shift = np.subtract(worn.ground, bare.ground)
+    assert (shift >= 0).all() and worn.stuff.shape == worn.limbs.shape == worn.image.shape[:2]
+
+
+def test_a_breastplate_goes_on_behind_an_arm_in_its_own_metal() -> None:
+    bare = kit.paint(COLOURS, "atletico", {}, "#2050c0", ["idle"])["idle"]
+    plated = armour.wear({"idle": bare}, "#e0b030", "atletico")["idle"]
+    body = without_arms(plated, PHYSIQUES["atletico"])
+    up, side, _ = armour.chest_frame(plated)
+    chest = (up > 0.35) & (up < 0.7) & (np.abs(side) < 0.03) & (body[..., 3] > 200)
+    red, blue = body[chest][:, 0].astype(int), body[chest][:, 2].astype(int)
+    assert (red > blue).mean() > 0.9  # gold everywhere, not a mix with the blue trousers

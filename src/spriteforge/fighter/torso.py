@@ -25,7 +25,8 @@ _SKIN, _CLOTH = MADE_OF.index("skin"), MADE_OF.index("cloth")
 BODIES = ("atletico", "gigante", "pesado", "baixinho", "alto")
 
 
-_RING = r"boxeador|boxers?|pugilistas?|kickboxers?|muay ?thai"  # they fight like this, unless they dress
+# They fight like this, unless they dress.
+_RING = r"boxeador|lutador de boxe|boxers?|pugilistas?|kickboxers?|muay ?thai"
 _TOP = r"camis\w*|regata|roupa|jaqueta|quimono|kimono|colete|uniforme|shirt|top|traje|casaco"
 
 

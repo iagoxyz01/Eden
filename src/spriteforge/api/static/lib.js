@@ -114,6 +114,7 @@ export function physiquePicker({ physiques, gear }) {
   };
   body.addEventListener("change", fill);
   fill();
+  const definition = el("select", {}, new Option("HD, mais detalhe", "hd"), new Option("Normal, mais rápida", "normal"));
   const parts = [["head", "Cabeça"], ["arm_near", "Braço da frente"], ["arm_far", "Braço de trás"], ["legs", "Pernas"]]
     .map(([key, label]) => [key, label, list("Do corpo")]);
   const wear = [["weapon", "Arma"], ["wing", "Asas"], ["tail", "Cauda"], ["arms", "Braços"]]
@@ -123,12 +124,13 @@ export function physiquePicker({ physiques, gear }) {
   return {
     fields: [
       el("div.row", {}, wear.map(([label, select]) => el("label", {}, label, select))),
-      el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height), el("label", {}, "Cabelo", head)),
+      el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height), el("label", {}, "Cabelo", head),
+        el("label", {}, "Definição", definition)),
       el("details", {}, el("summary", {}, "Misturar partes"),
         el("div.row", {}, parts.map(([, label, select]) => el("label", {}, label, select))))],
     values: () => ({
       physique: body.value || null, stature: height.value ? Number(height.value) : null,
-      head_style: head.value || null,
+      head_style: head.value || null, definition: definition.value,
       gear: wear.some(([, s]) => s.value) ? wear.map(([, s]) => s.value).filter((v) => v && v !== "-") : null,
       parts: Object.fromEntries(parts.filter(([, , s]) => s.value).map(([key, , s]) => [key, s.value])),
     }),

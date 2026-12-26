@@ -388,7 +388,18 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     if drawing.relief:  # the edges of the plates, or the muscles, go on under the arm
         light = drawing.relief(drawing)
         chest = made & (under == names.index(TORSO) + 1)
-        out[chest, :3] = (out[chest, :3] * light[chest, None]).clip(0, 255).astype(np.uint8)
+        if light.ndim == 3:  # a plate has its own colour
+            below, chest = chest & (light[..., 3] == 0), chest & (light[..., 3] > 0)
+            pants = (labels == names.index("legs")) & ~unsure & (drawing.image[..., 3] > 200)
+            if drawing.stuff is not None:
+                pants &= drawing.stuff == MADE_OF.index("cloth")
+            if below.any() and pants.sum() >= 200:
+                own = drawing.image.copy()
+                own[~pants] = 0
+                out[below] = _fill(own, below, drawing)[below]
+            out[chest, :3] = light[chest, :3]
+        else:
+            out[chest, :3] = (out[chest, :3] * light[chest, None]).clip(0, 255).astype(np.uint8)
     if face is not None:
         seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
         out[seen] = face[seen]

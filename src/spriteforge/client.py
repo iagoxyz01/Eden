@@ -88,7 +88,8 @@ class SpriteForgeClient:
                 mode: str = "CONSISTENT", **options: Any) -> Json:
         """Draw the animations. ``CONSISTENT`` is the anime fighter. Returns a job.
 
-        Options are those of the route: genre, style, backend, size, physique, stature, gear, parts.
+        Options are those of the route: genre, style, backend, size, physique, stature, gear, parts,
+        definition (``hd`` for larger frames).
         Asking for the same thing twice does not draw again; ``reuse=False`` insists.
         """
         return self._json("POST", f"/characters/{quote(character_id)}/animations", {

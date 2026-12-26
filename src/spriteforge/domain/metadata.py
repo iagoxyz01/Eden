@@ -18,6 +18,7 @@ Task = Literal[
 ]
 Box = tuple[int, int, int, int]
 Profile = Literal["fast", "balanced", "deterministic"]
+Definition = Literal["normal", "hd"]
 
 
 class OutputOptions(SpecModel):
@@ -59,6 +60,8 @@ class GenerationRequest(SpecModel):
         default=None, description="Weapon, wings and tail of a painted fighter; none: from the text")
     stature: float | None = Field(
         default=None, ge=0.6, le=1.5, description="Height of a painted fighter, 1 is standard")
+    definition: Definition = Field(
+        default="normal", description="hd draws a painted fighter half as large again, with more detail")
     talents: str = Field(
         default="", max_length=4000,
         description="Powers, abilities, moves and fighting style of a painted fighter, as text")

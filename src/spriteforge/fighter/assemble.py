@@ -14,6 +14,7 @@ from spriteforge.domain.character_spec import Anchor
 from spriteforge.domain.metadata import Box
 from spriteforge.fighter import bow, elements, follow
 from spriteforge.fighter.clips import FIGHT_CLIPS, Clip, Step
+from spriteforge.fighter.finish import finish
 from spriteforge.fighter.talents import Element
 from spriteforge.packing.atlas import Overlay, SpriteFrame
 from spriteforge.parallel import spread
@@ -65,7 +66,8 @@ class Drawing:
     stuff: np.ndarray | None = None  # what every pixel is made of, as an index of ``MADE_OF``
     # the picture before a tie or a collar was laid on the chest, and what lays it on any such picture
     front: tuple[Rgba, Callable[[Rgba, np.ndarray], Rgba]] | None = None
-    relief: Relief | None = None  # the light of plates or muscles that a plain chest lacks
+    # Plates or muscles that a plain chest lacks: how much light each pixel gets, or its own colour.
+    relief: Relief | None = None
     belly: bool = False  # it hangs over the thighs, and ``limbs`` says exactly where it ends
     # A skirt, also where an arm of ``image`` covers it, and the ground point on that picture.
     under_arms: tuple[Rgba, tuple[float, float]] | None = None
@@ -370,6 +372,7 @@ class Assembler:
             for strand, ways in swings:
                 root = _root(placed.points, strand)
                 follow.bend(placed.image, root, self.body * SOFT, ways[i], strand)
+            placed.image = finish(placed.image, self.body * SOFT)
             strike = clip.strike and (step.strike or clip.strike)
             effects = []
             if step.trail and before:
