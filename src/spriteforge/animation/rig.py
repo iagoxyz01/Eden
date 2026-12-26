@@ -27,9 +27,11 @@ class Posed:
 
 
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
+    from spriteforge.animation.sidefoes import SIDE_FOES  # they build on this module
+
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
-        "quadruped": _quadruped,
+        "quadruped": _quadruped, **SIDE_FOES,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))

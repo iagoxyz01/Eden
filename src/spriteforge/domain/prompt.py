@@ -174,6 +174,16 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "rig": "quadruped", "skin": "#7d8291"}),
 ]
 
+# Enemies of side-view games. They count only when the text names no person or other creature.
+FOES: list[tuple[str, Preset]] = [
+    (r"cogumelo|mushroom", {"rig": "mushroom", "skin": "#c8402f"}),
+    (r"tartaruga|turtle|jabuti|ourico|hedgehog|casco", {
+        "rig": "shell", "skin": "#8fbf4a", "cloth": "#3f7d4e"}),
+    (r"torreta|turret|sentinela|sentry", {"rig": "turret", "eye": "#ff5a3c"}),
+    (r"\bdrones?\b|robo voador|flying robot", {"rig": "drone"}),
+    (r"\bpeixe|piranha|\bfish\b", {"rig": "fish", "skin": "#e07a2e"}),
+]
+
 HAIR_WORDS = [
     (r"careca|bald|sem cabelo", "none"),
     (r"rabo de cavalo|ponytail", "ponytail"),
@@ -354,6 +364,11 @@ def design_from_prompt(
             for key, value in values.items():
                 preset.setdefault(key, value)
 
+    for pattern, values in FOES:
+        if not matched and re.search(pattern, text):
+            matched = True
+            preset = dict(values)
+
     materials = dict(DEFAULT_MATERIALS)
     # The seed varies only what the text leaves open.
     materials["skin"] = rng.choice(["#f0c09a", "#e2a67e", "#c98a5e", "#9a6440", "#6e452d"])
@@ -397,7 +412,11 @@ def design_from_prompt(
     if free and preset.get("headgear") == "helmet" and outfit == "shirt" and "armor" not in bound:
         materials["armor"] = ramp(free)[1]  # a soldier's helmet follows the uniform
     if free:
-        if rig != "humanoid":
+        if rig == "shell":
+            materials["cloth"] = free
+        elif rig in ("turret", "drone"):
+            materials["armor"] = free
+        elif rig != "humanoid":
             materials["skin"] = free
         elif outfit == "armor":
             materials.update({"armor": free, "shield": bound.get("shield", free)})

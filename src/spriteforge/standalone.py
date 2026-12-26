@@ -13,7 +13,7 @@ from spriteforge.domain.character_spec import Style
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import normalise
 from spriteforge.domain.tileset_spec import TilesetSpec
-from spriteforge.domain.view_spec import ViewSpec
+from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.pixel.palette import extract_palette
 from spriteforge.pixel.pipeline import pixelize
@@ -21,11 +21,13 @@ from spriteforge.refine import Refiner
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.render.character import scene_extents
 from spriteforge.render.effects import effect_frames, find_effect
-from spriteforge.render.props import build_prop
+from spriteforge.render.motion import FRAME_MS, FRAMES, is_animated, loop
+from spriteforge.render.props import TURNING, build_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
 from spriteforge.scenery import effects, interface, objects, scene, terrain
 from spriteforge.storage.images import Rgba
+from spriteforge.tiles import sideview
 from spriteforge.tiles.builder import build_tileset
 from spriteforge.tiles.seamless import make_seamless
 
@@ -114,9 +116,17 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
     w, h = request.width, request.height
     unit = Camera(w, h, (0, 0), 1.0, view.camera_pitch)
     turned = {}
-    for d in dict.fromkeys(request.directions or []):
+    facing = request.directions or (
+        [Direction.E] if request.view == "side" and kind in TURNING else [])
+    for d in dict.fromkeys(facing):
         turned[d.value] = Scene([replace(p) for p in scene.prims])
-        turned[d.value].transform(rot_y(d.yaw), vec(0, 0, 0))
+        # From the side a vehicle turns a little towards the viewer, like the characters do.
+        turn = d.yaw + ({"E": -16, "W": 16}.get(d.value, 0) if request.view == "side" else 0)
+        turned[d.value].transform(rot_y(turn), vec(0, 0, 0))
+    moving = refiner is None and not turned and (
+        (request.frames or 1) > 1 or is_animated(request.prompt))
+    if moving:
+        turned = {f"{i:02d}": s for i, s in enumerate(loop(scene, kind, request.frames or FRAMES))}
     scenes = turned or {"": scene}
     # Every direction shares one scale and one pivot.
     left, right, down, up = (max(sides) for sides in zip(
@@ -148,9 +158,14 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
                 "Não reconheci esse objeto no modo sem GPU; desenhei uma caixa genérica. "
                 "Um modelo neural consegue desenhar objetos livres.")
     name = slugify(request.prompt, "object")
-    frames = [SpriteFrame(f"{name}_{key}" if key else name, image, pivot, direction=key or None,
-                          seed=seed) for key, image in images.items()]
-    return _result(request, seed, frames, name, columns=4 if turned else None,
+    if moving:
+        frames = [SpriteFrame(f"{name}_{key}", image, pivot, animation=kind or "object", index=i,
+                              duration_ms=FRAME_MS, loop=True, seed=seed)
+                  for i, (key, image) in enumerate(images.items())]
+    else:
+        frames = [SpriteFrame(f"{name}_{key}" if key else name, image, pivot, direction=key or None,
+                              seed=seed) for key, image in images.items()]
+    return _result(request, seed, frames, name, columns=4 if turned and not moving else None,
                    binary=request.style == "pixel_art", warnings=warnings)
 
 
@@ -245,6 +260,17 @@ def tileset_from_prompt(prompt: str, seed: int, tile_size: int) -> TilesetSpec:
 
 def _tileset(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
     spec = request.tileset or tileset_from_prompt(request.prompt, seed, request.width)
+    if request.view == "side" and not request.tileset and spec.material not in ("grass", "snow"):
+        text = normalise(request.prompt) + " "
+        if sum(any(w in text for w in words) for _, words in MATERIAL_WORDS) < 2:
+            spec = spec.model_copy(update={"base": spec.material})  # stone all through, not on earth
+    flat = request.style in ("pixel_art", "flat") and refiner is None
+    if flat and request.view == "side" and spec.layout == "blob47":
+        pieces, facts = sideview.side_tiles(spec)
+        frames = [SpriteFrame(n, im, (0.0, 0.0), index=i, seed=spec.seed)
+                  for i, (n, im) in enumerate(pieces)]
+        return _result(request, seed, frames, spec.name, columns=spec.columns, tileset=facts,
+                       seamless={"blob_255"})
     texture = under = None
     if _is_painted(request, refiner) and request.view == "side" and spec.layout == "blob47":
         cut = terrain.side_tiles(spec)

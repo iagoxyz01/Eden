@@ -12,6 +12,16 @@ GUNS = frozenset({"pistol", "rifle"})
 WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40}
 
 
+def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
+    """A muzzle flash: a long tongue, two short ones and a white-hot heart."""
+    for side, long in ((0.0, 2.1), (0.85, 1.15), (-0.85, 1.15)):
+        reach = ahead + up * side
+        reach = reach / np.linalg.norm(reach) * size * long
+        s.tube(tip, tip + reach, size * 0.42, 0.008, "flame", "flash", "flash")
+        s.tube(tip, tip + reach * 0.62, size * 0.27, 0.006, "flame_core", "flash", "flash")
+    s.ellipsoid(tip, (size * 0.45,) * 3, "flame_core", "flash", group="flash")
+
+
 def add_weapon(
     s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None,
     flash: float = 0.0, layer: str = "weapon",
@@ -76,11 +86,7 @@ def add_weapon(
             s.box(at(0, -0.11, 0.025), (0.022, 0.085, 0.036), "wood", layer, f, "stock")
             s.box(at(0, 0.12, -0.025), (0.018, 0.024, 0.05), "gunmetal", layer, f, "magazine")
         if flash > 0.05:
-            size = 0.10 * flash
-            s.tube(at(0, tip, 0.045), at(0, tip + size * 1.9, 0.045), size * 0.8, 0.012, "flame",
-                   "flash", "flash")
-            s.ellipsoid(at(0, tip + size * 0.35, 0.045), (size * 0.65,) * 3, "flame_core", "flash", f,
-                        "core")
+            add_flash(s, at(0, tip, 0.045), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.10 * flash)
     elif kind == "bow":
         points = [at(0, u * 0.27 * (1 - 0.06 * draw), -0.12 * u * u * (1 + 0.5 * draw))
                   for u in np.linspace(-1, 1, 13)]
