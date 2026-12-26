@@ -127,8 +127,13 @@ ordem e espelhados. `--foes "lobo, corvo"` e `--boss "dragão azul"`
 trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave não aceita lugar. No estúdio, a tela "Fases" monta tudo isso,
 deixa jogar ali mesmo e baixa o arquivo.
 
+`rpg_turnos` tem uma batalha por turnos: um grupo de três, dois combates e um chefe, com magias, poções, defesa,
+fraquezas e golpes no tempo certo. O texto aceita até três heróis separados por ponto e vírgula, e quem faltar entra
+sozinho: `spriteforge level rpg_turnos "mago de barba branca; ninja com katana na neve"`. A profissão de cada um
+(guerreiro, mago, cura ou arco) sai do texto e da arma.
+
 Para levar a fase a outro motor, use `--out fase.zip`, o botão "Baixar para o seu motor" ou troque `level.html` por
-`level.zip` na API. O pacote traz `level.json` (chão em retângulos, objetos com posição, animações com recorte,
+`level.zip` na API. O pacote traz `level.json` (`battle.json` na batalha) (chão em retângulos, objetos com posição, animações com recorte,
 duração e quadro de golpe), um PNG por imagem, a página jogável e um guia do formato.
 `GET /v1/levels` lista os jogos e os lugares.
 

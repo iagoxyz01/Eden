@@ -389,7 +389,7 @@ async function stepAnimate(self, body) {
         await self.reload();
       }),
       assets[0] && el("a.button", { href: `/v1/assets/${assets[0].asset_id}/play`, target: "_blank", rel: "noopener" }, "Jogar no teclado"),
-      ...[["plataforma", "Fase de plataforma"], ["tiro", "Fase de tiro"], ["corrida_infinita", "Corrida sem fim"]].map(([genre, label]) =>
+      ...[["plataforma", "Fase de plataforma"], ["tiro", "Fase de tiro"], ["corrida_infinita", "Corrida sem fim"], ["rpg_turnos", "Batalha por turnos"]].map(([genre, label]) =>
         el("a.button", { href: `/v1/characters/${id}/level.html?genre=${genre}`, target: "_blank", rel: "noopener" }, label))));
     if (assets.length > 1) body.append(comparePanel(assets, lab));
   }

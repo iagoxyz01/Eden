@@ -316,7 +316,9 @@ def catalogue() -> dict[str, list[dict[str, Any]]]:
     """What a menu offers: the games with a level, and the places for those that have ground."""
     return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly",
                        "boss": v.boss is not None}
-                      for n, v in LEVELS.items()],
+                      for n, v in LEVELS.items()] + [
+                {"genre": "rpg_turnos", "title": GENRES["rpg_turnos"].title, "scenes": True,
+                 "boss": True}],
             "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()]}
 
 
@@ -327,6 +329,16 @@ def find_scene(text: str) -> str:
                      normalise(text)):
             return scene.name
     return ""
+
+
+def find_place(name: str) -> Scene:
+    """The place with this name, or one of its other names."""
+    text = normalise(name)
+    place = SCENES.get(text) or next(
+        (s for s in SCENES.values() if re.search(rf"\b(?:{s.words})\b", text)), None)
+    if place is None:
+        raise ValueError(f"não conheço o cenário {name!r}; há: {', '.join(SCENES)}")
+    return place
 
 
 def _mirrored(section: tuple[str, ...]) -> tuple[str, ...]:
@@ -355,12 +367,12 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
     return (level.sections[0], *chosen, *level.sections[len(level.sections) - last:])
 
 
-_FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee"}
+FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
 MAX_FOES = 6
 
 
-def _listed(text: str) -> list[str]:
+def listed(text: str) -> list[str]:
     """The enemies of a list. "lobo e corvo" are two; "ninja com espada e escudo" is one."""
     out: list[str] = []
     for part in re.split(r"[,;\n]+", text):
@@ -375,7 +387,7 @@ def _foe_from(prompt: str, level: Level) -> Foe:
     design = design_from_prompt(prompt, 1)
     look, armed = design.appearance, design.equipment.weapon in GUNS
     if level.mode == "fly":
-        if design.unmatched and (made := _made("object", prompt, 36, 36, Direction.E)).warnings:
+        if design.unmatched and (made := draw_thing("object", prompt, 36, 36, Direction.E)).warnings:
             raise ValueError(made.warnings[0])
         return Foe(prompt, "fly", 56, 2, shoots=armed or "nave" in normalise(prompt))
     if design.unmatched:
@@ -383,7 +395,7 @@ def _foe_from(prompt: str, level: Level) -> Foe:
     shooter = level.genre == "tiro"
     if look.rig == "turret":
         return Foe(prompt, "still", 56, 3, shoots=True)
-    if look.rig in _FLYERS or look.wings != "none":
+    if look.rig in FLYERS or look.wings != "none":
         armed = armed or (shooter and look.rig == "drone")
         return Foe(prompt, "fly", 56, 2 if shooter else 1, shoots=armed)
     spiked = bool(re.search(_SPIKED, normalise(prompt)))
@@ -393,7 +405,7 @@ def _foe_from(prompt: str, level: Level) -> Foe:
 
 def _with_foes(level: Level, text: str) -> Level:
     """The same level with other enemies: those that fly take the places in the air."""
-    asked = _listed(text)
+    asked = listed(text)
     if not asked:
         return level
     if len(asked) > MAX_FOES:
@@ -443,11 +455,7 @@ def _in_place(genre: str, scene: str, seed: int) -> Level:
         return level
     if level.mode == "fly":
         raise ValueError("a fase de nave só existe no espaço")
-    text = normalise(scene)
-    place = SCENES.get(text) or next(
-        (s for s in SCENES.values() if re.search(rf"\b(?:{s.words})\b", text)), None)
-    if place is None:
-        raise ValueError(f"não conheço o cenário {scene!r}; há: {', '.join(SCENES)}")
+    place = find_place(scene)
     foes, boss, kind = level.foes, level.boss, {"jump": "Reino", "run": "Corrida"}[level.mode]
     if genre == "plataforma":
         people = {"zumbi sem arma": 64}
@@ -465,7 +473,9 @@ def _in_place(genre: str, scene: str, seed: int) -> Level:
                    decor=place.decor, foes=foes, boss=boss)
 
 
-def _made(task: str, prompt: str, w: int, h: int, facing: Direction | None = None) -> StandaloneResult:
+def draw_thing(
+    task: str, prompt: str, w: int, h: int, facing: Direction | None = None
+) -> StandaloneResult:
     return render_standalone(GenerationRequest(
         task=task, prompt=prompt, width=w, height=h, view="side", style="pixel_art",  # type: ignore[arg-type]
         backend="procedural", seed=1, directions=[facing] if facing else None), 1, None)
@@ -476,7 +486,7 @@ def draw_ground(level: Level) -> Rgba | None:
     solid = level.cells("#")
     if not solid.any():
         return None
-    tiles = [f.image for f in _made("tileset", level.ground, TILE, TILE).frames]
+    tiles = [f.image for f in draw_thing("tileset", level.ground, TILE, TILE).frames]
     around = np.pad(solid, ((0, 1), (1, 1)), mode="edge")  # the ground goes on past the border
     out = np.zeros((ROWS * TILE, solid.shape[1] * TILE, 4), dtype=np.uint8)
     for y, x in zip(*np.nonzero(solid), strict=True):
@@ -501,7 +511,7 @@ def character_for(
     return spec
 
 
-def _cast(spec: CharacterSpec, clips: tuple[str, ...]) -> list[SpriteFrame]:
+def draw_cast(spec: CharacterSpec, clips: tuple[str, ...]) -> list[SpriteFrame]:
     """Every drawing of the clips, facing right. The page mirrors them for the left."""
     out = []
     for name in clips:
@@ -516,11 +526,11 @@ def _cast(spec: CharacterSpec, clips: tuple[str, ...]) -> list[SpriteFrame]:
     return out
 
 
-def _url(image: Rgba) -> str:
+def data_url(image: Rgba) -> str:
     return "data:image/png;base64," + base64.b64encode(png_bytes(image)).decode("ascii")
 
 
-def _sheet(images: dict[str, str], name: str, frames: list[SpriteFrame]) -> dict[str, Any]:
+def sheet(images: dict[str, str], name: str, frames: list[SpriteFrame]) -> dict[str, Any]:
     """Pack equal frames in a grid; clips point into it."""
     h, w = frames[0].image.shape[:2]
     across = max(1, min(len(frames), math.floor(2048 / w)))
@@ -533,7 +543,7 @@ def _sheet(images: dict[str, str], name: str, frames: list[SpriteFrame]) -> dict
         tip = f.anchors.get("weapon_tip")
         clip["frames"].append({"x": x, "y": y, "ms": f.duration_ms, "hit": f.phase == "active",
                                "tip": [round(tip.x), round(tip.y)] if tip else None})
-    images[name] = _url(grid)
+    images[name] = data_url(grid)
     y, x = np.nonzero(frames[0].image[..., 3])
     px, py = frames[0].pivot
     return {"image": name, "w": w, "h": h, "px": round(px), "py": round(py), "clips": clips,
@@ -543,10 +553,10 @@ def _sheet(images: dict[str, str], name: str, frames: list[SpriteFrame]) -> dict
 def _foe_frames(foe: Foe, genre: str) -> list[SpriteFrame]:
     thing = foe.does == "fly" and genre == "nave_lateral" and design_from_prompt(foe.prompt, 1).unmatched
     if thing:
-        still = "girando" not in foe.prompt
-        return _made("object", foe.prompt, foe.size, foe.size, Direction.E if still else None).frames
+        facing = None if "girando" in foe.prompt else Direction.E
+        return draw_thing("object", foe.prompt, foe.size, foe.size, facing).frames
     clips = ("idle", "walk", "attack", "hurt", "death", *(("shoot",) if foe.shoots else ()))
-    return _cast(character_for(foe.prompt, foe.size, genre, clips), clips)
+    return draw_cast(character_for(foe.prompt, foe.size, genre, clips), clips)
 
 
 @lru_cache(maxsize=8)
@@ -554,44 +564,45 @@ def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
     """Everything but the hero. It does not change, so it is drawn once."""
     genre = level.genre
     images: dict[str, str] = {}
-    layers = _made("background", level.background, *VIEW).frames[:-1]  # the last joins them
+    layers = draw_thing("background", level.background, *VIEW).frames[:-1]  # the last joins them
     for i, layer in enumerate(layers):
-        images[f"back{i}"] = _url(layer.image)
+        images[f"back{i}"] = data_url(layer.image)
     ground = draw_ground(level)
     if ground is not None:
-        images["ground"] = _url(ground)
+        images["ground"] = data_url(ground)
     things = {
-        "coin": _made("object", "moeda girando", 20, 20),
-        "gem": _made("object", "gema azul girando", 24, 24),
-        "heart": _made("object", "coracao pulsando", 24, 24),
-        "burst": _made("vfx", "explosao", 72, 72), "spark": _made("vfx", "impacto", 48, 48),
-        "shot": _made("vfx", "projetil amarelo", 24, 24), "laser": _made("vfx", "projetil azul", 28, 28),
-        "bolt": _made("vfx", "projetil vermelho", 24, 24)}
+        "coin": draw_thing("object", "moeda girando", 20, 20),
+        "gem": draw_thing("object", "gema azul girando", 24, 24),
+        "heart": draw_thing("object", "coracao pulsando", 24, 24),
+        "burst": draw_thing("vfx", "explosao", 72, 72), "spark": draw_thing("vfx", "impacto", 48, 48),
+        "shot": draw_thing("vfx", "projetil amarelo", 24, 24),
+        "laser": draw_thing("vfx", "projetil azul", 28, 28),
+        "bolt": draw_thing("vfx", "projetil vermelho", 24, 24)}
     signs = "".join(level.rows)
     for name, sign, prompt, w, h in (
             ("spikes", "^", "espinhos", 32, 24), ("crate", "c", "caixa", 38, 40),
             ("decor", "t", *level.decor), ("flag", "F", "bandeira vermelha tremulando", 48, 72)):
         if sign in signs:
-            things[name] = _made("object", prompt, w, h)
-    foes = [{**vars(f), **_sheet(images, f"foe{n}", _foe_frames(f, genre))}
+            things[name] = draw_thing("object", prompt, w, h)
+    foes = [{**vars(f), **sheet(images, f"foe{n}", _foe_frames(f, genre))}
             for n, f in enumerate(level.foes)]
     boss = None
     if level.boss:
-        boss = {**vars(level.boss), **_sheet(images, "boss", _foe_frames(level.boss, genre))}
+        boss = {**vars(level.boss), **sheet(images, "boss", _foe_frames(level.boss, genre))}
     return images, {"level": level.data(), "view": VIEW, "layers": len(layers),
-                    "things": {k: _sheet(images, k, v.frames) for k, v in things.items()},
+                    "things": {k: sheet(images, k, v.frames) for k, v in things.items()},
                     "foes": foes, "boss": boss}
 
 
-def saved_character(spec: CharacterSpec, level: Level) -> CharacterSpec:
-    """The look of a saved character, drawn as pixel art at the size of this level."""
-    out = character_for("", level.size, level.genre, level.clips)
+def saved_character(spec: CharacterSpec, size: int, genre: str, clips: tuple[str, ...]) -> CharacterSpec:
+    """The look of a saved character, drawn as pixel art at the size of this game."""
+    out = character_for("", size, genre, clips)
     out.prompt, out.seed = spec.prompt, spec.seed
     out.appearance, out.body, out.palette = spec.appearance, spec.body, spec.palette
     out.equipment = spec.equipment.model_copy()
-    if "shoot" in level.clips and out.equipment.weapon not in GUNS:  # nothing to shoot with
+    if "shoot" in clips and out.equipment.weapon not in GUNS:  # nothing to shoot with
         out.equipment.weapon = "rifle"
-    out.body_scale = fit_body_scale(out, [BUILTIN[c] for c in level.clips])
+    out.body_scale = fit_body_scale(out, [BUILTIN[c] for c in clips])
     return out
 
 
@@ -609,17 +620,17 @@ def level_data(
     if level.mode == "fly":
         if spec is not None:
             raise ValueError("the hero of this level is a ship: describe it in the text")
-        made = _made("object", hero or level.hero, level.size, level.size, Direction.E)
+        made = draw_thing("object", hero or level.hero, level.size, level.size, Direction.E)
         if made.warnings:
             raise ValueError(made.warnings[0])
         frames, title = made.frames, hero or level.hero
     else:
-        who = saved_character(spec, level) if spec else character_for(
+        who = saved_character(spec, level.size, genre, level.clips) if spec else character_for(
             hero or level.hero, level.size, genre, level.clips)
-        frames, title = _cast(who, level.clips), who.prompt or (spec.id if spec else "")
+        frames, title = draw_cast(who, level.clips), who.prompt or (spec.id if spec else "")
     images, stage = _stage(level)
     images = dict(images)
-    return {**stage, "hero": {"title": title, **_sheet(images, "hero", frames)}, "images": images}
+    return {**stage, "hero": {"title": title, **sheet(images, "hero", frames)}, "images": images}
 
 
 def _page(data: dict[str, Any]) -> str:
@@ -673,18 +684,22 @@ def level_pack(
     """The level as a ZIP for a game engine: ``level.json``, one PNG for each image, and the page."""
     data = level_data(genre, hero, spec, scene, seed, foes, boss)
     rows = data["level"]["cells"]
-    files = {f"images/{name}.png": base64.b64decode(url.partition(",")[2])
-             for name, url in data["images"].items()}
-    plan = {**data, "schema": "eden/level-pack@1",
-            "images": {name: f"images/{name}.png" for name in data["images"]},
-            "solids": solids(rows), "objects": placed(rows)}
-    files["level.json"] = json.dumps(plan, ensure_ascii=False, indent=1).encode()
-    files["LEIA-ME.md"] = GUIDE.read_bytes()
-    files["jogar.html"] = _page(data).encode()
+    plan = {**data, "schema": "eden/level-pack@1", "solids": solids(rows), "objects": placed(rows)}
+    return zipped("level.json", plan, GUIDE, _page(data))
+
+
+def zipped(name: str, plan: dict[str, Any], guide: Path, page: str) -> bytes:
+    """A plan and its pictures as files, with the guide of the format and the page to play."""
+    files = {f"images/{image}.png": base64.b64decode(url.partition(",")[2])
+             for image, url in plan["images"].items()}
+    plan = {**plan, "images": {image: f"images/{image}.png" for image in plan["images"]}}
+    files[name] = json.dumps(plan, ensure_ascii=False, indent=1).encode()
+    files["LEIA-ME.md"] = guide.read_bytes()
+    files["jogar.html"] = page.encode()
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as pack:
-        for name in sorted(files):
-            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))  # equal content, equal file
+        for path in sorted(files):
+            info = zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0))  # equal content, equal file
             info.compress_type = zipfile.ZIP_DEFLATED
-            pack.writestr(info, files[name])
+            pack.writestr(info, files[path])
     return out.getvalue()
