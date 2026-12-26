@@ -131,6 +131,25 @@ def test_a_place_changes_what_one_sees_and_meets() -> None:
             plan_level(genre, place)
 
 
+def test_the_enemies_come_from_a_list() -> None:
+    level = plan_level("plataforma", foes="lobo, corvo e ouriço", boss="dragão azul")
+    assert [(f.prompt, f.does, f.spiked) for f in level.foes] == [
+        ("lobo", "walk", False), ("corvo", "fly", False), ("ouriço", "walk", True)]
+    assert level.boss and level.boss.prompt == "dragão azul"
+    plain, signs = plan_level("plataforma"), "".join(level.rows)
+    assert {c for c in signs if c.isdigit()} == {"0", "1", "2"}
+    assert re.sub(r"\d", " ", signs) == re.sub(r"\d", " ", "".join(plain.rows))  # the way is the same
+    flying = plan_level("plataforma", foes="morcego").rows
+    assert not any(c.isdigit() for c in flying[5])
+    assert len(plan_level("tiro", foes="ninja com espada e escudo").foes) == 1
+    assert plan_level("nave_lateral", foes="asteroide girando, abelha").foes[1].does == "fly"
+    for genre, asked in (("plataforma", {"foes": "xyzzy"}), ("plataforma", {"boss": "xyzzy"}),
+                         ("corrida_infinita", {"boss": "dragão"}), ("nave_lateral", {"foes": "xyzzy"}),
+                         ("tiro", {"foes": "lobo,gato,rato,urso,sapo,cobra,aranha"})):
+        with pytest.raises(ValueError):
+            plan_level(genre, **asked)
+
+
 def test_every_enemy_is_known() -> None:
     places = [plan_level(g, s) for g in LEVELS if LEVELS[g].mode != "fly" for s in SCENES]
     for level in (*LEVELS.values(), *places):
@@ -159,6 +178,9 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         menu = client.get("/v1/levels").json()
         assert [g["genre"] for g in menu["games"]] == GENRE_NAMES
         assert [s["name"] for s in menu["scenes"]] == list(SCENES)
+        assert client.get("/v1/genres/plataforma/level?foes=xyzzy").status_code == 422
+        asked = client.get("/v1/genres/plataforma/level?foes=lobo&boss=dragão").json()
+        assert asked["foes"][0]["prompt"] == "lobo" and asked["boss"]["prompt"] == "dragão"
         assert client.get("/v1/genres/plataforma/level?scene=xyzzy").status_code == 422
         assert client.get("/v1/genres/fazenda/level").status_code == 404
         assert client.get("/v1/genres/fazenda/level.html").status_code == 404

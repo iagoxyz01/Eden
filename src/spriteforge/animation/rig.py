@@ -396,8 +396,9 @@ def _keep_above_floor(posed: Posed, low: float) -> None:
 def _low_ready(p: Pose, aim: float) -> Pose:
     """Carry a rifle across the body with both hands while standing, walking and running."""
     calm = (1 - aim) * p["ready"]
-    carry = {"arm_r": -16 + 0.10 * p["arm_r"], "elbow_r": 74.0, "arm_r_out": 10.0,
-             "arm_l": 30 + 0.10 * p["arm_r"], "elbow_l": 34.0, "arm_l_out": -26.0}
+    level = p["lean"] + 0.10 * p["arm_r"]  # a body that leans keeps the barrel level
+    carry = {"arm_r": level - 32, "elbow_r": 108.0, "arm_r_out": 8.0,
+             "arm_l": level + 3, "elbow_l": 72.0, "arm_l_out": -26.0}
     return {**p, **{joint: p[joint] + (angle - p[joint]) * calm for joint, angle in carry.items()}}
 
 
