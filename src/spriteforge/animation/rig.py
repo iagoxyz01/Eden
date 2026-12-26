@@ -302,6 +302,9 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         body_layers |= {"head", "arm_r", "arm_l"}
     _ground(posed, p["lift"], body_layers)
     posed.anchors["feet"] = vec(0, 0, 0)
+    if "weapon_tip" in posed.anchors and not p["fall"]:
+        # the blade of a scythe hangs below its tip
+        _keep_above_floor(posed, 0.20 if gear.weapon == "scythe" else 0.05)
     if p["fall"]:  # keep the fallen or flipping body centred on the pivot
         shift = root @ vec(0, -0.24, 0) * abs(np.sin(np.radians(p["fall"])))
         posed.move(np.eye(3), vec(0, 0, shift[2]))
@@ -311,6 +314,29 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
             if low < 0:
                 prim.center = prim.center - vec(0, low, 0)
     return posed
+
+
+def _keep_above_floor(posed: Posed, low: float) -> None:
+    """A long blade that would sink into the ground turns up at the hand and slides over it."""
+    hand, tip = posed.anchors["hand_r"], posed.anchors["weapon_tip"]
+    blade = tip - hand
+    length = float(np.linalg.norm(blade))
+    if tip[1] >= low or hand[1] <= low:
+        return
+    level = vec(float(blade[0]), 0, float(blade[2]))
+    flat = float(np.linalg.norm(level))
+    ahead = level / flat if flat > 1e-6 else vec(0, 0, 1)
+    down = (hand[1] - low) / length
+    wanted = ahead * float(np.sqrt(1 - down * down)) - vec(0, down, 0)
+    side = np.cross(vec(0, 1, 0), ahead)  # turns the blade within its own upright plane
+    old = np.column_stack([blade / length, side, np.cross(blade / length, side)])
+    new = np.column_stack([wanted, side, np.cross(wanted, side)])
+    turn = new @ old.T
+    for prim in posed.scene.prims:
+        if prim.layer == "weapon":
+            prim.center = hand + turn @ (prim.center - hand)
+            prim.rot = turn @ prim.rot
+    posed.anchors["weapon_tip"] = hand + wanted * length
 
 
 def _low_ready(p: Pose, aim: float) -> Pose:

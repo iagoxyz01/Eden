@@ -173,3 +173,23 @@ def test_soldiers_fire_and_carry_the_rifle_in_both_hands() -> None:
             at = drawn("soldado moderno", clip, i, "tiro").joints
             assert abs(at["wrist_l"][1] - at["wrist_r"][1]) < 12, (clip, i)
             assert at["wrist_l"][0] > at["shoulder_r"][0], (clip, i)  # the front hand is on the barrel
+
+
+@pytest.mark.parametrize("genre", ["rpg_turnos", "acao"])
+def test_a_long_weapon_does_not_shrink_its_owner(genre: str) -> None:
+    """It slides over the floor instead of sinking in, which used to cost the body half its size."""
+    size = {}
+    for text in ("ladrão sem arma", "cavaleiro com espada", "guerreira com espada grande"):
+        design = design_from_prompt(text, 1)
+        size[text] = fit_body_scale(CharacterSpec(
+            id="t", width=96, height=96, view=ViewSpec.preset(GENRES[genre].view), genre=genre,
+            appearance=design.appearance, equipment=design.equipment, body=design.body))
+    assert min(size.values()) > 0.6 * max(size.values()), size
+
+
+@pytest.mark.parametrize("weapon", ["espada", "espada grande", "tridente", "foice"])
+def test_blades_stay_above_the_floor(weapon: str) -> None:
+    for clip in ("attack", "combo_3", "thrust"):
+        for i in range(BUILTIN[clip].frames):
+            frame = drawn(f"guerreiro com {weapon}", clip, i, "rpg_turnos")
+            assert frame.anchors["weapon_tip"].y <= frame.anchors["feet"].y, (weapon, clip, i)

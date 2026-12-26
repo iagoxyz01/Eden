@@ -170,7 +170,7 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     camera = replace(camera_for(spec), scale=1.0)
     px, py = camera.pivot
     room = (px - 2.5, spec.width - px - 2.5, spec.height - py - 2.5, py - 2.5)
-    scale = (0.85 if spec.genre else spec.body_scale) * spec.height
+    scale = (get_genre(spec.genre).body if spec.genre else spec.body_scale) * spec.height
     clips = animations or list(CORE.values())
     if spec.genre and not animations:
         clips = clips + [BUILTIN[n] for n in genre_clips(spec, spec.genre) if n not in CORE]
