@@ -156,6 +156,9 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         assert plan["schema"] == "eden/level@1" and len(plan["cells"]) == ROWS
         other = client.get("/v1/genres/plataforma/level?scene=neve&seed=3").json()
         assert other["cells"] != plan["cells"] and other["boss"] != plan["boss"]
+        menu = client.get("/v1/levels").json()
+        assert [g["genre"] for g in menu["games"]] == GENRE_NAMES
+        assert [s["name"] for s in menu["scenes"]] == list(SCENES)
         assert client.get("/v1/genres/plataforma/level?scene=xyzzy").status_code == 422
         assert client.get("/v1/genres/fazenda/level").status_code == 404
         assert client.get("/v1/genres/fazenda/level.html").status_code == 404

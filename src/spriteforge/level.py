@@ -271,6 +271,10 @@ class Scene:
     boss: str
     soldier: str  # the one on foot in the shooter
 
+    @property
+    def label(self) -> str:
+        return {"vulcao": "Vulcão"}.get(self.name, self.name.capitalize())
+
 
 SCENES = {s.name: s for s in (
     Scene("floresta", r"florestas?|bosques?|forest|campos?",
@@ -302,6 +306,13 @@ SCENES = {s.name: s for s in (
           ("barril", 36, 40), "zumbi sem arma", "ouriço cinza", "slime roxo", "drone vermelho",
           "robô gigante", "zumbi sem arma"),
 )}
+
+
+def catalogue() -> dict[str, list[dict[str, Any]]]:
+    """What a menu offers: the games with a level, and the places for those that have ground."""
+    return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly"}
+                      for n, v in LEVELS.items()],
+            "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()]}
 
 
 def find_scene(text: str) -> str:

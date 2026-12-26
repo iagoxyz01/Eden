@@ -7,6 +7,7 @@ import { explore } from "./explore.js";
 import { deliver, integrate } from "./deliver.js";
 import { library } from "./library.js";
 import { learning } from "./learning.js";
+import { levels } from "./levels.js";
 
 const STEPS = [["criar", "Criar"], ["revisar", "Revisar"], ["animar", "Animar"], ["combate", "Combate"], ["exportar", "Exportar"]];
 const SOURCES = { card: "Card", user: "Você", web: "Web", inferred: "Dedução", default: "Padrão", prompt: "Descrição" };
@@ -503,7 +504,7 @@ async function route() {
   try {
     if (page === "aprendizado") await learning(view);
     else if (page === "forja") await (id ? character(decodeURIComponent(id), step) : characters());
-    else await ({ fila: queue, ajustes: settings, anatomia: () => anatomy(view), pesquisa: () => explore(view), acervo: () => library(view),
+    else await ({ fila: queue, ajustes: settings, anatomia: () => anatomy(view), pesquisa: () => explore(view), acervo: () => library(view), fases: () => levels(view),
       exportar: () => deliver(view, contracts), integracao: () => integrate(view, contracts) }[page] || dashboard)();
   } catch (error) {
     view.replaceChildren(el("h1", {}, "Não deu certo"), el("p.bad", {}, error.message), el("div", {}, el("a.button", { href: "#/" }, "Voltar ao painel")));
