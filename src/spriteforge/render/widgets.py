@@ -299,7 +299,7 @@ def _signed(sign: str) -> Draw:
     def draw(p: Pad, colour: str, state: str) -> None:
         p.relief(p.box(-0.94, -0.94, 0.94, 0.94, 0.26), GREY if state == "disabled" else colour,
                  sunk=state == "pressed")
-        marks = {
+        marks: dict[str, Callable[[], NDArray[np.bool_]]] = {
             "close": lambda: p.shape(*_CLOSE), "play": lambda: p.shape((-0.38, -0.58), (0.58, 0.0),
                                                                        (-0.38, 0.58)),
             "pause": lambda: p.box(-0.48, -0.54, -0.12, 0.54) | p.box(0.12, -0.54, 0.48, 0.54),
