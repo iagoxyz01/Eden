@@ -50,8 +50,9 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     hue, rich, light = pixels[..., 0] * 360 / 255, pixels[..., 1] / 255, pixels[..., 2] / 255
     out = np.zeros(hue.shape, np.uint8)
     seen = (rich > .22) & (light > .12)
+    faint = .23 if "cream" in note else .3
     for name, low, high, least in (  # the lines take a little of the colour beside them
-            ("hair", 70, 172, .22), ("cloth", 178, 262, .3), ("accent", 285, 348, .3)):
+            ("hair", 70, 172, .22), ("cloth", 172, 262, faint), ("accent", 285, 348, .3)):
         tinted = (hue >= low) & (hue < high) & (rich > .5) & (light > .05)
         out[tinted] = STUFF.index(name)
         out[seen & (hue >= low) & (hue < high) & (rich > least)] = STUFF.index(name)
@@ -70,6 +71,13 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     out[warm & ~skin & (light < .8)] = STUFF.index("leather")
     grey = ~seen & ~skin & (light > .16)
     out[grey] = STUFF.index("skin" if "bone" in note else "grey")
+    if "cream" in note:  # an apron or a hem that keeps its colour
+        pale = (light > .72) & (rich < .45)
+        out[pale & (hue > float(note["cream"])) & (hue < 62)] = 0  # type: ignore[arg-type]
+        out[(light > .8) & (rich < float(note.get("white", .035)))] = 0  # type: ignore[arg-type]
+        out[seen & (hue > 38) & (hue < 69)] = 0  # gold and khaki
+        out[grey] = 0
+        out[(light > .5) & (rich > .1) & (hue > 172) & (hue < 230)] = STUFF.index("cloth")
     return np.asarray(ndimage.median_filter(out, 5))
 
 
@@ -192,7 +200,7 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     locks, _ = ndimage.label(hair)
     hair = np.isin(locks, np.unique(locks[hair & (ys < chin - .03 * BODY)]))
     tails = hair & (ys >= chin) & (ys < at["hips"][1] + .1 * BODY)
-    hem = at["hips"][1] + (.28 if robe else .055) * BODY
+    hem = at["hips"][1] + float(note.get("hem", .28 if robe else .055)) * BODY  # type: ignore
     skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & (
         (ys < hem) | ((stuff == STUFF.index("cloth")) & (ys < at["knee_r"][1] + .03 * BODY)))
     owner = np.where(head | tails, "head", np.where(skirt, "body", part))
@@ -227,7 +235,8 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         palm = ndimage.binary_dilation(ndimage.binary_opening(
             stuff == STUFF.index("skin"), iterations=2), iterations=4)
         for side in "rl" if view != "E" else "r":
-            past = (ys > at[f"wrist_{side}"][1] - .01 * BODY) & ~palm & (stuff == STUFF.index("cloth"))
+            past = (ys > at[f"wrist_{side}"][1] - .01 * BODY) & ~palm & (
+                (stuff == STUFF.index("cloth")) | ("cream" in note and view != "E"))
             past = ndimage.binary_dilation(past, iterations=3) & ~palm
             owner = np.where(past & np.char.startswith(owner, f"arm_{side}"), "body", owner)
     elif view == "E" and not (plated or note.get("gloves")):  # what lies behind the hand is no hand
@@ -264,6 +273,8 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     keep("back", (behind | loose) & solid)
     keep("head", solid & (owner == "head") & ~behind)
     trunk = solid & (owner == "body") & ~loose
+    if view == "E" and "cream" in note:  # the outline of the hand does not stay on the coat
+        trunk &= ~ndimage.binary_dilation(np.char.startswith(owner, "arm"), iterations=5)
     middle = ndimage.binary_closing(np.pad(trunk, 60), iterations=26)[60:-60, 60:-60]
     sides = np.where(trunk, xs, xs.max()).min(1), np.where(trunk, xs, 0).max(1)
     middle |= (xs >= sides[0][:, None]) & (xs <= sides[1][:, None]) & np.char.startswith(owner, "arm")
@@ -290,6 +301,11 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
                  if view == "E" and "arm_of" in note else figure)
             continue
         keep(name, mask)
+        if kind == "leg" and "shin" in note:  # the skirt hides it: it goes on in the colour of the sock
+            layer = out[name]
+            top = int(np.nonzero((layer[..., 3] > 200).sum(1) > .04 * BODY)[0][0]) + 5
+            rise = int(float(note["shin"]) * BODY)  # type: ignore[arg-type]
+            layer[top - rise:top] = layer[top]
     return out, at
 
 
