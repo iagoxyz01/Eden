@@ -167,6 +167,20 @@ def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:
     assert {f.direction for f in frames} == {d.value for d in Direction}
 
 
+@pytest.mark.parametrize("text", ["sofá", "cama", "loja", "cadeira de rodas", "geladeira"])
+def test_furniture_faces_the_direction_asked(forge: SpriteForge, text: str) -> None:
+    """Seen straight from the front, a piece is as wide to the left as to the right."""
+    from spriteforge.render.props import DISPLAY_TURN
+    from spriteforge.render.raster import rot_y, vec
+    scene, _, kind = build_prop(text, 1)
+    scene.transform(rot_y(-DISPLAY_TURN[kind or ""]), vec(0, 0, 0))
+    xs = [p.center[0] for p in scene.prims]
+    assert abs(max(xs) + min(xs)) < 0.12
+    made = forge.generate(GenerationRequest(task="object", prompt=text, directions=[
+        Direction.S, Direction.E, Direction.N, Direction.W]))
+    assert {f.direction for f in made.metadata.frames} == {"S", "E", "N", "W"}
+
+
 def test_game_pack_without_a_character(forge: SpriteForge) -> None:
     made = forge.create_game("quebra_cabeca")
     assert len(made) == len(GENRES["quebra_cabeca"].extras)

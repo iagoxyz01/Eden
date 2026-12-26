@@ -435,6 +435,7 @@ PROPS: list[tuple[str, str, Builder]] = [
 
 TURNING = frozenset({
     "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
+    "wheelchair", "raft", "drone",
     "ballista", "cart",
     *(name for name, _, _ in VEHICLES)})
 
@@ -452,6 +453,24 @@ def find_prop(text: str) -> str | None:
     found = [(m.start(), i, name) for i, (name, pattern) in enumerate(rules)
              if (m := re.search(pattern, text))]
     return min(found)[2] if found else None
+
+
+# The angle at which a builder shows the object when nobody asks for a direction. With directions the
+# object first turns back, so that S is its front and E its right side.
+DISPLAY_TURN: dict[str, float] = {
+    **dict.fromkeys(("table", "chair", "sofa", "shelf", "wardrobe", "stove", "fridge", "screen",
+                     "computer",
+                     "throne", "stall", "bench", "furnace", "radio", "piano", "mirror", "window",
+                     "fireplace", "sink",
+                     "toilet", "safe", "arcade", "building", "hospital", "school", "shop", "gas_pump",
+                     "solar_panel", "traffic_light", "clock", "camera", "gift", "backpack", "suitcase"),
+                     24),
+    **dict.fromkeys(("ballista", "mailbox", "wheelchair"), -38), **dict.fromkeys(("cart", "church"),
+                                                                                 -30),
+    **dict.fromkeys(("bed", "shopping_cart"), -34), "temple": -22, "bathtub": 20, "wall": 18,
+    "bridge": 18,
+    "barrier": 16, "rug": 24, "raft": 24, "drone": 28, "skateboard": 28,
+}
 
 
 def turns(prompt: str) -> bool:

@@ -480,21 +480,22 @@ def temple(s: Scene, r: random.Random) -> Colours:
 def wall(s: Scene, r: random.Random) -> Colours:
     turn = rot_y(18)
     part(s, 0, 0.19, 0, (0.400, 0.190, 0.085), "main", "wall", turn)
-    for row in range(4):  # dark seams between the stones
-        y = 0.095 * (row + 1)
-        if row < 3:
-            part(s, 0, y, 0.084, (0.400, 0.008, 0.006), "seam", "seam", turn)
-        for i in range(5):
-            part(
-                s,
-                -0.34 + 0.16 * i + 0.08 * (row % 2),
-                y - 0.048,
-                0.084,
-                (0.008, 0.046, 0.006),
-                "seam",
-                "seam",
-                turn,
-            )
+    for side in (-0.084, 0.084):
+        for row in range(4):  # dark seams between the stones
+            y = 0.095 * (row + 1)
+            if row < 3:
+                part(s, 0, y, side, (0.400, 0.008, 0.006), "seam", "seam", turn)
+            for i in range(5):
+                part(
+                    s,
+                    -0.34 + 0.16 * i + 0.08 * (row % 2),
+                    y - 0.048,
+                    side,
+                    (0.008, 0.046, 0.006),
+                    "seam",
+                    "seam",
+                    turn,
+                )
     part(s, 0, 0.395, 0, (0.412, 0.020, 0.100), "main", "walk", turn)
     for x in (-0.340, -0.113, 0.113, 0.340):
         part(s, x, 0.470, 0.052, (0.068, 0.062, 0.044), "main", f"tooth{x}", turn)

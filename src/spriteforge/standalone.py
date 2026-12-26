@@ -22,7 +22,7 @@ from spriteforge.render.background import background_layers, find_theme
 from spriteforge.render.character import scene_extents
 from spriteforge.render.effects import effect_frames, find_effect
 from spriteforge.render.motion import FRAME_MS, FRAMES, is_animated, loop
-from spriteforge.render.props import TURNING, build_prop
+from spriteforge.render.props import DISPLAY_TURN, TURNING, build_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
 from spriteforge.scenery import effects, interface, objects, scene, terrain
@@ -122,6 +122,7 @@ def _object(request: GenerationRequest, seed: int, refiner: Refiner | None) -> S
         turned[d.value] = Scene([replace(p) for p in scene.prims])
         # From the side a vehicle turns a little towards the viewer, like the characters do.
         turn = d.yaw + ({"E": -16, "W": 16}.get(d.value, 0) if request.view == "side" else 0)
+        turn -= DISPLAY_TURN.get(kind or "", 0)
         turned[d.value].transform(rot_y(turn), vec(0, 0, 0))
     moving = refiner is None and not turned and (
         (request.frames or 1) > 1 or is_animated(request.prompt))

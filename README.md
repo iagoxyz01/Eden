@@ -427,6 +427,7 @@ avisa.
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
   arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,
   disco voador, avião, barco, míssil, canhão, asteroide, bolas, cone, troféu, espinhos, bandeira, torre, granada.
+  - Móveis, construções, carroça e outros objetos com frente também saem virados para a direção pedida.
   - **Comida:** pão, carne, maçã, banana, laranja, morango, uva, cereja, melancia, queijo, ovo, bolo, pizza,
     hambúrguer, leite, sorvete, rosquinha, café.
   - **Casa:** mesa, cadeira, sofá, cama, estante, guarda-roupa, fogão, geladeira, pia, banheira, vaso sanitário,

@@ -616,7 +616,7 @@ def bin_(s: Scene, r: random.Random) -> Colours:
 def mailbox(s: Scene, r: random.Random) -> Colours:
     s.box(vec(0, 0.16, 0), (0.030, 0.17, 0.030), "wood", "body", FRONT, "post")
     turn = rot_y(-38)
-    for t in np.linspace(-1, 1, 12):
+    for t in np.linspace(-1, 1, 24):
         s.ellipsoid(turn @ vec(0, 0.415, 0.17 * t), (0.112, 0.100, 0.022), "main", "body", turn, "box")
         s.box(turn @ vec(0, 0.360, 0.17 * t), (0.110, 0.055, 0.016), "main", "body", turn, "box")
     s.ellipsoid(turn @ vec(0, 0.415, 0.190), (0.092, 0.080, 0.010), "eye_white", "body", turn, "door")
