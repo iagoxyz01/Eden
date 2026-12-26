@@ -198,7 +198,7 @@ HATS = [
 ]
 WEAPONS = [
     (r"alaude|violao|\bviola\b|guitarra|\blute\b|guitar", "lute"), (r"\bcutelo|cleaver", "axe"),
-    (r"\btaco\b|baseball bat", "club"), (r"bengala|walking stick", "scepter"),
+    (r"bengala|walking stick", "scepter"),
     (r"(?:espada|sabre) (?:de )?(?:laser|luz|energia)|light ?saber|laser sword", "laser_sword"),
     (r"arma (?:de )?laser|laser gun|ray ?gun|\bblaster", "pistol"),
     (r"\bespingarda|escopeta|metralhadora", "rifle"), (r"\bcetro|sceptre|scepter", "scepter"),
@@ -210,6 +210,9 @@ WEAPONS = [
      r"(?:big|giant|huge) sword", "greatsword"),
     (r"\bfoice|scythe", "scythe"), (r"\bmaca (?:de guerra|com|de ferro)|\bmace\b", "mace"),
     (r"tridente|trident", "trident"), (r"porrete|\btacape|\bclava|\bclub\b", "club"),
+    (r"\btacos?\b|baseball bat", "bat"), (r"\bcanos?\b|(?:lead|iron) pipe", "pipe"),
+    (r"\bchaves? (?:inglesas?|grifo|de cano)|\bwrench", "wrench"),
+    (r"\bpes? de cabra|crowbar", "crowbar"), (r"\bgarrafas?\b|\bbottle", "bottle"),
 ]
 OUTFITS = [
     (r"vestido|\bdress\b", "dress"), (r"\bsaia|\bskirt", "skirt"),
@@ -233,10 +236,30 @@ BODIES: list[tuple[str, Changes]] = [
     (r"\bbaixinh|\bshort (?:man|woman)", {"height": 0.82}),
 ]
 _THINGS = (r"espada|machado|martelo|escudo|foice|asa|chapeu|arco|lanca|porrete|clava|maca|cajado|"
-           r"tridente|sword|axe|hammer|shield|scythe|wing|hat|bow|spear|club|mace|staff|trident")
+           r"tridente|taco|cano|garrafa|sword|axe|hammer|shield|scythe|wing|hat|bow|"
+           r"spear|club|mace|staff|trident")
+# An animal that has a trade or a weapon stands like a person: "raposa ninja", "gato com espada".
+_ANIMALS = [
+    (r"raposas?|fox", "wolf", {
+        "skin": "#d9743a", "hair": "#a84f26", "belly": "#f2dcc0", "eye": "#3a2a24"}),
+    (r"lob[oa]s?|wolf", "wolf", {
+        "skin": "#6c6f82", "hair": "#4b4d60", "belly": "#b9b4b4", "eye": "#f0c23a"}),
+    (r"cachorr[oa]s?|cao|dog", "wolf", {"skin": "#b98a5a", "hair": "#7d5636", "belly": "#ecd9bb"}),
+    (r"gat[oa]s?|cat", "cat", {
+        "skin": "#d98f4a", "hair": "#a8622f", "belly": "#f2dcc0", "eye": "#3f8f4a"}),
+    (r"porc[oa]s?|javalis?|pig|boar", "pig", {"skin": "#dc9488", "hair": "#7a4a40", "belly": "#f0b6a8"}),
+    (r"touros?|bull", "bull", {"skin": "#8a5636", "hair": "#4a2c22", "belly": "#d9b08c"}),
+    (r"aguias?|corujas?|corvos?|falc(?:ao|oes)|eagle|owl|crow|hawk", "bird", {
+        "skin": "#8a5f3f", "hair": "#e9e2d4", "belly": "#e9dcc2", "eye": "#241c33"}),
+]
+_TRADE = (r"(?:ninja|samurai|guerreir[oa]|cavaleir[oa]|mag[oa]|brux[oa]|pirata|soldado|"
+          r"espadachim|arqueir[oa]|lad(?:rao|ra)|cowboy|viking|lutadora?|"
+          r"ladin[oa]|warrior|knight|wizard|mage|pirate|soldier|archer)")
+_COLOUR = r"(?: (?!com\b|sem\b)[a-z]+)?"
+_HOLDS = (r"(?:com|de|with) (?:\w+ )?(?:espad|katana|machado|martelo|adaga|lanca|cajado|arco|rifle|"
+          r"fuzil|pistola|escudo|foice|taco|sword|axe|hammer|dagger|spear|staff|bow|gun|shield)")
 _MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants", "armor", "glow", "gloves",
-              "shield",
-              "trim", "stripe", "visor"}
+              "shield", "trim", "stripe", "visor"}
 
 
 def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
@@ -245,6 +268,13 @@ def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
         rest, found = re.subn(rf"\b(?:{words})\b", " guerreiro ", text, count=1)
         if found:
             return rest, face, changes, colours
+    for words, face, colours in _ANIMALS:
+        rest, found = re.subn(
+            rf"^(?:(?:uma?|an?|the|o|a) )?(?:{words})\b(?={_COLOUR} (?:{_TRADE}\b|{_HOLDS}))", "", text)
+        if not found:
+            rest, found = re.subn(rf"\b(?<!de )({_TRADE}) (?:{words})\b", r"\1", text, count=1)
+        if found:
+            return rest, face, {"tail": face != "bird"}, colours
     return None
 
 

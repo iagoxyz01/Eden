@@ -32,6 +32,7 @@ Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
     "katana", "greatsword", "scythe", "mace", "trident", "club",
     "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
+    "bat", "pipe", "wrench", "crowbar", "bottle",
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",

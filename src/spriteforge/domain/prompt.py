@@ -85,6 +85,7 @@ THINGS = {
     "espada": "weapon", "sword": "weapon", "katana": "weapon", "adaga": "weapon", "dagger": "weapon",
     "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
     "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
+    "taco": "weapon", "cano": "weapon", "garrafa": "weapon", "bottle": "weapon",
     "foice": "weapon", "scythe": "weapon", "lamina": "weapon", "blade": "weapon",
     "pistola": "weapon", "pistol": "weapon", "arma": "weapon", "weapon": "weapon",
 }
@@ -171,8 +172,10 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "pointy_ears": True, "hair": "long", "hair_color": "#e8d27a", "cloth": "#3f8a5e"}),
     (r"slime|gosma|geleca|gelatina", {"rig": "slime", "skin": "#58bb57"}),
     (r"fantasma|ghost|espirito|spirit|espectro", {"rig": "ghost", "skin": "#dbe6f4"}),
-    (r"morcego|\bbat\b", {"rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
-    (r"(?<!cauda de )(?<!rabo de )(?:\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|"
+    (r"morcego|(?<!baseball )\bbat\b", {"rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
+    (r"raposa|\bfox", {"skin": "#d9743a"}),
+    (r"(?<!cauda de )(?<!rabo de )(?<!capa de )(?<!pele de )(?:"
+     r"\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|"
      r"quadruped|javali)", {
         "rig": "quadruped", "skin": "#7d8291"}),
 ]

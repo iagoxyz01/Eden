@@ -71,6 +71,16 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("homem porco com porrete", {"face": "pig", "weapon": "club"}),
     ("ceifador", {"weapon": "scythe", "skeletal": True, "headgear": "hood"}),
     ("samurai sem arma", {"weapon": "none"}),
+    ("lutador de rua com taco de beisebol", {"weapon": "bat"}),
+    ("man with a baseball bat", {"weapon": "bat"}),
+    ("punk com cano de ferro", {"weapon": "pipe"}),
+    ("mecânico com chave inglesa", {"weapon": "wrench", "outfit": "overalls"}),
+    ("lutadora de rua com pé de cabra", {"weapon": "crowbar"}),
+    ("punk com garrafa quebrada", {"weapon": "bottle", "face": "human"}),
+    ("raposa ninja", {"face": "wolf", "weapon": "katana", "tail": True, "extras": ["mask"]}),
+    ("gato laranja com espada", {"face": "cat", "weapon": "sword"}),
+    ("cavaleiro lobo", {"face": "wolf", "weapon": "sword", "outfit": "armor"}),
+    ("guerreiro com capa de lobo", {"face": "human", "weapon": "sword"}),
     ("mago sem óculos", {"extras": []}),
     ("robô com espada de laser", {"face": "robot", "weapon": "laser_sword"}),
     ("alienígena com arma laser", {"face": "alien", "weapon": "pistol"}),
@@ -94,6 +104,11 @@ def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> Non
     assert design.appearance.rig == "humanoid" and not design.unmatched
     got = {**design.appearance.model_dump(), **design.equipment.model_dump()}
     assert {k: got[k] for k in wanted} == wanted
+
+
+@pytest.mark.parametrize("prompt", ["raposa", "cachorro marrom", "lobo cinza", "gato de olhos verdes"])
+def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
+    assert design_from_prompt(prompt, 1).appearance.rig in ("quadruped", "cat")
 
 
 def test_the_words_choose_the_build() -> None:

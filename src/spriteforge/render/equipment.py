@@ -10,7 +10,8 @@ from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 GUNS = frozenset({"pistol", "rifle"})
 WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "greatsword": 0.62, "trident": 0.56, "katana": 0.50,
-                "fishing_rod": 0.46, "scepter": 0.30}
+                "fishing_rod": 0.46, "scepter": 0.30,
+                "bat": 0.44, "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
 
 
 def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
@@ -103,6 +104,31 @@ def add_weapon(
             a = np.radians(i * 137)
             s.ellipsoid(at(0.058 * np.sin(a), 0.16 + 0.022 * i, 0.058 * np.cos(a)), (0.018,) * 3, "bone",
                         layer, f, f"stud{i}")
+    elif kind == "bat":
+        s.ellipsoid(at(0, -0.12), (0.028, 0.012, 0.028), "wood", layer, f, "knob")
+        s.tube(at(0, -0.11), at(0, 0.05), 0.017, 0.019, "leather", layer, "grip")
+        s.tube(at(0, 0.05), at(0, 0.22), 0.020, 0.044, "wood", layer, "shaft")
+        s.tube(at(0, 0.22), at(0, 0.42), 0.044, 0.046, "wood", layer, "shaft")
+    elif kind == "pipe":
+        shaft(-0.12, 0.36, 0.024, "metal")
+        s.tube(at(0, 0.34), at(0.075, 0.37), 0.030, 0.030, "metal", layer, "elbow")
+        s.tube(at(0, 0.27), at(0, 0.32), 0.034, 0.034, "gunmetal", layer, "joint")
+    elif kind == "wrench":
+        shaft(-0.12, 0.22, 0.023, "metal")
+        s.box(at(0, 0.24), (0.062, 0.034, 0.024), "metal", layer, f, "jaw")
+        for sign in (-1, 1):
+            s.box(at(sign * 0.048, 0.30), (0.020, 0.046, 0.024), "metal", layer, f, "jaw")
+        s.box(at(0, 0.18), (0.034, 0.018, 0.030), "gunmetal", layer, f, "screw")
+    elif kind == "crowbar":
+        shaft(-0.12, 0.32, 0.019, "cape")
+        s.tube(at(0, 0.32), at(0.055, 0.39), 0.020, 0.020, "cape", layer, "shaft")
+        s.tube(at(0.055, 0.39), at(0.115, 0.35), 0.020, 0.012, "metal", layer, "claw")
+    elif kind == "bottle":
+        s.tube(at(0, -0.08), at(0, 0.03), 0.018, 0.020, "shield", layer, "neck")
+        s.tube(at(0, 0.03), at(0, 0.09), 0.020, 0.048, "shield", layer, "shaft")
+        s.tube(at(0, 0.09), at(0, 0.17), 0.048, 0.048, "shield", layer, "shaft")
+        for x, top in ((-0.036, 0.24), (0.0, 0.21), (0.036, 0.26)):  # the broken edge
+            s.tube(at(x, 0.16), at(x, top), 0.018, 0.004, "shield", layer, f"shard{x}")
     elif kind == "axe":
         shaft(-0.12, 0.34)
         for t in np.linspace(0, 1, 6):
