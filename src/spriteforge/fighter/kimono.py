@@ -107,8 +107,9 @@ def _one(drawing: Drawing, side: str, near: bool, colour: str, thick: float) -> 
     hand = arm & (share > 0.02) & (off < 1.3 * thick)
     sleeve[hand] = 0
     if near:
-        other = solid & (limbs == PARTS.index("head") + 1) & ~arm
-        sleeve[other & (np.hypot(x - shoulder[0], y - shoulder[1]) < 1.6 * thick)] = 0
+        if elbow[1] >= shoulder[1]:  # a raised arm passes before the face, a hanging one does not
+            other = solid & (limbs == PARTS.index("head") + 1) & ~arm
+            sleeve[other & (np.hypot(x - shoulder[0], y - shoulder[1]) < 1.6 * thick)] = 0
     else:  # what lies before the far arm also lies before its sleeve
         sleeve[solid & ~arm] = 0
     shown = sleeve[..., 3] > 128

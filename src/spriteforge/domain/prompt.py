@@ -67,6 +67,8 @@ THINGS = {
     "asa": "wings", "wing": "wings", "chifre": "horns", "horn": "horns",
     "cauda": "tail", "rabo": "tail", "tail": "tail", "garra": "claws", "claw": "claws",
     "tatuage": "tattoo", "tattoo": "tattoo", "cicatriz": "scar", "scar": "scar",
+    "brinco": "earrings", "argola": "earrings", "earring": "earrings",
+    "pulseira": "bracelets", "bracelet": "bracelets", "bracelete": "bracelets",
     "coroa": "crown", "crown": "crown", "oculos": "glasses", "glasses": "glasses",
     "meia": "socks", "sock": "socks", "tapa": "patch", "patch": "patch",
     "aura": "power", "chama": "power", "fogo": "power", "raio": "power", "energia": "power",

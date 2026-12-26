@@ -426,6 +426,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         out[seen] = face[seen]
         made &= ~seen
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
+    if not physique.creature:  # nor lines of ink that stick out where it was
+        full = out[..., 3] > 0
+        thin = wide & full & ~grow(shrink(full, 5), 7)
+        if drawing.stuff is not None:  # the loose end of a sash is thin too
+            thin &= drawing.stuff != MADE_OF.index("belt")
+        out[thin] = 0
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
     return out

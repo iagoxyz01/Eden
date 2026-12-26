@@ -43,6 +43,7 @@ from spriteforge.fighter import (
     headgear,
     heads,
     hide,
+    jewels,
     kimono,
     kit,
     marks,
@@ -516,15 +517,22 @@ class SpriteForge:
                 physique.creature or armoured or shirtless or "sleeves" in pieces)
             if wide_sleeves:
                 drawings = kimono.wear(drawings, spec.appearance.materials["cloth"], drawn)
+            gems = {} if physique.creature else jewels.asked(text, named)
+            if not own_head:
+                gems.pop("earrings", None)
+            if armoured or boxer:  # the gauntlet or the glove covers the wrist
+                gems.pop("bracelets", None)
+            drawings = jewels.wear(drawings, gems, drawn)
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
             if any((pieces, boxer, worn.label, worn.front, worn.necklace, on_head, cloths, armoured,
-                    shirtless, bare_shins, drawn_on, dress_or_skirt, packed, wide_sleeves)):
+                    shirtless, bare_shins, drawn_on, dress_or_skirt, packed, wide_sleeves, gems)):
                 warnings.append("Vestido com: " + ", ".join(
                     ["armadura"] * armoured + [worn.label] * bool(worn.label)
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
                     + ["sem camisa"] * shirtless + ["mangas de quimono"] * wide_sleeves
+                    + [jewels.JEWELS[g][0] for g in gems]
                     + ["short"] * (bare_shins and not dress_or_skirt)
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]

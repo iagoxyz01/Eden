@@ -236,6 +236,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   com a cor dela.
 - **Quimono:** "quimono" e "kimono" ganham mangas largas até o meio do antebraço, com dobras, em todos os golpes. "Quimono sem
   mangas" continua como antes.
+- **Brincos e pulseiras:** "brincos de ouro" e "pulseiras vermelhas" aparecem em todos os golpes em que a orelha e o pulso ficam à vista.
 - **Cabeças do gordo e do alto:** careca, moicano, cabelo longo, topete e ninja no lutador gordo; careca, moicano, cabelo longo, topete, coque e ninja no alto.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.

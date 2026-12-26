@@ -631,7 +631,8 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e brincos") == ["brincos ou joias"]
+    assert clothes.not_drawn("rei de capa vermelha e anel de ouro") == ["anéis ou joias"]
+    assert clothes.not_drawn("rei de capa vermelha e brincos") == []
     assert clothes.not_drawn("lutador de quimono azul") == []
 
 

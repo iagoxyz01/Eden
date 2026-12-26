@@ -6,9 +6,9 @@ from PIL import Image, ImageDraw
 
 from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
-from spriteforge.domain.prompt import DEFAULT_MATERIALS
+from spriteforge.domain.prompt import DEFAULT_MATERIALS, read_colors
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import armour, boxing, gear, heads, kimono, kit, puppet
+from spriteforge.fighter import armour, boxing, gear, heads, jewels, kimono, kit, puppet
 from spriteforge.fighter.assemble import MADE_OF
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.finish import finish
@@ -151,3 +151,17 @@ def test_a_shirt_has_no_window_where_the_arm_was():
     solid = np.pad(body[..., 3] > 128, 1)
     marks, sizes = pieces(~solid)
     assert np.delete(sizes, marks[0, 0] - 1).max(initial=0) < 150
+
+
+def test_jewels_take_their_colour_and_stay_on_the_ear():
+    text = "lutadora de brincos vermelhos, pulseiras e roupa azul"
+    assert jewels.asked(text, read_colors(text)[0]) == {
+        "earrings": read_colors(text)[0]["earrings"], "bracelets": jewels.GOLD}
+    assert jewels.asked("lutadora sem brincos", {}) == {}
+    poses = ["idle", "walk1", "jab", "high_kick", "guard"]
+    for body in ("atletico", "feminino", "pesado", "alto"):
+        drawings = kit.paint(DEFAULT_MATERIALS, body, poses=poses)
+        dressed = jewels.wear({p: drawings[p] for p in poses}, {"earrings": "#20e020"}, body)
+        for pose, drawing in dressed.items():
+            rgb = drawing.image[..., :3].astype(int)
+            assert (rgb[..., 1] > rgb[..., 0] + 80).sum() > 15, (body, pose)
