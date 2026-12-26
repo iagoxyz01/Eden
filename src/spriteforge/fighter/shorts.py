@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, largest
 from spriteforge.fighter.masks import grow, shrink
-from spriteforge.fighter.physique import plain
+from spriteforge.fighter.physique import PHYSIQUES, plain
 
 WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|kickboxers?|muay ?thai|"
          r"lutador\w* de boxe|jogador[ae]?s? de (?:futebol|basquete|volei)|surfistas?|"
@@ -24,7 +24,10 @@ WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LEGS = PARTS.index("legs") + 1
 _FINE = 4
-_WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "crianca": 1.0, "alto": 0.92}
+_WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "crianca": 1.0, "alto": 0.92,
+         "robo": 1.0, "esqueleto": 0.45, "golem": 1.4, "gorila": 1.15, "leao": 1.1, "crocodilo": 1.1,
+         "demonio": 1.1, "dragao": 1.1, "lobo": 0.9}
+_BEASTS = frozenset(n for n, p in PHYSIQUES.items() if p.creature)
 # From the knee to the ankle: the shin in front and the calf behind, in body heights.
 _SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
 _SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
@@ -37,12 +40,59 @@ _FOLD = 0.6  # the distance from hip to ankle under which a leg kneels, as a sha
 def asked(prompt: str) -> bool:
     text = plain(prompt)
     return bool(re.search(rf"\b(?:{WORDS})\b", text)) and not re.search(
-        rf"{_NO}(?:{WORDS})\b|\bcalcas?\b|\b(?:pants|trousers)\b", text)
+        rf"{_NO}(?:{WORDS})\b", text) and not long_trousers(prompt)
 
 
-def wear(drawings: Mapping[str, Drawing], skin: str, body: str = "") -> dict[str, Drawing]:
-    """Every pose with bare shins. Shoes, if any, are already on."""
+def long_trousers(prompt: str) -> bool:
+    return bool(re.search(r"\bcalcas?\b|\b(?:pants|trousers)\b", plain(prompt)))
+
+
+def wear(drawings: Mapping[str, Drawing], skin: str | None, body: str = "") -> dict[str, Drawing]:
+    """Every pose with bare shins. Shoes, if any, are already on.
+
+    Without ``skin`` the shins of a creature or a robot take the colour of its feet.
+    """
+    if skin is None:
+        drawings = {pose: _with_feet(d) for pose, d in drawings.items()}
+        skin = _tone_of_feet(drawings.get("idle") or next(iter(drawings.values())))
     return {pose: _cut(d, skin, body) for pose, d in drawings.items()}
+
+
+def _has_foot(drawing: Drawing, side: str) -> bool:
+    assert drawing.stuff is not None
+    x, y = drawing.joints[f"ankle_{side}"][:2]
+    feet = np.argwhere((drawing.limbs == _LEGS) & (drawing.stuff == MADE_OF.index("skin")))
+    away = np.hypot(feet[:, 1] - drawing.ground[0] - x * drawing.scale,
+                    feet[:, 0] - drawing.ground[1] + y * drawing.scale)
+    return bool((away < 0.2 * drawing.scale).sum() > 60)
+
+
+def _with_feet(drawing: Drawing) -> Drawing:
+    """Paws and metal feet marked as skin, which the maps of creatures do not do."""
+    if drawing.stuff is None or drawing.limbs is None:
+        return drawing
+    feet = (drawing.limbs == _LEGS) & (drawing.image[..., 3] > 128) & np.isin(
+        drawing.stuff, [MADE_OF.index(m) for m in ("other", "hair", "wraps")])
+    feet &= ~grow(drawing.stuff == MADE_OF.index("cloth"), 3)
+    if not feet.any():
+        return drawing
+    light = drawing.image[..., :3].max(-1)
+    dark = min(34.0, 0.55 * float(np.median(light[feet])))  # the foot of a gorilla is nearly ink
+    feet = shrink(grow(feet & (light > dark), 5), 5) & feet
+    stuff = drawing.stuff.copy()
+    stuff[feet & largest(feet, 0.06)] = MADE_OF.index("skin")
+    return replace(drawing, stuff=stuff)
+
+
+def _tone_of_feet(drawing: Drawing) -> str:
+    if drawing.stuff is None or drawing.limbs is None:
+        return "#808080"
+    tones = drawing.image[(drawing.limbs == _LEGS) & (drawing.stuff == MADE_OF.index("skin"))][:, :3]
+    if not len(tones):
+        return "#808080"
+    light = tones.max(-1)
+    r, g, b = np.median(tones[light >= np.quantile(light, 0.5)], 0).round().astype(int)
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def tall_boots(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> dict[str, Drawing]:
@@ -55,6 +105,8 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         return drawing
     # the trousers of a kneeling leg cover its boot down to the foot
     folded = {s for s in "rl" if start == _SHAFT and _folded(drawing, s)}
+    if body in _BEASTS:  # a leg whose foot nobody drew goes away from the viewer
+        folded |= {s for s in "rl" if not _has_foot(drawing, s)}
     if len(folded) == 2:
         return drawing
     scale, at = drawing.scale, drawing.joints
@@ -119,7 +171,8 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
             continue
         _, knee, ankle = spots[side]
         tone = 1.0 if side == order[1] else 0.8
-        leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0) * fit)
+        leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0) * fit,
+                    body == "robo")
         bare = _off_the_hem(image[..., 3] > 128, spots[side][0], knee, scale, drawing.ground)
         if bare is not None:  # the trousers end before the knee, so some of the thigh shows
             thigh = _shin(drawing, bare, knee, base * tone, _WIDE.get(body, 1.0) * fit * 1.15)
@@ -185,6 +238,7 @@ def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarr
 
 def _shin(
     drawing: Drawing, knee: np.ndarray, ankle: np.ndarray, base: np.ndarray, wide: float,
+    metal: bool = False,
 ) -> np.ndarray:
     """One lower leg on an empty picture: the lit shin, the shade of the calf, and the ink around."""
     h, w = drawing.image.shape[:2]
@@ -216,6 +270,12 @@ def _shin(
 
     pen.polygon([*front, *back[::-1]], fill=tone(1.0))
     pen.polygon([*dark, *back[::-1]], fill=tone(0.8))
+    if metal:  # the plates of the shin and the calf, with a dark joint under the knee and at the ankle
+        for a, b in ((0.02, 0.12), (0.8, 0.9)):
+            ring = [spot(t, off) for t, off in ((a, 0.024), (b, 0.024), (b, -0.026), (a, -0.026))]
+            pen.polygon(ring, fill=tone(0.22))
+        shine = [spot(t, float(np.interp(t, _SHARE, _SHIN)) * 0.45) for t in np.linspace(0.2, 0.7, 10)]
+        pen.line(shine, fill=tone(1.2), width=line * 2, joint="curve")
     pen.line(muscle, fill=tone(0.55), width=max(2, line // 2), joint="curve")
     for edge in (front, back):
         pen.line(edge, fill=tone(0.2), width=line, joint="curve")

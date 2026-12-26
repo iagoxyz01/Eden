@@ -467,6 +467,8 @@ class SpriteForge:
                       outfit.fuller(request.prompt), flags=re.IGNORECASE)
         text = re.sub(r"(?<!cauda de )(?<!rabo de )(?<!chamado )(?<!chamada )\blob[oa]\b|\bwolf\b",
                       "lobisomem", text, flags=re.IGNORECASE)
+        if parts_of(text)[0] is None and parts_of(text)[1]:  # a demon's arm does not make the face red
+            text = parts_of(text)[2]
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
             style="anime", view="side", backend=name, overwrite=True, genre=request.genre,
@@ -586,7 +588,11 @@ class SpriteForge:
             if boxer:  # the arm above the cuff is bare
                 pieces.pop("gloves", None)
                 colours["gloves"] = colours["skin"]
-            painted = drawings = kit.paint(colours, drawn, parts, below, poses, head)
+            lent = {} if physique.creature else parts  # a person is dressed first, and mixed after
+            alone = parts if physique.creature else {}
+            painted = drawings = kit.paint(
+                colours, drawn, alone, below, poses, head,
+                bool(alone) and physique.creature and shorts.asked(text))
             drawings = hide.wear(
                 drawings, scales, parts, drawn, hide.second(request.prompt, physique))
             if shirtless:
@@ -596,7 +602,10 @@ class SpriteForge:
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
             if boxer:
                 drawings = boxing.wear(drawings, named.get("gloves", boxing.RED), drawn)
-            if bare_shins:
+            if physique.creature and shorts.asked(text):
+                bare_shins = True
+                drawings = drawings if alone else shorts.wear(drawings, None, drawn)
+            elif bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
             elif "shoes" in pieces and not (armoured or dress_or_skirt or physique.creature) and (
                     footwear.tall(text, worn.label)):
@@ -639,6 +648,9 @@ class SpriteForge:
                 gems.pop("bracelets", None)
             drawings = jewels.wear(drawings, gems, drawn)
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
+            if lent:
+                drawings = kit.lend(drawings, colours, drawn, lent, poses, bare_shins or (
+                    lent.get("legs") == "robo" and not shorts.long_trousers(text)))
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
             if any((pieces, boxer, worn.label, worn.front, worn.necklace, on_head, cloths, armoured,

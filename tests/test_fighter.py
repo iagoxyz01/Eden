@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 
 from spriteforge.backends import registry
 from spriteforge.backends.base import BackendRequest, GenerationBackend
+from spriteforge.config import Settings
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import GenerationRequest
@@ -161,7 +162,6 @@ def test_import_package(forge: SpriteForge, tmp_path: Path, knight: str) -> None
     import io
     import zipfile
 
-    from spriteforge.config import Settings
 
     made = forge.generate(GenerationRequest(
         task="character_animation", character_id=knight, directions=["S"]))
@@ -1595,3 +1595,38 @@ def test_eyes_take_the_colour_asked_and_nothing_else_moves() -> None:
     ys, xs = np.nonzero(changed)
     assert len(ys) > 5
     assert np.ptp(ys) < 0.06 * green.shape[0] and np.ptp(xs) < 0.1 * green.shape[1]
+
+
+def test_a_mixed_person_keeps_the_clothes_that_were_put_on() -> None:
+    """Shoes on the feet and a dyed glove stay when the near arm is a robot's."""
+    plain_ = kit.paint(COLOURS, "atletico", poses=["idle"])
+    dressed = clothes.wear(plain_, {"shoes": "#00ff00"}, "#cc0000", "atletico")
+    mixed = kit.lend(dressed, COLOURS, "atletico", {"arm_near": "robo"}, ["idle"])["idle"]
+
+    def green(image: np.ndarray) -> int:
+        rgb = image[..., :3].astype(int)
+        return int(((rgb[..., 1] > rgb[..., 0] + 60) & (image[..., 3] > 200)).sum())
+
+    assert green(mixed.image) > 0.95 * green(dressed["idle"].image) > 500
+    assert mixed.stuff is not None and mixed.stuff.shape == mixed.image.shape[:2]
+
+
+@pytest.mark.parametrize("body", ["robo", "lobo", "gorila", "leao", "crocodilo", "esqueleto"])
+def test_a_creature_in_shorts_shows_its_shins(body: str) -> None:
+    long = kit.paint(COLOURS, body, poses=["idle", "strong_2"])
+    short = kit.paint(COLOURS, body, poses=["idle", "strong_2"], bare_legs=True)
+    cloth = MADE_OF.index("cloth")
+    for pose, drawing in short.items():
+        was, now = long[pose].stuff, drawing.stuff
+        assert was is not None and now is not None
+        assert 0.35 * (was == cloth).sum() < (now == cloth).sum() < 0.9 * (was == cloth).sum(), pose
+        assert largest(drawing.image[..., 3] > 128).sum() > 0.97 * (drawing.image[..., 3] > 128).sum()
+
+
+def test_the_arm_of_a_demon_does_not_make_the_face_red(tmp_path: Path) -> None:
+    forge = SpriteForge(Settings(home=tmp_path))
+    skins = [forge.fighter_take(GenerationRequest(
+        task="fighter", backend="kit", character_id=ident, prompt=prompt, seed=3), only=["fight_idle"],
+    ).spec.appearance.materials["skin"] for ident, prompt in (
+        ("a", "cavaleiro"), ("b", "cavaleiro com braço de demônio"))]
+    assert skins[0] == skins[1]
