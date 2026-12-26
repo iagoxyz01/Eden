@@ -20,7 +20,7 @@ from spriteforge.fighter import heads, kit
 from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
-from spriteforge.level import LEVELS, plan_level
+from spriteforge.level import LEVELS, catalogue, plan_level
 from spriteforge.licenses import load_registry
 from spriteforge.overworld.cast import games
 from spriteforge.pixel.grid import GRID_SIZES
@@ -105,6 +105,12 @@ def genre_cast(
 ) -> list[dict[str, Any]]:
     """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
     return [m.to_json() for m in cast(name, size, seed, boss)]
+
+
+@router.get("/levels")
+def levels() -> dict[str, list[dict[str, Any]]]:
+    """The kinds of game that have a level to play, and the places it can be in."""
+    return catalogue()
 
 
 @router.get("/genres/{name}/level")
