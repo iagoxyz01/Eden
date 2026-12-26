@@ -529,6 +529,23 @@ def test_a_text_chooses_the_haircut() -> None:
         heads.chosen("atletico", "", "peruca")
 
 
+def test_a_woman_has_as_many_haircuts_as_a_man() -> None:
+    assert {"curto", "coque", "careca", "moicano", "afro", "ninja", "kasa", "bandana"} <= set(
+        heads.styles("feminino"))
+    for text, style in (("lutadora careca", "careca"), ("ninja mulher", "ninja"),
+                        ("lutadora de cabelo curto", "curto"), ("lutadora de chapéu de palha", "kasa")):
+        assert heads.chosen("feminino", text) == style, text
+    colours = {"skin": "#e0a070", "hair": "#30a040", "cloth": "#f0f0f4", "cape": "#b02030"}
+    hair, belt = (kit.MADE_OF.index(k) for k in ("hair", "belt"))
+    worn = {style: kit.paint(colours, "feminino", poses=["idle"], head=style)["idle"]
+            for style in ("careca", "afro", "bandana")}
+    amount = {style: int((drawing.stuff == hair).sum()) for style, drawing in worn.items()}
+    assert amount["careca"] < 0.1 * amount["bandana"] < 0.1 * amount["afro"]
+    band = (worn["bandana"].stuff == belt) & (worn["bandana"].limbs == 1)
+    red, green, _ = np.median(worn["bandana"].image[band][:, :3], axis=0)
+    assert band.sum() > 200 and red > 2 * green  # the band takes the colour of the belt
+
+
 def test_another_head_leaves_the_body_alone() -> None:
     colours = {"skin": "#f0c8a0", "hair": "#c02020", "cloth": "#2040c0", "cape": "#e0c020"}
     poses = ["idle", "guard", "spin_3", "hit_low", "fall_2"]

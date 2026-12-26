@@ -131,12 +131,16 @@ def _mirrored(head: Drawing) -> Drawing:
                    joints={k: v * np.array([-1, 1, 1][:len(v)]) for k, v in head.joints.items()})
 
 
-def _nape(drawing: Drawing, ground: tuple[float, float], x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """The back of the neck, under the ear: it belongs to the body and stays when the head goes."""
+def _nape(
+    drawing: Drawing, ground: tuple[float, float], x: np.ndarray, y: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The back of the neck, under the ear, which belongs to the body and stays when the head goes,
+    and where the old chin is, which must go."""
     at, scale = drawing.joints, drawing.scale
     ears = [k for k in ("ear_r", "ear_l") if k in at]
     if not ears:
-        return np.zeros(x.shape, dtype=bool)
+        none = np.zeros(x.shape, dtype=bool)
+        return none, none
     ear = np.mean([at[k][:2] for k in ears], axis=0)
     ahead = at["nose"][:2] - ear
     ahead = ahead / max(float(np.hypot(*ahead)), 1e-6)
@@ -144,8 +148,8 @@ def _nape(drawing: Drawing, ground: tuple[float, float], x: np.ndarray, y: np.nd
     if down @ (at["neck"][:2] - ear) < 0:
         down = -down
     away = np.dstack([(x - ground[0]) / scale - ear[0], (ground[1] - y) / scale - ear[1]])
-    return np.asarray((away @ down > 0.01) & (away @ down < 0.14)
-                      & (away @ ahead < 0.03) & (away @ ahead > -0.14))
+    back = (away @ down > 0.01) & (away @ down < 0.14) & (away @ ahead < 0.03) & (away @ ahead > -0.14)
+    return np.asarray(back), np.asarray((away @ ahead > 0.048) & (away @ down < 0.1))
 
 
 def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -> Drawing:
@@ -165,7 +169,8 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     neck = drawing.joints["neck"]
     throat = np.hypot(x - ground[0] - neck[0] * drawing.scale, y - ground[1] + neck[1] * drawing.scale)
     skin = stuff == MADE_OF.index("skin")
-    old &= ~(skin & ((throat < 0.04 * drawing.scale) | _nape(drawing, ground, x, y)))
+    nape, chin = _nape(drawing, ground, x, y)
+    old &= ~(skin & ((throat < 0.04 * drawing.scale) & ~chin | nape))
     # the ink around the old hair goes with it, unless it also draws the body
     ink = (stuff == 0) & ~arms & _near(stuff == MADE_OF.index("hair"), 8)
     old |= ink & ~_near((stuff > 0) & ~old, 2)
@@ -186,7 +191,8 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     # the slit that the old jaw leaves between the new one and the collar is throat, in shade
     solid = image[..., 3] > 127
     slit = closed(solid, 2 * round(0.007 * drawing.scale) + 1) & ~solid
-    slit &= (throat < 0.12 * drawing.scale) & _near(new, round(0.025 * drawing.scale))
+    slit &= (throat < 0.12 * drawing.scale) & ~chin & _near(
+        new & (stuff == MADE_OF.index("skin")), round(0.025 * drawing.scale))
     lit = new & (stuff == MADE_OF.index("skin"))
     if slit.any() and lit.any():
         image[slit] = (*(np.median(image[lit][:, :3], axis=0) * 0.78).round().astype(np.uint8), 255)
