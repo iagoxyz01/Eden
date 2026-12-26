@@ -331,6 +331,9 @@ def make_level(
         help="plataforma, tiro, corrida_infinita, nave_lateral ou corrida.")] = "",
     hero: Annotated[str, typer.Argument(help="Descrição do herói (ou da nave, ou do carro).")] = "",
     character: Annotated[str | None, typer.Option(help="Usar um personagem salvo.")] = None,
+    scene: Annotated[str, typer.Option(
+        help="Lugar: floresta, deserto, neve, caverna, vulcao, noite ou cidade.")] = "",
+    seed: Annotated[int, typer.Option(min=0, help="Outro número muda o caminho da fase.")] = 1,
     out: Annotated[Path, typer.Option(help="Página HTML de saída.")] = Path("fase.html"),
     open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Abrir agora.")] = True,
 ) -> None:
@@ -342,7 +345,11 @@ def make_level(
         raise typer.BadParameter(f"há fases para: {', '.join((*LEVELS, RACE))}")
     forge = _forge()
     spec = forge.workspace.load_character(character) if character else None
-    out.write_text(forge.level(name, hero, spec), "utf-8")
+    try:
+        page = forge.level(name, hero, spec, scene, seed)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from None
+    out.write_text(page, "utf-8")
     typer.echo(f"OK  {out}")
     if open_browser:
         webbrowser.open(out.resolve().as_uri())

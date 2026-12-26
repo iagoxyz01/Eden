@@ -170,12 +170,16 @@ def read(character_id: str, factory: Factory) -> CharacterSpec:
 
 
 @router.get("/characters/{character_id}/level.html", tags=["characters"], response_class=HTMLResponse)
-def level(character_id: str, factory: Factory, genre: str = "") -> HTMLResponse:
+def level(
+    character_id: str, factory: Factory, genre: str = "", scene: str = "", seed: int = 1
+) -> HTMLResponse:
     """A level to play with this character. Without ``genre``, the one of its own kind of game."""
     forge = factory.forge
     if forge.workspace.character_exists(character_id):
-        return HTMLResponse(forge.level(genre, spec=forge.workspace.load_character(character_id)))
-    return HTMLResponse(forge.level(genre, hero=factory.spec(character_id).prompt))  # not drawn yet
+        spec = forge.workspace.load_character(character_id)
+        return HTMLResponse(forge.level(genre, spec=spec, scene=scene, seed=seed))
+    return HTMLResponse(forge.level(
+        genre, factory.spec(character_id).prompt, scene=scene, seed=seed))  # not drawn yet
 
 
 @router.patch("/characters/{character_id}", tags=["characters"])
