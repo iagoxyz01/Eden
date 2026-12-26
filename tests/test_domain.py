@@ -98,3 +98,21 @@ def test_black_power_is_a_haircut_and_a_black_person_is_brown() -> None:
     assert colours["skin"] == "#7a4a30"
     assert colours["cloth"] == read_colors("roupa branca")[0]["cloth"]
     assert "hair" not in read_colors(text)[0]
+
+
+@pytest.mark.parametrize("prompt, thing, colour", [
+    ("ninja mulher com cachecol vermelho e adagas", "scarf", "#c23b3b"),
+    ("cavaleiro com espada larga dourada", "weapon", "#e0ac35"),
+    ("guerreiro com asas negras", "wings", "#34323f"),
+    ("lutador com tatuagens pretas", "tattoo", "#34323f"),
+    ("knight with a red scarf", "scarf", "#c23b3b")])
+def test_the_colour_of_a_thing_stays_off_the_clothes(prompt: str, thing: str, colour: str) -> None:
+    assert read_colors(prompt) == ({thing: colour}, None)
+    plain = design_from_prompt(prompt.rsplit(" ", 1)[0], 3).appearance.materials["cloth"]
+    assert design_from_prompt(prompt, 3).appearance.materials["cloth"] == plain
+
+
+def test_the_colour_of_a_person_is_still_that_of_the_clothes() -> None:
+    assert read_colors("black ninja with sword") == ({}, "#34323f")
+    assert read_colors("lancador vermelho") == ({}, "#c23b3b")
+    assert read_colors("lutadora com rabo de cavalo preto") == ({"hair": "#34323f"}, None)

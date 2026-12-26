@@ -232,6 +232,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Esqueleto:** "esqueleto" e "caveira" têm um corpo só deles, de ossos e costelas à mostra, com 76 poses próprias.
 - **Golem:** monstro de pedra com a cabeça em blocos, olhos que brilham em azul, calça e faixa nas cores do pedido. 75 poses próprias, e o peito pintado por trás dos braços para as armas.
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
+- **Cor de cada coisa:** "espada dourada", "asas negras" e "cachecol vermelho" pintam só a arma, as asas e o cachecol. A roupa fica
+  com a cor dela.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
 - **Golpes de cada arma:** katana e espada cortam em sequência, lança, bastão e tridente estocam e giram,

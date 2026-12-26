@@ -27,6 +27,7 @@ from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
 from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
 from spriteforge.parallel import spread
+from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(str(resources.files("spriteforge"))) / "data" / "fighter_gear"
@@ -44,6 +45,7 @@ class Gear:
     twin_of: str = ""  # one in each hand, with the drawing of the single one
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
     tint: str = ""  # the colour of the hide, for the red wings and tail of a dragon that is not red
+    colour: str = ""  # the one that the text gives to this thing: "espada dourada", "asas negras"
 
     @property
     def art(self) -> str:
@@ -147,10 +149,32 @@ def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
 
 
 @lru_cache(maxsize=32)
-def _art(name: str, tint: str = "") -> Rgba:
+def _art(name: str, tint: str = "", colour: str = "") -> Rgba:
     with Image.open(FOLDER / f"{name}.webp") as image:
         art = np.asarray(image.convert("RGBA"))
+    if colour:
+        return _coloured(art, colour)
     return hide.dyed(art, tint) if tint else art
+
+
+def _coloured(art: Rgba, colour: str) -> Rgba:
+    """The metal of a weapon in another colour, or all of a thing that has none, such as a wing."""
+    rgb = art[..., :3].astype(np.float32)
+    light, dull = rgb.max(-1), rgb.max(-1) - rgb.min(-1)
+    there = art[..., 3] > 0
+    drawn = there & (light > 60)  # not the ink
+    metal = drawn & (dull < 0.28 * light)
+    gem = drawn & (rgb[..., 2] > 1.3 * rgb[..., 0]) & (dull > 0.4 * light)
+    part = metal if metal.sum() > 0.25 * drawn.sum() else drawn & ~gem
+    if not part.any():
+        return art
+    shade = light / max(float(np.percentile(light[part], 70)), 1.0)
+    base = np.array(parse_hex(colour), np.float32)
+    made = base * np.minimum(shade, 1)[..., None]
+    made += (255 - made) * np.clip((shade - 1) * 1.6, 0, 0.55)[..., None]
+    out = art.copy()
+    out[part, :3] = made[part].clip(0, 255).round()
+    return out
 
 
 @lru_cache(maxsize=32)
@@ -185,17 +209,22 @@ def dress(
     drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
     parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
     only: Collection[str] | None = None, pieces: dict[str, Pieces] | None = None,
-    tint: str | None = None,
+    tint: str | None = None, colours: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
     ``cloths`` hang from the neck: a cloak or a scarf. ``only`` names the clips to make, and
     ``drawings`` then needs no more than ``poses_for`` them. ``pieces`` keeps the poses that were cut
     into parts, for the next call with the same fighter. ``tint`` is the colour of the hide, which the
-    wings and the tail that the body was born with share.
+    wings and the tail that the body was born with share. ``colours`` are those that the text gives to
+    the ``weapon``, the ``wings`` and the ``tail``.
     """
     born = _BORN.get(physique.name, ())
     gears = [replace(GEAR[n], tint=tint) if tint and n in born else GEAR[n] for n in names]
+    own = colours or {}
+    of_kind = {"wing": "wings", "tail": "tail"}
+    gears = [replace(g, colour=own.get("weapon" if g.weapon else of_kind.get(g.kind, ""), ""))
+             for g in gears]
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
     extra = any(g.kind == "arms" for g in gears)
@@ -308,7 +337,7 @@ def _put(
     light: float = 1.0,
 ) -> Image.Image:
     """The drawing turned around its handle. It is mirrored when it points back, so its edge leads."""
-    art = _art(gear.art, gear.tint)
+    art = _art(gear.art, gear.tint, gear.colour)
     h, w = art.shape[:2]
     return _turned(art, (gear.hold * w, _note(gear.art)["y"] * h), size, at, angle, reach / w, light,
                    mirror=not gear.weapon)  # wings and tails are drawn for the back

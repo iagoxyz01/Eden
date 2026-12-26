@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import armour, boxing, kit, puppet
+from spriteforge.fighter import armour, boxing, gear, kit, puppet
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.finish import finish
 from spriteforge.fighter.gear import timed
@@ -96,3 +96,14 @@ def test_an_arm_that_unfolds_shows_no_part_of_itself_twice():
     solid = puppet.chain(np.array(art), old, new).pixels[..., 3] > 60
     assert solid.sum() > 3000
     assert not (solid & ~largest(solid)).any()
+
+
+def test_a_weapon_takes_the_colour_that_the_text_gives_it():
+    gold = (224, 172, 53)
+    before, after = gear._art("katana"), gear._art("katana", colour="#e0ac35")
+    changed = (before != after).any(-1)
+    share = changed.sum() / (before[..., 3] > 0).sum()
+    assert 0.2 < share < 0.95  # the blade, not the ink
+    tone = np.median(after[changed][:, :3].astype(float), 0)
+    assert np.abs(tone / tone.max() - np.array(gold) / max(gold)).max() < 0.2
+    assert np.array_equal(before[..., 3], after[..., 3])

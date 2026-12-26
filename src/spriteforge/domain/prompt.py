@@ -61,6 +61,28 @@ SLOTS = {
     "mochila": "leather", "backpack": "leather",
 }
 
+# Things with a colour of their own, which must not pass on to the clothes.
+THINGS = {
+    "cachec": "scarf", "scarf": "scarf", "echarpe": "scarf",
+    "asa": "wings", "wing": "wings", "chifre": "horns", "horn": "horns",
+    "cauda": "tail", "rabo": "tail", "tail": "tail", "garra": "claws", "claw": "claws",
+    "tatuage": "tattoo", "tattoo": "tattoo", "cicatriz": "scar", "scar": "scar",
+    "coroa": "crown", "crown": "crown", "oculos": "glasses", "glasses": "glasses",
+    "meia": "socks", "sock": "socks", "tapa": "patch", "patch": "patch",
+    "aura": "power", "chama": "power", "fogo": "power", "raio": "power", "energia": "power",
+    "luz": "power", "luze": "power", "brilho": "power", "magia": "power", "poder": "power",
+    "flame": "power", "fire": "power", "lightning": "power", "energy": "power", "glow": "power",
+    "light": "power", "lights": "power", "magic": "power", "power": "power",
+    "cristal": "gem", "crystal": "gem", "joia": "gem", "gem": "gem", "pedra": "gem",
+    "espada": "weapon", "sword": "weapon", "katana": "weapon", "adaga": "weapon", "dagger": "weapon",
+    "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
+    "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
+    "foice": "weapon", "scythe": "weapon", "lamina": "weapon", "blade": "weapon",
+    "pistola": "weapon", "pistol": "weapon", "arma": "weapon", "weapon": "weapon",
+}
+_STEMS = "|".join(sorted(THINGS, key=len, reverse=True))
+_THING = re.compile(rf"(?:{_STEMS})(?:s|es|m|ns|is|ens|ol|ois)?")
+
 DEFAULT_MATERIALS = {
     "outline": "#1b1526", "skin": "#e2a67e", "hair": "#6b4226", "cloth": "#3f74bd",
     "cape": "#b23a3a", "pants": "#4b4660", "boots": "#5e3f2c", "leather": "#8a5a34",
@@ -241,6 +263,13 @@ def _slot_at(word: str) -> str | None:
     return next((slot for stem, slot in SLOTS.items() if word.startswith(stem)), None)
 
 
+def _thing_at(word: str) -> str | None:
+    if not _THING.fullmatch(word):
+        return None
+    return next(slot for stem, slot in sorted(THINGS.items(), key=lambda t: -len(t[0]))
+                if word.startswith(stem))
+
+
 _OVER_A_SHIRT = ("colete", "jaqueta", "casaco", "terno", "blazer", "palet", "jaleco", "sobretudo",
                  "smoking", "jacket", "waistcoat", "coat")
 
@@ -249,6 +278,7 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
     """Return colours bound to a slot, and the first colour not bound to anything."""
     text = re.sub(r"black[ -]?power", "afro", normalise(text))  # a haircut, not a colour
     text = re.sub(r"pele (?:negra|preta)|black skin", "", text)  # brown, see design_from_prompt
+    text = re.sub(r"rabo de cavalo|pony ?tail", "cabelo", text)
     words = re.findall(r"[a-z]+", text)
     over = any(w.startswith(_OVER_A_SHIRT) for w in words)
     bound: dict[str, str] = {}
@@ -268,7 +298,9 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
         for near in window:
             if _color_at(near) and near not in ("e", "and"):
                 break
-            slot = _slot_at(near)
+            if near in ("with", "wearing", "holding"):
+                break
+            slot = _thing_at(near) or _slot_at(near)
             if slot:
                 if over and near.startswith(("camis", "blusa", "shirt", "blouse", "regata")):
                     slot = "shirt"  # it shows under the vest

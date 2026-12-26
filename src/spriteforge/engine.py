@@ -549,7 +549,8 @@ class SpriteForge:
         names = list(timed(moves, gear, physique, drawings))
         sofar = Painted(drawings, before.pieces)
         drawings, clips = dress(
-            drawings, moves, gear, physique, parts, cloths, only, sofar.pieces, scales)
+            drawings, moves, gear, physique, parts, cloths, only, sofar.pieces, scales,
+            read_colors(text)[0])
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         own = spec.appearance.materials
