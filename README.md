@@ -445,6 +445,10 @@ avisa.
   tornado, respingo de água, gelo, veneno, chuva, neve, corações, tontura, sono, notas musicais, subir de nível, brilho,
   onda de choque, buraco negro, folhas, bolhas, teletransporte, meteoro, laser, confete, espinhos de pedra.
   O elemento dá a cor: "explosão de gelo", "tornado de fogo".
+- **Interface em pixel art:** botão, painel, barra, moldura, corações, estrelas, balão de fala, pergaminho, faixa de
+  título, caixa de seleção, interruptor, controle deslizante, cursor, direcional, joystick, tecla, minimapa, orbe,
+  recarga, mira, aba, aviso e botões com sinal (jogar, pausa, fechar, som, configurações, voltar). Cada peça vem com
+  os seus estados. "Ícone de poção" desenha o objeto dentro da moldura.
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço.
 
 No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o

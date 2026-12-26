@@ -23,7 +23,7 @@ from spriteforge.render.background import background_layers, find_theme
 from spriteforge.render.character import scene_extents
 from spriteforge.render.effects import effect_frames, find_effect
 from spriteforge.render.motion import FRAME_MS, FRAMES, is_animated, loop
-from spriteforge.render.props import DISPLAY_TURN, TURNING, build_prop
+from spriteforge.render.props import DISPLAY_TURN, TURNING, build_prop, find_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
 from spriteforge.render.ui import find_ui, ui_frames
 from spriteforge.scenery import effects, interface, objects, scene, terrain
@@ -200,6 +200,18 @@ def _vfx(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stan
     return _result(request, seed, frames, request.prompt, binary=binary, warnings=warnings)
 
 
+def _inside(request: GenerationRequest, seed: int) -> Rgba | None:
+    """The object that an icon shows, smaller than its frame."""
+    if find_prop(normalise(request.prompt)) is None:
+        return None
+    room = max(1, min(request.width, request.height) // 24) * 4
+    size = [max(8, side - 2 * room) for side in (request.width, request.height)]
+    made = _object(request.model_copy(update={
+        "task": "object", "width": size[0], "height": size[1],
+        "directions": None, "frames": 1}), seed, None)
+    return made.frames[0].image
+
+
 def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:
     if _is_painted(request, refiner):
         icon = objects.is_icon(request.prompt) and _painted_object(request, seed)
@@ -212,8 +224,18 @@ def _ui(request: GenerationRequest, seed: int, refiner: Refiner | None) -> Stand
                 SpriteFrame(f"{shape}_{state}", im, (0.0, 0.0), animation=shape, index=i, seed=seed)
                 for i, (state, im) in enumerate(drawn)], request.prompt, binary=False)
     kind, colour, known = find_ui(request.prompt)
+    w, h = request.width, request.height
+    inside = _inside(request, seed) if kind == "slot" else None
+    if inside is not None:
+        colour = find_ui("slot")[1]  # the colour in the text belongs to the object
+    drawn = ui_frames(kind, colour, w, h)
+    if inside is not None:
+        ih, iw = inside.shape[:2]
+        on, top, left = inside[..., 3] > 0, (h - ih) // 2, (w - iw) // 2
+        for _, image in drawn:
+            image[top:top + ih, left:left + iw][on] = inside[on]
     frames = [SpriteFrame(f"{kind}_{state}", im, (0.0, 0.0), animation=kind, index=i, seed=seed)
-              for i, (state, im) in enumerate(ui_frames(kind, colour, request.width, request.height))]
+              for i, (state, im) in enumerate(drawn)]
     warnings = [] if known else ["Elemento não reconhecido; desenhei um botão."]
     return _result(request, seed, frames, request.prompt, warnings=warnings)
 
