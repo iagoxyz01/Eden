@@ -11,6 +11,8 @@
   motosserra e alabarda em pixel art. Nos mapas vistos de cima, cada chefe usa o seu golpe próprio.
 - Bichos selvagens (onça, panda, girafa, zebra, rinoceronte e outros), tiranossauro, triceratops, elementais,
   medusa, ciclope e cavaleiro sem cabeça em pixel art.
+- Mais de 140 objetos novos em pixel art: comida, móveis, aparelhos, prédios, tesouros, ferramentas, brinquedos,
+  roupas e plantas. Cama, moeda, torre de canhão e elmo foram redesenhados.
 - Oito cabeças novas para o lutador baixinho, com pescoço desenhado em todas as poses.
 - Kunai, escudo no braço, armas com fogo, gelo ou raio, ciborgue com braço de metal, e tom de pele e cor dos olhos
   pelo texto nos lutadores anime.
