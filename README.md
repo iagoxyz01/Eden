@@ -100,10 +100,11 @@ spriteforge game fazenda "fazendeira de camisa vermelha" --foes  # com vaca, por
 spriteforge game acao --foes                                   # com inimigos e o chefe, num quadro com o dobro do lado
 spriteforge map fazenda --out mapa                             # mapa pronto: imagem e planta em JSON
 spriteforge level plataforma "raposa ninja com espada"          # fase jogável numa página HTML
+spriteforge level corrida "moto verde"                          # corrida vista de cima contra quatro rivais
 ```
 
 Os jogos vistos de cima (`rpg`, `fazenda`, `sobrevivencia`, `acao`, `tiro_topo`, `estrategia`,
-`defesa_de_torre` e `esportes`) têm um mapa feito com os mesmos terrenos e objetos do pacote. "Testar no
+`defesa_de_torre`, `esportes` e `corrida`) têm um mapa feito com os mesmos terrenos e objetos do pacote. "Testar no
 teclado" abre esse mapa com o personagem: água e paredes seguram, animais passeiam e inimigos atacam. Uma
 engine lê a planta em `GET /v1/genres/{tipo}/map` (chão de cada célula, objetos com posição, criaturas e
 células fechadas) e a imagem em `/map.png`. O mapa é fixo por tipo; `seed` só muda árvores e pedras de lugar.
@@ -118,6 +119,11 @@ em pixel art, com inimigos, itens, som e controles de toque; as fases têm chefe
 botão "Jogar uma fase". O personagem salvo é redesenhado em pixel art no tamanho da fase, e na fase de tiro recebe
 um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{tipo}/level` e as páginas em
 `/v1/genres/{tipo}/level.html?hero=...` e `/v1/characters/{id}/level.html?genre=...`.
+
+`corrida` tem uma pista vista de cima com três voltas: o texto escolhe o veículo (carro, kart, moto, táxi, ônibus,
+caminhão, ambulância, trator ou tanque), desenhado em 32 direções. Todos andam com a mesma força; só o tamanho e o
+desenho mudam. No estúdio, um veículo ganha o botão "Dirigir na pista". A planta em `/v1/genres/corrida/map` leva em
+`track` o meio da pista e a largura, para a engine guiar os rivais. Batidas não quebram o carro.
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|
@@ -369,7 +375,8 @@ avisa.
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
-  morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+  morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, gorila, macaco, jacaré, coruja,
+  águia, fênix, abelha, formiga, camelo, unicórnio, tubarão, boneco de neve, abóbora, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
   minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes e o escorpião lança veneno. "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
@@ -386,7 +393,8 @@ avisa.
   - Na cabeça e no rosto: chapéu de cowboy, de pirata e de cozinheiro, bandana, kabuto, elmo viking, óculos,
     óculos de aviador, tapa-olho, máscara, máscara de gás, cachecol, quepe, gorro, cocar, capacete espacial.
   - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete, espada de laser, cetro, vassoura, duas
-    pistolas, alaúde; na outra mão, lanterna ou cesta.
+    pistolas, alaúde; na outra mão, lanterna, cesta, ursinho, flores, saco, bola ou prancha;
+    papagaio no ombro.
   - Na fazenda, cada trabalho usa a sua ferramenta: enxada, regador, vara de pescar, machado, picareta, martelo.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".

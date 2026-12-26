@@ -70,10 +70,16 @@ def _potion(s: Scene, r: random.Random) -> dict[str, str]:
 def _pine(s: Scene, r: random.Random) -> dict[str, str]:
     s.tube(vec(0, 0, 0), vec(0, 0.25, 0), 0.06, 0.05, "wood", "trunk")
     for tier in range(4):
+        wide, foot = 0.32 - 0.055 * tier, 0.18 + 0.18 * tier
         for t in np.linspace(0, 1, 9):
-            w = (0.32 - 0.055 * tier) * (1 - 0.8 * t)
-            s.ellipsoid(vec(0, 0.18 + 0.18 * tier + 0.24 * t, 0), (w, 0.03, w), "main", "leaves",
+            w = wide * (0.76 - 0.58 * t)
+            s.ellipsoid(vec(0, foot + 0.24 * t, 0), (w, 0.03, w), "main", "leaves",
                         group=f"tier{tier}", shade=(1, 0.25, 1))
+        boughs = 14 - 2 * tier
+        for i in range(boughs):  # branches that end in points, so the tree is not a cone from above
+            out = rot_y(360 * i / boughs + 17 * tier) @ vec(0, 0, 1)
+            s.tube(vec(0, foot + 0.17, 0) + out * wide * 0.3, vec(0, foot - 0.01, 0) + out * wide * 1.04,
+                   wide * 0.21, wide * 0.05, "main", "leaves", f"bough{tier}{i % 2}")
     return {"main": "#2f7352"}
 
 

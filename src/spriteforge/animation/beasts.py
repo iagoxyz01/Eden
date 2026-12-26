@@ -41,6 +41,7 @@ SHAPES = {
     "elephant": Shape(0.25, 0.225, 0.215, 0.23, 0.080, (0.165, 0.170, 0.150), (0.16, 0.24), (0.0, 0.0),
                       (0.022, 0.034, 42)),
     "rat": Shape(0.18, 0.115, 0.110, 0.07, 0.030, (0.098, 0.090, 0.105), (0.04, 0.18), (0.15, 0.050)),
+    "camel": Shape(0.24, 0.150, 0.140, 0.33, 0.044, (0.082, 0.082, 0.110), (0.27, 0.25), (0.14, 0.058)),
     "deer": Shape(0.21, 0.105, 0.115, 0.32, 0.032, (0.090, 0.095, 0.100), (0.28, 0.16), (0.14, 0.050)),
 }
 
@@ -220,7 +221,18 @@ def _deer(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float,
                         "body", group="trunk")
 
 
-_FEATURES = {"bear": _bear, "cat": _cat, "lion": _lion, "tiger": _tiger, "elephant": _elephant,
+def _camel(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
+    for z in (-0.12, 0.10):
+        s.ellipsoid(mid + vec(0, deep * 1.05, z), (0.088, 0.115, 0.088), "skin", "body",
+                    group=f"hump{z}")
+        s.ellipsoid(mid + vec(0, deep * 1.05 + 0.075, z), (0.052, 0.050, 0.052), "hair", "body",
+                    group=f"tuft{z}")
+    _round_ears(s, head, f, k, 0.028, 0.85)
+    _tail(s, p, mid + vec(0, deep * 0.2, -k.long), -0.18, 0.09, 0.018, "hair")
+
+
+_FEATURES = {"camel": _camel, "bear": _bear, "cat": _cat, "lion": _lion, "tiger": _tiger,
+             "elephant": _elephant,
              "rat": _rat, "deer": _deer}
 
 

@@ -93,6 +93,18 @@ PEOPLE: list[tuple[str, Changes]] = [
         "outfit": "skirt", "hair": "bun", "cloth": "#6fa8dc", "pants": "#a9cdf0", "weapon": "none"}),
     (r"\bcrianca|\bbebe\b|\bkid\b|\bchild", {"outfit": "shirt", "weapon": "none"}),
     (r"\bfadas?\b|\bfairy", {"outfit": "dress", "hair": "long", "cloth": "#8fcf7a"}),
+    (r"\bnoivas?\b|\bbride", {
+        "outfit": "dress", "headgear": "hood", "hat": "#f4f1f4", "cloth": "#f4f1f4", "hair": "long",
+        "weapon": "none", "off_hand": "flowers"}),
+    (r"\bnoivos?\b|\bgroom\b", {
+        "outfit": "coat", "cloth": "#34323f", "pants": "#34323f", "inner": "#eeeaf0", "extras": ["tie"],
+        "weapon": "none"}),
+    (r"papai noel|santa claus|\bnoel\b", {
+        "outfit": "coat", "headgear": "beanie", "hat": "#c8323a", "cloth": "#c8323a", "pants": "#c8323a",
+        "inner": "#f0eef4", "hair_color": "#f0eef4", "gloves": "#f0eef4", "belly": 0.8, "bulk": 1.25,
+        "weapon": "none", "off_hand": "sack", "beard": True}),
+    (r"mendig|\bbeggar|sem.teto", {"outfit": "coat", "cloth": "#7a6a55", "pants": "#5a5048",
+                                  "weapon": "none", "beard": True}),
     (r"ciborgue|cyborg", {"headgear": "goggles", "hair": "short"}),
     (r"\bvaqueir", {
         "headgear": "cowboy_hat", "outfit": "shirt", "hat": "#7a5230", "cloth": "#a8623c",
@@ -220,7 +232,15 @@ OUTFITS = [
     (r"jaleco|casaco|sobretudo|\bterno|smoking|\bpalet|blazer|jaqueta|\bcoat\b|jacket|lab coat", "coat"),
     (r"macacao|jardineira|overalls", "overalls"),
 ]
+HELD = [
+    (r"lanterna|lampiao|lantern|flashlight", "lantern"), (r"\bcesta|\bbasket\b", "basket"),
+    (r"ursinho|urso de pelucia|teddy", "teddy"), (r"\bflores\b|\bbuque|\bflowers|bouquet", "flowers"),
+    (r"\bsac[oa]s?\b|\bsacola|money ?bag|\bsack\b", "sack"),
+    (r"\bbola\b(?! de (?:fogo|cristal|gelo|energia|neve))|\bball\b", "ball"),
+    (r"\bprancha|surfboard", "surfboard"),
+]
 EXTRAS = [
+    (r"papagaio|\barara\b|parrot", "parrot"),
     (r"mascara (?:de )?gas|gas mask", "gas_mask"), (r"\bgravata|\btie\b", "tie"),
     (r"\bavental|\bapron", "apron"), (r"\blistr|\bstriped?", "stripes"),
     (r"\boculos\b(?! de (?:aviador|protecao))|\bglasses", "glasses"),
@@ -340,8 +360,16 @@ def feminine(text: str) -> bool:
         r"\brainha|\b\w+(?:eira|dora|tora|esa|ona)\b", text))
 
 
+_PETS = r"(?:cachorr\w+|cao|lobo|gat\w+|raposa|dog|cat|wolf|fox)"
+
+
 def plain(text: str) -> str:
     """Phrases that should not be read word by word: a raincoat is no cape."""
+    text = re.sub(r"\b(cacador\w*|matador\w*|hunter|slayer) de (?:vampir|monstr|demoni|dragoe|"
+                  r"fantasma|zumbi|lobo|urso|lobisome)\w*",
+                  r"\1", text)  # what is hunted is not what is drawn
+    text = re.sub(rf"(?<=\w\w) (?:com|e) (?:um |uma |o |a |seu |sua )?{_PETS}\b", "", text)
+    text = re.sub(r"\bduendes? de natal|christmas elf", "elfo verde de gorro vermelho", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
     text = re.sub(r"\b((?:home[mn]s?|mulher|menin[oa]|garot[oa]|rapaz|moc[oa]|senhora?|jogadora?|atleta|"
                   r"velh[oa]|crianca)(?: de (?:basquete|futebol|volei|tenis))?) negr[oa]\b",
@@ -351,7 +379,7 @@ def plain(text: str) -> str:
 
 def words() -> list[str]:
     """Every pattern of this module, so that the typo fixer leaves the words that it knows."""
-    return [rule[0] for rules in (HAIR, HATS, WEAPONS, OUTFITS, EXTRAS, PEOPLE, BODIES, FACES)
+    return [rule[0] for rules in (HAIR, HATS, WEAPONS, HELD, OUTFITS, EXTRAS, PEOPLE, BODIES, FACES)
             for rule in rules]
 
 

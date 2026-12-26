@@ -4,6 +4,8 @@ let bodyPicker;
 const state = { asset: null, images: new Map(), frames: [], playing: true, index: 0, due: 0, view: 0, assets: [], selected: new Set(), busy: false };
 const TYPES = { character_animation: "Personagem animado", character_sprite: "Personagem", model_sheet: "Model sheet", fighter: "Lutador", object: "Objeto / arma", vfx: "Efeito", ui: "Interface", tileset: "Tileset", background: "Cenário" };
 const VIEWS = { side: "Lateral", topdown: "Superior", isometric: "Isométrica", overhead: "Aérea" };
+// The vehicles that the race track takes (SIZES in race.py).
+const RIDES = /(?<!\p{L})(carros?|viaturas?|t[aá]xis?|karts?|motos?|motocicletas?|[oô]nibus|caminh(ão|ao|ões|oes)|ambul[aâ]ncias?|trator(es)?|tanques?)(?!\p{L})/iu;
 const isCharacter = (task) => ["character_animation", "character_sprite", "model_sheet", "fighter"].includes(task);
 const fighterBackend = (backend) => ["anime", "kit"].includes(backend);
 
@@ -183,6 +185,12 @@ async function show(id) {
   $("#arena").href = "/v1/assets/" + id + "/play";
   $("#level").hidden = $("#arena").hidden || !meta.character_id;
   $("#level").href = "/v1/characters/" + meta.character_id + "/level.html";
+  $("#level").textContent = "Jogar uma fase ↗";
+  if (meta.task === "object" && RIDES.test(meta.request?.prompt)) {
+    $("#level").hidden = false;
+    $("#level").href = "/v1/genres/corrida/level.html?hero=" + encodeURIComponent(meta.request.prompt);
+    $("#level").textContent = "Dirigir na pista ↗";
+  }
   $("#zip").href = "/v1/assets/" + id + "/zip";
   $("#toggle").hidden = meta.request?.output?.spritesheet === false;
   $("#sheet").removeAttribute("src");

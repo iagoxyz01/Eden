@@ -39,13 +39,14 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.beasts import BEASTS
     from spriteforge.animation.bosses import BOSSES  # these build on this module
     from spriteforge.animation.creatures import CREATURES
+    from spriteforge.animation.critters import CRITTERS
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.mount import ride
     from spriteforge.animation.sidefoes import SIDE_FOES
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
-        "quadruped": _quadruped, **CREATURES, **BEASTS, **SIDE_FOES, **BOSSES, **GIANTS,
+        "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **SIDE_FOES, **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -275,7 +276,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         add_weapon(s, gear.weapon, hand_r, frame_r, flash=p["flash"])
     elif gear.weapon == "lute":
         across = chest_frame @ rot_z(-68)
-        add_weapon(s, "lute", neck + chest_frame @ vec(-0.05, -torso_len * 0.62, deep * 1.35), across)
+        add_weapon(s, "lute", neck + chest_frame @ vec(-0.05, -torso_len * 0.62, deep * 1.55), across)
     elif gear.weapon == "watering_can":
         add_weapon(s, gear.weapon, hand_r, chest_frame @ rot_x(max(p["lean"], 0) * 2.5), p["lean"] / 14)
     elif gear.weapon != "none":

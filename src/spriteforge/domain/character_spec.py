@@ -14,6 +14,8 @@ RigKind = Literal[
     "spider", "crab", "snake", "eye", "plant", "golem", "dragon", "mushroom", "shell", "turret",
     "drone", "fish", "mecha", "battleship", "hydra", "treant", "scorpion",
     "bear", "cat", "lion", "tiger", "elephant", "rat", "deer", "rabbit", "frog", "penguin",
+    "camel", "unicorn", "gorilla", "monkey", "crocodile", "owl", "eagle", "phoenix", "bee", "ant",
+    "snowman", "pumpkin",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
@@ -22,7 +24,8 @@ Hair = Literal[
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
                  "fishtail"]
 Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien"]
-Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes"]
+Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
+                "parrot"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
@@ -36,6 +39,7 @@ Weapon = Literal[
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
+    "teddy", "flowers", "sack", "ball", "surfboard",
 ]
 Mount = Literal["none", "horse", "wolf", "centaur"]
 

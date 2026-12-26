@@ -291,6 +291,24 @@ def add_extras(
             s.ellipsoid(neck - chest @ vec(0, long * t, -deep * (0.45 + 0.24 * t)),
                         (wide * (0.55 + 0.30 * min(t, 1)), 0.030, deep * 0.72), "eye_white", "body",
                         chest, "apron", (1, 0.1, 1))
+    if "parrot" in extras:
+        c = neck + chest @ vec(-wide * 1.42, 0.055, 0.02)
+        nod = chest @ rot_x(6 * np.sin(p["sway"] / 5))
+        s.ellipsoid(c, (0.042, 0.066, 0.046), "parrot", "parrot", nod, "body")
+        s.ellipsoid(c + nod @ vec(0, 0.072, 0.010), (0.040, 0.040, 0.042), "parrot", "parrot", nod,
+                    "head")
+        s.tube(c + nod @ vec(0, 0.070, 0.045), c + nod @ vec(0, 0.045, 0.072), 0.018, 0.008, "gold",
+               "parrot",
+               "beak")
+        s.tube(c - nod @ vec(0, 0.03, 0.03), c - nod @ vec(0, 0.15, 0.07), 0.028, 0.014, "parrot_wing",
+               "parrot", "tail")
+        for sign in (-1, 1):
+            s.ellipsoid(c + nod @ vec(sign * 0.036, -0.004, -0.012), (0.016, 0.050, 0.036),
+                        "parrot_wing",
+                        "parrot", nod, f"wing{sign}")
+            s.ellipsoid(c + nod @ vec(sign * 0.030, 0.082, 0.030), (0.012, 0.014, 0.012), "eye",
+                        "parrot",
+                        group="eye")
     if "scarf" in extras:
         s.ellipsoid(neck + chest @ vec(0, 0.005, 0.01), (wide * 0.74, 0.048, deep * 1.12), "scarf",
                     "body",

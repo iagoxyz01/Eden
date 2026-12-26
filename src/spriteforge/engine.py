@@ -15,6 +15,7 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from spriteforge import race
 from spriteforge.animation.poses import BUILTIN, get_animation
 from spriteforge.backends.base import BackendUnavailable, GenerationBackend
 from spriteforge.backends.registry import create_backend
@@ -1115,8 +1116,13 @@ class SpriteForge:
     def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None) -> str:
         """An HTML page with a level to play. A character plays the one of its own kind of game."""
         genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
+        if genre == race.GENRE:
+            if spec is not None:
+                raise ValueError("this level is for a vehicle: describe it in the text")
+            return race.race_page(hero)
         if genre not in LEVELS:
-            raise NotFound(f"no level for {genre!r}; there are levels for: {', '.join(LEVELS)}")
+            raise NotFound(
+                f"no level for {genre!r}; there are levels for: {', '.join((*LEVELS, race.GENRE))}")
         return level_page(genre, hero, spec)
 
     def summary(

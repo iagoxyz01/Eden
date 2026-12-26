@@ -60,6 +60,7 @@ SHAPES = {
     "pig": Grazer(0.21, 0.185, 0.165, 0.13, 0.050, (0.145, 0.138, 0.125), 0.12, (0.10, 0.17)),
     "sheep": Grazer(0.21, 0.200, 0.180, 0.17, 0.040, (0.105, 0.118, 0.108), 0.09, (0.14, 0.18)),
     "horse": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
+    "unicorn": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
 }
 
 
@@ -197,7 +198,14 @@ def _horse(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: floa
                     (0.034 + 0.022 * np.sin(np.pi * t),) * 3, "hair", "tail")
 
 
-_FEATURES = {"cow": _cow, "pig": _pig, "sheep": _sheep, "horse": _horse}
+def _unicorn(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float,
+             deep: float) -> None:
+    _horse(s, p, mid, head, f, k, wide, deep)
+    low = head + f @ vec(0, 0.085, 0.065)
+    s.tube(low, low + f @ vec(0, 0.17, 0.085), 0.027, 0.005, "gold", "horns", "horn")
+
+
+_FEATURES = {"cow": _cow, "pig": _pig, "sheep": _sheep, "horse": _horse, "unicorn": _unicorn}
 
 
 def _chicken(spec: CharacterSpec, p: Pose) -> Posed:

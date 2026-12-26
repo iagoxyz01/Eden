@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from PIL import Image, ImageDraw
 
 from spriteforge.animation.poses import BUILTIN
 from spriteforge.domain.base import slugify
@@ -22,7 +23,7 @@ from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.tileset_spec import Material
-from spriteforge.domain.view_spec import Direction, ViewSpec
+from spriteforge.domain.view_spec import Direction, ViewKind, ViewSpec
 from spriteforge.render.character import fit_character, render_character
 from spriteforge.render.noise import fractal
 from spriteforge.standalone import render_standalone
@@ -32,6 +33,7 @@ from spriteforge.tiles.ground import LIQUIDS, decorated, edge, ground, scraps
 Cells = NDArray[np.bool_]
 Rgba = NDArray[np.uint8]
 TILE = 32
+TRACK: Material = "asphalt"
 PHASES = 4  # drawings of moving water
 
 
@@ -72,6 +74,10 @@ class World:
     herds: list[Herd] = field(default_factory=list)
     lines: list[tuple[float, float, float, float]] = field(default_factory=list)  # white boxes, in cells
     start: tuple[float, float] = (15.0, 11.0)
+    view: ViewKind = "topdown"
+    paint: list[tuple[str, list[tuple[float, float]]]] = field(default_factory=list)  # colour, corners
+    route: list[tuple[float, float]] = field(default_factory=list)  # the middle of a race track
+    lane: float = 0.0  # from the middle of the track to its edge, in cells
 
     def __post_init__(self) -> None:
         self.rng = np.random.default_rng([self.seed, 41])
@@ -100,6 +106,58 @@ class World:
             cells[max(0, y0): y1 + width, max(0, x0): x1 + width] = True
         self._lay(material, cells)
 
+    def circuit(self, corners: list[tuple[float, float]], lane: float) -> None:
+        """A closed track that bends smoothly through the corners, with kerbs and a finish line."""
+        knots = np.array(corners, dtype=float)
+        a, b, c, d = (np.roll(knots, k, axis=0)[:, None] for k in (1, 0, -1, -2))
+        t = np.linspace(0, 1, 40, endpoint=False)[None, :, None]
+        curve = 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2
+                       + (3 * b - a - 3 * c + d) * t**3)
+        curve = curve.reshape(-1, 2)
+        # Points at equal distances, about half a cell.
+        closed = np.vstack([curve, curve[:1]])
+        along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(closed, axis=0).T))])
+        count = round(along[-1] * 2)
+        at = np.linspace(0, along[-1], count, endpoint=False)
+        middle = np.stack([np.interp(at, along, closed[:, k]) for k in (0, 1)], axis=1)
+        middle = np.mean([np.roll(middle, k, axis=0) for k in range(-6, 7)], axis=0)  # no sharp corner
+        ahead = np.roll(middle, -1, axis=0) - np.roll(middle, 1, axis=0)
+        ahead /= np.hypot(*ahead.T)[:, None]
+        side = np.stack([-ahead[:, 1], ahead[:, 0]], axis=1)
+        self.route, self.lane = [(float(x), float(y)) for x, y in middle], lane
+        cy, cx = np.mgrid[: self.rows, : self.cols] + 0.5
+        near = np.min(np.hypot(cx[..., None] - middle[:, 0], cy[..., None] - middle[:, 1]), axis=-1)
+        self._lay(TRACK, near < lane + 0.6)
+
+        def strip(i: int, inner: float, outer: float, colour: str) -> None:
+            j = (i + 1) % count
+            ends, ways = (middle[i], middle[j]), (side[i], side[j])
+            out = (ends[0] + ends[1] + (ways[0] + ways[1]) * outer) / 2
+            if np.hypot(*(middle - out).T).min() < abs(outer) - 0.03:
+                return  # inside a tight bend the edge would fold over itself
+            self.paint.append((colour, [(float(p[0]), float(p[1])) for p in (
+                ends[0] + ways[0] * inner, ends[1] + ways[1] * inner,
+                ends[1] + ways[1] * outer, ends[0] + ways[0] * outer)]))
+
+        came, goes = np.roll(ahead, 3, axis=0), np.roll(ahead, -3, axis=0)
+        turn = came[:, 0] * goes[:, 1] - came[:, 1] * goes[:, 0]
+        bend = np.convolve(np.concatenate([turn[-4:], turn, turn[:4]]), np.ones(9) / 9, "valid")
+        for i in range(count):
+            for edge_of in (-1, 1):
+                if abs(bend[i]) > 0.22:
+                    colour = "#d8434a" if i // 2 % 2 else "#f2efe6"
+                    strip(i, edge_of * (lane - 0.05), edge_of * (lane - 0.42), colour)
+                else:
+                    strip(i, edge_of * (lane - 0.05), edge_of * (lane - 0.14), "#e8e6dc")
+            if i % 6 < 3 and abs(bend[i]) <= 0.22:
+                strip(i, -0.05, 0.05, "#c9c6b8")
+        squares = 10
+        for row in range(3):
+            for k in range(squares):
+                x0 = -lane + 0.15 + k * (2 * lane - 0.3) / squares
+                strip(row - 1 if row else count - 1, x0, x0 + (2 * lane - 0.3) / squares,
+                      "#f4f2ea" if (row + k) % 2 else "#1d1d26")
+
     def _lay(self, material: Material, cells: Cells) -> None:
         for _, below in self.layers:
             below &= ~cells  # the newest ground wins
@@ -120,6 +178,10 @@ class World:
         for _, cells in self.layers:
             used |= cells
         cy, cx = np.mgrid[: self.rows, : self.cols] + 0.5
+        if self.route:  # a tree is wide, and a car that slides needs room
+            way = np.array(self.route)
+            near = np.min(np.hypot(cx[..., None] - way[:, 0], cy[..., None] - way[:, 1]), axis=-1)
+            used |= near < self.lane + 1.5
         for t in self.things:
             wide = max(t.width / TILE / 2 * 0.8, 0.6)
             used |= (abs(cx - t.x) < wide + 0.5) & (cy < t.y + 0.7) & (cy > t.y - t.height / TILE * 0.7)
@@ -171,6 +233,7 @@ class World:
 
     def data(self) -> dict[str, Any]:
         """The plan as plain data for an engine."""
+        route = [[round(x, 2), round(y, 2)] for x, y in self.route]
         return {
             "schema": "eden/map@1", "genre": self.genre, "title": self.title, "tile_size": TILE,
             "columns": self.cols, "rows": self.rows, "base": self.base, "cells": self.grid(),
@@ -180,7 +243,8 @@ class World:
                 "y": round(t.y, 2), "solid": t.solid, "facing": t.facing.value if t.facing else None,
             } for t in sorted(self.things, key=lambda t: t.y)],
             "creatures": [{"prompt": h.prompt, "count": h.count, "area": list(h.area), "size": h.size,
-                           "hostile": h.hostile} for h in self.herds]}
+                           "hostile": h.hostile} for h in self.herds],
+            **({"track": {"lane": self.lane, "route": route}} if route else {})}
 
 
 # --- the maps -----------------------------------------------------------------------------------
@@ -362,6 +426,24 @@ def _village(w: World) -> None:
                ("pedra", 40, 0.4))
 
 
+def _track(w: World) -> None:
+    w.pool("water", 28, 17.5, 4.6, 2.4)
+    w.pool("sand", 42.5, 26.5, 4.6, 3.6)
+    w.pool("sand", 4, 5, 4.4, 3.4)
+    w.circuit([(24, 28.4), (13, 28.4), (5.6, 25), (5.6, 18), (12, 14.6), (12.4, 9.6), (15.6, 4.6),
+               (23, 4.4), (28, 8.6), (34, 9.4), (39, 4.8), (44, 8), (42.6, 14), (37.4, 18.2),
+               (41.6, 23.4), (36, 28.2)], 2.1)
+    for x, y in ((3, 29.6), (2.2, 28.4), (2.4, 11), (3.4, 10.2), (45, 3), (45.6, 4.2), (17.8, 15.8),
+                 (17, 16.8), (45.4, 19), (44.8, 18)):
+        w.put("pneus", 44, x, y, 0.55)
+    for x in (18.4, 20, 21.6):
+        w.put("cone", 24, x, 24.6, 0.2)
+    w.put("bandeira quadriculada", (48, 64), 24, 24.9, 0.2)
+    w.start = (27, 28.4)
+    w.sprinkle(54, ("árvore", 80, 0.6), ("arbusto", 40, 0.4), ("pedra", 40, 0.45), ("flores", 26, 0),
+               ("pinheiro", 72, 0.5), ("flores", 26, 0))
+
+
 PLANS: dict[str, tuple[str, Material, Callable[[World], None]]] = {
     "rpg": ("Vila, cemitério e portal", "grass", _village),
     "fazenda": ("Fazenda com animais", "grass", _farm),
@@ -371,6 +453,7 @@ PLANS: dict[str, tuple[str, Material, Callable[[World], None]]] = {
     "estrategia": ("Reino e castelo", "grass", _kingdom),
     "defesa_de_torre": ("Caminho das torres", "grass", _road_of_towers),
     "esportes": ("Campo de futebol", "lawn", _pitch),
+    "corrida": ("Autódromo do lago", "lawn", _track),
 }
 
 
@@ -379,12 +462,19 @@ def plan_world(genre: str, seed: int = 1) -> World | None:
     if genre not in PLANS:
         return None
     title, base, lay = PLANS[genre]
-    world = World(genre, title, base, seed=seed)
+    world = (World(genre, title, base, 48, 33, seed, view="overhead") if genre == "corrida"
+             else World(genre, title, base, seed=seed))
     lay(world)
     return world
 
 
 # --- drawing ------------------------------------------------------------------------------------
+def _between(route: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The points of a closed route with three more after each one."""
+    ends = np.array([*route, route[0]])
+    return [tuple(a + (b - a) * k / 4) for a, b in pairwise(ends) for k in range(4)]
+
+
 def draw_ground(world: World, phase: int = 0) -> Rgba:
     """Every cell of the map. The phases differ only in the water and the lava."""
     base = ground(world.base, TILE, world.seed)
@@ -397,6 +487,8 @@ def draw_ground(world: World, phase: int = 0) -> Rgba:
                 out[y * TILE: (y + 1) * TILE, x * TILE: (x + 1) * TILE] = extra[rng.integers(len(extra))]
     wobble = 0.5 + (fractal(TILE, TILE, 3, 2, np.random.default_rng([world.seed, 77])) - 0.5)
     for material, cells in world.layers:
+        if world.route and material == TRACK:
+            continue  # the cells are for whoever reads the plan; the drawing follows the curve
         liquid = material in LIQUIDS
         top = ground(material, TILE, world.seed, phase / PHASES if liquid else 0.0)
         more = [] if material == "soil" else [
@@ -416,6 +508,23 @@ def draw_ground(world: World, phase: int = 0) -> Rgba:
         x0, y0, x1, y1 = (round(v * TILE) for v in (ax, ay, bx, by))
         part = out[y0: max(y1, y0 + 1), x0: max(x1, x0 + 1)]
         part[:] = (part * 0.25 + np.array([240, 244, 236]) * 0.75).astype(np.uint8)
+    if world.route:
+        tarmac = np.tile(ground(TRACK, TILE, world.seed), (world.rows, world.cols, 1))
+        for shoulder, shade in ((0.34, 0.45), (0.26, 0.82), (0.18, 1.0)):  # a dark rim, then the road
+            stamp = Image.new("1", (out.shape[1], out.shape[0]))
+            pen = ImageDraw.Draw(stamp)
+            r = (world.lane + shoulder) * TILE
+            for px, py in _between(world.route):
+                pen.ellipse((px * TILE - r, py * TILE - r, px * TILE + r, py * TILE + r), fill=1)
+            inside = np.asarray(stamp)
+            out[inside] = (tarmac[inside] * shade).astype(np.uint8)
+    if world.paint:
+        sheet = Image.fromarray(out)
+        brush = ImageDraw.Draw(sheet)
+        for colour, corners in world.paint:
+            brush.polygon([(x * TILE, y * TILE) for x, y in corners], fill=colour)
+        # The grain of the ground still shows through the paint.
+        out = (out * 0.22 + np.asarray(sheet) * 0.78).astype(np.uint8)
     return np.dstack([out, np.full(out.shape[:2], 255, np.uint8)])
 
 
@@ -434,18 +543,18 @@ def moving(world: World) -> list[Rgba]:
 
 @lru_cache(maxsize=256)
 def _picture(
-    prompt: str, width: int, height: int, facing: Direction | None,
+    prompt: str, width: int, height: int, facing: Direction | None, view: ViewKind = "topdown",
 ) -> tuple[Rgba, tuple[int, int]]:
     made = render_standalone(GenerationRequest(
-        task="object", prompt=prompt, width=width, height=height, view="topdown", seed=1,
+        task="object", prompt=prompt, width=width, height=height, view=view, seed=1,
         directions=[facing] if facing else None), 1, None)
     frame = made.frames[0]
     return frame.image, (round(frame.pivot[0]), round(frame.pivot[1]))
 
 
-def draw_thing(thing: Thing) -> tuple[Rgba, tuple[int, int]]:
+def draw_thing(thing: Thing, view: ViewKind = "topdown") -> tuple[Rgba, tuple[int, int]]:
     """The object and the point of its picture that stands on ``x, y``."""
-    return _picture(thing.prompt, thing.width, thing.height, thing.facing)
+    return _picture(thing.prompt, thing.width, thing.height, thing.facing, view)
 
 
 @dataclass(frozen=True)
@@ -494,7 +603,7 @@ def draw_creature(prompt: str, size: int, clips: tuple[str, ...], seed: int = 1)
 def draw_world(world: World, extra: Iterable[tuple[Rgba, tuple[int, int], float, float]] = ()) -> Rgba:
     """One picture of the whole map. ``extra`` adds characters: image, pivot and place in cells."""
     out = draw_ground(world)
-    all_of = [(*draw_thing(t), t.x, t.y) for t in world.things] + list(extra)
+    all_of = [(*draw_thing(t, world.view), t.x, t.y) for t in world.things] + list(extra)
     for image, (px, py), x, y in sorted(all_of, key=lambda a: a[3]):
         left, top = round(x * TILE) - px, round(y * TILE) - py
         h, w = image.shape[:2]
