@@ -28,6 +28,7 @@ class Genre:
     weapon: str | None = None  # used when the description names none
     turning: tuple[Direction, ...] = ()  # directions for vehicles and other extras
     foes: tuple[str, ...] = ()  # descriptions of enemies that suit the game
+    boss: str = ""  # drawn at twice the size of the others
 
     @property
     def has_character(self) -> bool:
@@ -43,6 +44,7 @@ _PLATFORM = ("jump", "fall", "land", "crouch")
 _SWORDPLAY = ("combo_1", "combo_2", "combo_3")
 _GUNPLAY = ("aim", "shoot", "reload")
 FOE_CLIPS = ("idle", "walk", "attack", "hurt", "death")  # what every enemy of a pack can do
+BOSS_CLIPS = (*FOE_CLIPS, "shoot", "cast")
 _HITS: tuple[Extra, ...] = (("vfx", "impacto", 64, 64), ("vfx", "poeira", 64, 64))
 
 GENRES: dict[str, Genre] = {g.name: g for g in [
@@ -69,13 +71,13 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "coracao pulsando", 32, 32), ("object", "gema azul girando", 32, 32),
            ("vfx", "poeira", 48, 48), ("tileset", "grama sobre terra", 32, 32),
            ("background", "floresta", 320, 180)), "herói ruivo com capa azul",
-          foes=("cogumelo", "tartaruga", "slime verde", "morcego", "peixe")),
+          foes=("cogumelo", "tartaruga", "slime verde", "morcego", "peixe"), boss="rei cogumelo"),
     Genre("corrida_infinita", "Corrida infinita (runner)", r"runner|corrida infinita|endless", "side",
           64, (E,), ("idle", "run", "jump", "double_jump", "fall", "land", "slide", "roll", "dash",
                      "fly", "hurt", "death", "cheer"),
           (("object", "moeda girando", 32, 32), ("object", "espinhos", 48, 32),
            ("object", "caixa", 48, 48), ("background", "cidade", 384, 180)), "menino com mochila",
-          foes=("ouriço", "morcego", "drone vermelho")),
+          foes=("ouriço", "morcego", "drone vermelho"), boss="rei dos slimes roxo"),
     Genre("rpg", "RPG e aventura (visto de cima)", r"\brpg\b|aventura|adventure|zelda", "topdown", 64,
           tuple(FOUR_DIRECTIONS), (*_BASIC, *_SWORDPLAY, "spin_attack", "block", "roll", "cast",
                                    "shoot", "interact", "pick_up", "item_get", "push", "carry_walk",
@@ -90,7 +92,8 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
           (("vfx", "fogo", 96, 96), ("vfx", "raio", 96, 96), ("vfx", "cura", 96, 96),
            ("vfx", "corte", 96, 96), ("ui", "painel", 200, 64), ("ui", "barra de vida", 96, 12),
            ("background", "caverna", 320, 180)), "mago ancião de barba branca",
-          foes=("goblin", "esqueleto", "lobo", "slime roxo", "orc")),
+          foes=("goblin", "esqueleto", "lobo", "slime roxo", "orc"),
+          boss="rei demônio com armadura negra, capa vermelha e espada"),
     Genre("acao", "Ação e hack and slash", r"hack|slash|roguelike|roguelite|\bacao\b|\bsouls", "topdown",
           96, tuple(EIGHT_DIRECTIONS), (*_BASIC, *_SWORDPLAY, "thrust", "spin_attack",
                                         "charge_attack", "dash", "roll", "block", "parry", "cast",
@@ -104,7 +107,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
           (("vfx", "projetil amarelo", 32, 32), ("vfx", "explosao", 96, 96), *_HITS,
            ("object", "tanque de guerra", 96, 64), ("object", "granada", 32, 32),
            ("background", "deserto", 384, 216)), "soldado moderno verde", tall=True, weapon="rifle",
-          foes=("torreta", "drone", "zumbi sem arma", "robô vermelho")),
+          foes=("torreta", "drone", "zumbi sem arma", "robô vermelho"), boss="mecha verde"),
     Genre("tiro_topo", "Tiro visto de cima (twin-stick)", r"twin.?stick|tiro (?:de|visto de) cima",
           "topdown", 64, tuple(EIGHT_DIRECTIONS), ("idle", "walk", "run", *_GUNPLAY, "shoot_auto",
                                                    "run_shoot", "throw_item", "roll", "dash",
@@ -156,7 +159,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
                   ("object", "asteroide girando", 48, 48), ("object", "gema verde girando", 32, 32),
                   ("vfx", "projetil azul", 32, 32), ("vfx", "explosao", 96, 96),
                   ("ui", "barra de vida", 96, 12), ("background", "espaço", 384, 216)),
-          turning=(E, W), foes=("drone", "drone vermelho", "torreta")),
+          turning=(E, W), foes=("drone", "drone vermelho", "torreta"), boss="encouraçado espacial"),
     Genre("nave", "Nave e tiro espacial (shmup)", r"\bnaves?\b|shmup|espacial|space|galaga", "overhead",
           64, extras=(("object", "nave espacial azul", 64, 64), ("object", "ovni verde", 64, 64),
                       ("object", "nave espacial vermelha", 64, 64), ("object", "aviao cinza", 64, 64),

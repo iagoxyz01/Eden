@@ -22,7 +22,7 @@ from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
-from spriteforge.domain.genres import FOE_CLIPS, get_genre
+from spriteforge.domain.genres import BOSS_CLIPS, FOE_CLIPS, get_genre
 from spriteforge.domain.metadata import (
     AssetMetadata,
     Box,
@@ -281,14 +281,18 @@ class SpriteForge:
         wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
         if not extras and ident:
             wanted = wanted[:1]
-        for foe in game.foes if foes else ():
+        enemies: list[tuple[str, tuple[str, ...], int]] = [(foe, FOE_CLIPS, 1) for foe in game.foes]
+        if game.boss:
+            enemies.append((game.boss, BOSS_CLIPS, 2))
+        for foe, clips, scale in enemies if foes else ():
+            large = min((size or game.size) * scale, 1024)
             enemy, _ = self.create_character(
                 foe, character_id=f"{ident}_{slugify(foe)}" if ident else None, seed=seed,
-                width=size or game.size, height=size or game.size, style=style, view=game.view,
+                width=large, height=large, style=style, view=game.view,
                 backend=backend, genre=genre, directions=directions or list(game.directions),
                 overwrite=overwrite)
             wanted.append(GenerationRequest(
-                task="character_animation", character_id=enemy.id, animations=list(FOE_CLIPS),
+                task="character_animation", character_id=enemy.id, animations=list(clips),
                 backend=backend, seed=None))
         results = []
         for i, request in enumerate(wanted):

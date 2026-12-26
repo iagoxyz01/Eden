@@ -320,6 +320,8 @@ avisa.
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+- **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes. `spriteforge game tiro --foes` traz os inimigos e o
+  chefe do jogo junto com o herói.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,

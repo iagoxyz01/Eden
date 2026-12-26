@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from spriteforge.domain.base import slugify
 from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
@@ -24,12 +25,16 @@ def make(task: str, prompt: str, w: int = 32, h: int = 32, **more: object) -> St
 
 @pytest.mark.parametrize(("text", "rig"), [
     ("cogumelo", "mushroom"), ("tartaruga", "shell"), ("ouriço", "shell"), ("torreta", "turret"),
-    ("drone vermelho", "drone"), ("peixe", "fish"), ("guerreiro com chapéu de cogumelo", "humanoid")])
+    ("drone vermelho", "drone"), ("peixe", "fish"), ("mecha verde", "mecha"),
+    ("robô gigante", "mecha"), ("robô", "humanoid"),
+    ("encouraçado espacial", "battleship"), ("rei dos slimes", "slime"), ("rei cogumelo", "mushroom"),
+    ("rei", "humanoid"), ("guerreiro com chapéu de cogumelo", "humanoid")])
 def test_side_enemies_are_understood(text: str, rig: str) -> None:
     assert design_from_prompt(text, 1).appearance.rig == rig
 
 
-@pytest.mark.parametrize("foe", ["cogumelo", "tartaruga", "torreta", "drone", "peixe"])
+@pytest.mark.parametrize("foe", ["cogumelo", "tartaruga", "torreta", "drone", "peixe", "mecha",
+                                 "encouraçado", "rei dos slimes"])
 def test_side_enemies_move_inside_the_canvas(forge: SpriteForge, foe: str) -> None:
     forge.create_character(foe, character_id="foe", seed=1, width=64, height=64, view="side")
     made = forge.generate(GenerationRequest(
@@ -118,6 +123,8 @@ def test_enemies_come_with_the_hero_when_asked(forge: SpriteForge) -> None:
     game = GENRES["rpg_turnos"]
     made = forge.create_game("rpg_turnos", "mago", character_id="mago", seed=1, size=48, extras=False,
                              foes=True, backend="procedural")
-    assert len(made) == 1 + len(game.foes)
+    assert len(made) == 2 + len(game.foes)
+    assert made[-1].metadata.width == 2 * made[0].metadata.width
     assert {m.metadata.character_id for m in made} == {
-        "mago", *(f"mago_{n}" for n in ("goblin", "esqueleto", "lobo", "slime_roxo", "orc"))}
+        "mago", *(f"mago_{n}" for n in ("goblin", "esqueleto", "lobo", "slime_roxo", "orc")),
+        f"mago_{slugify(game.boss)}"}

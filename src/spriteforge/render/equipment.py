@@ -22,6 +22,21 @@ def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
     s.ellipsoid(tip, (size * 0.45,) * 3, "flame_core", "flash", group="flash")
 
 
+def add_crown(s: Scene, at: Vec, f: Vec, r: float) -> None:
+    """A king's crown standing on ``at``."""
+    for i in range(12):
+        turn = f @ rot_y(i * 30)
+        tall = 0.55 if i % 2 else 0.95
+        s.ellipsoid(at + turn @ vec(0, r * tall * 0.5, r * 0.88), (r * 0.27, r * tall * 0.62, r * 0.13),
+                    "gold", "headgear", turn, "crown")
+    s.ellipsoid(at + f @ vec(0, r * 0.12, 0), (r * 1.04, r * 0.17, r * 1.04), "gold", "headgear", f,
+                "ring")
+    for side in (-38, 0, 38):
+        d = f @ rot_y(side)
+        s.ellipsoid(at + d @ vec(0, r * 0.14, r * 1.02), (r * 0.13, r * 0.13, r * 0.07), "cape",
+                    "headgear", d, "jewel")
+
+
 def add_weapon(
     s: Scene, kind: str, hand: Vec, f: Vec, draw: float = 0.0, string_hand: Vec | None = None,
     flash: float = 0.0, layer: str = "weapon",
