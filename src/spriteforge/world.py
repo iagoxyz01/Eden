@@ -327,7 +327,38 @@ def _pitch(w: World) -> None:
     w.start = (13, mid + 0.4)
 
 
+def _village(w: World) -> None:
+    w.pool("water", 25, 4, 4.2, 2.8)
+    w.pool("dirt", 24.5, 15.5, 4, 2.8)
+    w.road("path", (0, 9), (29, 9), width=2)
+    w.road("path", (6, 6), (6, 9), width=1)
+    w.road("path", (17, 6), (17, 9), width=1)
+    w.box("path", 9, 7, 14, 13)
+    w.put("casa", 128, 6.5, 6, 1.6)
+    w.put("casa azul", 128, 17.5, 6, 1.6)
+    w.put("casa verde", 128, 5.5, 15.6, 1.6)
+    w.put("estátua", (60, 96), 11.5, 8, 0.5)
+    w.put("poço", 64, 11.5, 12.4, 0.6)
+    w.put("placa", 40, 20.4, 8.7, 0.25)
+    w.put("barril", 36, 9, 5.9, 0.35)
+    w.put("caixa", 38, 20.3, 5.9, 0.4)
+    w.put("flores", 26, 4, 6.4)
+    w.put("flores", 26, 8.6, 15.8)
+    w.put("portal", 104, 26.8, 14.4, 1.0)
+    for x, y in ((22, 14.4), (23.4, 14.4), (22, 16.8), (23.4, 16.8)):
+        w.put("túmulo", 44, x, y, 0.4)
+    w.put("baú", 44, 27.6, 17.4, 0.45)
+    w.start = (11.5, 9.8)
+    w.herds += [Herd("galinha", 3, (2, 11.5, 8.6, 13), 36),
+                Herd("slime verde", 3, (12, 14, 19, 18.5), 48, True),
+                Herd("esqueleto com espada", 2, (21, 14, 27.5, 18), 64, True),
+                Herd("lobo", 1, (14, 13.5, 20, 18.5), 64, True)]
+    w.sprinkle(24, ("árvore", 96, 0.4), ("pinheiro", 96, 0.4), ("arbusto", 40, 0.4), ("flores", 26, 0),
+               ("pedra", 40, 0.4))
+
+
 PLANS: dict[str, tuple[str, Material, Callable[[World], None]]] = {
+    "rpg": ("Vila, cemitério e portal", "grass", _village),
     "fazenda": ("Fazenda com animais", "grass", _farm),
     "sobrevivencia": ("Acampamento na mata", "grass", _woods),
     "acao": ("Cripta com lava", "dirt", _crypt),
