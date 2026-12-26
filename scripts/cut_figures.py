@@ -74,7 +74,11 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     if "cream" in note:  # an apron or a hem that keeps its colour
         pale = (light > .72) & (rich < .45)
         out[pale & (hue > float(note["cream"])) & (hue < 62)] = 0  # type: ignore[arg-type]
-        out[(light > .8) & (rich < float(note.get("white", .035)))] = 0  # type: ignore[arg-type]
+        white = (light > .8) & (rich < float(note.get("white", .035)))  # type: ignore[arg-type]
+        glint = white & ~ndimage.binary_opening(white, iterations=2) & ndimage.binary_dilation(
+            out == STUFF.index("skin"), iterations=3)
+        out[white] = 0
+        out[glint] = STUFF.index("skin")
         out[seen & (hue > 38) & (hue < 69)] = 0  # gold and khaki
         out[grey] = 0
         out[(light > .5) & (rich > .1) & (hue > 172) & (hue < 230)] = STUFF.index("cloth")
@@ -318,7 +322,8 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
         whole_sheet = Image.fromarray(picture)  # a shape in the colour of a spot, with one inked edge
         pen = ImageDraw.Draw(whole_sheet)
         pen.polygon([tuple(p) for p in patch["shape"]], fill=whole_sheet.getpixel(tuple(patch["like"])))
-        pen.line([tuple(p) for p in patch["ink"]], fill="#0c1410", width=5, joint="curve")
+        pen.line([tuple(p) for p in patch["ink"]], fill="#0c1410", width=patch.get("width", 5),
+                 joint="curve")
         picture = np.asarray(whole_sheet)
     pieces: list[tuple[str, str, Rgba]] = []
     saved: dict[str, object] = {}

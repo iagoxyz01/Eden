@@ -85,6 +85,7 @@ _VILLAGE = (
     Part("Aldeã", "hero", "aldeã de roupa {a}", Stats(20, 1, .7, 0)),
     Part("Mercador", "hero", "mercador de roupa {a}", Stats(20, 1, .6, 0)),
     Part("Criança", "hero", "criança de roupa {a}", Stats(10, 1, 1.0, 0)),
+    Part("Menina", "hero", "menina de vestido {a}", Stats(10, 1, 1.0, 0)),
     Part("Rei", "hero", "rei de roupa {a}", Stats(40, 1, .6, 0)),
 )
 

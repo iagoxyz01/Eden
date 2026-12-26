@@ -135,7 +135,9 @@ def _colours(spec: CharacterSpec) -> tuple[tuple[str, str], ...]:
         hide = cast.hide_of(spec.painted, spec.prompt)
         return (*((stuff, m[name]) for stuff, name in wanted.items() if name in m and stuff != "skin"),
                 *((("skin", hide),) if hide else ()))
-    return tuple((stuff, m[name]) for stuff, name in wanted.items() if name in m)
+    hat = cast.hat_of(spec.painted, spec.prompt)
+    return (*((stuff, m[name]) for stuff, name in wanted.items() if name in m),
+            *((("hat", hat),) if hat else ()))
 
 
 def place(spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Direction) -> tuple[
