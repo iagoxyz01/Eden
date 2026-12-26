@@ -223,7 +223,8 @@ def _woods(w: World) -> None:
     w.start = (15, 11.4)
     w.herds += [Herd("zumbi", 3, (3, 12, 12, 18), 64, True),
                 Herd("aranha", 2, (19, 12, 28, 18), 56, True),
-                Herd("cobra", 1, (3, 2, 10, 8), 48, True)]
+                Herd("cobra", 1, (3, 2, 10, 8), 48, True),
+                Herd("lobisomem", 1, (12, 2, 19, 7), 112, True)]
     w.sprinkle(44, ("árvore", 96, 0.4), ("pinheiro", 96, 0.4), ("árvore morta", 88, 0.35),
                ("toco", 40, 0.4), ("pedra", 44, 0.45), ("minério", 44, 0.45), ("arbusto", 40, 0.4))
 
@@ -252,7 +253,8 @@ def _crypt(w: World) -> None:
     w.start = (15, 11.5)
     w.herds += [Herd("esqueleto com espada", 3, (18, 11, 26, 16.5), 80, True),
                 Herd("golem de pedra", 1, (12, 13, 17, 16.5), 96, True),
-                Herd("aranha", 2, (4, 5, 12, 11), 64, True)]
+                Herd("aranha", 2, (4, 5, 12, 11), 64, True),
+                Herd("demônio com asas e tridente", 1, (12, 5.6, 18, 8.4), 152, True)]
 
 
 def _town(w: World) -> None:
@@ -273,7 +275,8 @@ def _town(w: World) -> None:
     w.start = (16, 11.8)
     w.herds += [Herd("zumbi", 4, (2, 13.5, 18, 18.5), 64, True),
                 Herd("aranha", 2, (25, 14, 29, 18), 60, True),
-                Herd("olho voador", 2, (3, 2, 17, 7), 48, True)]
+                Herd("olho voador", 2, (3, 2, 17, 7), 48, True),
+                Herd("escorpião gigante", 1, (24.4, 2, 28.6, 7), 128, True)]
     w.sprinkle(18, ("árvore morta", 88, 0.35), ("pedra", 44, 0.45), ("cacto", 56, 0.3),
                ("pedra", 32, 0.3))
 
@@ -292,7 +295,8 @@ def _kingdom(w: World) -> None:
     w.put("minério", 44, 27.4, 15, 0.45)
     w.start = (14.5, 12)
     w.herds += [Herd("goblin verde", 4, (15, 15, 27, 18.6), 60, True),
-                Herd("dragão vermelho", 1, (9, 14, 14, 18), 128, True)]
+                Herd("dragão vermelho", 1, (9, 14, 14, 18), 128, True),
+                Herd("minotauro com machado", 1, (21, 14.8, 27, 18.4), 128, True)]
     w.sprinkle(22, ("árvore", 88, 0.4), ("pinheiro", 88, 0.4), ("pedra", 44, 0.45))
 
 
@@ -306,7 +310,8 @@ def _road_of_towers(w: World) -> None:
     w.start = (17, 14)
     w.herds += [Herd("aranha", 2, (1, 4.4, 9, 5.6), 56, True),
                 Herd("golem de pedra", 1, (8.4, 6, 9.6, 14), 80, True),
-                Herd("olho voador", 2, (16.4, 6.4, 25, 7.6), 48, True)]
+                Herd("olho voador", 2, (16.4, 6.4, 25, 7.6), 48, True),
+                Herd("treant", 1, (16.4, 6.4, 17.6, 13.6), 144, True)]
     w.sprinkle(26, ("árvore", 88, 0.4), ("pedra", 44, 0.45), ("arbusto", 40, 0.4), ("flores", 26, 0))
 
 

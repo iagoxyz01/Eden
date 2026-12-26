@@ -584,7 +584,7 @@ function stop(a, [x, y]) {
 function roam(b, dt) {
   if (b.busy) return;
   const far = Math.hypot(me.x - b.x, me.y - b.y), angry = b.herd.hostile && me.hp > 0 && far < SIZE * 2.4;
-  if (angry && far < SIZE * 0.42) {
+  if (angry && far < SIZE * 0.42 + Math.max(0, b.herd.size - SIZE) * 0.25) {
     head(b, me.x - b.x, me.y - b.y);
     if (clock > b.next) { b.play("attack", true); b.next = clock + 1300 + Math.random() * 900; } else b.keep("idle");
     return;
@@ -610,7 +610,8 @@ function populate() {
     let x, y, tries = 0;
     do { x = x0 + Math.random() * (x1 - x0); y = y0 + Math.random() * (y1 - y0); } while (solid(x, y) && ++tries < 60);
     const b = new Actor(herd.view, x, y, "S");
-    return Object.assign(b, { herd, until: 0, full: 30, hp: 30 });
+    const full = Math.round(30 * Math.max(1, herd.size / SIZE) ** 2); // a boss takes more blows
+    return Object.assign(b, { herd, until: 0, full, hp: full });
   })) : [];
 }
 

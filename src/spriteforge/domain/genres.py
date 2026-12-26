@@ -28,6 +28,7 @@ class Genre:
     weapon: str | None = None  # used when the description names none
     turning: tuple[Direction, ...] = ()  # directions for vehicles and other extras
     foes: tuple[str, ...] = ()  # enemies and animals that suit the game, each a character
+    boss: str = ""  # drawn at twice the size of the others
 
     @property
     def has_character(self) -> bool:
@@ -87,7 +88,8 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("vfx", "magia", 64, 64), ("vfx", "cura", 64, 64), ("ui", "painel", 160, 64),
            ("tileset", "grama sobre terra", 32, 32), ("tileset", "caminho sobre grama", 32, 32),
            ("tileset", "agua sobre grama", 32, 32)), "guerreira com capa verde",
-          foes=("slime verde", "esqueleto com espada", "lobo", "aranha", "dragao vermelho")),
+          foes=("slime verde", "esqueleto com espada", "lobo", "aranha", "dragao vermelho"),
+          boss="hidra"),
     Genre("rpg_turnos", "RPG de turnos", r"turnos?|turn.based|\bjrpg\b|pokemon", "side", 96, (E, W),
           ("idle", "walk", "attack", "combo_3", "thrust", "cast", "summon", "block", "drink",
            "throw_item", "hurt", "dizzy", "electrocuted", "death", "get_up", "victory",
@@ -106,7 +108,8 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "portal", 64, 64), ("object", "tocha", 32, 48), ("object", "cristal", 48, 48),
            ("tileset", "pedra sobre terra", 32, 32), ("tileset", "lava sobre pedra", 32, 32)),
           "cavaleiro negro com capa roxa",
-          foes=("esqueleto com espada", "golem de pedra", "aranha gigante", "dragao vermelho")),
+          foes=("esqueleto com espada", "golem de pedra", "aranha gigante", "dragao vermelho"),
+          boss="demônio com asas e tridente"),
     Genre("tiro", "Tiro de lado (run and gun)", r"run.?and.?gun|contra\b|metal slug|\btiro\b|shooter",
           "side", 128, (E, W), ("idle", "walk", "run", *_PLATFORM, *_GUNPLAY, "shoot_auto",
                                "run_shoot", "crouch_shoot", "prone_shoot", "shoot_up", "jump_shoot",
@@ -126,7 +129,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "arvore morta", 64, 64), ("object", "pneus", 48, 48),
            ("tileset", "pedra sobre areia", 32, 32), ("tileset", "asfalto sobre terra", 32, 32)),
           "astronauta laranja", weapon="rifle",
-          foes=("zumbi", "olho voador", "aranha")),
+          foes=("zumbi", "olho voador", "aranha"), boss="escorpião gigante"),
     Genre("sobrevivencia", "Sobrevivência e terror", r"sobreviv|survival|terror|horror|zumbis",
           "topdown", 64, tuple(FOUR_DIRECTIONS),
           (*_BASIC, *_GUNPLAY, "sneak", "crawl", "scared", "interact",
@@ -138,7 +141,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "arvore morta", 64, 64), ("object", "tumulo", 48, 48),
            ("tileset", "grama sobre terra", 32, 32), ("tileset", "agua sobre areia", 32, 32),
            ("tileset", "folhas sobre terra", 32, 32)), "sobrevivente com mochila", weapon="axe",
-          foes=("zumbi", "aranha", "cobra")),
+          foes=("zumbi", "aranha", "cobra"), boss="lobisomem"),
     Genre("fazenda", "Fazenda e simulação", r"fazenda|farm|simula|cozy|stardew", "topdown", 64,
           tuple(FOUR_DIRECTIONS), ("idle", "walk", "run", "till", "water", "plant", "chop", "mine",
                                    "build", "fish_cast", "fish_wait", "pick_up", "carry_walk",
@@ -166,7 +169,8 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("tileset", "grama sobre terra", 32, 32), ("tileset", "agua sobre areia", 32, 32)),
           "soldado azul",
           turning=(Direction.SE, Direction.SW, Direction.NE, Direction.NW),
-          foes=("goblin verde", "golem de pedra", "dragao vermelho")),
+          foes=("goblin verde", "golem de pedra", "dragao vermelho"),
+          boss="minotauro com machado"),
     Genre("defesa_de_torre", "Defesa de torres", r"torres?|tower defen[sc]e", "topdown", 64,
           tuple(FOUR_DIRECTIONS), ("idle", "walk", "attack", "hurt", "death"),
           (("object", "torre de arqueiro", 64, 96), ("object", "torre de canhao", 64, 96),
@@ -175,7 +179,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "pedra", 48, 48), ("object", "moeda", 32, 32), ("vfx", "projetil", 32, 32),
            ("vfx", "explosao", 64, 64), ("tileset", "terra sobre grama", 32, 32),
            ("tileset", "caminho sobre grama", 32, 32)), "goblin verde",
-          foes=("aranha", "golem de pedra", "olho voador", "dragao verde")),
+          foes=("aranha", "golem de pedra", "olho voador", "dragao verde"), boss="treant"),
     Genre("esportes", "Esportes", r"esporte|sports?\b|futebol|soccer|basquete|basket|tenis",
           "topdown", 64, tuple(EIGHT_DIRECTIONS),
           ("idle", "walk", "run", *_category("Esportes"), "slide", "jump",

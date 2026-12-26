@@ -63,3 +63,22 @@ def test_an_animal_gets_only_the_moves_it_can_make(tmp_path: object) -> None:
     assert not warnings
     clips = forge.genre_requests("fazenda", spec.id)[0].animations
     assert "walk" in clips and "fish_cast" not in clips
+
+
+# --- bosses -----------------------------------------------------------------------------------------
+@pytest.mark.parametrize(("prompt", "rig"), [
+    ("hidra", "hydra"), ("treant", "treant"), ("escorpião gigante", "scorpion"), ("rei slime", "slime")])
+def test_a_boss_fits_its_canvas_and_looks_different_from_each_side(prompt: str, rig: str) -> None:
+    spec = spec_of(prompt, 64)
+    assert spec.appearance.rig == rig
+    for clip in CORE.values():
+        drawn = [render_character(spec, clip, i, Direction.SE).rendered.rgba for i in range(clip.frames)]
+        assert all(m.clipped_pixels(image) == 0 and m.solid(image).mean() > 0.02 for image in drawn)
+        assert any(not np.array_equal(drawn[0], image) for image in drawn[1:]), clip.name
+    views = {render_character(spec, CORE["idle"], 0, d).rendered.rgba.tobytes() for d in Direction}
+    assert len(views) == 8
+
+
+def test_a_king_among_slimes_wears_a_crown() -> None:
+    assert design_from_prompt("rei slime", 1).equipment.headgear == "crown"
+    assert design_from_prompt("slime verde", 1).equipment.headgear == "none"

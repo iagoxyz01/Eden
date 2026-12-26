@@ -137,19 +137,21 @@ def test_game_pack_without_a_character(forge: SpriteForge) -> None:
 @pytest.mark.parametrize("genre", [
     g for g in GENRES.values() if g.foes and g.view != "side"], ids=lambda g: g.name)
 def test_enemies_of_a_genre_are_known_bodies(genre) -> None:  # type: ignore[no-untyped-def]
-    for prompt in genre.foes:
+    for prompt in (*genre.foes, *filter(None, [genre.boss])):
         design = design_from_prompt(prompt, 1)
-        people = prompt.startswith(("zumbi", "esqueleto", "goblin"))
+        people = prompt.startswith(("zumbi", "esqueleto", "goblin", "demônio", "minotauro", "lobisomem"))
         assert (design.appearance.rig == "humanoid") == people
         assert not design.unmatched, prompt
 
 
 def test_a_farm_comes_with_its_animals(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch) -> None:
     farm = replace(GENRES["fazenda"], animations=("idle", "walk"), extras=(), size=48,
-                   directions=(Direction.S,), foes=("vaca", "galinha"))
+                   directions=(Direction.S,), foes=("vaca", "galinha"), boss="hidra")
     monkeypatch.setitem(GENRES, "fazenda", farm)
     made = forge.create_game("fazenda", character_id="ana", foes=True)
-    assert [r.metadata.character_id for r in made] == ["ana", "ana_vaca", "ana_galinha"]
+    assert [r.metadata.character_id for r in made] == [
+        "ana", "ana_vaca", "ana_galinha", "ana_hidra"]
+    assert [forge.workspace.load_character(c).width for c in ("ana_vaca", "ana_hidra")] == [48, 96]
     assert {f.animation for f in made[1].metadata.frames} == set(FOE_CLIPS)
     assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
 

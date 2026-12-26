@@ -95,6 +95,7 @@ spriteforge moves                                              # lista as 130 an
 spriteforge game luta "lutador de karatê com faixa vermelha" --id ken
 spriteforge game corrida                                       # carros, motos e caminhões em 8 direções
 spriteforge game fazenda "fazendeira de camisa vermelha" --foes  # com vaca, porco, ovelha, galinha e cavalo
+spriteforge game acao --foes                                   # com inimigos e o chefe, num quadro com o dobro do lado
 spriteforge map fazenda --out mapa                             # mapa pronto: imagem e planta em JSON
 ```
 
@@ -327,6 +328,16 @@ avisa.
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+- **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
+  - Gente: capitão pirata, princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador.
+  - Com cabeça de animal: minotauro, lobisomem, homem lagarto, homem gato, homem porco, harpia.
+  - Corpo: gordo, magro, musculoso, gigante, baixinho, criança. Asas de penas ou de morcego.
+  - Cabelo: moicano, black power, coque, coque de samurai, maria-chiquinha, trança. Roupa: vestido, jaleco,
+    casaco, jaqueta, macacão.
+  - Na cabeça e no rosto: chapéu de cowboy, de pirata e de cozinheiro, bandana, kabuto, elmo viking, óculos,
+    óculos de aviador, tapa-olho, máscara, cachecol.
+  - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete.
+  - Chefes: hidra, treant (árvore viva), escorpião gigante, rei slime; "chefe" deixa uma pessoa maior.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,

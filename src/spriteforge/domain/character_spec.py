@@ -12,15 +12,22 @@ Style = Literal["pixel_art", "flat", "anime", "painted"]
 RigKind = Literal[
     "humanoid", "slime", "ghost", "bat", "quadruped", "cow", "pig", "sheep", "horse", "chicken",
     "spider", "crab", "snake", "eye", "plant", "golem", "dragon", "mushroom", "shell", "turret",
-    "drone", "fish",
+    "drone", "fish", "hydra", "treant", "scorpion",
 ]
-Hair = Literal["none", "short", "long", "spiky", "ponytail", "topknot"]
-Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt"]
+Hair = Literal[
+    "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
+    "braid",
+]
+Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls"]
+Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird"]
+Extra = Literal["glasses", "eyepatch", "mask", "scarf"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
+    "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
 ]
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
+    "katana", "greatsword", "scythe", "mace", "trident", "club",
 ]
 OffHand = Literal["none", "shield", "torch", "book", "sword", "dagger"]
 
@@ -35,6 +42,7 @@ class BodyProportions(SpecModel):
     limb_radius: float = Field(default=0.050, ge=0.015, le=0.12)
     bulk: float = Field(default=1.0, ge=0.5, le=1.8)
     height: float = Field(default=1.0, ge=0.3, le=1.4)
+    belly: float = Field(default=0, ge=0, le=1.2)
 
 
 class Equipment(SpecModel):
@@ -55,6 +63,9 @@ class Appearance(SpecModel):
     tail: bool = False
     skeletal: bool = False
     outfit: Outfit = "tunic"
+    face: Face = Field(default="human", description="Head of an animal on a human body")
+    wings: Literal["none", "feather", "bat"] = "none"
+    extras: list[Extra] = Field(default_factory=list, max_length=4)
     materials: dict[str, str] = Field(default_factory=dict, description="material -> base hex")
 
 
