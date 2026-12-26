@@ -79,6 +79,8 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
             out == STUFF.index("skin"), iterations=3)
         out[white] = 0
         out[glint] = STUFF.index("skin")
+    if "pale" in note:  # a face as white as the clothes, told apart by its warmth
+        out[(light > .8) & (rich > .015) & (rich < .16) & (hue < 44)] = STUFF.index("skin")
         out[seen & (hue > 38) & (hue < 69)] = 0  # gold and khaki
         out[grey] = 0
         out[(light > .5) & (rich > .1) & (hue > 172) & (hue < 230)] = STUFF.index("cloth")
@@ -237,7 +239,8 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
             (reach["arm_r_2"] < 3.5) & (stuff == STUFF.index("skin")))), "arm_r_2", owner)
     if robe:  # a sleeve ends at the hand, and the robe behind it goes on
         palm = ndimage.binary_dilation(ndimage.binary_opening(
-            stuff == STUFF.index("skin"), iterations=2), iterations=4)
+            stuff == STUFF.index("skin"), iterations=2), iterations=int(
+                note.get("palm", 4) if view != "E" else 4))  # type: ignore[call-overload]
         for side in "rl" if view != "E" else "r":
             past = (ys > at[f"wrist_{side}"][1] - .01 * BODY) & ~palm & (
                 (stuff == STUFF.index("cloth")) | ("cream" in note and view != "E"))
@@ -277,6 +280,8 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     keep("back", (behind | loose) & solid)
     keep("head", solid & (owner == "head") & ~behind)
     trunk = solid & (owner == "body") & ~loose
+    if "palm" in note:  # crumbs of the cuffs
+        trunk &= ndimage.binary_opening(trunk, iterations=7) | (np.abs(xs - at["neck"][0]) < .12 * BODY)
     if view == "E" and "cream" in note:  # the outline of the hand does not stay on the coat
         trunk &= ~ndimage.binary_dilation(np.char.startswith(owner, "arm"), iterations=5)
     middle = ndimage.binary_closing(np.pad(trunk, 60), iterations=26)[60:-60, 60:-60]

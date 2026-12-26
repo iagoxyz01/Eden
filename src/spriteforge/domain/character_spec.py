@@ -135,6 +135,8 @@ class CharacterSpec(SpecModel):
     alpha_policy: Literal["binary", "continuous"] = "binary"
     painted: str | None = Field(default=None, max_length=40, description=(
         "A painted figure of ``spriteforge.overworld`` instead of the modelled body"))
+    painted_head: str | None = Field(default=None, max_length=40, description=(
+        "Another painted figure whose head this one wears"))
     lora_paths: list[str] = Field(default_factory=list, max_length=4)
     reference_hashes: list[str] = Field(default_factory=list)
 

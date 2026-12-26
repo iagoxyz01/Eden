@@ -67,6 +67,7 @@ class Capabilities(Strict):
     equipment: dict[str, list[str]]
     pixel_grids: list[int]
     physiques: list[dict[str, Any]]
+    overworld: dict[str, list[dict[str, Any]]]
     gear: list[dict[str, Any]]
     backends: list[dict[str, Any]]
     limits: dict[str, int]
