@@ -33,11 +33,13 @@ def closed(mask: Mask, side: int) -> Mask:
     return shrink(grow(np.pad(mask, side), side), side)[side:-side, side:-side]
 
 
-def waist_of(up: np.ndarray, side: np.ndarray, belt: np.ndarray) -> tuple[np.ndarray, float] | None:
+def waist_of(
+    up: np.ndarray, side: np.ndarray, belt: np.ndarray, beyond: float = 0,
+) -> tuple[np.ndarray, float] | None:
     """How far up the sash is at each distance from the spine, and how wide it is.
 
     Under a big belly it slopes. All three are pictures of the same size, ``belt`` a mask.
-    Its hanging ends do not count.
+    Its hanging ends do not count. ``beyond`` is how far the slope goes on past the seen part.
     """
     across, high = side[belt], up[belt]
     if len(across) < 60:
@@ -57,5 +59,5 @@ def waist_of(up: np.ndarray, side: np.ndarray, belt: np.ndarray) -> tuple[np.nda
     if not slopes:
         return None
     slope = float(np.median(slopes))
-    line = np.median(y - slope * x) + slope * np.clip(side, first, last)
+    line = np.median(y - slope * x) + slope * np.clip(side, first - beyond, last + beyond)
     return np.asarray(line), last - first

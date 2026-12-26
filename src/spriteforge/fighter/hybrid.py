@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Literal, get_args
 
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.keyposes import LEGS_ONLY
-from spriteforge.fighter.masks import closed, grow, shrink
+from spriteforge.fighter.masks import closed, grow, shrink, waist_of
 from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
@@ -300,7 +300,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     under = rough_parts(drawing, physique, without=("arm_near", "arm_far"),
                         grow=1.12 if physique.creature else 0.86)
     solid = drawing.image[..., 3] > 0
-    lap_ = np.zeros_like(solid)
+    lap_, about_hips, sash = np.zeros_like(solid), np.zeros_like(solid), None
     if physique.creature and drawing.stuff is not None:  # a fist on the hip hides trousers, not hide
         under, size = under.copy(), ImageFilter.BoxBlur(round(0.05 * drawing.scale))
 
@@ -309,9 +309,15 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             return np.asarray(Image.fromarray(there.astype(np.uint8) * 255).filter(size))
 
         hips = [_spot(drawing, drawing.joints[f"hip_{s}"]) for s in "rl"]
+        about_hips = np.hypot(x - hips[0][0], y - hips[0][1]) < 0.25 * drawing.scale
         lap_ = np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hips)) < 0.16 * drawing.scale
         lap_ &= wide & (about("cloth") > about("skin")) & (under == names.index(TORSO) + 1)
         under[lap_] = names.index("legs") + 1
+        sash = _sash(drawing, solid & ~wide)
+        if sash is not None:  # over it is hide, unless a lifted thigh is there
+            above = wide & sash.above & ~_thighs(drawing) & (under == names.index("legs") + 1)
+            under[above] = names.index(TORSO) + 1
+            lap_ &= ~above
     light = drawing.image[..., :3].max(-1)
     out = drawing.image.copy()
     out[arms] = 0
@@ -344,6 +350,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if part != "legs" and physique.red:  # nor do teeth, a throat or orange lights
             scales = source & (drawing.image[..., 0] > 2.2 * drawing.image[..., 1])
             source = scales if scales.sum() >= 200 else source
+        if part == TORSO and sash is not None:  # nor does the glow of the sash on the hide beside it
+            assert drawing.stuff is not None
+            clear = source & ~grow(drawing.stuff == MADE_OF.index("belt"), 11)
+            source = clear if clear.sum() >= 200 else source
         if part == TORSO and drawing.relief:
             source &= _above_waist(drawing)
         if not hidden.any() or source.sum() < 200:
@@ -368,6 +378,14 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     if drawing.chest is not None and physique.creature:
         painted = _painted_chest(drawing)
         painted[under == names.index("legs") + 1] = 0  # trousers take the colours of the character
+        if sash is not None:  # over the sash he painted some trousers, or the backdrop
+            bare = solid & ~wide & (labels == names.index(TORSO)) & (light > 60)
+            if drawing.stuff is not None:
+                bare &= np.isin(drawing.stuff, [MADE_OF.index(m) for m in ("other", "skin")])
+            if bare.sum() >= 200:
+                most = np.quantile(_hue(drawing.image)[bare], 0.95, axis=0) + np.array((0.1, 1, 0.04))
+                odd = (_hue(painted) > most).any(-1)
+                painted[sash.above & about_hips & grow(odd, 5)] = 0
         # The painter also closed the gap between a bent arm and the back, which was backdrop before.
         there = out[..., 3] > 0
         gap = closed(there, 2 * round(0.04 * drawing.scale) + 1) & ~there & ~arms & ~solid
@@ -390,6 +408,11 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if pin.any():  # at the hip, where the hand hid both the sash and the trousers
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
+        if sash is not None:  # it goes on where the hand or the arm was
+            band = wide & (out[..., 3] > 0) & sash.band & ~_thighs(drawing)
+            if band.sum() >= 30:
+                out[band] = sash.colour[band]
+                made |= band
     else:  # a jacket has no window where an arm was, nor a step in its side
         full = out[..., 3] > 0
         open_ = ~full
@@ -406,6 +429,16 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             joint = _spot(drawing, drawing.joints[f"shoulder_{side}"])
             empty &= np.hypot(x - joint[0], y - joint[1]) > 0.05 * drawing.scale
         out[empty] = 0
+    if sash is not None:
+        full = out[..., 3] > 0
+        near = wide & sash.above & about_hips
+        slit = closed(full, 2 * round(0.03 * drawing.scale) + 1) & ~full & near
+        if slit.any():  # between the sash and the hide
+            out[slit] = _fill(out, slit, drawing)[slit]
+            made |= slit
+        thin = full & near & ~grow(shrink(full, 2 * round(0.008 * drawing.scale) + 1),
+                                   2 * round(0.011 * drawing.scale) + 1)
+        out[thin] = 0  # ink that stands alone where the arm was
     if drawing.relief:  # the edges of the plates, or the muscles, go on under the arm
         light = drawing.relief(drawing)
         chest = made & (under == names.index(TORSO) + 1)
@@ -435,6 +468,71 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
     return out
+
+
+@dataclass(frozen=True)
+class _Sash:
+    """Where the sash goes round the waist, also where nobody drew it."""
+
+    band: np.ndarray
+    above: np.ndarray
+    colour: Rgba
+
+
+def _thighs(drawing: Drawing) -> np.ndarray:
+    """The thighs without the hips: a lifted one hides the sash."""
+    y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
+    out = np.zeros(x.shape, bool)
+    for side in "rl":
+        hip, knee = (np.array(_spot(drawing, drawing.joints[f"{n}_{side}"])) for n in ("hip", "knee"))
+        start = hip + (knee - hip) * 0.35
+        way = knee - start
+        share = np.clip(((x - start[0]) * way[0] + (y - start[1]) * way[1]) / max(way @ way, 1.0), 0, 1)
+        far = np.hypot(x - start[0] - share * way[0], y - start[1] - share * way[1])
+        out |= far < 0.1 * drawing.scale
+    return out
+
+
+def _sash(drawing: Drawing, seen: np.ndarray) -> _Sash | None:
+    """The sash of a creature, from the part of it that is ``seen``."""
+    assert drawing.stuff is not None
+    y, x = np.mgrid[: seen.shape[0], : seen.shape[1]]
+    neck, right, left = (np.array(_spot(drawing, drawing.joints[n])) for n in ("neck", "hip_r", "hip_l"))
+    hips = (right + left) / 2
+    way = (neck - hips) / max(float(np.hypot(*(neck - hips))), 1.0)
+    up = (x - hips[0]) * way[0] + (y - hips[1]) * way[1]
+    side = (x - hips[0]) * way[1] - (y - hips[1]) * way[0]
+    belt = seen & (drawing.stuff == MADE_OF.index("belt")) & (np.hypot(up, side) < 0.3 * drawing.scale)
+    found = waist_of(up, side, belt, beyond=0.12 * drawing.scale)
+    if found is None or found[1] < 0.07 * drawing.scale:
+        return None
+    if np.ptp(found[0]) > 0.45 * (found[1] + 0.24 * drawing.scale):  # a loose end, not the waist
+        return None
+    depth = found[0] - up
+    # Its hanging ends are narrow: the band is as deep as most of its width is filled.
+    columns = max(int(found[1]), 1)
+    filled = [(belt & (depth >= d) & (depth < d + 1)).sum() > 0.5 * columns
+              for d in range(round(0.09 * drawing.scale))]
+    deep = float(max((d for d, full in enumerate(filled) if full), default=0) + 1)
+    if deep < 0.02 * drawing.scale:  # thin, or full of folds: as deep as it would be without them
+        area = (belt & (np.abs(depth) < 0.04 * drawing.scale)).sum() / columns
+        deep = float(np.clip(area, 0.02 * drawing.scale, 0.04 * drawing.scale))
+    tones = drawing.image[belt][:, :3]
+    tone = np.median(tones[tones.max(-1) >= np.median(tones.max(-1))], 0)
+    line = max(0.004 * drawing.scale, 1.0)
+    high = 0.15 * deep  # the line runs a little under the upper edge
+    shade = np.where(depth > deep * 0.7, 0.8, 1.0)
+    shade[(depth < line - high) | (depth > deep - line)] = 0.25
+    colour = np.zeros_like(drawing.image)
+    colour[..., :3] = (tone * shade[..., None]).astype(np.uint8)
+    colour[..., 3] = 255
+    return _Sash((depth >= -high) & (depth <= deep), depth < -high, colour)
+
+
+def _hue(image: Rgba) -> np.ndarray:
+    """The share of red, green and blue in each pixel, however bright it is."""
+    colour = image[..., :3].astype(np.float32) + 4
+    return np.asarray(colour / colour.sum(-1, keepdims=True))
 
 
 def _painted_chest(drawing: Drawing) -> Rgba:

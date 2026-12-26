@@ -19,7 +19,7 @@ from spriteforge.fighter import heads
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, box_mean, combine, rough_parts, trace_parts
-from spriteforge.fighter.masks import grow, shrink, waist_of
+from spriteforge.fighter.masks import grow, odd, shrink, waist_of
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, Physique
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
@@ -213,6 +213,33 @@ def _lit(light: np.ndarray, part: str) -> float:
     return float(np.clip(max(usual, 0.8 * bright), 0.4 * LIT[part], 2 * LIT[part]))
 
 
+def _pale(level: np.ndarray, mask: np.ndarray, bright: float) -> np.ndarray:
+    """The light and shadow of cloth in a pale colour.
+
+    The uniforms were painted dark blue. On white, their deep shadows look like dirt, and so does the
+    grain of the picture. The shadows get lighter, and thin lines stay.
+    """
+    share = min(max((bright - 0.5) / 0.3, 0.0), 1.0)
+    if share == 0:
+        return level
+    top, left = (int(v.min()) for v in np.nonzero(mask))
+    bottom, right = (int(v.max()) + 1 for v in np.nonzero(mask))
+    inside = mask[top:bottom, left:right]
+    tones = np.full(inside.shape, 255, np.uint8)
+    tones[inside] = (np.clip(level, 0, 1) * 255).astype(np.uint8)
+    size = odd(0.014 * max(mask.shape))
+    even = Image.fromarray(tones).filter(ImageFilter.MedianFilter(5))
+    broad = np.asarray(even.filter(ImageFilter.MaxFilter(size)).filter(ImageFilter.MinFilter(size)))
+    # Only cloth counts at its edge, not the paper around it.
+    around = box_mean(box_mean(np.dstack([broad * inside, inside]).astype(np.float32), 3), 3)
+    shade = np.clip((around[..., 0] / np.maximum(around[..., 1], 1e-3))[inside] / 255, 0.05, 1)
+    grain = level / shade
+    calm = np.asarray(even, np.float32)[inside] / 255 / shade
+    grain = np.where(np.abs(grain - calm) < 0.3, calm, grain)
+    lifted = np.interp(shade, (0, 0.15, 0.4, 0.75, 1), (0.6, 0.62, 0.74, 0.92, 1)) * np.minimum(grain, 1.15)
+    return np.asarray(level * (1 - share) + np.minimum(lifted, np.maximum(level, 1)) * share)
+
+
 def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarray | None = None) -> Rgba:
     """Give each part a new base colour and keep the painted light and shadow."""
     if legs is not None and "trousers" in colours:
@@ -226,7 +253,10 @@ def dye(image: Rgba, parts: np.ndarray, colours: dict[str, str], legs: np.ndarra
         if part not in colours or not mask.any():
             continue
         base = np.array([int(colours[part][i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
-        level = (light[mask] / _lit(light[mask], part))[:, None]
+        level = light[mask] / _lit(light[mask], part)
+        if part == "cloth":
+            level = _pale(level, mask, float(base @ (0.299, 0.587, 0.114)))
+        level = level[:, None]
         shine = np.clip(level - 1, 0, 1) * 0.6
         made = np.minimum(level, 1) ** 0.9 * base * (1 - shine) + shine
         out[mask, :3] = np.clip(made * 255 + 0.5, 0, 255).astype(np.uint8)

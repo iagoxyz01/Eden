@@ -47,6 +47,7 @@ from spriteforge.fighter.hybrid import (
     part_map,
     parts_of,
     turned_head,
+    without_arms,
 )
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, joints_of
 from spriteforge.fighter.matte import cut_out
@@ -527,6 +528,28 @@ def test_a_text_chooses_the_haircut() -> None:
     assert heads.chosen("atletico", "careca", "own") is None
     with pytest.raises(ValueError, match="cabeça"):
         heads.chosen("atletico", "", "peruca")
+
+
+def test_black_power_and_dreads_fit_every_person_that_has_them() -> None:
+    hair = kit.MADE_OF.index("hair")
+    colours = {"skin": "#e0a070", "hair": "#30a040", "cloth": "#f0f0f4", "cape": "#b02030"}
+    for body, text in (("pesado", "lutador gordo"), ("alto", "lutador magro"), ("feminino", "lutadora")):
+        for style, words in (("afro", "de black power"), ("dreads", "de dreads")):
+            assert heads.chosen(body, f"{text} {words}") == style
+            worn = kit.paint(colours, body, poses=["idle"], head=style)["idle"]
+            green = worn.image[(worn.stuff == hair) & (worn.limbs == 1)][:, :3].astype(int)
+            assert len(green) > 1500 and (green[:, 1] > green[:, 0]).mean() > 0.6, (body, style)
+
+
+def test_white_cloth_has_light_shadows_and_dark_lines() -> None:
+    light = {}
+    for name, colour in (("white", "#f0f0f4"), ("navy", "#203060")):
+        worn = kit.paint({"skin": "#e0a070", "hair": "#302018", "cloth": colour, "cape": "#202024"},
+                         "alto", poses=["walk1"])["walk1"]
+        cloth = worn.image[(worn.stuff == kit.MADE_OF.index("cloth")) & (worn.image[..., 3] > 200)]
+        light[name] = cloth[:, :3].max(-1).astype(float) / int(colour[-2:], 16)
+    assert np.quantile(light["white"], 0.1) > 0.55 > np.quantile(light["navy"], 0.1)
+    assert light["white"].min() < 0.35
 
 
 def test_a_woman_has_as_many_haircuts_as_a_man() -> None:
@@ -1402,7 +1425,7 @@ def test_every_weapon_asks_only_for_poses_that_the_body_has(body: str) -> None:
 def test_a_fist_on_the_hip_hides_trousers() -> None:
     from spriteforge.fighter.hybrid import without_arms
 
-    wolf = kit.paint(COLOURS, "lobo", poses=["fierce_3"])["fierce_3"]
+    wolf = kit.paint(COLOURS, "lobo", poses=["taunt"])["taunt"]
     x, y = wolf.joints["wrist_l"][:2] * wolf.scale
     x, y = round(wolf.ground[0] + x), round(wolf.ground[1] - y)
     whole = without_arms(wolf, PHYSIQUES["lobo"])
@@ -1420,3 +1443,16 @@ def test_a_fist_on_the_hip_leaves_no_hole_when_it_moves_away(pose: str) -> None:
     y = round(drawing.ground[1] - hip[1] * drawing.scale)
     left = without_arms(drawing, PHYSIQUES["golem"])[y - 20: y + 20, x - 20: x + 20, 3]
     assert (left > 128).mean() > 0.97
+
+
+def test_the_sash_of_a_creature_goes_on_where_a_hand_lay_on_it() -> None:
+    materials = {"skin": "#8a8a88", "hair": "#8a4a20", "cloth": "#2b6a4a", "cape": "#d03030",
+                 "pants": "#2b6a4a"}
+    drawing = kit.paint(materials, "golem", poses=["taunt"])["taunt"]
+    body = without_arms(drawing, PHYSIQUES["golem"])
+    red, green, _ = np.moveaxis(body[..., :3].astype(int), -1, 0)
+    sash = (red > 1.8 * green) & (red > 80) & (body[..., 3] > 0)
+    full = body[..., 3] > 0
+    rows = np.flatnonzero(sash.any(1))
+    widest = max((np.ptp(np.flatnonzero(sash[r])) + 1) / np.ptp(np.flatnonzero(full[r])) for r in rows)
+    assert widest > 0.8  # from the back to the front, not only beside the hand
