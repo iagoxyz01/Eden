@@ -442,6 +442,9 @@ class SpriteForge:
             named = read_colors(text)[0]
             if sash:
                 spec.appearance.materials["cape"] = sash
+            elif not cloths and "cape" not in named and not physique.creature:
+                spec.appearance.materials["cape"] = cloak.apart(
+                    spec.appearance.materials["cape"], spec.appearance.materials["cloth"])
             pieces = {} if physique.creature else pieces_of(
                 text, spec.appearance.materials, named)
             armoured = not physique.creature and armour.asked(text)
@@ -479,7 +482,8 @@ class SpriteForge:
                 pieces.pop("gloves", None)
                 colours["gloves"] = colours["skin"]
             painted = drawings = kit.paint(colours, drawn, parts, below, poses, head)
-            drawings = hide.wear(drawings, scales, parts)
+            drawings = hide.wear(
+                drawings, scales, parts, drawn, hide.second(request.prompt, physique))
             if shirtless:
                 drawings = torso.bare(drawings, drawn)
             if armoured:

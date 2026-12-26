@@ -766,9 +766,30 @@ def test_wings_and_tails_that_a_body_is_born_with(body, text, worn):
 @pytest.mark.parametrize(("body", "text", "colour"), [
     ("demonio", "demônio azul", "#3a68c4"), ("demonio", "demônio com calça verde", None),
     ("demonio", "demônio vermelho", None), ("dragao", "dragão verde com asas", "#3f9a4a"),
-    ("leao", "leão azul", None)])
+    ("leao", "leão azul", "#3a68c4"), ("robo", "robô de batalha vermelho com espada", "#c23b3b"),
+    ("lobo", "lobisomem de calça preta", None), ("gorila", "gorila com luvas verdes", None)])
 def test_the_colour_of_a_hide_comes_from_the_text(body, text, colour):
     assert hide.asked(text, PHYSIQUES[body]) == colour
+
+
+def test_a_robot_of_two_colours_has_the_second_on_its_arms() -> None:
+    robot = PHYSIQUES["robo"]
+    assert hide.asked("robô de batalha azul e dourado", robot) == "#3a68c4"
+    assert hide.second("robô de batalha azul e dourado", robot) == "#e0ac35"
+    assert hide.second("robô azul e gigante", robot) is None
+    assert hide.second("robô azul de calça preta e branca", robot) is None
+
+
+@pytest.mark.parametrize("body", ["leao", "gorila", "crocodilo", "lobo", "robo", "esqueleto", "golem"])
+def test_every_creature_takes_a_colour_and_keeps_its_clothes(body: str) -> None:
+    before = kit.paint(COLOURS, body, poses=["idle", "jab"])
+    after = hide.wear(before, "#c23b3b", None, body)
+    for pose, old in before.items():
+        new, there = after[pose].image.astype(int), old.image[..., 3] > 200
+        own = there & (old.stuff == 0) & (new[..., :3].max(-1) > 90)
+        red = new[..., 0] > 1.5 * np.maximum(new[..., 1], new[..., 2])
+        assert red[own].mean() > 0.7, pose
+        assert np.array_equal(new[there & (old.stuff == 3)], old.image[there & (old.stuff == 3)])
 
 
 def test_the_bent_back_of_the_short_master_is_whole_behind_his_arm():

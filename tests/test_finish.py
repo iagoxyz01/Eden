@@ -200,3 +200,13 @@ def test_who_asks_for_boots_gets_the_trousers_tucked_in(tmp_path) -> None:
         return int(((image[..., 2] > image[..., 0] + 25) & (image[..., 3] > 0)).sum())
 
     assert blue(high.frames[0]) < 0.92 * blue(low.frames[0])
+
+
+def test_a_sash_nobody_chose_is_seen_against_the_clothes(tmp_path) -> None:
+    forge = SpriteForge(Settings(home=tmp_path))
+    for prompt, same in (("samurai de quimono vermelho", False),
+                         ("lutador de roupa vermelha e faixa vermelha", True)):
+        spec = forge.fighter_take(GenerationRequest(
+            task="fighter", prompt=prompt, backend="kit", seed=3), only=["fight_idle"]).spec
+        looks = spec.appearance.materials
+        assert (looks["cape"] == looks["cloth"]) is same, prompt

@@ -237,6 +237,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Quimono:** "quimono" e "kimono" ganham mangas largas até o meio do antebraço, com dobras, em todos os golpes. "Quimono sem
   mangas" continua como antes.
 - **Brincos e pulseiras:** "brincos de ouro" e "pulseiras vermelhas" aparecem em todos os golpes em que a orelha e o pulso ficam à vista.
+- **Sapatos e botas:** "sapatos" e "tênis" têm bico, cadarço, salto e sola. "Botas" e "coturnos", e também soldado, policial, pirata, caubói e bombeiro, têm cano alto com a calça por dentro.
+- **Criaturas na cor pedida:** "robô vermelho", "lobo branco", "gorila marrom", "esqueleto dourado", "golem azul". Olhos, dentes, roupa e barriga clara ficam como são. "Robô azul e dourado" tem os braços na segunda cor.
 - **Cabeças do gordo e do alto:** careca, moicano, cabelo longo, topete e ninja no lutador gordo; careca, moicano, cabelo longo, topete, coque e ninja no alto.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.

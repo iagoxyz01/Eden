@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.prompt import read_colors
 from spriteforge.fighter.physique import plain
+from spriteforge.pixel.color import parse_hex
 
 _SASH = r"faixas?|headband|sash|belt"
 BEATS = 8  # drawings of one wave of the cloth
@@ -85,6 +86,14 @@ def worn(prompt: str, usual: str) -> tuple[list[Cloth], str | None]:
            if re.search(rf"\b(?:{kind.words})\b", text)
            and not re.search(rf"\b(?:sem|without|no) (?:\w+ )?(?:{kind.words})\b", text)]
     return out, colour("faixa") if out else None
+
+
+def apart(sash: str, cloth: str) -> str:
+    """The colour of a sash that nobody chose: never the one of the clothes, or it would not be seen."""
+    one, two = np.array(parse_hex(sash), float), np.array(parse_hex(cloth), float)
+    if np.abs(one - two).max() > 48:
+        return sash
+    return "#2b2830" if two.max() > 110 else "#c8963a"
 
 
 def wind_of(pose: str) -> float:
