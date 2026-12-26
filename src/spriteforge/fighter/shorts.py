@@ -31,6 +31,7 @@ _SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
 _CALF = (0.030, 0.031, 0.038, 0.048, 0.044, 0.030, 0.022, 0.023, 0.023)
 _CUT = 0.06  # the hem, as a share of the shin
 _SHAFT = 0.4  # and the top of a tall boot
+_FOLD = 0.6  # the distance from hip to ankle under which a leg kneels, as a share of its length
 
 
 def asked(prompt: str) -> bool:
@@ -51,6 +52,10 @@ def tall_boots(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> 
 
 def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float = 1.0) -> Drawing:
     if drawing.stuff is None or drawing.limbs is None:
+        return drawing
+    # the trousers of a kneeling leg cover its boot down to the foot
+    folded = {s for s in "rl" if start == _SHAFT and _folded(drawing, s)}
+    if len(folded) == 2:
         return drawing
     scale, at = drawing.scale, drawing.joints
     h, w = drawing.limbs.shape
@@ -83,6 +88,10 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     # The cuff of a shoe followed the wide trousers: what stands off the ankle goes with them.
     thin = feet & ~grow(shrink(feet, 11), 11)
     gone |= thin & (share > 0.3) & (share < 1.2) & (first > 0.02) & (first < 0.09)
+    for side in folded:
+        gone &= shins[side][1] > shins["l" if side == "r" else "r"][1]
+        foot = spots[side][2]
+        gone &= np.hypot(x - foot[0], y - foot[1]) > 0.11
     if gone.sum() < 60:
         return drawing
     rest = (cloth | ink & ~grow(feet, 9)) & (drawing.limbs == _LEGS) & ~gone & (
@@ -106,6 +115,8 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         spots[side][2] = ankle
     order = sorted("rl", key=lambda s: depth[s])
     for side in order:
+        if side in folded:
+            continue
         _, knee, ankle = spots[side]
         tone = 1.0 if side == order[1] else 0.8
         leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0) * fit)
@@ -122,6 +133,14 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     stuff[new], limbs[new] = MADE_OF.index("skin"), _LEGS
     made[~largest(made[..., 3] > 0, 0.01)] = 0  # scraps of cloth that hung from nothing
     return replace(drawing, image=made, stuff=stuff, limbs=limbs)
+
+
+def _folded(drawing: Drawing, side: str) -> bool:
+    """A knee so bent that the foot is close to the hip, of someone who kneels, squats or rolls up."""
+    hip, knee, ankle = (drawing.joints[f"{j}_{side}"][:2] for j in ("hip", "knee", "ankle"))
+    whole = float(np.hypot(*(knee - hip)) + np.hypot(*(ankle - knee)))
+    low = min(float(drawing.joints[f"ankle_{s}"][1]) for s in "rl")
+    return float(np.hypot(*(ankle - hip))) < _FOLD * whole and float(hip[1]) - low < 0.28
 
 
 def _round(mask: np.ndarray) -> np.ndarray:

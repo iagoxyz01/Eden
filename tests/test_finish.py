@@ -202,6 +202,17 @@ def test_who_asks_for_boots_gets_the_trousers_tucked_in(tmp_path) -> None:
     assert blue(high.frames[0]) < 0.92 * blue(low.frames[0])
 
 
+def test_a_kneeling_leg_keeps_its_trousers_over_the_boot() -> None:
+    from spriteforge.fighter import kit, shorts
+
+    colours = {"skin": "#e0b088", "hair": "#302030", "cloth": "#208030", "cape": "#2020a0"}
+    drawings = kit.paint(colours, "atletico", poses=["idle", "crouch", "run2"])
+    worn = shorts.tall_boots(drawings, "#6b4020", "atletico")
+    assert worn["crouch"] is drawings["crouch"]
+    for pose in ("idle", "run2"):  # a lifted foot in a run shows its boot like the other one
+        assert (worn[pose].image != drawings[pose].image).any(), pose
+
+
 def test_a_sash_nobody_chose_is_seen_against_the_clothes(tmp_path) -> None:
     forge = SpriteForge(Settings(home=tmp_path))
     for prompt, same in (("samurai de quimono vermelho", False),
