@@ -366,7 +366,8 @@ _PETS = r"(?:cachorr\w+|cao|lobo|gat\w+|raposa|dog|cat|wolf|fox)"
 def plain(text: str) -> str:
     """Phrases that should not be read word by word: a raincoat is no cape."""
     text = re.sub(r"\b(cacador\w*|matador\w*|hunter|slayer) de (?:vampir|monstr|demoni|dragoe|"
-                  r"fantasma|zumbi|lobo|urso|lobisome)\w*", r"\1", text)  # what is hunted is not what is drawn
+                  r"fantasma|zumbi|lobo|urso|lobisome)\w*",
+                  r"\1", text)  # what is hunted is not what is drawn
     text = re.sub(rf"(?<=\w\w) (?:com|e) (?:um |uma |o |a |seu |sua )?{_PETS}\b", "", text)
     text = re.sub(r"\bduendes? de natal|christmas elf", "elfo verde de gorro vermelho", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
