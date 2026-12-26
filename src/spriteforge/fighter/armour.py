@@ -52,12 +52,13 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
     y, x = np.mgrid[:h, :w].astype(np.float32)
     x, y = (x - drawing.ground[0]) / drawing.scale, (drawing.ground[1] - y) / drawing.scale
     up, side, long = chest_frame(drawing)
+    free = limbs != PARTS.index("head") + 1
     thighs = _thighs(at, x, y)
     chest, relief = chest_of(drawing, reach=0.04), None
     if chest.sum() > 200:
         back = at["neck"][:2] - (at["hip_r"][:2] + at["hip_l"][:2]) / 2
         sunny = _sunny(-back)
-        _metal(image, chest, base, drawing.scale, _edges(up, side, long), side, sunny)
+        _metal(image, chest, base, drawing.scale, _edges(up, side, long), side, sunny, free)
         low, high = np.quantile(side[chest], (0.03, 0.97))
         relief = partial(_breastplate, base=base, low=float(low), high=float(high), sunny=sunny)
         round_ = (side - np.median(side[chest])) * (1 if at["nose"][0] >= at["neck"][0] else -1)
@@ -76,7 +77,7 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
         if mine.sum() > 150:
             _metal(image, mine, base * (1 if leg == near else 0.8), drawing.scale,
                    [(along - 0.12) * size, (along - 0.55) * size],
-                   _beside(knee, shin / size, x, y), _sunny(shin))
+                   _beside(knee, shin / size, x, y), _sunny(shin), free)
     wraps = stuff == _WRAPS
     for arm, limb in (("r", _NEAR if near == "r" else _FAR), ("l", _NEAR if near == "l" else _FAR)):
         mine = wraps & (limbs == limb)
@@ -89,7 +90,7 @@ def _plated(drawing: Drawing, base: np.ndarray, wide: float) -> Drawing:
         first, last = (float(v) for v in np.quantile(along[mine], (0.05, 0.95)))
         _metal(image, mine, base * (1 if arm == near else 0.8), drawing.scale,
                [along - first - 0.012, along - last + 0.022] if last - first > 0.06 else [],
-               _beside(elbow, fore / size, x, y), _sunny(fore))
+               _beside(elbow, fore / size, x, y), _sunny(fore), free)
     margin = round(0.1 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
     image, limbs, stuff = (np.pad(image, (*pad, (0, 0))), np.pad(limbs, pad), np.pad(stuff, pad))
@@ -134,15 +135,18 @@ def _blend_in(image: Rgba, drops: np.ndarray, metal: np.ndarray, scale: float) -
 
 def _metal(
     image: np.ndarray, where: np.ndarray, base: np.ndarray, scale: float, seams: list[np.ndarray],
-    across: np.ndarray, sunny: int,
+    across: np.ndarray, sunny: int, free: np.ndarray,
 ) -> None:
-    """Cloth into metal: a round surface with a sharp shine, and the edges of the plates."""
+    """Cloth into metal: a round surface with a sharp shine, and the edges of the plates.
+
+    ``free`` is where a plate may even out its edge, which is not on a face.
+    """
     light = image[..., :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
     weight = np.maximum(_blur(where * 1.0, 7), 0.02)
     smooth = _blur(np.where(where, light, 0), 7) / weight
     level = smooth / max(float(np.quantile(smooth[where], 0.85)), 1.0)
     ink = where & (light < 0.34 * smooth)  # the strong lines of the drawing stay
-    plate = _whole(where, image[..., 3] > 128, scale)
+    plate = _whole(where, free & (image[..., 3] > 128), scale)
     if not plate.any():
         return
     low, high = np.quantile(across[plate], (0.03, 0.97))

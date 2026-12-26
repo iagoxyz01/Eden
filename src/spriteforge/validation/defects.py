@@ -82,16 +82,29 @@ def loose_share(image: Rgba) -> float:
 
 def sweep_crumbs(image: Rgba, most: float = LOOSE) -> Rgba:
     """Remove small pieces that float beside the body. A large one stays, for a person to judge."""
+    box = Image.fromarray(image[..., 3]).getbbox()
+    if box is None:
+        return image
+    seen = np.s_[box[1]:box[3], box[0]:box[2]]  # the grid hangs on the body, not on the canvas
+    kept = _swept(image[seen], most)
+    if kept is None:
+        return image
+    out = image.copy()
+    out[seen] = kept
+    return out
+
+
+def _swept(image: Rgba, most: float) -> Rgba | None:
     zoom = 3
     alpha = Image.fromarray(image[..., 3])
     small = np.asarray(alpha.reduce(zoom)) > 40
     marks, sizes = pieces(small)
     if len(sizes) < 2:
-        return image
+        return None
     main = int(sizes.argmax())
     crumbs = [i + 1 for i, n in enumerate(sizes) if i != main and n < most * sizes[main]]
     if not crumbs:
-        return image
+        return None
     wide = np.isin(marks, crumbs).repeat(zoom, 0).repeat(zoom, 1)[: image.shape[0], : image.shape[1]]
     grown = wide.copy()  # the soft edge goes along
     for axis in (0, 1):

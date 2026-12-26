@@ -165,14 +165,16 @@ class Assembler:
         inverse = np.linalg.inv(linear * zoom)
         start = inverse @ -(offset * zoom + pivot)
         size = (self.width * SOFT, self.height * SOFT)
-        pre = drawing.image.astype(np.float32)
+        # A clear border, so that what touches the end of the drawing gets a soft edge like the rest.
+        rim = 2
+        pre = np.pad(drawing.image, ((rim, rim), (rim, rim), (0, 0))).astype(np.float32)
         pre[..., :3] *= pre[..., 3:] / 255
         h, w = drawing.image.shape[:2]
         corners = np.array([[x, y] for x in (0, w) for y in (0, h)]) @ (linear * zoom).T + (
             offset * zoom + pivot)
         x0, y0 = (max(0, int(v) - 2) for v in corners.min(0))
         x1, y1 = (min(end, int(v) + 3) for v, end in zip(corners.max(0), size, strict=True))
-        start = start + inverse @ np.array([x0, y0])
+        start = start + inverse @ np.array([x0, y0]) + rim
         moved = Image.fromarray(pre.round().astype(np.uint8)).transform(
             (max(x1 - x0, 1), max(y1 - y0, 1)), Image.Transform.AFFINE,
             (inverse[0, 0], inverse[0, 1], start[0], inverse[1, 0], inverse[1, 1], start[1]),

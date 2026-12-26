@@ -916,7 +916,9 @@ def test_the_plates_go_on_behind_an_arm_that_moves_away() -> None:
 
     who = PHYSIQUES["atletico"]
     worn = armour.wear(kit.paint(COLOURS, "atletico", poses=["idle"]), "#a9b4c6")["idle"]
-    lines = armour.seam_light(worn) < 0.3
+    assert worn.relief is not None
+    plate = worn.relief(worn)
+    lines = (plate[..., 3] > 0) & (plate[..., 1] < 0.3 * 0xb4)
     chest = without_arms(worn, who)
     smooth = without_arms(replace(worn, relief=None), who)
     under = lines & np.isin(worn.limbs, (2, 3)) & (chest[..., 3] > 200)

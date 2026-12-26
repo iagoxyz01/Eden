@@ -76,11 +76,11 @@ def bend(
     if float(np.hypot(*shift)) < 0.8:
         return
     reach = (strand.long + 0.3) * unit
-    x0, y0 = (max(0, int(v - reach) // _LESS * _LESS) for v in root)
-    x1, y1 = (min(end, int(v + reach)) for v, end in zip(root, image.size, strict=True))
-    x1, y1 = x0 + (x1 - x0) // _LESS * _LESS, y0 + (y1 - y0) // _LESS * _LESS
-    if x1 - x0 < 8 * _LESS or y1 - y0 < 8 * _LESS:
-        return
+    # The coarse grid hangs on the root, not on the canvas, whose size depends on the other moves.
+    # Outside the canvas the crop is empty.
+    x0, y0 = (math.floor(v - reach) for v in root)
+    side = math.ceil(2 * reach / _LESS) * _LESS
+    x1, y1 = x0 + side, y0 + side
     part = image.crop((x0, y0, x1, y1))
     small = np.asarray(part.reduce(_LESS), np.float32)
     field = _field(small, ((root[0] - x0) / _LESS, (root[1] - y0) / _LESS), unit / _LESS, strand)
