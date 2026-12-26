@@ -34,7 +34,7 @@ def make(task: str, prompt: str, w: int = 32, h: int = 32, **more: object) -> St
 
 
 @pytest.mark.parametrize(("text", "rig"), [
-    ("cogumelo", "mushroom"), ("tartaruga", "shell"), ("ouriço", "shell"), ("torreta", "turret"),
+    ("cogumelo", "mushroom"), ("tartaruga", "shell"), ("ouriço", "hedgehog"), ("torreta", "turret"),
     ("drone vermelho", "drone"), ("peixe", "fish"), ("mecha verde", "mecha"),
     ("robô gigante", "mecha"), ("robô", "humanoid"),
     ("encouraçado espacial", "battleship"), ("rei dos slimes", "slime"), ("rei cogumelo", "mushroom"),

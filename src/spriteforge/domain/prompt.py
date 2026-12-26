@@ -225,9 +225,14 @@ CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
         "skin": "#5c8a48", "hair": "#3c6238", "belly": "#d8d49a", "eye": "#e8b52a"}),
     (r"corujas?|owls?", "owl", 0.95, {
         "skin": "#8f6a48", "hair": "#5f4432", "belly": "#efe0c4", "wing": "#775539", "gold": "#e8a53a"}),
-    (r"aguias?|falc(?:ao|oes)|gavi(?:ao|oes)|corvos?|urubus?|eagles?|hawks?|falcons?|crows?", "eagle",
+    (r"aguias?|falc(?:ao|oes)|gavi(?:ao|oes)|eagles?|hawks?|falcons?", "eagle",
      0.95, {
         "skin": "#6f4c36", "hair": "#f2efe8", "belly": "#8a6246", "wing": "#5a3d2e", "gold": "#efb03a"}),
+    (r"corvos?|gralhas?|crows?|ravens?", "eagle", 0.95, {
+        "skin": "#3a3750", "hair": "#3a3750", "belly": "#4c4a68", "wing": "#2c2a40", "gold": "#8d8798",
+        "eye": "#f0c23a"}),
+    (r"urubus?|abutres?|vultures?", "eagle", 1.0, {  # a bare head
+        "skin": "#3f3a44", "hair": "#c98a80", "belly": "#554d58", "wing": "#2f2a34", "gold": "#d8c8a8"}),
     (r"fenix|phoenix", "phoenix", 1.05, {
         "skin": "#d8432e", "hair": "#f0a030", "belly": "#f6b23c", "wing": "#c2352c", "gold": "#f0c23a"}),
     (r"abelhas?|vespas?|marimbondos?|bees?|wasps?", "bee", 0.95, {
@@ -243,8 +248,12 @@ CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
         "gold": "#f0c64a"}),
     (r"camelos?|dromedarios?|camels?", "camel", 1.1, {
         "skin": "#cf9c5c", "hair": "#8a5c36", "belly": "#e8c890"}),
-    (r"vacas?|bois?|touros?|cows?|bull", "cow", 0.95, {
+    (r"vacas?|cows?", "cow", 0.95, {
         "skin": "#efe9e2", "hair": "#3d3340", "belly": "#e8a69c", "boots": "#4a3b40"}),
+    (r"touros?|bois?|bull|oxen|\box\b", "bull", 1.05, {
+        "skin": "#7d4a32", "hair": "#4a2b26", "belly": "#d8a88a", "boots": "#33262a"}),
+    (r"ouricos?|porcos?.espinhos?|hedgehogs?|porcupines?", "hedgehog", 0.9, {
+        "skin": "#e9cfa6", "hair": "#6b4a36", "belly": "#f6e6c8", "eye": "#241c33"}),
     (r"urs[oa]s?|bears?", "bear", 1.05, {
         "skin": "#7a4f35", "hair": "#4d3026", "belly": "#c79a70"}),
     (r"gat[oa]s?|gatinh[oa]s?|cats?|kitten", "cat", 0.95, {
@@ -351,7 +360,7 @@ BOSS_WORDS: list[tuple[str, Preset]] = [
 
 FOES: list[tuple[str, Preset]] = [
     (r"cogumelo|mushroom", {"rig": "mushroom", "skin": "#c8402f"}),
-    (r"tartaruga|turtle|jabuti|ourico|hedgehog|casco", {
+    (r"tartaruga|turtle|jabuti|casco", {
         "rig": "shell", "skin": "#8fbf4a", "cloth": "#3f7d4e"}),
     (r"torreta|turret|sentinela|sentry", {"rig": "turret", "eye": "#ff5a3c"}),
     (r"\bdrones?\b|robo voador|flying robot", {"rig": "drone"}),
@@ -672,6 +681,8 @@ def design_from_prompt(
             materials["cloth"] = free
         elif rig in ("turret", "drone", "mecha", "battleship"):
             materials["armor"] = free
+        elif rig == "hedgehog":  # the colour of its spines, not of its face
+            materials["hair"] = free
         elif rig != "humanoid":
             materials["skin"] = free
             if rig == "duck":

@@ -191,3 +191,17 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         ship = client.get("/v1/characters/ninja/level.html", params={"genre": "nave_lateral"})
         assert ship.status_code == 422
         assert client.get("/v1/characters/ghost/level.html").status_code == 404
+
+
+@pytest.mark.parametrize(("text", "rig"), [
+    ("ouriço azul", "hedgehog"), ("porco-espinho", "hedgehog"), ("tartaruga", "shell"),
+    ("touro preto", "bull"), ("vaca", "cow"), ("corvo", "eagle"), ("porco", "pig")])
+def test_an_enemy_is_the_animal_asked_for(text: str, rig: str) -> None:
+    assert design_from_prompt(text, 1).appearance.rig == rig
+
+
+def test_a_crow_is_dark_and_a_hedgehog_wears_its_colour_on_the_spines() -> None:
+    crow, eagle = (design_from_prompt(t, 1).appearance.materials for t in ("corvo", "águia"))
+    assert crow["hair"] == crow["skin"] != eagle["skin"]
+    blue, plain = (design_from_prompt(t, 1).appearance.materials for t in ("ouriço azul", "ouriço"))
+    assert blue["skin"] == plain["skin"] and blue["hair"] != plain["hair"]

@@ -95,6 +95,47 @@ def _shell(spec: CharacterSpec, p: Pose) -> Posed:
     return _finish(Posed(s, {"head": head, "chest": c}), p["lift"] * 2)
 
 
+def _hedgehog(spec: CharacterSpec, p: Pose) -> Posed:
+    """A coat of spines swept back over a pale face with a pointed snout."""
+    s, dead, bulk = Scene(), _gone(p), b_bulk(spec)
+    f = rot_x(p["lean"] * 0.4) @ rot_z(180 * dead)
+    c = vec(0, 0.23, 0)
+    curl = float(np.clip(p["draw"], 0, 1))  # it attacks with its spines on end
+    s.ellipsoid(c + f @ vec(0, -0.03, 0.03), (0.19 * bulk, 0.15, 0.25 * bulk), "belly", "body", f)
+    s.ellipsoid(c + f @ vec(0, 0.02, -0.03), (0.215 * bulk, 0.175, 0.25 * bulk), "hair", "body", f,
+                "coat")
+    for row, (up, count) in enumerate(((8, 9), (32, 8), (56, 6), (80, 3))):
+        for n in range(count):
+            turn = 55 + 250 * (n + 0.5 * (row % 2)) / max(count - 1, 1)  # open towards the face
+            if up == 80:
+                turn = 60 + 120 * n
+            d = rot_y(turn) @ rot_x(-up) @ vec(0, 0, 1)
+            base = c + f @ (vec(0, 0.02, -0.03) + d * vec(0.20 * bulk, 0.16, 0.23 * bulk))
+            swept = d + vec(0, 0.25, -0.75 * (1 - curl))
+            out = f @ (swept / np.linalg.norm(swept))
+            s.tube(base, base + out * (0.13 + 0.03 * curl), 0.050, 0.006, "hair", "spikes",
+                   f"p{row}{n}")
+    head = c + f @ vec(0, -0.02 + 0.02 * p["bob"], 0.25 * bulk - 0.05 * curl)
+    s.ellipsoid(head, (0.125, 0.120, 0.115), "skin", "head", f, "skull")
+    snout = head + f @ vec(0, -0.030, 0.165)
+    s.tube(head + f @ vec(0, -0.025, 0.05), snout, 0.075, 0.026, "skin", "head", "skull")
+    s.ellipsoid(snout + f @ vec(0, 0.008, 0.016), (0.030, 0.028, 0.026), "outline", "head", f, "nose")
+    for sign in (-1, 1):
+        s.ellipsoid(head + f @ vec(sign * 0.090, 0.100, -0.015), (0.038, 0.042, 0.022), "belly", "head",
+                    f, f"ear{sign}")
+    _creature_eyes(s, head, f, (0.123, 0.118, 0.113), p, 0.026, 0.044, 40, 22)
+    for z in (-0.13, 0.13):
+        flip = 1 if z > 0 else -1
+        q = {**p, "leg_r": p["leg_r"] * 0.6 * flip, "leg_l": p["leg_l"] * 0.6 * flip}
+        part = Scene()
+        _feet(part, q, np.eye(3), 0.11 * bulk, 0.045, 0.048, "skin")
+        for prim in part.prims:
+            prim.center = f @ (prim.center + vec(0, 0, z) - c) + c
+            prim.layer = prim.group = f"{prim.layer}{'f' if z > 0 else 'b'}"
+        s.prims += part.prims
+    return _finish(Posed(s, {"head": head, "chest": c}), p["lift"] * 2)
+
+
 def _turret(spec: CharacterSpec, p: Pose) -> Posed:
     s, dead = Scene(), _gone(p)
     for a in range(0, 360, 90):  # legs with claws that hold the floor
@@ -199,5 +240,6 @@ def _fish(spec: CharacterSpec, p: Pose) -> Posed:
 
 
 SIDE_FOES: dict[str, Callable[[CharacterSpec, Pose], Posed]] = {
-    "mushroom": _mushroom, "shell": _shell, "turret": _turret, "drone": _drone, "fish": _fish,
+    "mushroom": _mushroom, "hedgehog": _hedgehog, "shell": _shell, "turret": _turret, "drone": _drone,
+    "fish": _fish,
 }
