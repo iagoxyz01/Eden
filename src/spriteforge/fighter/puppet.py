@@ -806,7 +806,9 @@ def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False)
     share = share * share * (3 - 2 * share)
     made = sample(art, found[0][0] * (1 - share) + found[1][0] * share,
                   found[0][1] * (1 - share) + found[1][1] * share)
-    made[~grow(largest(made[..., 3] > 60), 5)] = 0  # an arm that unfolds shows bits of itself twice
+    seen = made[..., 3] > 60
+    arm = largest(seen)
+    made[(seen & ~arm) | ~grow(arm, 5)] = 0  # an arm that unfolds shows bits of itself twice
     return Layer(made, x0, y0)
 
 
