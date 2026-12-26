@@ -310,6 +310,11 @@ function aim(e, speed, spread = 0) {
   const a = Math.atan2(h.y + h.s.t / 2 - y, h.x - x) + spread;
   shoot("bolt", x, y, Math.cos(a) * speed, Math.sin(a) * speed, false);
 }
+/* Standing shots leave at chest height, so what crawls on the floor counts as that tall for them. */
+function target(e) {
+  const b = box(e);
+  return GUN && e.kind.does === "walk" ? { ...b, t: Math.min(b.t, e.y - 52) } : b;
+}
 function think(e, dt) {
   const h = g.hero, k = e.kind, far = Math.abs(h.x - e.x), space = MODE === "fly";
   e.age += dt; e.flash -= dt;
@@ -327,7 +332,7 @@ function think(e, dt) {
     else if (MODE === "run") { e.x -= 25 * dt; e.way = -1; }
     else { e.way = h.x < e.x ? -1 : 1; if (far < 190 && far > 6) e.x += e.way * (k.shoots && far < 90 ? -20 : 32) * dt; }
     e.y = e.home + Math.sin(e.age * 2.4) * (space ? (k.shoots ? 18 : 6) : 9);
-    if (!space && !k.shoots && far < 90) e.home += Math.sign(h.y - 14 - e.home) * 34 * dt;
+    if (!space && !k.shoots && far < 90) e.home += Math.sign(h.y - (GUN ? 44 : 14) - e.home) * 34 * dt;
     e.clip.play("walk");
   } else { e.way = h.x < e.x ? -1 : 1; e.clip.play(e.clip.name === "shoot" && !e.clip.done ? "shoot" : "idle"); }
   if (k.shoots && !e.boss && far < 300 && e.x < g.cam + W && e.x > g.cam) {
@@ -403,7 +408,7 @@ function step(dt) {
     if (s.left <= 0) continue;
     const b = box(s);
     if (!s.mine) { if (!h.dead && h.hit <= 0 && meet(b, box(h))) { s.left = 0; hurt(); } continue; }
-    for (const e of [...g.foes, g.boss]) if (e && !e.asleep && !e.dying && meet(b, box(e))) { s.left = 0; damage(e, 1); break; }
+    for (const e of [...g.foes, g.boss]) if (e && !e.asleep && !e.dying && meet(b, target(e))) { s.left = 0; damage(e, 1); break; }
   }
   g.shots = g.shots.filter(s => s.left > 0);
 

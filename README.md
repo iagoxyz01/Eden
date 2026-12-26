@@ -123,7 +123,8 @@ um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{
 O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no deserto"`, ou `--scene` (na API,
 `scene=`) com `floresta`, `deserto`, `neve`, `caverna`, `vulcao`, `noite` ou `cidade`. Cada um troca chão, fundo,
 inimigos e, na plataforma, o chefe. `--seed` com outro número remonta o caminho com trechos feitos à mão em outra
-ordem e espelhados. A nave aceita só `seed`. No estúdio, a tela "Fases" monta tudo isso, deixa jogar ali mesmo e baixa o arquivo;
+ordem e espelhados. `--foes "lobo, corvo"` e `--boss "dragão azul"`
+trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave não aceita lugar. No estúdio, a tela "Fases" monta tudo isso, deixa jogar ali mesmo e baixa o arquivo;
 `GET /v1/levels` lista os jogos e os lugares.
 
 `corrida` tem uma pista vista de cima com três voltas: o texto escolhe o veículo (carro, kart, moto, táxi, ônibus,

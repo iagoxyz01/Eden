@@ -1118,19 +1118,19 @@ class SpriteForge:
         return playtest_page(items)
 
     def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None,
-              scene: str = "", seed: int = 1) -> str:
+              scene: str = "", seed: int = 1, foes: str = "", boss: str = "") -> str:
         """An HTML page with a level to play. A character plays the one of its own kind of game."""
         genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
         if genre == race.GENRE:
             if spec is not None:
                 raise ValueError("this level is for a vehicle: describe it in the text")
-            if scene:
-                raise ValueError("the race has one track, with no place to choose")
+            if scene or foes or boss:
+                raise ValueError("the race has one track, with no place or enemies to choose")
             return race.race_page(hero)
         if genre not in LEVELS:
             raise NotFound(
                 f"no level for {genre!r}; there are levels for: {', '.join((*LEVELS, race.GENRE))}")
-        return level_page(genre, hero, spec, scene, seed)
+        return level_page(genre, hero, spec, scene, seed, foes, boss)
 
     def summary(
         self, asset_id: str, *, metadata: AssetMetadata | None = None, compact: bool = False
