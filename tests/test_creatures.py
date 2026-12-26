@@ -6,6 +6,7 @@ import pytest
 from spriteforge.animation.beasts import BEASTS
 from spriteforge.animation.creatures import CREATURES
 from spriteforge.animation.critters import CRITTERS
+from spriteforge.animation.flock import FLOCK
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import pose_character
 from spriteforge.config import Settings
@@ -22,7 +23,8 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "dragon": "dragão azul", "bear": "urso pardo", "cat": "gato laranja", "lion": "leão",
          "tiger": "tigre", "elephant": "elefante", "rat": "rato gigante", "deer": "cervo",
          "rabbit": "coelho branco", "frog": "sapo verde", "penguin": "pinguim",
-         "camel": "camelo", "unicorn": "unicórnio", "gorilla": "gorila", "monkey": "macaco",
+         "camel": "camelo", "goat": "cabra branca", "donkey": "burro", "duck": "pato", "turkey": "peru",
+         "octopus": "polvo roxo", "unicorn": "unicórnio", "gorilla": "gorila", "monkey": "macaco",
          "crocodile": "jacaré", "owl": "coruja", "eagle": "águia", "phoenix": "fênix",
          "bee": "abelha gigante", "ant": "formiga gigante", "snowman": "boneco de neve",
          "pumpkin": "abóbora monstro"}
@@ -38,7 +40,7 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 
 def test_every_creature_has_words() -> None:
-    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS}
+    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK}
 
 
 @pytest.mark.parametrize("rig", WORDS)

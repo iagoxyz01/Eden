@@ -40,13 +40,15 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.bosses import BOSSES  # these build on this module
     from spriteforge.animation.creatures import CREATURES
     from spriteforge.animation.critters import CRITTERS
+    from spriteforge.animation.flock import FLOCK
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.mount import ride
     from spriteforge.animation.sidefoes import SIDE_FOES
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
-        "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **SIDE_FOES, **BOSSES, **GIANTS,
+        "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
+        **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -230,7 +232,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         aim = float(np.clip(p["draw"], 0, 1))
         p = {**p, "arm_r": p["arm_r"] * (1 - aim) + p["aim"] * aim,
              "elbow_r": p["elbow_r"] * (1 - aim), "arm_r_out": p["arm_r_out"] * (1 - aim)}
-        if gear.weapon == "rifle":
+        if gear.weapon != "pistol":
             p = _low_ready(p, aim)
             p.update({"arm_l": p["arm_l"] * (1 - aim) + (p["aim"] - 14) * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim) + 22 * aim,
@@ -282,7 +284,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     elif gear.weapon != "none":
         # The wrist tilts items outwards so that they stay readable from the front.
         grip = frame_r @ rot_z(-16) @ rot_x(-p["wrist"])
-        if gear.weapon in ("axe", "hammer", "pickaxe", "scythe", "hoe"):
+        if gear.weapon in ("axe", "hammer", "pickaxe", "scythe", "hoe", "racket"):
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
         add_weapon(s, gear.weapon, hand_r, grip)
     if b.weapon_length < 1 and not stowed and gear.weapon not in ("none", "bow", "watering_can",

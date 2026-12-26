@@ -200,3 +200,26 @@ def test_a_person_of_a_colour_has_that_skin(prompt: str, same: str) -> None:
 def test_a_black_knight_wears_black() -> None:
     assert design_from_prompt("cavaleiro negro", 1).appearance.materials["skin"] == (
         design_from_prompt("cavaleiro", 1).appearance.materials["skin"])
+
+
+@pytest.mark.parametrize(("text", "slot", "value"), [
+    ("tenista com raquete", "weapon", "racket"), ("soldado com lança-chamas", "weapon", "flamethrower"),
+    ("jogador de basquete com a bola", "off_hand", "basketball"),
+    ("médica com maleta", "off_hand", "case"),
+    ("bruxa montada em vassoura", "mount", "broom"), ("bruxo voando numa vassoura", "mount", "broom"),
+    ("cavaleiro montado com lança", "mount", "horse"), ("faxineira com vassoura", "weapon", "broom"),
+])
+def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> None:
+    assert getattr(design_from_prompt(text).equipment, slot) == value
+
+
+def test_a_lantern_does_not_bring_the_axe_of_the_game() -> None:
+    made = design_from_prompt("menino com lanterna", weapon_hint="axe").equipment
+    assert (made.weapon, made.off_hand) == ("none", "lantern")
+    both = design_from_prompt("caçador com lanterna e machado", weapon_hint="axe").equipment
+    assert (both.weapon, both.off_hand) == ("axe", "lantern")
+
+
+def test_paws_are_no_ducks_and_a_gargoyle_has_wings() -> None:
+    assert design_from_prompt("urso com patas brancas").appearance.rig == "bear"
+    assert design_from_prompt("gárgula de pedra").appearance.wings == "bat"

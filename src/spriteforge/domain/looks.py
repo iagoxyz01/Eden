@@ -33,6 +33,10 @@ PEOPLE: list[tuple[str, Changes]] = [
         "face": "alien", "outfit": "shirt", "skin": "#7cc46a", "eye": "#1f1a2b", "cloth": "#6a5f8c"}),
     (r"\brobos?\b|\brobots?\b|androide|\bandroid\b", {
         "face": "robot", "headgear": "none", "weapon": "none"}),
+    (r"gargula|gargoyle", {
+        "outfit": "bare", "headgear": "horns", "wings": "bat", "tail": True, "hair": "none",
+        "weapon": "none", "pointy_ears": True, "bulk": 1.35, "skin": "#8b8f9f", "wing": "#6c7082",
+        "pants": "#6c7082", "eye": "#ffb03a"}),
     (r"\bmumia|\bmummy", {
         "outfit": "bare", "extras": ["stripes"], "hair": "none", "weapon": "none", "skin": "#d8cda9",
         "eye": "#c33025", "pants": "#bfb28a"}),
@@ -142,7 +146,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "headgear": "straw_hat", "outfit": "overalls", "cloth": "#5b8a4c", "weapon": "watering_can"}),
     (r"goleir|goalkeeper", {"gloves": "#e9e4d8"}),
     (r"\btenista|tennis player", {"outfit": "skirt", "cloth": "#eeeaf0", "pants": "#eeeaf0",
-                                  "headgear": "cap", "hat": "#eeeaf0"}),
+                                  "headgear": "cap", "hat": "#eeeaf0", "weapon": "racket"}),
     (r"nadador|swimmer|surfista|surfer|salva.vidas|lifeguard", {
         "outfit": "bare", "pants": "#c23b3b", "weapon": "none", "hair": "short"}),
     (r"\bjuiz|arbitr[oa]|referee", {
@@ -154,7 +158,7 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"professor|teacher|estudante|student|alun[oa]\b", {"outfit": "shirt", "weapon": "none"}),
     (r"\bbrux|\bwitch", {"hair": "long"}),
     (r"(?:soldad\w*|guerrilheir\w*|soldier).*"
-     r"(?:camufl|metralh|\brifle|fuzil|granada|mascara de gas|moderno|gun)", {
+     r"(?:camufl|metralh|\brifle|fuzil|granada|mascara de gas|moderno|gun|lanca.chamas)", {
         "outfit": "shirt", "headgear": "helmet", "weapon": "rifle", "cloth": "#5d6b45",
         "pants": "#4d5640", "armor": "#56633f"}),
     (r"cacador|\bhunter", {"cloth": "#6d7450"}),
@@ -209,6 +213,7 @@ HATS = [
     (r"oculos de (?:aviador|protecao)|goggles", "goggles"),
 ]
 WEAPONS = [
+    (r"lanca.?chamas|flame ?thrower", "flamethrower"), (r"\braquetes?\b|\bracket\b", "racket"),
     (r"alaude|violao|\bviola\b|guitarra|\blute\b|guitar", "lute"), (r"\bcutelo|cleaver", "axe"),
     (r"bengala|walking stick", "scepter"),
     (r"(?:espada|sabre) (?:de )?(?:laser|luz|energia)|light ?saber|laser sword", "laser_sword"),
@@ -236,6 +241,8 @@ HELD = [
     (r"lanterna|lampiao|lantern|flashlight", "lantern"), (r"\bcesta|\bbasket\b", "basket"),
     (r"ursinho|urso de pelucia|teddy", "teddy"), (r"\bflores\b|\bbuque|\bflowers|bouquet", "flowers"),
     (r"\bsac[oa]s?\b|\bsacola|money ?bag|\bsack\b", "sack"),
+    (r"\bmaletas?\b|kit medico|briefcase|med ?kit", "case"),
+    (r"bola.*\bbasquete|basquete.*\bbola\b|\bbasketball\b(?! player)", "basketball"),
     (r"\bbola\b(?! de (?:fogo|cristal|gelo|energia|neve))|\bball\b", "ball"),
     (r"\bprancha|surfboard", "surfboard"),
 ]
@@ -331,8 +338,8 @@ def element(text: str) -> tuple[str, str] | None:
 
 
 _MOUNTED = re.compile(
-    r"\b(?:montad[oa]|cavalgando|riding|mounted)"
-    r"(?: (?:em|n[oa]|on|a|an|um|uma|seu|sua))* (\w+)|\ba cavalo\b")
+    r"\b(?:montad[oa]|cavalgando|voando|riding|mounted)"
+    r"(?: (?:em|numa?|n[oa]|on|a|an|um|uma|seu|sua))* (\w+)|\ba cavalo\b")
 
 
 def unmounted(text: str) -> tuple[str, str]:
@@ -345,6 +352,9 @@ def unmounted(text: str) -> tuple[str, str]:
 
 
 def mount(text: str) -> str:
+    if re.search(r"(?:montad[oa]|voando) (?:em|n[oa]|numa?|com) (?:um |uma |seu |sua )?vassoura|"
+                 r"vassoura voadora|(?:riding|flying on) a broom", text):
+        return "broom"
     if "centaur" in text:
         return "centaur"
     if re.search(r"montad[oa] (?:em|n[oa]) (?:um |uma |seu |sua )?lob|riding a wolf", text):
@@ -388,6 +398,7 @@ def plain(text: str) -> str:
                   r"\1", text)  # what is hunted is not what is drawn
     text = re.sub(rf"(?<=\w\w) (?:com|e) (?:um |uma |o |a |seu |sua )?{_PETS}\b", "", text)
     text = re.sub(r"\bduendes? de natal|christmas elf", "elfo verde de gorro vermelho", text)
+    text = re.sub(r"\bcapa (?:de camuflagem|camuflada)", "capa verde escuro", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
     text = skinned(text)
     return re.sub(r"\b(calcas?|macacao|jaqueta|saia|shorts?) (?:de )?jeans\b", r"\1 azul escuro", text)
