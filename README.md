@@ -4,12 +4,14 @@
 > Claude estava temporariamente indisponível. Escopo exclusivo Eden: **não alterar Adam**.
 > Consulte [AGENTS.md](AGENTS.md) e o [guia do laboratório](docs/sprite-lab.md).
 
+**Versão 0.2.0.** Veja o que mudou em [Novidades](docs/novidades.md).
+
 Cria personagens, animações, objetos, efeitos, interface, cenários e tilesets 2D a partir de um texto em
 português ou inglês. Funciona **sem placa de vídeo** e exporta direto para o Godot 4.
 
 ![Lutadores anime](docs/anime.gif)
 
-*O lutador anime que vem pronto, com as cores de três personagens. Funciona sem placa de vídeo.*
+*Lutadores anime criados a partir de um texto. Funciona sem placa de vídeo.*
 
 ![Personagens gerados sem GPU](docs/showcase.gif)
 
