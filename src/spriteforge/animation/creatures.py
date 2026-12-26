@@ -60,6 +60,7 @@ SHAPES = {
     "pig": Grazer(0.21, 0.185, 0.165, 0.13, 0.050, (0.145, 0.138, 0.125), 0.12, (0.10, 0.17)),
     "sheep": Grazer(0.21, 0.200, 0.180, 0.17, 0.040, (0.105, 0.118, 0.108), 0.09, (0.14, 0.18)),
     "horse": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
+    "bull": Grazer(0.26, 0.180, 0.200, 0.18, 0.052, (0.112, 0.128, 0.120), 0.13, (0.07, 0.19)),
     "boar": Grazer(0.23, 0.165, 0.175, 0.16, 0.044, (0.122, 0.128, 0.130), 0.17, (0.05, 0.19)),
     "goat": Grazer(0.19, 0.135, 0.130, 0.22, 0.034, (0.082, 0.098, 0.100), 0.14, (0.21, 0.16)),
     "donkey": Grazer(0.23, 0.150, 0.150, 0.26, 0.042, (0.104, 0.112, 0.118), 0.17, (0.22, 0.17)),
@@ -102,7 +103,8 @@ def _grazer(kind: str) -> Callable[[CharacterSpec, Pose], Posed]:
         nose = head + nod @ vec(0, -k.head[1] * 0.34, k.muzzle)
         size = k.head[0]
         s.tube(head + nod @ vec(0, -k.head[1] * 0.2, k.head[2] * 0.4), nose, size * 0.82,
-               size * (0.72 if kind != "pig" else 0.52), "belly" if kind in ("cow", "pig", "boar") else
+               size * (0.72 if kind != "pig" else 0.52),
+               "belly" if kind in ("cow", "pig", "boar", "bull") else
                "hair" if kind == "sheep" else "skin", "head", "muzzle")
         for sign in (-1, 1):
             s.ellipsoid(nose + nod @ vec(sign * size * 0.3, size * 0.1, size * 0.62),
@@ -145,6 +147,22 @@ def _cow(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float,
                0.008, "bone", "head", f"horn{sign}")
     s.ellipsoid(mid + vec(0, -deep * 0.92, -0.13), (0.075, 0.05, 0.075), "belly", "body", group="udder")
     _tail(s, p, mid + vec(0, deep * 0.5, -k.long * 1.05), 0.24, "hair")
+
+
+def _bull(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float, deep: float) -> None:
+    for at, r in ((0.62, 1.12), (0.34, 1.06)):  # the hump of the shoulders
+        s.ellipsoid(mid + vec(0, deep * 0.42, k.long * at), (wide * 0.86 * r, deep * 0.80, 0.13), "skin",
+                    "body", group="trunk")
+    s.ellipsoid(head + f @ vec(0, 0.085, -0.01), (0.085, 0.055, 0.075), "hair", "head", f, "tuft")
+    _ears(s, head, f, k, 0.09, -0.03, 0.18)
+    for sign in (-1, 1):  # out, up and forward
+        a = head + f @ vec(sign * 0.07, 0.09, -0.01)
+        b = a + f @ vec(sign * 0.12, 0.03, 0.02)
+        s.tube(a, b, 0.036, 0.030, "bone", "head", f"horn{sign}")
+        s.tube(b, b + f @ vec(sign * 0.02, 0.12, 0.09), 0.030, 0.007, "bone", "head", f"horn{sign}")
+    nose = head + f @ vec(0, -k.head[1] * 0.34 - 0.055, k.muzzle + 0.075)
+    s.ellipsoid(nose, (0.026, 0.026, 0.012), "gold", "head", f, "ring")
+    _tail(s, p, mid + vec(0, deep * 0.5, -k.long * 1.05), 0.26, "hair")
 
 
 def _tail(s: Scene, p: Pose, root: Vec, long: float, tuft: str) -> None:
@@ -263,6 +281,7 @@ def _boar(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float
 
 
 _FEATURES = {"boar": _boar, "goat": _goat, "donkey": _donkey, "cow": _cow, "pig": _pig, "sheep": _sheep,
+             "bull": _bull,
              "horse": _horse, "unicorn": _unicorn}
 
 

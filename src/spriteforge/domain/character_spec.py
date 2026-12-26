@@ -16,7 +16,7 @@ RigKind = Literal[
     "bear", "cat", "lion", "tiger", "elephant", "rat", "deer", "rabbit", "frog", "penguin",
     "camel", "unicorn", "gorilla", "monkey", "crocodile", "owl", "eagle", "phoenix", "bee", "ant",
     "snowman", "pumpkin", "goat", "donkey", "duck", "turkey", "octopus",
-    "boar", "dog", "squirrel", "peacock", "butterfly", "caterpillar", "mimic",
+    "boar", "bull", "hedgehog", "dog", "squirrel", "peacock", "butterfly", "caterpillar", "mimic",
     "rhino", "hippo", "giraffe", "zebra", "capybara", "jaguar", "panda", "triceratops", "trex",
     "kangaroo", "snail", "flamingo", "elemental",
 ]
