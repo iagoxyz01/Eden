@@ -7,9 +7,12 @@ pictures in one web page that needs no server and no network.
 from __future__ import annotations
 
 import base64
+import io
+import json
 import math
 import random
 import re
+import zipfile
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -36,6 +39,7 @@ TILE = 32
 VIEW = (448, 256)
 ROWS = VIEW[1] // TILE
 TEMPLATE = Path(__file__).parent / "api" / "static" / "level.html"
+GUIDE = TEMPLATE.with_name("level-pack.md")
 Mode = Literal["jump", "run", "fly"]
 Behaviour = Literal["walk", "fly", "still"]
 
@@ -591,11 +595,11 @@ def saved_character(spec: CharacterSpec, level: Level) -> CharacterSpec:
     return out
 
 
-def level_page(
+def level_data(
     genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1,
     foes: str = "", boss: str = "",
-) -> str:
-    """A game in one HTML file. The hero comes from the text, or from a saved character.
+) -> dict[str, Any]:
+    """The plan of a level with everything drawn. The hero comes from the text or a saved character.
 
     The place comes from ``scene``, or from the text of the hero: "raposa ninja no deserto".
     """
@@ -615,6 +619,72 @@ def level_page(
         frames, title = _cast(who, level.clips), who.prompt or (spec.id if spec else "")
     images, stage = _stage(level)
     images = dict(images)
-    data = {**stage, "hero": {"title": title, **_sheet(images, "hero", frames)}, "images": images}
+    return {**stage, "hero": {"title": title, **_sheet(images, "hero", frames)}, "images": images}
+
+
+def _page(data: dict[str, Any]) -> str:
     return TEMPLATE.read_text("utf-8").replace(
         "/*DATA*/", canonical_json(data).replace("<", "\\u003c"), 1)
+
+
+def level_page(
+    genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1,
+    foes: str = "", boss: str = "",
+) -> str:
+    """A game in one HTML file, see ``level_data``."""
+    return _page(level_data(genre, hero, spec, scene, seed, foes, boss))
+
+
+def solids(rows: list[str]) -> list[list[int]]:
+    """The ground as few rectangles, ``[x, y, width, height]`` in pixels."""
+    done: list[list[int]] = []
+    open_: dict[tuple[int, int], list[int]] = {}  # those that reach the row above, by column and width
+    for y, row in enumerate(rows):
+        now: dict[tuple[int, int], list[int]] = {}
+        for run in re.finditer("#+", row):
+            key = (run.start(), run.end() - run.start())
+            box = open_.get(key) or [key[0] * TILE, y * TILE, key[1] * TILE, 0]
+            if key not in open_:
+                done.append(box)
+            box[3] += TILE
+            now[key] = box
+        open_ = now
+    return done
+
+
+def placed(rows: list[str]) -> list[dict[str, Any]]:
+    """What stands in the level: the point where each thing touches the bottom of its cell."""
+    out = []
+    for x in range(len(rows[0])):
+        for y, row in enumerate(rows):
+            sign = row[x]
+            if sign in " #":
+                continue
+            what: dict[str, Any] = {"kind": "foe", "foe": int(sign)} if sign.isdigit() else {
+                "kind": SIGNS[sign]}
+            out.append({**what, "x": x * TILE + TILE // 2, "y": (y + 1) * TILE})
+    return out
+
+
+def level_pack(
+    genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1,
+    foes: str = "", boss: str = "",
+) -> bytes:
+    """The level as a ZIP for a game engine: ``level.json``, one PNG for each image, and the page."""
+    data = level_data(genre, hero, spec, scene, seed, foes, boss)
+    rows = data["level"]["cells"]
+    files = {f"images/{name}.png": base64.b64decode(url.partition(",")[2])
+             for name, url in data["images"].items()}
+    plan = {**data, "schema": "eden/level-pack@1",
+            "images": {name: f"images/{name}.png" for name in data["images"]},
+            "solids": solids(rows), "objects": placed(rows)}
+    files["level.json"] = json.dumps(plan, ensure_ascii=False, indent=1).encode()
+    files["LEIA-ME.md"] = GUIDE.read_bytes()
+    files["jogar.html"] = _page(data).encode()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as pack:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))  # equal content, equal file
+            info.compress_type = zipfile.ZIP_DEFLATED
+            pack.writestr(info, files[name])
+    return out.getvalue()

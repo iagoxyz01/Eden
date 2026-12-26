@@ -137,6 +137,19 @@ def genre_level_page(
     return HTMLResponse(forge.level(name, hero, scene=scene, seed=seed, foes=foes, boss=boss))
 
 
+@router.get("/genres/{name}/level.zip")
+def genre_level_pack(
+    name: str, forge: Forge, hero: str = Query(default="", max_length=2000), scene: str = "",
+    seed: int = Query(default=1, ge=0), foes: str = Query(default="", max_length=400),
+    boss: str = Query(default="", max_length=200),
+) -> Response:
+    """The same level for a game engine: ``level.json`` and one PNG for each image."""
+    get_genre(name)
+    data = forge.level_pack(name, hero, scene=scene, seed=seed, foes=foes, boss=boss)
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="fase-{name}.zip"'})
+
+
 @router.get("/models")
 def models(forge: Forge) -> dict[str, list[dict[str, Any]]]:
     return {"backends": list_backends(forge.settings), "licenses": load_registry()}

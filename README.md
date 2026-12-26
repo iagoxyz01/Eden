@@ -124,7 +124,12 @@ O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no des
 `scene=`) com `floresta`, `deserto`, `neve`, `caverna`, `vulcao`, `noite` ou `cidade`. Cada um troca chão, fundo,
 inimigos e, na plataforma, o chefe. `--seed` com outro número remonta o caminho com trechos feitos à mão em outra
 ordem e espelhados. `--foes "lobo, corvo"` e `--boss "dragão azul"`
-trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave não aceita lugar. No estúdio, a tela "Fases" monta tudo isso, deixa jogar ali mesmo e baixa o arquivo;
+trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave não aceita lugar. No estúdio, a tela "Fases" monta tudo isso,
+deixa jogar ali mesmo e baixa o arquivo.
+
+Para levar a fase a outro motor, use `--out fase.zip`, o botão "Baixar para o seu motor" ou troque `level.html` por
+`level.zip` na API. O pacote traz `level.json` (chão em retângulos, objetos com posição, animações com recorte,
+duração e quadro de golpe), um PNG por imagem, a página jogável e um guia do formato.
 `GET /v1/levels` lista os jogos e os lugares.
 
 `corrida` tem uma pista vista de cima com três voltas: o texto escolhe o veículo (carro, kart, moto, táxi, ônibus,

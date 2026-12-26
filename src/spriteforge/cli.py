@@ -336,7 +336,8 @@ def make_level(
     seed: Annotated[int, typer.Option(min=0, help="Outro número muda o caminho da fase.")] = 1,
     foes: Annotated[str, typer.Option(help='Inimigos, como "lobo, corvo, aranha".')] = "",
     boss: Annotated[str, typer.Option(help='Chefe, como "dragão azul".')] = "",
-    out: Annotated[Path, typer.Option(help="Página HTML de saída.")] = Path("fase.html"),
+    out: Annotated[Path, typer.Option(
+        help="Página HTML de saída, ou um .zip com imagens e JSON.")] = Path("fase.html"),
     open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Abrir agora.")] = True,
 ) -> None:
     """Criar uma fase jogável numa página só: vista de lado, com chefe, ou uma corrida vista de cima."""
@@ -348,8 +349,12 @@ def make_level(
     forge = _forge()
     spec = forge.workspace.load_character(character) if character else None
     try:
+        if out.suffix == ".zip":
+            out.write_bytes(forge.level_pack(name, hero, spec, scene, seed, foes, boss))
+            typer.echo(f"OK  {out}")
+            return
         page = forge.level(name, hero, spec, scene, seed, foes, boss)
-    except ValueError as error:
+    except (ValueError, NotFound) as error:
         raise typer.BadParameter(str(error)) from None
     out.write_text(page, "utf-8")
     typer.echo(f"OK  {out}")

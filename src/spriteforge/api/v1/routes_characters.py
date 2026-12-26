@@ -183,6 +183,21 @@ def level(
     return HTMLResponse(forge.level(genre, text, scene=scene, seed=seed, foes=foes, boss=boss))
 
 
+@router.get("/characters/{character_id}/level.zip", tags=["characters"])
+def level_for_an_engine(
+    character_id: str, factory: Factory, genre: str = "", scene: str = "", seed: int = 1,
+    foes: str = "", boss: str = "",
+) -> Response:
+    """The same level as files: ``level.json`` and one PNG for each image."""
+    forge = factory.forge
+    made = forge.workspace.character_exists(character_id)
+    spec = forge.workspace.load_character(character_id) if made else None
+    text = "" if spec else factory.spec(character_id).prompt
+    data = forge.level_pack(genre, text, spec, scene, seed, foes, boss)
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="fase.zip"'})
+
+
 @router.patch("/characters/{character_id}", tags=["characters"])
 def edit(character_id: str, body: Edit, factory: Factory) -> CharacterSpec:
     return factory.canon.edit(character_id, body.attributes, body.unlock)

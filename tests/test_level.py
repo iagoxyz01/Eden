@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from typer.testing import CliRunner
 
 from spriteforge.api.app import create_app
@@ -25,6 +28,7 @@ from spriteforge.level import (
     Level,
     character_for,
     find_scene,
+    level_pack,
     level_page,
     plan_level,
     saved_character,
@@ -150,6 +154,29 @@ def test_the_enemies_come_from_a_list() -> None:
             plan_level(genre, **asked)
 
 
+def test_the_pack_has_all_an_engine_needs() -> None:
+    raw = level_pack("plataforma", "raposa ninja na neve", foes="lobo, corvo")
+    assert raw == level_pack("plataforma", "raposa ninja na neve", foes="lobo, corvo")
+    with zipfile.ZipFile(io.BytesIO(raw)) as pack:
+        plan = json.loads(pack.read("level.json"))
+        names = set(pack.namelist())
+        sizes = {n: Image.open(io.BytesIO(pack.read(f))).size for n, f in plan["images"].items()}
+    assert names == {"level.json", "LEIA-ME.md", "jogar.html", *plan["images"].values()}
+    for sprite in (plan["hero"], plan["boss"], *plan["foes"], *plan["things"].values()):
+        wide, high = sizes[sprite["image"]]
+        for clip in sprite["clips"].values():
+            for frame in clip["frames"]:
+                assert frame["x"] + sprite["w"] <= wide and frame["y"] + sprite["h"] <= high
+    rows, tile = plan["level"]["cells"], plan["level"]["tile"]
+    covered = {(x, y) for left, top, w, h in plan["solids"]
+               for x in range(left // tile, (left + w) // tile)
+               for y in range(top // tile, (top + h) // tile)}
+    assert covered == {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == "#"}
+    assert sum(w * h for _, _, w, h in plan["solids"]) == len(covered) * tile**2  # nothing twice
+    assert len(plan["objects"]) == sum(c not in " #" for row in rows for c in row)
+    assert {o["foe"] for o in plan["objects"] if o["kind"] == "foe"} == {0, 1}
+
+
 def test_every_enemy_is_known() -> None:
     places = [plan_level(g, s) for g in LEVELS if LEVELS[g].mode != "fly" for s in SCENES]
     for level in (*LEVELS.values(), *places):
@@ -163,6 +190,10 @@ def test_the_command_writes_the_page(tmp_path: Path) -> None:
     done = CliRunner().invoke(app, ["level", "corrida_infinita", "--out", str(out), "--no-open"])
     assert done.exit_code == 0, done.output
     assert carried(out.read_text("utf-8"))["level"]["genre"] == "corrida_infinita"
+    pack = tmp_path / "fase.zip"
+    done = CliRunner().invoke(app, ["level", "nave_lateral", "--out", str(pack)])
+    assert done.exit_code == 0 and zipfile.is_zipfile(pack)
+    assert CliRunner().invoke(app, ["level", "corrida", "--out", str(pack)]).exit_code == 2
     assert CliRunner().invoke(app, ["level", "fazenda", "--out", str(out), "--no-open"]).exit_code == 2
 
 
@@ -188,6 +219,11 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         assert carried(page.text)["hero"]["title"] == "robô vermelho"
         mine = client.get("/v1/characters/ninja/level.html")
         assert carried(mine.text)["level"]["genre"] == "corrida_infinita"
+        for path in ("genres/tiro", "characters/ninja"):
+            pack = client.get(f"/v1/{path}/level.zip")
+            assert pack.headers["content-type"] == "application/zip"
+            assert zipfile.is_zipfile(io.BytesIO(pack.content))
+        assert client.get("/v1/genres/corrida/level.zip").status_code == 404
         ship = client.get("/v1/characters/ninja/level.html", params={"genre": "nave_lateral"})
         assert ship.status_code == 422
         assert client.get("/v1/characters/ghost/level.html").status_code == 404
