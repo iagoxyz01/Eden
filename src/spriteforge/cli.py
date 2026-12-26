@@ -393,6 +393,7 @@ def generate_animation(
         "Separadas por vírgula, ou all. A lista está em 'spriteforge moves'."))] = "idle,walk,attack",
     custom: Annotated[Path | None, typer.Option(help="JSON com um AnimationSpec próprio.")] = None,
     frames: Annotated[int | None, typer.Option(help="Número de quadros.")] = None,
+    fluid: Annotated[bool, typer.Option(help="Mais desenhos nas partes lentas.")] = False,
     directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
     profile: Profile = "balanced",
     strength: Annotated[float, typer.Option(help="Liberdade do modelo neural, 0.05 a 1.")] = 0.55,
@@ -408,7 +409,7 @@ def generate_animation(
         names = [clip.name]
     _show(forge.generate(GenerationRequest(
         task="character_animation", character_id=character, animations=names, custom_animation=clip,
-        frames=frames, directions=_directions(directions), seed=seed, backend=backend,
+        frames=frames, fluid=fluid, directions=_directions(directions), seed=seed, backend=backend,
         profile=profile, refine_strength=strength)))  # type: ignore[arg-type]
 
 
