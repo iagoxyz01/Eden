@@ -4,6 +4,9 @@ on:
     paths:
       - "src/spriteforge/production.py"
       - "src/spriteforge/engine.py"
+      - "src/spriteforge/learning/**"
+      - "src/spriteforge/api/v1/routes_learning.py"
+      - "tests/test_learning.py"
       - "src/spriteforge/compiler/**"
       - "src/spriteforge/intelligence/**"
       - "src/spriteforge/storage/**"
@@ -57,3 +60,4 @@ jobs:
           tests/test_api.py::test_cache_redraws_an_invalid_character_snapshot
           tests/test_api.py::test_corrupt_job_record_does_not_block_recovery
           tests/test_api.py::test_cancel_during_last_uninterruptible_operation
+          tests/test_learning.py

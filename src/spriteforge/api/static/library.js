@@ -75,7 +75,7 @@ export async function library(view) {
         el("h2", {}, "Pesquisar nos documentos"), ask, answers),
       el("div", { style: "display:grid;gap:18px" }, zone, open && details(open))),
     el("section", { style: "display:grid;gap:8px" }, el("h2", {}, "Modelos e pesos"),
-      el("p.soft", {}, trained.length ? "" : "Nenhum peso foi treinado neste projeto. Os desenhos prontos foram pintados com o Animagine XL 4.0, e os modelos abaixo são de outras equipes."),
+      el("p.soft", {}, trained.length ? "" : "A rede de silhuetas é treinada localmente no painel Aprendizado. Os desenhos prontos foram pintados com o Animagine XL 4.0, e os modelos abaixo são de outras equipes."),
       el("div.scroll", {}, el("table", {}, el("tbody", {}, models.filter((m) => m.backend !== "mock").map((m) => el("tr", {}, el("td", {}, m.model_id),
         el("td.soft", {}, m.license), el(`td.${m.commercial_use ? "good" : "bad"}`, {}, m.commercial_use ? "Pode em jogo vendido" : "Não usar em jogo vendido"))))))));
 

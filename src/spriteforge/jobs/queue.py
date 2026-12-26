@@ -185,6 +185,7 @@ class LocalJobQueue(JobQueue):
         self.folder = folder
         self.handler = handler
         self.limit = limit
+        self.on_asset: Callable[[str], None] | None = None
         self.lock = threading.RLock()
         self.jobs: dict[str, Job] = {}
         self.cancelled: set[str] = set()
@@ -345,6 +346,11 @@ class LocalJobQueue(JobQueue):
             METRICS.observe("spriteforge_job_seconds",
                             (job.finished_at - job.started_at).total_seconds(), task=kind)
         self._tell(job)
+        if job.asset_id and status is JobStatus.SUCCEEDED and self.on_asset:
+            try:
+                self.on_asset(job.asset_id)
+            except Exception:  # optional observers cannot turn a successful render into a failure
+                log.exception("could not notify the asset observer")
 
     def _work(self) -> None:
         while (job_id := self.pending.get()[2]) is not None:
