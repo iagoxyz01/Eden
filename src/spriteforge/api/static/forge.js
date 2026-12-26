@@ -326,7 +326,7 @@ function generator(self, done) {
   const part = el("label", { hidden: true }, "Papel no jogo", role);
   stage.onchange = () => { part.hidden = stage.value === "luta"; };
   const looks = el("div", { hidden: true, style: "display:grid;gap:12px" },
-    el("div.row", {}, el("label", {}, "Tipo de jogo", stage), part), picker.fields);
+    el("div.row", {}, el("label", {}, "Jogo do personagem", stage), part), picker.fields);
   for (const radio of radios) radio.onchange = () => {
     options.hidden = $("input", radio).value === "CONSISTENT";
     looks.hidden = !options.hidden;

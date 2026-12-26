@@ -512,7 +512,7 @@ def test_consistent_mode_explicitly_requires_a_complete_fighter(tmp_path: Path) 
     made.canon.create(text=CARD, character_id="kael")
     made.canon.approve("kael")
     with pytest.raises(ValueError, match="CONSISTENT pinta personagens de"):
-        made.animation_request("kael", mode="CONSISTENT", genre="rpg")
+        made.animation_request("kael", mode="CONSISTENT", genre="plataforma")
     with pytest.raises(ValueError, match="não aceita uma lista"):
         made.animation_request("kael", ["idle"], mode="CONSISTENT")
 
