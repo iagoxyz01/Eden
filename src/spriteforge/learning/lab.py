@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -111,7 +112,7 @@ class LearningLab:
                 raise
 
     def _run(self, rounds: int) -> None:
-        def report(fraction: float, stage: str) -> None:
+        def report(index: int, fraction: float, stage: str) -> None:
             with self.lock:
                 if self._stop.is_set():
                     raise _Interrupted
@@ -120,10 +121,11 @@ class LearningLab:
 
         try:
             for index in range(rounds):
-                report(0, "Preparando")
-                updated = practice(self.state, report)
+                progress = partial(report, index)
+                progress(0, "Preparando")
+                updated = practice(self.state, progress)
                 with self.lock:
-                    report(1, "Gravando")
+                    progress(1, "Gravando")
                     self._commit(updated)
                     self._message = "Treino concluído"
         except _Interrupted:
