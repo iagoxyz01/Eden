@@ -51,7 +51,7 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     out = np.zeros(hue.shape, np.uint8)
     seen = (rich > .22) & (light > .12)
     for name, low, high, least in (  # the lines take a little of the colour beside them
-            ("hair", 70, 172, .22), ("cloth", 190, 262, .3), ("accent", 285, 348, .3)):
+            ("hair", 70, 172, .22), ("cloth", 178, 262, .3), ("accent", 285, 348, .3)):
         tinted = (hue >= low) & (hue < high) & (rich > .5) & (light > .05)
         out[tinted] = STUFF.index(name)
         out[seen & (hue >= low) & (hue < high) & (rich > least)] = STUFF.index(name)
@@ -194,10 +194,16 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         (ys < hem) | ((stuff == STUFF.index("cloth")) & (ys < at["knee_r"][1] + .03 * BODY)))
     owner = np.where(head | tails, "head", np.where(skirt, "body", part))
     if "arm_of" in note:  # a bare arm or a sleeve beside a waistcoat of another colour
-        made_of = np.isin(stuff, [STUFF.index(m) for m in note["arm_of"]])  # type: ignore[attr-defined]
-        made_of = ndimage.binary_dilation(ndimage.binary_opening(made_of, iterations=2), iterations=5)
-        strange = np.char.startswith(owner, "arm") & ~made_of & (
+        def near(names_: object) -> np.ndarray:
+            same = np.isin(stuff, [STUFF.index(m) for m in names_])  # type: ignore[attr-defined]
+            return np.asarray(ndimage.binary_dilation(
+                ndimage.binary_opening(same, iterations=2), iterations=5))
+
+        fore = np.char.startswith(owner, "arm") & np.char.endswith(owner, "_2")
+        strange = np.char.startswith(owner, "arm") & ~near(note["arm_of"]) & (
             (reach["body"] < 1.1) | (view == "E"))
+        if "fore" in note:
+            strange |= fore & ~near(note["fore"]) & ((reach["body"] < 1.7) | (view == "E"))
         behind_it = np.where((view != "E") | (ys < hem), "body", "leg_r_1")
         owner = np.where(strange, behind_it, owner)
     if view == "E":  # one painted leg serves for both, so the other one goes

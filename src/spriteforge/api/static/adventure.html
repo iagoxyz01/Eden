@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDEN — Jogo de teste</title>
+<style>
+:root { color-scheme: dark; --ground: #0c0b0d; --panel: #1d1a20; --line: #37313b; --text: #ece4d6;
+  --soft: #a89f9c; --accent: #cf9f45; --red: #c3202f; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; }
+h1 { font-size: 1.2rem; margin: 0; color: var(--accent); flex: 1 1 auto; }
+label { display: inline-flex; align-items: center; gap: .4rem; font-size: .92rem; color: var(--soft); }
+select, button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: .4rem .8rem; min-height: 44px; max-width: 100%; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage { position: relative; max-width: calc((100vh - 170px) * 16 / 9); margin: auto; }
+canvas { width: 100%; display: block; aspect-ratio: 16 / 9; background: #14121a; }
+#say { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); width: min(92%, 620px);
+  background: rgba(12, 11, 13, .9); border: 1px solid var(--accent); border-radius: 8px; padding: .7rem 1rem; }
+#menu { position: absolute; left: 2.5%; bottom: 4%; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;
+  width: min(330px, 46%); }
+#menu p { grid-column: 1 / -1; margin: 0; padding: .3rem .6rem; background: rgba(12, 11, 13, .82); border-radius: 6px; }
+#end { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem;
+  background: rgba(8, 6, 9, .62); font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 800; }
+#end button { font-size: 1rem; background: var(--red); }
+#keys { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; padding: .7rem 1rem; margin: 0; list-style: none; font-size: .92rem; }
+kbd { font: 600 .85rem/1 ui-monospace, Consolas, monospace; display: inline-block; padding: .35em .55em; margin-right: .3em;
+  background: var(--text); color: var(--ground); border-radius: 4px; border-bottom: 3px solid #a89f9c; }
+#pad { display: none; justify-content: space-between; align-items: end; gap: 1rem; padding: .6rem; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch #pad { display: flex; } .touch #keys { display: none; }
+#pad > div { display: grid; gap: .35rem; grid-template-columns: repeat(3, 1fr); flex: 0 1 230px; }
+#pad button { min-height: 54px; padding: 0; font-weight: 650; font-size: .8rem; touch-action: none; }
+#pad button.held { background: var(--red); }
+#pad .gap { visibility: hidden; }
+@media (max-width: 560px) { #menu { position: static; width: auto; padding: .5rem; } #say { bottom: 2%; font-size: .85rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Jogo de teste</h1>
+  <label id="pick">Personagem <select id="hero"></select></label>
+  <button id="again">Recomeçar</button>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="view" width="1280" height="720" tabindex="0" aria-label="Jogo"></canvas>
+    <div id="say" role="status" hidden></div>
+    <div id="menu" hidden></div>
+    <div id="end" hidden><span id="verdict"></span><button id="retry">Jogar de novo</button></div>
+  </div>
+  <ul id="keys"></ul>
+  <div id="pad">
+    <div class="way"><span class="gap"></span><button data-key="up">▲</button><span class="gap"></span>
+      <button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+    <div class="hit" id="hits"></div>
+  </div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = (q) => document.querySelector(q);
+const view = $("#view"), pen = view.getContext("2d"), W = view.width, H = view.height;
+const kind = DATA.kind, place = DATA.place, art = {};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+const held = new Set(), pressed = new Set();
+const NUMBERS = { hero: [100, 9, 1], enemy: [42, 6, .7], boss: [230, 13, .75] }; // health, power, speed
+
+for (const c of DATA.characters) {
+  c.map = {};
+  for (const f of c.frames) ((c.map[f.a] ??= {})[f.d] ??= []).push(f);
+  for (const ways of Object.values(c.map)) for (const list of Object.values(ways)) list.sort((a, b) => a.i - b.i);
+}
+
+class Actor {
+  constructor(c, side, x, y) {
+    const [health, power, speed] = NUMBERS[c.role] ?? NUMBERS.hero;
+    const stats = c.stats ?? {};
+    Object.assign(this, { c, side, x, y, up: 0, rise: 0, dir: "S", face: side === "hero" ? 1 : -1, wait: 1,
+      health: stats.health ?? health, power: stats.power ?? power, speed: stats.speed ?? speed, flash: 0, struck: new Set(),
+      anim: "", i: 0, t: 0, over: false, busy: false, gone: 0, combo: 0, comboT: 0, vx: 0, vy: 0 });
+    this.full = this.health;
+    this.play("idle");
+  }
+  has(name) { return Boolean(this.c.map[name]); }
+  /** Plays the first of the names that this character has. */
+  play(names, busy = false) {
+    const name = [].concat(names).find((n) => this.has(n)) ?? Object.keys(this.c.map)[0];
+    if (this.anim === name && !busy) return;
+    Object.assign(this, { anim: name, i: 0, t: 0, over: false, busy, struck: new Set() });
+  }
+  get list() { const ways = this.c.map[this.anim]; return ways[this.dir] ?? ways.E ?? Object.values(ways)[0]; }
+  get frame() { return this.list[Math.min(this.i, this.list.length - 1)]; }
+  get alive() { return this.health > 0; }
+  tick(dt) {
+    this.flash = Math.max(0, this.flash - dt);
+    this.comboT -= dt;
+    if (this.over) return;
+    this.t += dt * 1000;
+    while (this.t >= this.frame.ms) {
+      this.t -= this.frame.ms;
+      if (this.i + 1 < this.list.length) this.i += 1;
+      else if (this.frame.loop) this.i = 0;
+      else { this.over = true; this.busy = false; break; }
+    }
+  }
+  draw(x, y, tall, shadow = 1) {
+    const f = this.frame, k = tall / this.c.size, flip = this.c.side && this.face < 0 ? -1 : 1;
+    pen.save();
+    pen.translate(x, y);
+    pen.fillStyle = `rgba(0,0,0,${.32 * shadow})`;
+    pen.beginPath(); pen.ellipse(0, 0, tall * .2, tall * .055, 0, 0, 7); pen.fill();
+    if (this.gone && Math.floor(this.gone * 12) % 2) { pen.restore(); return; }
+    pen.translate(0, -this.up);
+    pen.scale(k * flip, k);
+    const effects = (behind) => { for (const e of f.fx) if (e[8] === behind)
+      pen.drawImage(art[this.c.sheet], e[0], e[1], e[2], e[3], e[6] + e[4] - f.px, e[7] + e[5] - f.py, e[2], e[3]); };
+    effects(true);
+    if (this.flash > 0) pen.filter = "brightness(1.9)";
+    pen.drawImage(art[this.c.sheet], f.at[0], f.at[1], f.at[2], f.at[3], f.at[4] - f.px, f.at[5] - f.py, f.at[2], f.at[3]);
+    pen.filter = "none";
+    effects(false);
+    pen.restore();
+  }
+}
+
+// --- shared ------------------------------------------------------------------------------
+const sparks = [], numbers = [];
+let shake = 0, stop = 0, game;
+function impact(x, y, amount, colour = "#ffe9a8") {
+  for (let n = 0; n < 10; n += 1) {
+    const a = Math.random() * 6.3, v = 120 + Math.random() * 320;
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .28, colour });
+  }
+  if (amount) numbers.push({ x, y: y - 20, text: String(amount), life: .8, colour });
+}
+function loose(dt, ox = 0, oy = 0) {
+  for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    pen.strokeStyle = s.colour; pen.lineWidth = 4 * Math.max(0, s.life / .28); pen.beginPath();
+    pen.moveTo(s.x - ox, s.y - oy); pen.lineTo(s.x - ox - s.vx * .035, s.y - oy - s.vy * .035); pen.stroke(); }
+  pen.textAlign = "center"; pen.font = "800 30px system-ui"; pen.lineWidth = 6; pen.strokeStyle = "#1a1013";
+  for (const n of numbers) { n.y -= 50 * dt; n.life -= dt; pen.fillStyle = n.colour; pen.globalAlpha = clamp(n.life * 3, 0, 1);
+    pen.strokeText(n.text, n.x - ox, n.y - oy); pen.fillText(n.text, n.x - ox, n.y - oy); }
+  pen.globalAlpha = 1;
+  for (const list of [sparks, numbers]) for (let i = list.length; i--;) if (list[i].life <= 0) list.splice(i, 1);
+}
+function bar(x, y, w, h, share, colour = "#cf9f45") {
+  pen.fillStyle = "#14100c"; pen.fillRect(x - 3, y - 3, w + 6, h + 6);
+  pen.fillStyle = "#5b1f24"; pen.fillRect(x, y, w, h);
+  pen.fillStyle = colour; pen.fillRect(x, y, w * clamp(share, 0, 1), h);
+}
+function named(text, x, y, align = "left", size = 24) {
+  pen.font = `700 ${size}px system-ui`; pen.textAlign = align; pen.lineWidth = 5; pen.strokeStyle = "#120c10"; pen.fillStyle = "#ece4d6";
+  pen.strokeText(text, x, y); pen.fillText(text, x, y);
+}
+const short = (c) => (c.name || c.title).split(" ").slice(0, 3).join(" ");
+function finish(text) { game.done = true; $("#verdict").textContent = text; $("#end").hidden = false; }
+function backdrop(camera, top, ground) { // the painted layers, with their ground line at ``ground``
+  const k = ground / (place.ground * 540), h = 540 * k;
+  for (const layer of place.layers) {
+    const image = art[layer.image], w = image.width * h / image.height;
+    let x = -((camera * layer.parallax + performance.now() / 1000 * layer.scroll[0] * h) % w);
+    if (x > 0) x -= w;
+    for (; x < W; x += w) pen.drawImage(image, x, top, w + 1, h);
+  }
+}
+const say = (text) => { $("#say").textContent = text; $("#say").hidden = !text; };
+const heroes = () => DATA.characters.filter((c) => c.role === "hero" && !c.villager);
+const foes = () => { const list = DATA.characters.filter((c) => c.role !== "hero"); return list.length ? list : [chosen()]; };
+const chosen = () => DATA.characters[Number($("#hero").value) || 0];
+
+// --- a street with depth ------------------------------------------------------------------
+function brawl() {
+  const horizon = 470, near = 690, length = 4600;
+  const hero = new Actor(chosen(), "hero", 200, 590);
+  const people = [hero], things = [];
+  const mobs = foes().filter((c) => c.role !== "boss"), bosses = foes().filter((c) => c.role === "boss");
+  const names = Object.keys(place.things);
+  for (let x = 700, n = 0; names.length && x < length; x += 520, n += 1) {
+    things.push({ name: names[n % names.length], x, y: horizon + 34 + (n % 2) * 14 });
+  }
+  let camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
+  const size = (y) => 205 * (.86 + .24 * (y - horizon) / (near - horizon));
+  const waves = [2, 3, 3].map((n, w) => Array.from({ length: n }, (_, i) => mobs[(w * 2 + i) % Math.max(1, mobs.length)] ?? foes()[0]));
+  waves.push([bosses[0] ?? foes()[0], mobs[0]].filter(Boolean));
+  const living = () => people.filter((p) => p !== hero && p.alive);
+
+  function strike(from) {
+    const f = from.frame;
+    if (f.s !== "active" || !from.busy) return;
+    const k = size(from.y) / from.c.size;
+    const reach = Math.max(70, f.hit ? (from.c.side ? f.hit.x + f.hit.w - f.px : 0) * k : 0) + 22;
+    for (const to of people) {
+      if (to.side === from.side || !to.alive || from.struck.has(to) || to.gone || to.anim === "knockdown" || to.anim === "lying"
+        || to.anim === "get_up" || to.anim === "roll") continue;
+      const dx = (to.x - from.x) * from.face;
+      if (Math.abs(to.y - from.y) > 34 || dx < -30 || dx > reach || Math.abs(to.up - from.up) > 150) continue;
+      from.struck.add(to);
+      const big = from.heavy || !to.alive;
+      if (to.anim === "block" && !big) { impact(to.x, to.y - 130, 0, "#9fd4ff"); continue; }
+      hurt(to, from, big);
+    }
+  }
+  function hurt(to, from, big) {
+    const power = Math.round(from.power * (big ? 1.7 : 1) * (.85 + Math.random() * .3));
+    to.health -= power; to.flash = .1; to.face = -from.face; stop = big ? .09 : .05; shake = big ? 9 : 4;
+    impact(to.x, to.y - to.up - size(to.y) * .62, power, from === hero ? "#ffe9a8" : "#ff8d80");
+    if (from === hero) { mana = Math.min(100, mana + 8); tally += 1; tallyT = 1.6; }
+    to.vx = from.face * (big ? 330 : 90);
+    if (!to.alive) to.play(["death", "knockdown"], true);
+    else if (big) { to.play(["knockdown", "hurt"], true); to.rise = 260; }
+    else to.play(pickOne(["hurt", "hit_low"]), true);
+  }
+  function control(dt) {
+    let dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
+    if (!hero.busy && hero.up <= 0) {
+      if (pressed.has("a")) {
+        const chain = ["light_punch", "medium_punch", "medium_kick", "uppercut"];
+        if (held.has("run") && dx) { hero.play(["run_attack", "attack"], true); hero.heavy = true; hero.vx = hero.face * 520; return; }
+        hero.combo = hero.comboT > 0 ? (hero.combo + 1) % chain.length : 0;
+        hero.heavy = hero.combo === 3; hero.play([chain[hero.combo], "attack"], true); hero.comboT = 1; return;
+      }
+      if (pressed.has("b")) {
+        const behind = living().some((p) => (p.x - hero.x) * hero.face < 0 && Math.abs(p.x - hero.x) < 130 && Math.abs(p.y - hero.y) < 40);
+        hero.heavy = true; hero.play([behind ? "back_attack" : "heavy_kick", "heavy_punch"], true); return;
+      }
+      if (pressed.has("c") && mana >= 40) { mana -= 40; hero.heavy = true; hero.play(["special_spin_kick", "special_uppercut", "combo"], true); return; }
+      if (pressed.has("jump")) { hero.rise = 620; hero.up = 1; hero.play("jump"); return; }
+      if (held.has("d")) { hero.play("block"); return; }
+      if (dx) hero.face = dx;
+      const run = held.has("run") && dx, pace = run ? 390 : 215;
+      if (dx || dy) { hero.play(run ? ["run", "walk"] : "walk"); hero.x += dx * pace * dt; hero.y += dy * 130 * dt; } else hero.play("idle");
+    } else if (hero.up > 0) {
+      hero.x += dx * 230 * dt;
+      if (pressed.has("a") && !hero.busy) { hero.heavy = true; hero.play(["air_kick", "attack"], true); }
+    }
+  }
+  function think(p, dt) {
+    if (p.busy || p.up > 0 || !p.alive) return;
+    if (p.anim === "lying" || p.anim === "knockdown") { p.play(["get_up", "idle"], true); return; }
+    p.wait -= dt;
+    const dx = hero.x - p.x, dy = hero.y - p.y, gap = Math.abs(dx);
+    p.face = Math.sign(dx) || 1;
+    // Only two press on at a time. The others keep their distance and walk around.
+    const rank = living().sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x)).indexOf(p);
+    const wanted = rank < 2 ? 82 : 260 + rank * 40;
+    let mx = 0, my = 0;
+    if (gap > wanted + 12) mx = Math.sign(dx); else if (gap < wanted - 30) mx = -Math.sign(dx);
+    if (rank < 2 ? Math.abs(dy) > 8 : false) my = Math.sign(dy); else if (rank >= 2) my = Math.sin(performance.now() / 900 + rank * 2) * .6;
+    if (rank < 2 && gap < 105 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
+      const boss = p.c.role === "boss";
+      p.heavy = boss ? Math.random() < .5 : Math.random() < .22;
+      p.play(p.heavy ? [pickOne(["heavy_punch", "heavy_kick", "special_rush"]), "heavy_punch", "attack"]
+        : [pickOne(["light_punch", "medium_punch", "medium_kick"]), "attack"], true);
+      p.wait = (boss ? .7 : 1.2) + Math.random() * 1.2;
+      return;
+    }
+    if (mx || Math.abs(my) > .1) { p.play("walk"); p.x += mx * 170 * p.speed * dt; p.y += my * 95 * p.speed * dt; } else p.play("idle");
+  }
+  return {
+    keys: [["Setas", "andar"], ["Shift", "correr"], ["J", "bater (repita para a sequência)"], ["K", "golpe forte"], ["L", "especial"],
+      ["Espaço", "pular"], ["I", "defender"]],
+    hits: [["a", "Bater"], ["b", "Forte"], ["c", "Especial"], ["jump", "Pular"], ["d", "Defender"], ["run", "Correr"]],
+    people, get hero() { return hero; },
+    step(dt) {
+      if (hero.alive) control(dt);
+      for (const p of people) {
+        if (p !== hero) think(p, dt);
+        p.tick(dt); strike(p);
+        p.x += p.vx * dt; p.vx *= .0008 ** dt;
+        if (p.up > 0 || p.rise > 0) { p.up += p.rise * dt; p.rise -= 1700 * dt;
+          if (p.up <= 0) { p.up = p.rise = 0; if (p === hero && p.alive && p.anim !== "knockdown") p.play("land", true); } }
+        p.y = clamp(p.y, horizon + 40, near); p.x = clamp(p.x, camera + 40, p === hero ? camera + W - 40 : length + 400);
+        if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) p.play(["get_up", "idle"], true);
+        if (!p.alive && p.over && p !== hero) p.gone += dt;
+      }
+      for (let i = people.length; i--;) if (people[i].gone > 1.1) people.splice(i, 1);
+      tallyT -= dt; if (tallyT < 0) tally = 0;
+      if (!living().length && wave < waves.length && hero.x > gate - 300) {
+        waves[wave].forEach((c, i) => people.push(new Actor(c, "enemy", camera + W + 60 + i * 90, horizon + 70 + i * 60)));
+        wave += 1; gate += 1100;
+      }
+      const limit = living().length ? camera : length - W;
+      camera = clamp(hero.x - W * .42, camera, Math.max(camera, limit));
+      if (!hero.alive && hero.over) finish("Derrota");
+      else if (wave === waves.length && people.length === 1 && hero.alive) { hero.play(["victory", "idle"]); finish("Vitória!"); }
+    },
+    draw(dt) {
+      backdrop(camera, 0, horizon);
+      if (art.floor) {
+        const h = H - horizon + 8, w = art.floor.width * h / art.floor.height;
+        for (let x = -(camera % w); x < W; x += w) pen.drawImage(art.floor, x, horizon - 4, w + 1, h);
+        pen.fillStyle = "rgba(22, 26, 72, .42)"; pen.fillRect(0, horizon - 4, W, h);
+      }
+      const order = [...things.map((t) => ({ y: t.y, t })), ...people.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
+      for (const { t, p } of order) {
+        if (p) p.draw(p.x - camera, p.y, size(p.y), 1 - clamp(p.up / 400, 0, .7));
+        else { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(t.y), w = h * image.width / image.height;
+          if (t.x - camera > -w && t.x - camera < W + w) pen.drawImage(image, t.x - camera - w / 2, t.y - h, w, h); }
+      }
+      loose(dt, camera);
+      named(short(hero.c), 34, 46); bar(34, 60, 380, 20, hero.health / hero.full); bar(34, 90, 230, 10, mana / 100, "#5aa9e6");
+      living().slice(0, 4).forEach((p, i) => { named(short(p.c), W - 34, 40 + i * 44, "right", 18); bar(W - 254, 48 + i * 44, 220, 9, p.health / p.full, "#c3202f"); });
+      if (tally > 1) named(`${tally} golpes!`, 34, 160, "left", 44);
+      if (!living().length && wave && wave < waves.length && Math.floor(performance.now() / 350) % 2) named("Siga em frente ▶", W - 34, H / 2, "right", 40);
+    },
+  };
+}
+
+// --- a battle with commands ---------------------------------------------------------------
+function battle() {
+  const party = (heroes().length ? heroes() : [chosen()]).slice(0, 3);
+  const enemies = foes().slice(0, 4);
+  const people = [];
+  party.forEach((c, i) => people.push(Object.assign(new Actor(c, "hero", 330 - i * 95, 520 + i * 62), { mana: 60, face: 1 })));
+  enemies.forEach((c, i) => people.push(Object.assign(new Actor(c, "enemy", 830 + (i % 2) * 60 + i * 95, 505 + (i % 3) * 65), { mana: 99, face: -1 })));
+  const tall = (p) => (p.c.role === "boss" ? 250 : 205) * (.9 + (p.y - 500) / 900);
+  const alive = (side) => people.filter((p) => p.side === side && p.alive);
+  const line = []; let active = null, target = null, shots = [];
+  const until = (test) => new Promise((ok, no) => game.waits.push({ test, ok, no }));
+  const pause = (s) => { const end = game.time + s; return until(() => game.time >= end); };
+  const ended = (p) => until(() => p.over || !p.busy);
+  const rest = (p) => { if (p.alive) p.play(p.health < p.full * .28 ? ["weak", "idle"] : "idle"); };
+  async function move(p, x, y, names) {
+    p.play(names);
+    const sx = p.x, sy = p.y, start = game.time, time = .38;
+    await until(() => { const u = clamp((game.time - start) / time, 0, 1), e = u * u * (3 - 2 * u);
+      p.x = sx + (x - sx) * e; p.y = sy + (y - sy) * e; return u >= 1; });
+  }
+  async function hit(p, to, share, colour) {
+    const amount = Math.max(1, Math.round(p.power * share * (to.guard ? .45 : 1) * (.85 + Math.random() * .3)));
+    to.health -= amount; to.flash = .12; stop = .07; shake = 7;
+    impact(to.x, to.y - tall(to) * .6, amount, colour);
+    to.play(to.alive ? (to.guard ? ["block", "defend"] : share > 1.6 ? ["hit_heavy", "hurt"] : "hurt") : "death", true);
+  }
+  async function act(p, what, to) {
+    const back = [p.x, p.y];
+    p.guard = false;
+    if (what === "defend") { p.guard = true; p.play(["defend", "block"], true); await pause(.5); return; }
+    if (what === "item") {
+      p.play(["drink", "heal", "idle"], true); await ended(p);
+      const more = Math.round(p.full * .4); p.health = Math.min(p.full, p.health + more);
+      numbers.push({ x: p.x, y: p.y - 190, text: `+${more}`, life: 1, colour: "#9be28b" }); rest(p); await pause(.3); return;
+    }
+    if (what === "magic") {
+      p.mana -= 20; p.play(["cast", "summon"], true);
+      await until(() => p.frame.s === "active" || p.over);
+      const shot = { x: p.x + p.face * 90, y: p.y - tall(p) * .6, to, c: p.c, t: 0 };
+      shots.push(shot);
+      const sx = shot.x, sy = shot.y, start = game.time;
+      await until(() => { const u = clamp((game.time - start) / .45, 0, 1); shot.x = sx + (to.x - sx) * u;
+        shot.y = sy + (to.y - tall(to) * .55 - sy) * u; return u >= 1; });
+      shots = shots.filter((s) => s !== shot);
+      await hit(p, to, 2, "#ffd27a");
+      await ended(p); rest(p); await ended(to);
+    } else {
+      const strong = what === "limit";
+      if (strong) p.mana -= 40;
+      await move(p, to.x - p.face * 120, to.y + 1, ["step_in", "run", "walk"]);
+      p.play(strong ? ["limit", "critical", "attack"] : [pickOne(["attack", "combo_3", "thrust"]), "attack"], true);
+      let blows = 0, inside = false;
+      await until(() => { const on = p.frame.s === "active" && p.busy;
+        if (on && !inside && blows < (strong ? 4 : 1)) { blows += 1; hit(p, to, strong ? .8 : 1.15, "#ffe9a8"); }
+        inside = on; return p.over || !p.busy; });
+      if (!blows) await hit(p, to, 1, "#ffe9a8");
+      await move(p, ...back, ["step_back", "walk"]);
+      rest(p); await ended(to);
+    }
+    rest(to);
+  }
+  function command(p) {
+    return new Promise((ok, no) => {
+      game.waits.push({ test: () => false, ok, no });
+      const menu = $("#menu"), enemiesNow = alive("enemy");
+      target = enemiesNow.includes(target) ? target : enemiesNow[0];
+      const add = (text, what, off = false) => { const b = document.createElement("button"); b.textContent = text; b.disabled = off;
+        b.onclick = () => { menu.hidden = true; ok([what, target]); }; menu.append(b); return b; };
+      const title = document.createElement("p"); title.textContent = `${short(p.c)}: escolha o comando`;
+      menu.replaceChildren(title);
+      const first = add("Atacar", "attack"); add("Magia (20)", "magic", p.mana < 20); add("Golpe supremo (40)", "limit", p.mana < 40);
+      add("Defender", "defend"); add("Poção", "item");
+      if (enemiesNow.length > 1) { const b = document.createElement("button"); b.textContent = "Trocar alvo";
+        b.onclick = () => { target = enemiesNow[(enemiesNow.indexOf(target) + 1) % enemiesNow.length]; }; menu.append(b); }
+      menu.hidden = false; first.focus({ preventScroll: true });
+    });
+  }
+  async function run() {
+    await pause(.8);
+    while (alive("hero").length && alive("enemy").length) {
+      if (!line.length) line.push(...people.filter((p) => p.alive).sort((a, b) => b.speed * (.8 + Math.random() * .4) - a.speed));
+      const p = line.shift();
+      if (!p.alive) continue;
+      active = p;
+      if (p.side === "hero") { p.mana = Math.min(100, p.mana + 10); await act(p, ...await command(p)); }
+      else { await pause(.35); await act(p, pickOne(["attack", "attack", "attack", "magic", "defend"]), pickOne(alive("hero"))); }
+      active = null; await pause(.25);
+    }
+    const won = alive("hero").length > 0;
+    for (const p of alive(won ? "hero" : "enemy")) p.play([won ? "victory" : "taunt", "idle"], true);
+    await pause(1.2); finish(won ? "Vitória!" : "Derrota");
+  }
+  return {
+    keys: [["Enter", "confirmar"], ["Tab", "trocar de comando"], ["Clique", "escolher o inimigo"]], hits: [], people, run, get hero() { return people[0]; },
+    click(x, y) { const found = alive("enemy").find((p) => Math.abs(p.x - x) < 70 && y < p.y + 10 && y > p.y - tall(p)); if (found) target = found; },
+    step(dt) { for (const p of people) p.tick(dt); },
+    draw(dt) {
+      backdrop(0, 0, 440);
+      const ground = pen.createLinearGradient(0, 440, 0, H); ground.addColorStop(0, "#6d6a2c"); ground.addColorStop(1, "#33401f");
+      pen.fillStyle = ground; pen.fillRect(0, 446, W, H);
+      pen.fillStyle = "rgba(255, 226, 150, .1)";
+      for (let i = 0; i < 9; i += 1) { pen.beginPath(); pen.ellipse((i * 211) % W, 500 + (i * 67) % 210, 150, 16, 0, 0, 7); pen.fill(); }
+      for (const p of [...people].sort((a, b) => a.y - b.y)) {
+        if (p === active) { pen.strokeStyle = "#cf9f45"; pen.lineWidth = 4; pen.beginPath(); pen.ellipse(p.x, p.y, 62, 17, 0, 0, 7); pen.stroke(); }
+        p.draw(p.x, p.y, tall(p));
+        if (p.side === "enemy" && p.alive) { bar(p.x - 50, p.y - tall(p) * 1.18, 100, 8, p.health / p.full, "#c3202f");
+          if (p === target && !$("#menu").hidden) named("▼", p.x, p.y - tall(p) * 1.24, "center", 30); }
+      }
+      for (const s of shots) {
+        const image = s.c.shot.length && art[s.c.shot[Math.floor(performance.now() / 70) % s.c.shot.length]];
+        if (image) pen.drawImage(image, s.x - 48, s.y - 48, 96, 96);
+        else { pen.fillStyle = "#ffe9a8"; pen.beginPath(); pen.arc(s.x, s.y, 20, 0, 7); pen.fill(); }
+      }
+      loose(dt);
+      people.filter((p) => p.side === "hero").forEach((p, i) => { const y = 40 + i * 62; named(short(p.c), 34, y, "left", 20);
+        bar(34, y + 10, 260, 13, p.health / p.full); bar(34, y + 30, 170, 7, p.mana / 100, "#5aa9e6"); });
+    },
+  };
+}
+
+// --- a village seen from above --------------------------------------------------------------
+function village() {
+  const world = [2600, 1900], tall = 128, hero = new Actor(chosen(), "hero", 1000, 950);
+  hero.full = hero.health = 100;
+  const things = [], people = [hero];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const put = (name, x, y) => { if (place.things[name]) { const image = art[`thing_${name}`], h = place.things[name] * tall;
+    things.push({ name, image, x, y, h, w: h * image.width / image.height }); } };
+  put("casa", 760, 760); put("casa", 1330, 720); put("placa", 1130, 860); put("barril", 960, 790); put("barril", 1000, 805); put("bau", 2050, 420);
+  const path = (x, y) => Math.abs(y - (930 + Math.sin(x / 260) * 60)) < 62 || (Math.abs(x - 1080) < 50 && y > 760 && y < 960);
+  for (let n = 0; n < 130; n += 1) {
+    const x = 60 + rnd() * (world[0] - 120), y = 170 + rnd() * (world[1] - 200);
+    if (path(x, y) || path(x, y - 60) || things.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.4) < 120) || Math.hypot(x - 1050, y - 900) < 330) continue;
+    put(["arvore", "arvore", "arvore", "arbusto", "pedra", "cogumelo", "arbusto"][Math.floor(rnd() * 7)], x, y);
+  }
+  const TALK = ["Bem-vindo à vila! Dizem que há monstros a leste.", "Bom dia! O tempo está ótimo para uma aventura.",
+    "Cuidado na floresta. Os goblins andam agitados.", "Se achar o baú, ele é seu!"];
+  DATA.characters.filter((c) => c.villager).forEach((c, i) => people.push(Object.assign(
+    new Actor(c, "friend", 880 + (i % 3) * 190, 830 + Math.floor(i / 3) * 190 + (i % 2) * 40), { line: TALK[i % TALK.length] })));
+  const own = DATA.characters.filter((c) => c.role !== "hero"), list = own.length ? own : foes();
+  const nests = [[1800, 900], [1950, 1010], [2100, 820], [2000, 560], [600, 1350], [820, 1420], [2250, 1050]];
+  list.concat(list.filter((c) => c.role !== "boss")).slice(0, 7).forEach((c, i) => {
+    const [x, y] = c.role === "boss" ? [2300, 480] : nests[i]; const p = new Actor(c, "enemy", x, y); p.home = [x, y];
+    if (!c.stats) { p.health = p.full = c.role === "boss" ? 140 : 32; } people.push(p); });
+  const field = document.createElement("canvas"); [field.width, field.height] = world;
+  { const g = field.getContext("2d"); g.fillStyle = "#79b356"; g.fillRect(0, 0, ...world);
+    for (let i = 0; i < 260; i += 1) { g.fillStyle = i % 2 ? "rgba(150, 205, 98, .25)" : "rgba(70, 130, 62, .18)"; g.beginPath();
+      g.ellipse(rnd() * world[0], rnd() * world[1], 60 + rnd() * 120, 30 + rnd() * 50, 0, 0, 7); g.fill(); }
+    for (const [grow, colour] of [[9, "#9a7a48"], [0, "#d5b57c"]]) { g.fillStyle = colour;
+      for (let x = -20; x < world[0] + 20; x += 14) { g.beginPath(); g.ellipse(x, 930 + Math.sin(x / 260) * 60, 34, 56 + grow + Math.sin(x / 31) * 5, 0, 0, 7); g.fill(); }
+      for (let y = 760; y < 930; y += 14) { g.beginPath(); g.ellipse(1080, y, 46 + grow + Math.sin(y / 23) * 4, 26, 0, 0, 7); g.fill(); } }
+    for (let i = 0; i < 1500; i += 1) { const x = rnd() * world[0], y = rnd() * world[1]; if (path(x, y)) continue;
+      if (i % 9 === 0) { g.fillStyle = ["#fff3c8", "#f7a8b8", "#ffe06a"][i % 3]; for (let k = 0; k < 5; k += 1) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 4, y + Math.sin(k * 1.26) * 4, 2.8, 0, 7); g.fill(); }
+        g.fillStyle = "#d98b2b"; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); continue; }
+      g.strokeStyle = i % 2 ? "#4f8d3d" : "#a3d36c"; g.lineWidth = 2.5; g.beginPath();
+      for (const s of [-6, 0, 6]) { g.moveTo(x + s * .4, y); g.quadraticCurveTo(x + s * .6, y - 6, x + s, y - 10 - Math.abs(s) * -.3); } g.stroke(); } }
+  let ox = 0, oy = 0, mana = 60, coins = 0, shots = [], quiet = 0;
+  const WAY = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+  const turn = (p, dx, dy) => { p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "E" : "W") : dy > 0 ? "S" : "N"; };
+  function go(p, dx, dy, pace, dt) {
+    const step = Math.hypot(dx, dy) || 1; let x = p.x + dx / step * pace * dt, y = p.y + dy / step * pace * .82 * dt;
+    for (const t of things) { const rx = t.name === "casa" ? t.w * .44 : t.name === "arvore" ? 24 : t.w * .36, ry = t.name === "casa" ? 70 : 16;
+      const top = t.name === "casa" ? t.y - 60 : t.y - 8, nx = (x - t.x) / (rx + 16), ny = (y - top) / (ry + 10);
+      const d = Math.hypot(nx, ny); if (d < 1 && d > 0) { x = t.x + nx / d * (rx + 16); y = top + ny / d * (ry + 10); } }
+    p.x = clamp(x, 40, world[0] - 40); p.y = clamp(y, 150, world[1] - 20);
+  }
+  function hurt(to, from, share) {
+    const amount = Math.round(from.power * share * (.85 + Math.random() * .3) * (from === hero ? 1.2 : .7));
+    if (to === hero && to.anim === "block") { impact(to.x, to.y - 60, 0, "#9fd4ff"); return; }
+    if (to === hero && (to.anim === "roll" || quiet > 0)) return;
+    to.health -= amount; to.flash = .12; stop = .05; shake = 5; impact(to.x, to.y - 70, amount, from === hero ? "#ffe9a8" : "#ff8d80");
+    const dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy) || 1; to.vx = dx / d * 300; to.vy = dy / d * 240;
+    if (to === hero) quiet = .8; else mana = Math.min(100, mana + 6);
+    to.play(to.alive ? "hurt" : "death", true);
+  }
+  function strike(p) {
+    if (p.frame.s !== "active" || !p.busy || p.anim === "cast") return;
+    const [wx, wy] = WAY[p.dir], round = p.anim === "spin_attack";
+    for (const to of people) {
+      if (to.side === p.side || to.side === "friend" || !to.alive || p.struck.has(to) || (p.side === "enemy" && to !== hero)) continue;
+      const dx = to.x - p.x, dy = (to.y - p.y) * 1.2, d = Math.hypot(dx, dy);
+      if (d > (round ? 135 : 115) || (!round && d > 30 && (dx * wx + dy * wy) / d < .35)) continue;
+      p.struck.add(to); hurt(to, p, round ? 1.5 : 1);
+    }
+  }
+  function control(dt) {
+    const dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
+    if (hero.busy) { if (hero.anim === "roll") go(hero, ...WAY[hero.dir], 380, dt); return; }
+    if (dx || dy) turn(hero, dx * 1.01, dy);
+    if (pressed.has("a")) { hero.combo = hero.comboT > 0 ? hero.combo % 3 + 1 : 1; hero.comboT = .9;
+      hero.play([`combo_${hero.combo}`, "attack"], true); return; }
+    if (pressed.has("b")) { hero.play(["spin_attack", "attack"], true); return; }
+    if (pressed.has("c") && mana >= 20) { mana -= 20; hero.play(["cast", "shoot"], true); hero.shot = false; return; }
+    if (pressed.has("jump")) { hero.play(["roll", "run"], true); return; }
+    if (pressed.has("e")) { say(""); hero.play(["interact", "idle"], true);
+      const near = people.filter((p) => p.side === "friend").sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y))[0];
+      if (near && Math.hypot(near.x - hero.x, near.y - hero.y) < 130) { turn(near, hero.x - near.x, hero.y - near.y); near.play(["talk", "idle"]); near.wait = 4; say(`${short(near.c)}: ${near.line}`); return; }
+      const chest = things.find((t) => t.name === "bau" && Math.hypot(t.x - hero.x, t.y - hero.y) < 120);
+      if (chest) { things.splice(things.indexOf(chest), 1); coins += 50; hero.dir = "S"; hero.play(["item_get", "pick_up"], true); say("Você achou 50 moedas!"); }
+      return; }
+    if (held.has("d")) { hero.play("block"); return; }
+    if (dx || dy) { const run = held.has("run"); hero.play(run ? ["run", "walk"] : "walk"); go(hero, dx, dy, run ? 330 : 190, dt); if (!$("#say").hidden && !people.some((p) => p.anim === "talk")) say(""); }
+    else hero.play("idle");
+  }
+  function think(p, dt) {
+    if (p.busy || !p.alive) return;
+    p.wait -= dt;
+    const dx = hero.x - p.x, dy = hero.y - p.y, far = Math.hypot(dx, dy * 1.2);
+    if (p.side === "friend") {
+      if (p.anim === "talk") { if (p.wait <= 0 || far > 190) { p.play("idle"); say(""); p.wait = 2; } return; }
+      if (p.wait <= 0) { p.goal = Math.random() < .5 ? pickOne(["N", "S", "E", "W"]) : null; p.wait = 1 + Math.random() * 1.6; }
+      if (p.goal) { p.dir = p.goal; p.play("walk"); go(p, ...WAY[p.goal], 70, dt); } else p.play("idle"); return;
+    }
+    const boss = p.c.role === "boss";
+    if (hero.alive && far < (boss ? 460 : 340)) {
+      turn(p, dx, dy);
+      if (far > 82) { p.play("walk"); go(p, dx, dy, 125 * p.speed + 15, dt); }
+      else if (p.wait <= 0) { p.play(boss && Math.random() < .4 ? ["spin_attack", "attack"] : "attack", true); p.wait = 1 + Math.random(); }
+      else p.play("idle");
+    } else if (Math.hypot(p.home[0] - p.x, p.home[1] - p.y) > 30) { turn(p, p.home[0] - p.x, p.home[1] - p.y); p.play("walk"); go(p, p.home[0] - p.x, p.home[1] - p.y, 90, dt); }
+    else p.play("idle");
+  }
+  return {
+    keys: [["Setas", "andar"], ["Shift", "correr"], ["J", "atacar"], ["K", "golpe giratório"], ["L", "magia"], ["Espaço", "rolar"], ["I", "defender"], ["E", "falar ou abrir"]],
+    hits: [["a", "Atacar"], ["b", "Girar"], ["c", "Magia"], ["jump", "Rolar"], ["d", "Defender"], ["e", "Falar"]],
+    people, get hero() { return hero; },
+    step(dt) {
+      quiet -= dt;
+      if (hero.alive) control(dt);
+      if (hero.anim === "cast" && !hero.shot && hero.frame.s === "active") { hero.shot = true; const [wx, wy] = WAY[hero.dir]; shots.push({ x: hero.x + wx * 50, y: hero.y - 50 + wy * 30, wx, wy, life: .9 }); }
+      for (const p of people) { if (p !== hero) think(p, dt); p.tick(dt); strike(p);
+        if (Math.abs(p.vx) + Math.abs(p.vy) > 8) { go(p, p.vx, p.vy, Math.hypot(p.vx, p.vy), dt); p.vx *= .0005 ** dt; p.vy *= .0005 ** dt; }
+        if (!p.alive && p.over && p !== hero) p.gone += dt; }
+      for (const s of shots) { s.x += s.wx * 560 * dt; s.y += s.wy * 460 * dt; s.life -= dt;
+        const to = people.find((p) => p.side === "enemy" && p.alive && Math.hypot(p.x - s.x, p.y - 50 - s.y) < 56); if (to) { s.life = 0; hurt(to, hero, 1.8); } }
+      shots = shots.filter((s) => s.life > 0);
+      for (let i = people.length; i--;) if (people[i].gone > 1) { people.splice(i, 1); coins += 10; }
+      if (!hero.alive && hero.over) finish("Derrota");
+      else if (hero.alive && !people.some((p) => p.side === "enemy")) { hero.dir = "S"; hero.play(["item_get", "idle"], true); finish("A vila está a salvo!"); }
+    },
+    draw(dt) {
+      ox = clamp(hero.x - W / 2, 0, world[0] - W); oy = clamp(hero.y - 60 - H / 2, 0, world[1] - H);
+      pen.drawImage(field, ox, oy, W, H, 0, 0, W, H);
+      const order = [...things.map((t) => ({ y: t.y, t })), ...people.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
+      for (const { t, p } of order) {
+        if (p) { p.draw(p.x - ox, p.y - oy, tall * (p.c.role === "boss" ? 1.25 : 1));
+          if (p.side === "enemy" && p.alive && p.health < p.full) bar(p.x - ox - 34, p.y - oy - tall * 1.2, 68, 7, p.health / p.full, "#c3202f");
+          if (p.side === "friend" && Math.hypot(p.x - hero.x, p.y - hero.y) < 130 && p.anim !== "talk") named("E", p.x - ox, p.y - oy - tall * 1.15, "center", 24);
+        } else if (t.x - ox > -t.w && t.x - ox < W + t.w && t.y - oy > 0 && t.y - oy < H + t.h) {
+          const covers = t.h > 200 && hero.y < t.y && hero.y > t.y - t.h * .8 && Math.abs(hero.x - t.x) < t.w * .4;
+          pen.fillStyle = "rgba(20, 50, 20, .28)"; pen.beginPath(); pen.ellipse(t.x - ox, t.y - oy - 3, t.w * .42, Math.min(26, t.h * .1), 0, 0, 7); pen.fill();
+          pen.globalAlpha = covers ? .55 : 1; pen.drawImage(t.image, t.x - ox - t.w / 2, t.y - oy - t.h, t.w, t.h); pen.globalAlpha = 1; }
+      }
+      for (const s of shots) { const image = hero.c.shot.length && art[hero.c.shot[Math.floor(performance.now() / 70) % hero.c.shot.length]];
+        if (image) pen.drawImage(image, s.x - ox - 32, s.y - oy - 32, 64, 64);
+        else { const glow = pen.createRadialGradient(s.x - ox, s.y - oy, 3, s.x - ox, s.y - oy, 26); glow.addColorStop(0, "#ffffff"); glow.addColorStop(.4, "#8fd8ff"); glow.addColorStop(1, "rgba(80, 160, 255, 0)");
+          pen.fillStyle = glow; pen.beginPath(); pen.arc(s.x - ox, s.y - oy, 26, 0, 7); pen.fill(); } }
+      loose(dt, ox, oy);
+      named(short(hero.c), 34, 46); bar(34, 60, 300, 18, hero.health / hero.full); bar(34, 88, 200, 9, mana / 100, "#5aa9e6");
+      named(`${coins} moedas`, W - 34, 46, "right"); named(`Inimigos: ${people.filter((p) => p.side === "enemy").length}`, W - 34, 78, "right", 18);
+    },
+  };
+}
+
+// --- loop -----------------------------------------------------------------------------------
+const KIND = { briga_de_rua: [brawl, "Briga de rua"], rpg_turnos: [battle, "Batalha por turnos"], rpg: [village, "RPG visto de cima"] };
+function start() {
+  if (game) for (const w of game.waits) w.no(new Error("restarted"));
+  sparks.length = numbers.length = 0; held.clear(); pressed.clear(); shake = stop = 0;
+  $("#end").hidden = $("#menu").hidden = true; say("");
+  game = { done: false, waits: [], time: 0 };
+  game.scene = KIND[kind][0]();
+  $("#keys").replaceChildren(...game.scene.keys.map(([key, text]) => { const li = document.createElement("li"), k = document.createElement("kbd");
+    k.textContent = key; li.append(k, text); return li; }));
+  $("#hits").replaceChildren(...game.scene.hits.map(([key, text]) => { const b = document.createElement("button"); b.dataset.key = key; b.textContent = text; return b; }));
+  $("#pad").hidden = !game.scene.hits.length;
+  if (game.scene.run) game.scene.run().catch((e) => { if (e.message !== "restarted") throw e; });
+  view.focus({ preventScroll: true });
+}
+function advance(dt) {
+  if (stop > 0) stop -= dt;
+  else {
+    game.time += dt;
+    if (!game.done) game.scene.step(dt); else for (const p of game.scene.people) p.tick(dt);
+    for (let i = game.waits.length; i--;) if (game.waits[i].test()) game.waits.splice(i, 1)[0].ok();
+    pressed.clear();
+  }
+  shake = Math.max(0, shake - 40 * dt);
+  pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, W, H);
+  pen.setTransform(1, 0, 0, 1, (Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  game.scene.draw(dt);
+}
+const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", KeyA: "left", KeyD: "right", KeyW: "up", KeyS: "down",
+  KeyJ: "a", KeyK: "b", KeyL: "c", KeyI: "d", KeyE: "e", Space: "jump", ShiftLeft: "run", ShiftRight: "run" };
+addEventListener("keydown", (e) => { const key = KEYS[e.code]; if (!key || e.target.closest?.("button, select")) return;
+  e.preventDefault(); if (!held.has(key)) pressed.add(key); held.add(key); });
+addEventListener("keyup", (e) => held.delete(KEYS[e.code]));
+addEventListener("blur", () => held.clear());
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") document.body.classList.add("touch"); });
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+$("#pad").addEventListener("pointerdown", (e) => { const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+  b.setPointerCapture(e.pointerId); b.classList.add("held"); pressed.add(b.dataset.key); held.add(b.dataset.key); });
+for (const name of ["pointerup", "pointercancel"]) $("#pad").addEventListener(name, (e) => { const b = e.target.closest("button"); if (b) { b.classList.remove("held"); held.delete(b.dataset.key); } });
+view.addEventListener("click", (e) => { const box = view.getBoundingClientRect(); game.scene.click?.((e.clientX - box.x) * W / box.width, (e.clientY - box.y) * H / box.height); });
+$("#again").onclick = $("#retry").onclick = start;
+$("#title").textContent = `EDEN · ${KIND[kind][1]}`;
+DATA.characters.forEach((c, i) => { if (c.role === "hero" && !c.villager || DATA.characters.length === 1) $("#hero").append(new Option(c.title, i)); });
+if (!$("#hero").options.length) DATA.characters.forEach((c, i) => $("#hero").append(new Option(c.title, i)));
+$("#hero").onchange = start;
+$("#pick").hidden = kind === "rpg_turnos" || $("#hero").options.length < 2;
+Promise.all(Object.entries(DATA.images).map(async ([name, url]) => { const image = new Image(); image.src = url; await image.decode(); art[name] = image; })).then(() => {
+  start();
+  let last = performance.now();
+  window.eden = { advance, get game() { return game; }, held, pressed, stopped: false };
+  const loop = (now) => { if (!window.eden.stopped) advance(Math.min(.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ from spriteforge.fighter import arms, books, clips
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import GEAR, gear_of
 from spriteforge.fighter.talents import Talents, told
+from spriteforge.packing.exporters import adventure
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.scenery import scene as scenery
 from spriteforge.storage.images import Rgba, png_bytes
@@ -158,6 +159,8 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             "title": _title(meta.prompt or spec.id, said), "sheet": f"sheet{n}",
             "floor": f"floor_{floor}",
             "layers": layers, "painted": painted, "side": side, "size": size,
+            "role": meta.request.get("role") or "hero",
+            "villager": spec.painted in ("aldeao", "aldea", "mercador", "crianca", "rei"),
             "arrow": "arco" in (
                 meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",
@@ -171,6 +174,14 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                 "p": {k: [round(a.x), round(a.y)] for k, a in f.anchors.items()
                       if k in ("hand_r", "hand_l", "weapon_tip", "muzzle", "aim")},
             } for f, at in zip(meta.frames, places, strict=True)]})
+    kinds = {adventure.kind_of(spec.genre) for _, spec, _, _ in items}
+    if len(kinds) == 1 and all(c["smooth"] for c in characters):
+        kind = kinds.pop()
+        if kind:
+            pictures, notes = adventure.place(kind)
+            data = canonical_json({"kind": kind, "place": notes, "characters": characters,
+                                   "images": {**images, **pictures}}).replace("<", "\\u003c")
+            return adventure.TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)
     arenas = _arenas(images) if any(c["painted"] for c in characters) else []
     data = canonical_json({"characters": characters, "images": images, "arenas": arenas,
                            "own": sorted(OWN_MOVES),
