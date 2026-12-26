@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import HTMLResponse
 
 from spriteforge import __version__
 from spriteforge.animation.poses import BUILTIN, describe
@@ -19,6 +20,7 @@ from spriteforge.fighter import heads, kit
 from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
+from spriteforge.level import LEVELS
 from spriteforge.licenses import load_registry
 from spriteforge.overworld.cast import games
 from spriteforge.pixel.grid import GRID_SIZES
@@ -103,6 +105,24 @@ def genre_cast(
 ) -> list[dict[str, Any]]:
     """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
     return [m.to_json() for m in cast(name, size, seed, boss)]
+
+
+@router.get("/genres/{name}/level")
+def genre_level(name: str) -> dict[str, Any]:
+    """The plan of a level seen from the side: ground, items, enemies and boss, as rows of signs."""
+    get_genre(name)
+    if name not in LEVELS:
+        raise NotFound(f"no level for {name!r}; there are levels for: {', '.join(LEVELS)}")
+    return LEVELS[name].data()
+
+
+@router.get("/genres/{name}/level.html", response_class=HTMLResponse)
+def genre_level_page(
+    name: str, forge: Forge, hero: str = Query(default="", max_length=2000)
+) -> HTMLResponse:
+    """The same level, ready to play. ``hero`` describes who plays it."""
+    get_genre(name)
+    return HTMLResponse(forge.level(name, hero))
 
 
 @router.get("/models")

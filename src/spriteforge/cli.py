@@ -28,6 +28,7 @@ from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.heads import STYLES
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.hardware import detect
+from spriteforge.level import LEVELS
 from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
 from spriteforge.overworld.cast import games
@@ -321,6 +322,29 @@ def make_map(
     (out / f"{plan.genre}.png").write_bytes(png_bytes(draw_world(plan)))
     (out / f"{plan.genre}.json").write_text(canonical_json(plan.data()), "utf-8")
     typer.secho(f"OK  {out / plan.genre}.png e .json", fg="green")
+
+
+@app.command("level")
+def make_level(
+    genre: Annotated[str, typer.Argument(
+        help="plataforma, tiro, corrida_infinita ou nave_lateral.")] = "",
+    hero: Annotated[str, typer.Argument(help="Descrição do herói (ou da nave).")] = "",
+    character: Annotated[str | None, typer.Option(help="Usar um personagem salvo.")] = None,
+    out: Annotated[Path, typer.Option(help="Página HTML de saída.")] = Path("fase.html"),
+    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Abrir agora.")] = True,
+) -> None:
+    """Criar uma fase jogável vista de lado, com inimigos, itens e chefe, numa página só."""
+    import webbrowser
+
+    name = _genre(genre) if genre else ""
+    if name and name not in LEVELS:
+        raise typer.BadParameter(f"há fases para: {', '.join(LEVELS)}")
+    forge = _forge()
+    spec = forge.workspace.load_character(character) if character else None
+    out.write_text(forge.level(name, hero, spec), "utf-8")
+    typer.echo(f"OK  {out}")
+    if open_browser:
+        webbrowser.open(out.resolve().as_uri())
 
 
 @app.command("game")

@@ -387,7 +387,9 @@ async function stepAnimate(self, body) {
         await follow(await api(`/characters/${id}/compile`, {}));
         await self.reload();
       }),
-      assets[0] && el("a.button", { href: `/v1/assets/${assets[0].asset_id}/play`, target: "_blank", rel: "noopener" }, "Jogar no teclado")));
+      assets[0] && el("a.button", { href: `/v1/assets/${assets[0].asset_id}/play`, target: "_blank", rel: "noopener" }, "Jogar no teclado"),
+      ...[["plataforma", "Fase de plataforma"], ["tiro", "Fase de tiro"], ["corrida_infinita", "Corrida sem fim"]].map(([genre, label]) =>
+        el("a.button", { href: `/v1/characters/${id}/level.html?genre=${genre}`, target: "_blank", rel: "noopener" }, label))));
     if (assets.length > 1) body.append(comparePanel(assets, lab));
   }
   if (self.own) body.append(generator(self, self.reload));

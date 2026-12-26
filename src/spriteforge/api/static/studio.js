@@ -181,6 +181,8 @@ async function show(id) {
     ...(meta.palette || []).slice(0, 64).map(colour => el("i", { title: colour, style: /^#[0-9a-f]{6}$/i.test(colour) ? "background:" + colour : "" })));
   $("#arena").hidden = meta.task !== "character_animation";
   $("#arena").href = "/v1/assets/" + id + "/play";
+  $("#level").hidden = $("#arena").hidden || !meta.character_id;
+  $("#level").href = "/v1/characters/" + meta.character_id + "/level.html";
   $("#zip").href = "/v1/assets/" + id + "/zip";
   $("#toggle").hidden = meta.request?.output?.spritesheet === false;
   $("#sheet").removeAttribute("src");
