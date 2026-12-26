@@ -1,0 +1,445 @@
+"""Put a painted figure on the skeleton of any animation, in the four directions of an overworld.
+
+The skeleton is the three-dimensional one that every clip already moves, so timing, hit boxes and
+anchors stay the same. Each painted limb follows its projected bone: it turns with it and gets shorter
+when it points at the viewer.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+from spriteforge.animation.poses import REST, sample_pose
+from spriteforge.animation.rig import Posed, pose_character
+from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.character_spec import Anchor, CharacterSpec
+from spriteforge.domain.view_spec import Direction
+from spriteforge.fighter.gear import FOLDER as GEAR_FOLDER
+from spriteforge.fighter.gear import GEAR
+from spriteforge.overworld import skin
+from spriteforge.packing.atlas import Overlay
+from spriteforge.pixel.color import parse_hex
+from spriteforge.render.raster import Camera, Rendered, Scene, Vec, render
+
+SOFT = 2  # frames are composed at twice the final size
+_SHORTEST = 0.42  # of a limb that points at the viewer
+# Weapons that have a painted picture; the others are modelled.
+PAINTED = {"sword": "espada", "axe": "machado", "hammer": "martelo", "dagger": "adaga",
+           "spear": "lanca", "staff": "cajado", "pistol": "pistola", "rifle": "fuzil"}
+# How a weapon points when nobody fights: 0 is straight down, 90 ahead and 180 up.
+_CARRIED = {"sword": 38, "axe": 40, "hammer": 40, "dagger": 40, "spear": 172, "staff": 172,
+            "pickaxe": 40}
+Matrix = np.ndarray
+
+
+class Flat(Camera):
+    """Heights keep their length and only depth moves a point down, as painted figures need."""
+
+    def view_matrix(self) -> Vec:
+        c, s = math.cos(math.radians(self.pitch)), math.sin(math.radians(self.pitch))
+        return np.asarray([[1, 0, 0], [0, 1, -s], [0, s, c]], dtype=np.float64)
+
+
+def _shift(x: float, y: float) -> Matrix:
+    return np.array([[1, 0, x], [0, 1, y], [0, 0, 1]], float)
+
+
+def _spin(degrees: float) -> Matrix:
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]], float)
+
+
+def _apply(m: Matrix, p: np.ndarray) -> np.ndarray:
+    return np.asarray(m[:2, :2] @ p + m[:2, 2])
+
+
+def _bone(a: np.ndarray, b: np.ndarray, to_a: np.ndarray, to_b: np.ndarray) -> Matrix:
+    """Moves the painted bone a-b onto another one. Only its length changes, not its thickness."""
+    old, new = b - a, to_b - to_a
+    along = math.hypot(*new) / math.hypot(*old)
+    before, after = (math.degrees(math.atan2(v[1], v[0])) for v in (old, new))
+    moved: Matrix = _shift(*to_a) @ _spin(after) @ np.diag([along, 1, 1]) @ _spin(-before) @ _shift(*-a)
+    return moved
+
+
+@dataclass
+class _Item:
+    name: str  # layer of the mask
+    order: float
+    image: Image.Image  # premultiplied, on the whole canvas
+
+
+def _view_of(yaw: float) -> str:
+    return "SENW"[round(yaw / 90) % 4]
+
+
+class _Figure:
+    def __init__(self, spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Direction):
+        pose = sample_pose(animation, t)
+        base = spec.view.yaw(direction)
+        self.view = _view_of(base + pose["turn"])
+        self.roll = 0.0
+        if self.view in "SN" and abs(pose["fall"]) > 1:  # it falls to the side, where it can be seen
+            self.roll = pose["fall"] * (1 if self.view == "S" else -1)
+            pose = {**pose, "fall": 0.0}
+        if animation.strike is None:  # nobody walks through a village with a blade before the face
+            rest = _CARRIED.get(spec.equipment.weapon)
+            if rest is not None:
+                pose = {**pose, "wrist": rest - pose["arm_r"] * .5 - pose["elbow_r"]}
+        elif self.view in "SN" and animation.strike == "weapon" and pose["arm_r"] > 40:
+            # A blow straight ahead would hide behind the body, so it comes from the side.
+            pose = {**pose, "arm_r_out": pose["arm_r_out"] + 38 * min(1.0, (pose["arm_r"] - 40) / 60)}
+        self.spec, self.pose = spec, pose
+        self.posed = pose_character(spec, pose, base)
+        self.rest = pose_character(spec, {**REST, "arm_r_out": 0, "arm_l_out": 0}, "SENW".index(
+            self.view) * 90)
+        self.size = spec.body.height
+        self.slope = math.sin(math.radians(spec.view.camera_pitch))
+
+    def flat(self, posed: Posed, name: str) -> np.ndarray:
+        """A joint as the viewer sees it: right and up, in body heights."""
+        if name == "hips":
+            return np.asarray((self.flat(posed, "hip_r") + self.flat(posed, "hip_l")) / 2)
+        x, y, z = posed.joints[name] if name in posed.joints else posed.anchors[name]
+        return np.asarray(np.array([x, y - z * self.slope]) / self.size)
+
+    def depth(self, name: str) -> float:
+        """How much nearer to the viewer than the middle of the body."""
+        found = self.posed.joints[name] if name in self.posed.joints else self.posed.anchors[name]
+        return float(found[2]) / self.size
+
+
+def _colours(spec: CharacterSpec) -> tuple[tuple[str, str], ...]:
+    m = spec.appearance.materials
+    grey = "armor" if spec.appearance.outfit == "armor" else "pants"
+    wanted = {"skin": "skin", "hair": "hair", "cloth": "cloth", "accent": "cape",
+              "leather": "leather", "grey": grey}
+    return tuple((stuff, m[name]) for stuff, name in wanted.items() if name in m)
+
+
+def place(spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Direction) -> tuple[
+        _Figure, dict[str, Matrix], dict[str, np.ndarray], skin.View, bool]:
+    """Where every layer goes (from its picture to body heights) and where the hands end up."""
+    assert spec.painted
+    body = skin.load(spec.painted, _colours(spec))
+    who = _Figure(spec, animation, t, direction)
+    flip = who.view == "W"
+    view = body.views["E" if flip else who.view]
+    sign = -1 if flip else 1
+    unit = np.diag([sign / body.scale, -1 / body.scale, 1]) @ _shift(-view.foot[0], -view.foot[1])
+    near = "l" if flip else "r"
+
+    def drawn(name: str) -> np.ndarray:
+        """A joint of the painting. The side view has one arm and one leg, which serve for both."""
+        kind, _, side = name.partition("_")
+        if name not in view.joints and side:
+            name = f"{kind}_r"
+        return _apply(unit, np.array(view.joints[name]))
+
+    def moved(name: str, share: float = 1) -> np.ndarray:
+        return np.asarray(
+            drawn(name) + (who.flat(who.posed, name) - who.flat(who.rest, name)) * share)
+
+    out: dict[str, Matrix] = {}
+    hips = drawn("hips") + (who.flat(who.posed, "hips") - who.flat(who.rest, "hips"))
+    neck = who.flat(who.posed, "neck") - who.flat(who.rest, "neck") + drawn("neck")
+    spine, old = neck - hips, drawn("neck") - drawn("hips")
+    tall = float(np.clip(math.hypot(*spine) / math.hypot(*old), .8, 1.1))
+    lean = math.degrees(math.atan2(spine[1], spine[0]) - math.atan2(old[1], old[0]))
+    trunk = _shift(*hips) @ _spin(lean) @ np.diag([1, tall, 1]) @ _shift(*-drawn("hips"))
+    out["body"] = trunk @ unit
+    neck = _apply(trunk, drawn("neck"))
+    up = who.flat(who.posed, "head") - who.flat(who.posed, "neck")
+    up0 = who.flat(who.rest, "head") - who.flat(who.rest, "neck")
+    nod = math.degrees(math.atan2(up[1], up[0]) - math.atan2(up0[1], up0[0]))
+    drop = up - up0 if who.view in "SN" else np.zeros(2)
+    tilt = _shift(*(neck + drop * .7)) @ _spin(nod) @ _shift(*-drawn("neck"))
+    out["head"] = tilt @ unit
+    out["back"] = tilt @ unit
+    hands: dict[str, np.ndarray] = {}
+    for kind, first, middle, last in (("arm", "shoulder", "elbow", "wrist"), ("leg", "hip", "knee",
+                                                                            "ankle")):
+        for side in "rl":
+            names = [f"{j}_{side}" for j in (first, middle, last)]
+            painted = [drawn(n) for n in names]
+            if who.view in "EW" and side != near and kind == "leg":
+                painted = [p.copy() for p in painted]
+            real = [who.flat(who.posed, n) for n in names]
+            full = (spec.body.arm_length if kind == "arm" else spec.body.legs * .86) / 2
+            at = moved(names[0], .75 if kind == "arm" else 1)
+            for half in (0, 1):
+                bone = real[half + 1] - real[half]
+                long = math.hypot(*(painted[half + 1] - painted[half]))
+                share = float(np.clip(math.hypot(*bone) / full, _SHORTEST, 1.08))
+                way = bone / max(math.hypot(*bone), 1e-6)
+                end = at + way * long * share
+                out[f"{kind}_{side}_{half + 1}"] = _bone(
+                    painted[half], painted[half + 1], at, end) @ unit
+                at = end
+            hands[f"{last}_{side}"] = at
+    return who, out, hands, view, flip
+
+
+def _paste(layer: skin.Layer, matrix: Matrix, size: tuple[int, int], dark: float = 1) -> Image.Image:
+    """The layer on an empty canvas. ``matrix`` goes from its picture to pixels of the canvas."""
+    back = np.linalg.inv(matrix @ _shift(layer.at[0], layer.at[1]))
+    picture = Image.fromarray(layer.pixels, "RGBa")
+    if dark < 1:
+        picture = Image.fromarray(np.dstack([
+            (layer.pixels[..., :3] * np.array([dark, dark, min(1, dark * 1.06)])).astype(np.uint8),
+            layer.pixels[..., 3]]), "RGBa")
+    return picture.transform(size, Image.Transform.AFFINE, tuple(back[:2].ravel()),
+                             Image.Resampling.BICUBIC)
+
+
+def _held(kind: str, hand: np.ndarray, way: np.ndarray, spec: CharacterSpec, canvas: Matrix,
+          size: tuple[int, int]) -> Image.Image:
+    """A painted weapon in the hand. ``way`` points along it and is short when it comes at the viewer."""
+    gear = GEAR[PAINTED[kind]]
+    with Image.open(GEAR_FOLDER / f"{gear.art}.webp") as image:
+        art = image.convert("RGBa")
+    axis = json.loads((GEAR_FOLDER / "gear.json").read_text("utf-8"))[gear.art]["y"]
+    share = float(np.clip(math.hypot(*way), .4, 1))
+    angle = math.degrees(math.atan2(way[1], way[0]))
+    long = gear.length * .9 / art.width
+    side = 1 if -90 <= angle <= 90 else -1  # the upper edge stays up
+    matrix = canvas @ _shift(*hand) @ _spin(angle) @ np.diag([long * share, -long * side, 1]) @ _shift(
+        -gear.hold * art.width, -axis * art.height)
+    return art.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(matrix)[:2].ravel()),
+                         Image.Resampling.BICUBIC)
+
+
+def _camera(spec: CharacterSpec, zoom: int = 1) -> Flat:
+    x, y = spec.pivot_point
+    return Flat(spec.width * zoom, spec.height * zoom, (float(x * zoom), float(y * zoom)),
+                spec.body_scale * spec.height * zoom, spec.view.camera_pitch)
+
+
+def camera_for(spec: CharacterSpec) -> Camera:
+    return _camera(spec)
+
+
+def _swing(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction,
+           canvas: Matrix, size: tuple[int, int], colour: str) -> Image.Image | None:
+    """The bright arc behind a weapon that strikes."""
+    if index == 0 or animation.phase(index) != "active" or any(
+            sample_pose(animation, animation.time(i))["charge"] > .02 for i in (index - 1, index)):
+        return None
+    start, end = animation.time(index - 1), animation.time(index)
+    inner, outer = [], []
+    for t in np.linspace(start, end, 13):
+        who, _, hands, _, _ = place(spec, animation, float(t), direction)
+        if "weapon_tip" in who.posed.anchors:
+            hand, way = hands["wrist_r"], who.flat(who.posed, "weapon_tip") - who.flat(
+                who.posed, "wrist_r")
+            tip = hand + way / .4 * GEAR[PAINTED.get(spec.equipment.weapon, "espada")].length * .8
+        else:
+            joint = "wrist_r" if animation.strike in (None, "weapon", "hands") else animation.strike
+            if joint not in hands:
+                return None
+            tip = hands[joint]
+            hand = tip * .55 + who.flat(who.posed, "hips") * .45
+        inner.append(_apply(canvas, hand + (tip - hand) * .45))
+        outer.append(_apply(canvas, tip))
+    if sum(math.dist(a, b) for a, b in itertools.pairwise(outer)) < .12 * canvas[0, 0]:
+        return None
+    mask = Image.new("L", size)
+    pen = ImageDraw.Draw(mask)
+    last = len(outer) - 1
+    for i in range(last):
+        fade = round(225 * ((i + 1) / last) ** 1.4)
+        ends = [inner[j] + (outer[j] - inner[j]) * (1 - (j / last)) * .5 for j in (i, i + 1)]
+        pen.polygon([tuple(p) for p in (ends[0], outer[i], outer[i + 1], ends[1])], fill=fade)
+    mask = mask.filter(ImageFilter.GaussianBlur(float(.012 * canvas[0, 0])))
+    tone = np.array(parse_hex(colour), np.float32) * .35 + 255 * .65
+    alpha = np.asarray(mask, np.float32)[..., None] / 255
+    return Image.fromarray(np.dstack([tone * alpha, alpha * 255]).astype(np.uint8), "RGBa")
+
+
+def _orb(at: np.ndarray, radius: float, size: tuple[int, int], colour: str, turn: int) -> Image.Image:
+    """Energy in a hand: a white heart, a coloured glow and sparks that go around."""
+    ys, xs = np.mgrid[:size[1], :size[0]].astype(np.float32)
+    far = np.hypot(xs - at[0], ys - at[1]) / radius
+    tone = np.array(parse_hex(colour), np.float32)
+    heart = np.clip(1.7 - far * 1.7, 0, 1)[..., None]
+    alpha = np.clip(np.exp(-(far / 1.15) ** 2 * 1.6) * 1.15, 0, 1)
+    for i in range(4):
+        way = math.radians(90 * i + 37 * turn)
+        x, y = at[0] + math.cos(way) * radius * 1.45, at[1] + math.sin(way) * radius * 1.1
+        alpha = np.maximum(alpha, np.clip(1.4 - np.hypot(xs - x, ys - y) / (radius * .17), 0, 1))
+    alpha[alpha < .02] = 0
+    rgb = tone * (1 - heart) + 255 * heart
+    return Image.fromarray(np.dstack([rgb * alpha[..., None], alpha * 255]).astype(np.uint8), "RGBa")
+
+
+def _effect(kind: str, image: Image.Image, behind: bool) -> Overlay:
+    """An effect at the final size, cut to what it covers."""
+    small = image.resize(
+        (image.width // SOFT, image.height // SOFT), Image.Resampling.BOX).convert("RGBA")
+    box = small.getchannel("A").point(lambda a: 255 * (a > 4)).getbbox() or (0, 0, 1, 1)
+    return Overlay(kind, np.asarray(small.crop(box)).copy(), box[0], box[1], behind)
+
+
+def _fallen(who: _Figure) -> Matrix:
+    """Seen from the front or the back a body turns around its hips and comes to lie on the ground."""
+    if not who.roll:
+        return np.eye(3)
+    down = abs(math.sin(math.radians(who.roll)))
+    legs = who.spec.body.legs
+    fallen: Matrix = _shift(0, legs - down * (legs - .16)) @ _spin(who.roll) @ _shift(0, -legs)
+    return fallen
+
+
+def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> tuple[
+        float, float, float, float]:
+    """Left, right, down and up reach from the ground point, in heights of the canvas unit."""
+    who, places, hands, view, _ = place(spec, animation, animation.time(index), direction)
+    fallen = _fallen(who)
+    side_on = who.view in "EW"
+    points = []
+    for name, matrix in places.items():
+        art = name.replace("_l_", "_r_") if side_on else name
+        if art in view.layers:
+            layer = view.layers[art]
+            rim = np.array(layer.rim) + layer.at
+            whole = fallen @ matrix
+            points.append(rim @ whole[:2, :2].T + whole[:2, 2])
+    if spec.equipment.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
+        way = who.flat(who.posed, "weapon_tip") - who.flat(who.posed, "wrist_r")
+        gear = GEAR[PAINTED[spec.equipment.weapon]]
+        way = way / max(math.hypot(*way), 1e-6) * gear.length * .9
+        points.append(np.array([_apply(fallen, hands["wrist_r"] + way * end)
+                                for end in (1 - gear.hold, -gear.hold)]))
+    every = np.concatenate(points) * who.size
+    (left, low), (right, high) = every.min(0), every.max(0)
+    return -float(left), float(right), -float(low), float(high)
+
+
+@dataclass
+class Drawn:
+    rendered: Rendered
+    anchors: dict[str, Anchor]
+    joints: dict[str, tuple[float, float]]
+    effects: list[Overlay]
+
+
+def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Drawn:
+    """One frame, its anchors and its joints, all in pixels of the canvas."""
+    who, places, hands, view, flip = place(spec, animation, animation.time(index), direction)
+    camera = _camera(spec, SOFT)
+    u = camera.scale * who.size
+    canvas = _shift(*camera.pivot) @ np.diag([u, -u, 1]) @ _fallen(who)
+    size = (camera.width, camera.height)
+    far = "r" if flip else "l"
+    side_on = who.view in "EW"
+    away = who.view == "N"
+    items: list[_Item] = []
+
+    def add(name: str, order: float, part: str, art: str | None = None, dark: float = 1) -> None:
+        layer = view.layers.get(art or part)
+        if layer is not None:
+            items.append(_Item(name, order, _paste(layer, canvas @ places[part], size, dark)))
+
+    add("body", 6 if away else 0, "back")
+    add("body", 5, "body")
+    add("head", 7, "head")
+    order = {}
+    for side in "rl":
+        is_far = side_on and side == far
+        art = "r" if side_on else side
+        step = 1 if is_far else 3 if side_on else 2 + who.depth(f"ankle_{side}")
+        for half in (1, 2):
+            add(f"leg_{side}", step + half * .1, f"leg_{side}_{half}", f"leg_{art}_{half}",
+                .78 if is_far else 1)
+        wrist, high = who.depth(f"wrist_{side}"), hands[f"wrist_{side}"][1] > .56
+        if side_on:
+            level = .5 if is_far else 8.0
+        elif wrist < -.03:
+            level = 1.0 if not (away and high) else .4
+        else:
+            level = 8.0 if high else 5.5
+        order[side] = level
+        for half in (1, 2):
+            add(f"arm_{side}", level + half * .1, f"arm_{side}_{half}", f"arm_{art}_{half}",
+                .78 if is_far else 1)
+
+    gear = spec.equipment
+    modelled = {"flash"}
+    if gear.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
+        way = who.flat(who.posed, "weapon_tip") - who.flat(who.posed, "wrist_r")
+        reach = float(np.linalg.norm(who.posed.anchors["weapon_tip"] - who.posed.joints["wrist_r"]))
+        items.append(_Item("weapon", order["r"] + .15, _held(
+            gear.weapon, hands["wrist_r"], way * who.size / max(reach, 1e-6), spec, canvas, size)))
+    elif gear.weapon != "none":
+        modelled.add("weapon")
+    if gear.off_hand in PAINTED:
+        way = who.flat(who.posed, "wrist_l") - who.flat(who.posed, "elbow_l")
+        items.append(_Item("off_hand", order["l"] + .15, _held(
+            gear.off_hand, hands["wrist_l"], np.array([way[1], -way[0]]) / .12, spec, canvas, size)))
+    elif gear.off_hand != "none":
+        modelled.add("off_hand")
+    for name in sorted(modelled):
+        prims = [p for p in who.posed.scene.prims if p.layer == name]
+        if not prims:
+            continue
+        side = "l" if name == "off_hand" or gear.weapon == "bow" else "r"
+        gap = (hands[f"wrist_{side}"] - who.flat(who.posed, f"wrist_{side}")) * u
+        moved = replace(camera, pivot=(camera.pivot[0] + gap[0], camera.pivot[1] - gap[1]))
+        made = render(Scene(prims), moved, _materials(spec), "anime", spec.view.light).rgba
+        items.append(_Item(name, 9 if name in ("energy", "flash") else order[side] + (
+            .3 if name == "off_hand" else .15), Image.fromarray(made).convert("RGBa")))
+    effects: list[Overlay] = []
+    glow = spec.appearance.materials.get("glow", "#8fd3ff")
+    if who.pose["charge"] > .02:
+        spot = (hands["wrist_l"] if gear.weapon != "none" else (hands["wrist_l"] + hands["wrist_r"]) / 2)
+        effects.append(_effect("energy", _orb(
+            _apply(canvas, spot), (.05 + .07 * who.pose["charge"]) * u, size, glow, index), away))
+    arc = _swing(spec, animation, index, direction, canvas, size, glow) if animation.strike else None
+    if arc:
+        effects.append(_effect("trail", arc, away))
+    joints = {**{name: who.flat(who.posed, name) for name in who.posed.joints}, **hands}
+    return Drawn(_flatten(items, size), _anchors(who, hands, canvas),
+                 {k: tuple(_apply(canvas, v) / SOFT) for k, v in joints.items()}, effects)
+
+
+def _materials(spec: CharacterSpec) -> dict[str, str]:
+    from spriteforge.render.character import character_materials
+    return character_materials(spec)
+
+
+def _flatten(items: Iterable[_Item], size: tuple[int, int]) -> Rendered:
+    small = (size[0] // SOFT, size[1] // SOFT)
+    whole = Image.new("RGBa", size)
+    masks: dict[str, np.ndarray] = {}
+    for item in sorted(items, key=lambda i: i.order):
+        alpha = item.image.getchannel("a")
+        cover = ImageChops.invert(alpha)
+        below = Image.merge("RGBa", [ImageChops.multiply(c, cover) for c in whole.split()])
+        whole = Image.merge("RGBa", [
+            ImageChops.add(a, b) for a, b in zip(below.split(), item.image.split(), strict=True)])
+        shape = np.asarray(alpha.resize(small, Image.Resampling.BOX)) > 127
+        for other in masks.values():
+            other &= ~shape
+        masks[item.name] = masks.get(item.name, np.zeros_like(shape)) | shape
+    made = np.asarray(whole.resize(small, Image.Resampling.LANCZOS).convert("RGBA")).copy()
+    made[made[..., 3] < 8] = 0
+    return Rendered(made, masks)
+
+
+def _anchors(who: _Figure, hands: dict[str, np.ndarray], canvas: Matrix) -> dict[str, Anchor]:
+    spots = {name: who.flat(who.posed, name) for name in who.posed.anchors}
+    spots |= {"hand_r": hands["wrist_r"], "hand_l": hands["wrist_l"]}
+    if "weapon_tip" in spots:
+        spots["weapon_tip"] = spots["weapon_tip"] + hands["wrist_r"] - who.flat(who.posed, "wrist_r")
+    out = {}
+    for name, spot in spots.items():
+        x, y = _apply(canvas, spot) / SOFT
+        out[name] = Anchor(x=round(float(x), 2), y=round(float(y), 2))
+    return out

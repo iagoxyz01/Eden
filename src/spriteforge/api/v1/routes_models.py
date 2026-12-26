@@ -19,6 +19,7 @@ from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.licenses import load_registry
+from spriteforge.overworld.cast import games
 from spriteforge.pixel.grid import GRID_SIZES
 
 router = APIRouter(tags=["models"])
@@ -53,7 +54,8 @@ def genre_info(game: Genre) -> dict[str, Any]:
     return {
         "name": game.name, "title": game.title, "view": game.view, "size": game.size,
         "directions": [d.value for d in game.directions], "animations": list(game.animations),
-        "example": game.example, "extras": len(game.extras), "painted": game.name in PAINTED}
+        "example": game.example, "extras": len(game.extras),
+        "painted": game.name in (*PAINTED, *games())}
 
 
 @router.get("/genres")

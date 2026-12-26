@@ -48,6 +48,7 @@ from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.talents import Element, from_card, told
 from spriteforge.intelligence.canon import Canon, identity_hash
 from spriteforge.observability import span
+from spriteforge.overworld.cast import games
 from spriteforge.storage.artifacts import NotFound, write_json
 from spriteforge.storage.paths import check_id
 from spriteforge.validation.defects import METRICS
@@ -142,9 +143,10 @@ class Production:
         backend = str(options.get("backend", "auto"))
         if mode == "CONSISTENT":
             genre = str(options.get("genre", "luta"))
-            if genre not in PAINTED:
+            if genre not in (*PAINTED, *games()):
                 raise ValueError(
-                    f"CONSISTENT pinta personagens de: {', '.join(PAINTED)}; use PRODUCTION ou FAST")
+                    f"CONSISTENT pinta personagens de: {', '.join((*PAINTED, *games()))}; "
+                    "use PRODUCTION ou FAST")
             if animations is not None:
                 raise ValueError(
                     "CONSISTENT gera um lutador completo; não aceita uma lista de movimentos")

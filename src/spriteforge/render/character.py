@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,6 +15,7 @@ from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import Box
 from spriteforge.domain.view_spec import Direction
+from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import ramp
 from spriteforge.pixel.palette import reduce_palette
 from spriteforge.render.raster import Camera, Rendered, Scene, _extent, material_ramps, render
@@ -25,6 +26,7 @@ class CharacterFrame:
     rendered: Rendered
     anchors: dict[str, Anchor]
     joints: dict[str, tuple[float, float]]
+    effects: list[Overlay] = field(default_factory=list)  # apart from the body
 
 
 def character_materials(spec: CharacterSpec) -> dict[str, str]:
@@ -38,6 +40,9 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
 
 
 def camera_for(spec: CharacterSpec) -> Camera:
+    if spec.painted:
+        from spriteforge.overworld.draw import camera_for as flat
+        return flat(spec)
     x, y = spec.pivot_point
     return Camera(spec.width, spec.height, (float(x), float(y)),
                   spec.body_scale * spec.height, spec.view.camera_pitch)
@@ -51,6 +56,10 @@ def render_character(
     spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction,
     zoom: int = 1, style: Style | None = None,
 ) -> CharacterFrame:
+    if spec.painted:
+        from spriteforge.overworld.draw import draw
+        made = draw(spec, animation, index, direction)
+        return CharacterFrame(made.rendered, made.anchors, made.joints, made.effects)
     figure = posed(spec, animation, index, direction)
     camera = camera_for(spec)
     big = camera.scaled(zoom)
@@ -155,7 +164,11 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     for animation in clips:
         for direction in spec.view.directions:
             for i in range(animation.frames):
-                reach = scene_extents(posed(spec, animation, i, direction).scene, camera)
+                if spec.painted:
+                    from spriteforge.overworld.draw import extents
+                    reach = extents(spec, animation, i, direction)
+                else:
+                    reach = scene_extents(posed(spec, animation, i, direction).scene, camera)
                 for space, need in zip(room, reach, strict=True):
                     if need > 0:
                         scale = min(scale, space / need)

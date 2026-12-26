@@ -66,6 +66,7 @@ from spriteforge.fighter.puppet import Pieces
 from spriteforge.fighter.roles import Cast, Picked, special_moves
 from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
+from spriteforge.overworld import cast as overworld
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
@@ -162,12 +163,13 @@ class SpriteForge:
         width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
         directions: list[Direction] | None = None, backend: str = "auto",
         allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
-        fit: bool = True,
+        fit: bool = True, painted: str | None = None,
     ) -> tuple[CharacterSpec, list[str]]:
         """Turn a description into a saved spec. Returns it with any warnings.
 
         ``genre`` sizes the body so that every move of that kind of game fits the canvas. ``fit``
-        off skips that, for a painted fighter, whose canvas is made to measure afterwards.
+        off skips that, for a painted fighter, whose canvas is made to measure afterwards. ``painted``
+        names the painted figure of a game seen from above; without it the text decides.
         """
         game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
@@ -185,6 +187,12 @@ class SpriteForge:
             view_spec.allow_mirroring = True
             view_spec.light = (0.0, view_spec.light[1], view_spec.light[2])
         chosen = create_backend(backend, self.settings)
+        figure = None
+        if chosen.name == "kit" and view == "topdown":
+            figure = overworld.choose(prompt, painted)
+            design.body, style = overworld.body(figure), "anime"
+            view_spec.directions = overworld.directions(view_spec.directions)
+            width, height = (s if s >= overworld.SMALLEST else overworld.SIZE for s in (width, height))
         version = self.workspace.load_character(ident).version + 1 if (
             self.workspace.character_exists(ident)) else 1
         spec = CharacterSpec(
@@ -192,7 +200,7 @@ class SpriteForge:
             backend=chosen.name,
             model_id=chosen.model_id, model_revision=chosen.revision, style=style, width=width,
             height=height, appearance=design.appearance, equipment=design.equipment,
-            body=design.body, view=view_spec,
+            body=design.body, view=view_spec, painted=figure.name if figure else None,
             alpha_policy="binary" if style == "pixel_art" else "continuous")
         if fit:
             spec.body_scale = fit_body_scale(spec)
@@ -271,7 +279,8 @@ class SpriteForge:
     ) -> list[GenerationResult]:
         """One character with all the moves of a genre, plus its effects, items and scenery."""
         game = get_genre(genre)
-        if game.name in PAINTED and "fighter" in create_backend(backend, self.settings).capabilities:
+        painted = game.name in (*PAINTED, *overworld.games())
+        if painted and "fighter" in create_backend(backend, self.settings).capabilities:
             return self._painted_game(
                 game.name, prompt or game.example, seed or 0, backend, extras, progress)
         ident = None
@@ -318,6 +327,8 @@ class SpriteForge:
 
         step(0.0, "Preparando")
         if request.task == "fighter":
+            if request.genre in overworld.games():
+                return self.generate(self._walker(request), progress, cancelled)
             return self._fighter(request, step)
         spec = None
         name = request.backend
@@ -346,6 +357,17 @@ class SpriteForge:
         log.info("%s in %.2fs", result.asset_id, time.perf_counter() - started)
         progress(1.0, "Pronto")
         return result
+
+    def _walker(self, request: GenerationRequest) -> GenerationRequest:
+        """A painted character of a game seen from above, with every move of that kind of game."""
+        ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
+        side = 384 if request.definition == "hd" else overworld.SIZE
+        spec, _ = self.create_character(
+            request.prompt, character_id=ident, seed=request.seed, width=side, height=side,
+            backend="kit", overwrite=True, genre=request.genre)
+        return GenerationRequest(
+            task="character_animation", character_id=spec.id, backend="kit", genre=request.genre,
+            animations=list(get_genre(request.genre).animations))
 
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""
@@ -376,7 +398,8 @@ class SpriteForge:
         if {request.physique or DEFAULT, *request.parts.values()} - set(PHYSIQUES):
             raise ValueError(f"físico desconhecido; use um destes: {', '.join(PHYSIQUES)}")
         if request.genre not in PAINTED:
-            raise ValueError(f"os lutadores pintados servem para: {', '.join(PAINTED)}")
+            raise ValueError("os personagens pintados servem para: "
+                             + ", ".join((*PAINTED, *overworld.games())))
         book = BOOKS.get(request.genre)
         if any(n not in GEAR or not GEAR[n].weapon for n in request.pickups or ()):
             raise ValueError("só dá para pegar armas do chão; use algumas destas: "
@@ -741,7 +764,7 @@ class SpriteForge:
             name=f"{clip.name}_{direction.value}_{index:02d}", image=image,
             pivot=(float(px), float(py)), animation=clip.name, direction=direction.value,
             index=index, duration_ms=clip.duration(index), loop=clip.loop, anchors=drawn.anchors,
-            phase=phase, hurtbox=hurt, hitbox=hit,
+            phase=phase, hurtbox=hurt, hitbox=hit, effects=drawn.effects,
             seed=derive_seed(seed, spec.id, clip.name, direction.value, index))
 
     @staticmethod
