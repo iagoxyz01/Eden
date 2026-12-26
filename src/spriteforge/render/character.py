@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
-from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style
+from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style, Weapon
 from spriteforge.domain.genres import get_genre
 from spriteforge.domain.metadata import Box
 from spriteforge.domain.view_spec import Direction
@@ -40,6 +40,20 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("inner", "#e9e4d8")
     m.setdefault("scarf", m.get("cape", "#b23a3a"))
     m.setdefault("mask", m.get("cloth", "#3c3a4c"))
+    m.setdefault("visor", "#4aa8dc")
+    m.setdefault("stripe", "#f0eef4")
+    m.setdefault("tie", "#b23a3a")
+    m.setdefault("straw", "#d9b45c")
+    m.setdefault("leaf", "#5f9e45")
+    m.setdefault("water", "#6cc3ee")
+    m.setdefault("mount", "#6c7080" if spec.equipment.mount == "wolf" else "#8f5a36")
+    m.setdefault("mane", "#4b4d60" if spec.equipment.mount == "wolf" else "#3f2a2a")
+    m.setdefault("mount_belly", ramp(m["mount"])[3])
+    m.setdefault("hoof", "#33262a")
+    m.setdefault("venom", "#7fae2f")
+    m.setdefault("venom_core", "#e4ff8a")
+    m.setdefault("gape", "#7a2438")
+    m.setdefault("blush", "#e8909c")
     m.setdefault("flame", "#e8702a")
     m.setdefault("flame_core", "#ffd75a")
     m.setdefault("slash", "#bfe6ff")
@@ -56,7 +70,23 @@ def camera_for(spec: CharacterSpec) -> Camera:
                   spec.body_scale * spec.height, spec.view.camera_pitch)
 
 
+# What the hands hold while somebody works, whatever they fight with.
+TOOLS: dict[str, Weapon] = {
+    "till": "hoe", "water": "watering_can", "fish_cast": "fishing_rod", "fish_wait": "fishing_rod",
+    "chop": "axe", "mine": "pickaxe", "build": "hammer", "plant": "none",
+}
+
+
+def with_tool(spec: CharacterSpec, clip: str) -> CharacterSpec:
+    tool = TOOLS.get(clip)
+    if tool is None or spec.appearance.rig != "humanoid":
+        return spec
+    held = spec.equipment.model_copy(update={"weapon": tool, "off_hand": "none"})
+    return spec.model_copy(update={"equipment": held})
+
+
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
+    spec = with_tool(spec, animation.name)
     t = animation.time(index)
     armed = spec.appearance.rig == "humanoid" and spec.equipment.weapon in GUNS
     if armed and animation.name == "attack":
@@ -74,7 +104,7 @@ def render_character(
         return CharacterFrame(made.rendered, made.anchors, made.joints, made.effects)
     figure = posed(spec, animation, index, direction)
     camera = camera_for(spec)
-    if (style or spec.style) == "pixel_art":
+    if (style or spec.style) == "pixel_art" and animation.name not in TOOLS:
         add_slash(figure, spec, animation, index, direction, camera)
     big = camera.scaled(zoom)
     image = render(figure.scene, big, character_materials(spec), style or spec.style,
@@ -144,6 +174,12 @@ def palette_for(spec: CharacterSpec) -> list[str]:
     if spec.genre:  # special moves and shots add colours that the idle pose does not show
         pose = {**pose, "charge": 1.0, "flash": 1.0}
     used = {p.material for p in pose_character(spec, pose, 0).scene.prims}
+    if spec.appearance.rig != "humanoid":  # an open mouth, a tongue, a breath of fire
+        used |= {p.material for p in pose_character(spec, {**pose, "draw": 1.0}, 0).scene.prims}
+    for clip in genre_clips(spec, spec.genre) if spec.genre else ():
+        if clip in TOOLS:
+            tooled = pose_character(with_tool(spec, clip), {**pose, "lean": 14.0}, 0)
+            used |= {p.material for p in tooled.scene.prims}
     if spec.style == "pixel_art" and leaves_trail(spec):
         used |= {"slash", "slash_edge"}
     ramps = material_ramps({
@@ -164,9 +200,16 @@ def scene_extents(scene: Scene, camera: Camera) -> tuple[float, float, float, fl
     return left, right, down, up
 
 
+ON_FOOT = frozenset({
+    *TOOLS, "carry_walk", "roll", "crouch", "crawl", "sneak", "slide", "sit", "sleep", "push", "pick_up",
+    "prone_shoot", "crouch_shoot", "spin_attack", "dance", "jump_shoot"})
+
+
 def genre_clips(spec: CharacterSpec, genre: str) -> list[str]:
     """What this body can do in that kind of game. A cow walks and falls, but it does not fish."""
     names = get_genre(genre).animations
+    if spec.equipment.mount != "none":
+        names = tuple(n for n in names if n not in ON_FOOT)
     return [n for n in names if spec.appearance.rig == "humanoid" or n in CORE]
 
 
@@ -176,22 +219,60 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     The scale is fixed when the character is created, so it never changes between animations.
     A genre also fits its own clips, for example lying down and jumping kicks.
     """
+    return _clean(spec, min(_limits(spec, animations).values()))
+
+
+def fit_character(spec: CharacterSpec, animations: list[AnimationSpec] | None = None) -> None:
+    """Set the scale, and shorten a long weapon that would make the whole body small.
+
+    Side views keep the full length: their canvases are made for it.
+    """
+    limits = _limits(spec, animations)
+    enough = ENOUGH * spec.height
+    if spec.view.kind != "side" and spec.appearance.rig == "humanoid" and not spec.painted:
+        for length in (0.88, 0.76, 0.66, 0.58):
+            tight = {k for k, v in limits.items() if v < enough}
+            before = min(limits.values())
+            spec.body.weapon_length = length
+            shorter = {**limits, **(_limits(spec, animations, tight) if tight else {})}
+            if min(shorter.values()) < before * 1.01:  # something else is in the way
+                spec.body.weapon_length = min(1.0, round(length + 0.12, 2)) if length < 0.88 else 1.0
+                break
+            limits = shorter
+    spec.body_scale = _clean(spec, min(limits.values()))
+
+
+ENOUGH = 0.66  # of the canvas height: a body this large reads well
+
+
+def _clean(spec: CharacterSpec, scale: float) -> float:
+    return float(np.clip(np.floor(scale / spec.height * 1000) / 1000, 0.11, 0.95))
+
+
+def _limits(
+    spec: CharacterSpec, animations: list[AnimationSpec] | None,
+    only: set[tuple[str, Direction, int]] | None = None,
+) -> dict[tuple[str, Direction, int], float]:
+    """The largest scale of every frame."""
     camera = replace(camera_for(spec), scale=1.0)
     px, py = camera.pivot
     room = (px - 2.5, spec.width - px - 2.5, spec.height - py - 2.5, py - 2.5)
-    scale = (get_genre(spec.genre).body if spec.genre else spec.body_scale) * spec.height
+    most = (get_genre(spec.genre).body if spec.genre else spec.body_scale) * spec.height
     clips = animations or list(CORE.values())
     if spec.genre and not animations:
         clips = clips + [BUILTIN[n] for n in genre_clips(spec, spec.genre) if n not in CORE]
+    limits = {}
     for animation in clips:
         for direction in spec.view.directions:
             for i in range(animation.frames):
+                key = (animation.name, direction, i)
+                if only is not None and key not in only:
+                    continue
                 if spec.painted:
                     from spriteforge.overworld.draw import extents
                     reach = extents(spec, animation, i, direction)
                 else:
                     reach = scene_extents(posed(spec, animation, i, direction).scene, camera)
-                for space, need in zip(room, reach, strict=True):
-                    if need > 0:
-                        scale = min(scale, space / need)
-    return float(np.clip(np.floor(scale / spec.height * 1000) / 1000, 0.11, 0.95))
+                limits[key] = min([most, *(space / need for space, need in zip(room, reach, strict=True)
+                                           if need > 0)])
+    return limits

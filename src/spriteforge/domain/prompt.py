@@ -58,6 +58,7 @@ SLOTS = {
     "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
     "elmo": "hat", "capacete": "hat", "helmet": "hat", "bone": "hat",
+    "gorro": "hat", "touca": "hat", "beanie": "hat", "quepe": "hat",
     "mascar": "mask", "mask": "mask", "luva": "gloves", "glove": "gloves",
     "faixa": "cape", "headband": "cape",
     "kimono": "cloth", "quimono": "cloth", "uniforme": "cloth", "uniform": "cloth",
@@ -68,6 +69,7 @@ SLOTS = {
 # Things with a colour of their own, which must not pass on to the clothes.
 THINGS = {
     "cachec": "scarf", "scarf": "scarf", "echarpe": "scarf",
+    "visor": "visor", "gravata": "tie", "sunga": "pants",
     "asa": "wings", "wing": "wings", "chifre": "horns", "horn": "horns",
     "cauda": "tail", "rabo": "tail", "tail": "tail", "garra": "claws", "claw": "claws",
     "tatuage": "tattoo", "tattoo": "tattoo", "cicatriz": "scar", "scar": "scar",
@@ -179,6 +181,26 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
     (r"vacas?|bois?|touros?|cows?|bull", "cow", 0.95, {
         "skin": "#efe9e2", "hair": "#3d3340", "belly": "#e8a69c", "boots": "#4a3b40"}),
+    (r"urs[oa]s?|bears?|panda", "bear", 1.05, {
+        "skin": "#7a4f35", "hair": "#4d3026", "belly": "#c79a70"}),
+    (r"gat[oa]s?|gatinh[oa]s?|cats?|kitten", "cat", 0.95, {
+        "skin": "#e08f3e", "hair": "#a85a28", "belly": "#f6e4cc", "eye": "#2f6b3c"}),
+    (r"le(?:ao|oes|oas?)|lions?", "lion", 1.0, {
+        "skin": "#d99f52", "hair": "#8a4a26", "belly": "#f3dcb4"}),
+    (r"tigres?|tigresas?|tigers?|onca|leopardo", "tiger", 1.0, {
+        "skin": "#e58a34", "hair": "#3a2a30", "belly": "#f7ead6"}),
+    (r"elefantes?|elephants?|mamutes?|mammoth", "elephant", 1.2, {
+        "skin": "#8c93a6", "hair": "#5d6378", "belly": "#c4a3a8"}),
+    (r"cervos?|veados?|renas?|alces?|deers?|reindeer|moose|bambi", "deer", 1.0, {
+        "skin": "#b0713f", "hair": "#4a2f2a", "belly": "#f0dfc4"}),
+    (r"coelh[oa]s?|lebres?|coelhinh[oa]s?|rabbits?|bunny|hare", "rabbit", 0.95, {
+        "skin": "#c9b29a", "hair": "#8d7763", "belly": "#f4ece0"}),
+    (r"sapos?|ras?|pererecas?|frogs?|toad", "frog", 1.0, {
+        "skin": "#5fae48", "hair": "#33753e", "belly": "#e8e3a0"}),
+    (r"pingui(?:m|ns)|penguins?", "penguin", 0.9, {
+        "skin": "#36405c", "hair": "#262d44", "belly": "#f2f0ea", "gold": "#eda23a"}),
+    (r"rat[oa]s?|ratazanas?|rats?|mouse", "rat", 0.95, {
+        "skin": "#7d7484", "hair": "#5a5063", "belly": "#d9a9a4", "eye": "#c33025"}),
     (r"porc[oa]s?|porquinh[oa]|leit(?:ao|oes)|pigs?", "pig", 0.8, {
         "skin": "#eea6a2", "hair": "#d97f86", "belly": "#f6c1b6", "boots": "#8f5458"}),
     (r"ovelhas?|carneir[oa]s?|sheep|lambs?", "sheep", 0.8, {
@@ -226,7 +248,7 @@ def find_creature(text: str) -> tuple[str, float, dict[str, str]] | None:
             r"\b(?:d[eoa]s?|com|n[oa]|of|with|on|the|homem|mulher|menin[oa]|cabeca|cara) $|"
             r"\b(?:homem|mulher|menin[oa]|man|woman|boy|girl)\b", before):
         return None
-    return rig, size, colours
+    return rig, size, dict(colours)
 
 
 # Enemies of side-view games. They count only when the text names no person or other creature.
@@ -294,6 +316,7 @@ def fix_typos(text: str) -> str:
     """Correct near misses such as 'gerreiro', leaving every word the rules already know."""
     rules = [p for p, _ in ARCHETYPES]
     rules += [p for group in (WEAPON_WORDS, OFF_WORDS, HEAD_WORDS, HAIR_WORDS) for p, _ in group]
+    rules += [*looks.words(), r"montad", r"cavalaria", r"fantasia"]
 
     def fix(match: re.Match[str]) -> str:
         word = match.group()
@@ -338,7 +361,9 @@ def _shade(value: str, word: str) -> str:
 
 
 def _slot_at(word: str) -> str | None:
-    return next((slot for stem, slot in SLOTS.items() if word.startswith(stem)), None)
+    # The longest stem wins: "capacete" is no "capa".
+    return next((slot for stem, slot in sorted(SLOTS.items(), key=lambda t: -len(t[0]))
+                 if word.startswith(stem)), None)
 
 
 def _thing_at(word: str) -> str | None:
@@ -420,6 +445,14 @@ def design_from_prompt(
     ``creatures`` off keeps to two legs, for fighters, whose animals stand like people.
     """
     text = fix_typos(prompt)
+    if creatures:
+        text = looks.plain(text)
+    mount, coat = looks.mount(text) if creatures else "none", None
+    if mount in ("horse", "wolf"):
+        text, word = looks.unmounted(text)
+        coat = _color_at(word)
+        if coat:
+            text = text.replace(f" {word}", " ", 1)
     animal = looks.beast(text) if creatures else None
     if animal:
         text = animal[0]
@@ -445,7 +478,12 @@ def design_from_prompt(
     creature = find_creature(text) if creatures else None
     if creature:
         matched = True
-        preset = {"rig": creature[0], "height": creature[1]}
+        white = {"urso polar": "#eef0f2", "polar bear": "#eef0f2", "panda": "#f2f0ec"}
+        for words, colour in white.items():
+            if words in text:
+                creature[2].update({"skin": colour, "belly": "#d9dbe2", "hair": "#2f2d38"})
+        big = 1.25 if re.search(r"\bgigantes?\b|\bgiant\b|\benorme", text) else 1.0
+        preset = {"rig": creature[0], "height": min(creature[1] * big, 1.3)}
     for pattern, values in FOES:
         if not matched and re.search(pattern, text):
             matched = True
@@ -495,22 +533,40 @@ def design_from_prompt(
     usual: dict[str, Any] = {}
     colours: dict[str, str] = {}
     if person:
-        usual, colours = looks.usual(text)
+        # In a game of guns a plain soldier is a modern one.
+        modern = weapon_hint in ("rifle", "pistol") and _pick(WEAPON_WORDS, text) is None
+        usual, colours = looks.usual(text + " fuzil" * modern)
     if animal:
         usual, colours = {**usual, **animal[2]}, {**colours, **animal[3]}
     materials.update(colours)
+    power = looks.element(text) if creatures else None
+    if power:
+        main = "cloth" if rig == "humanoid" and preset.get("outfit") == "robe" else "skin" \
+            if rig != "humanoid" else "armor" if preset.get("outfit") == "armor" else "cloth"
+        materials.update({main: power[0], "glow": power[1]})
+        if rig == "dragon" and power[0] != "#c9482f":  # it breathes what it is made of
+            materials.update({"flame": power[0], "flame_core": power[1], "wing": ramp(power[0])[1]})
+        if rig == "golem":
+            materials["hair"] = ramp(power[0])[0]
+        if "headgear" in preset and "hat" not in colours:
+            materials["hat"] = power[0]
     bound, free = read_colors(text)
     if re.search(r"black[ -]?power|afro|dread|pele (?:escura|negra|preta)|(?:dark|black) skin", text) \
             and "hair_color" not in preset:
         materials["hair"] = "#33262a"  # what one pictures, unless the text gives another colour
     materials.update(bound)
+    if person and "skirt" in bound:
+        materials["pants"] = bound["skirt"]
+    if person and "hat" in bound and re.search(r"capacete|\belmo|helmet", text):
+        materials["armor"] = bound["hat"]  # helmets are drawn in the colour of armour
     if "wings" in bound:
         materials["wing"] = bound["wings"]
     elif fine.get("wings") and "wing" not in colours and "skin" not in preset:
         materials["wing"] = "#7a3550" if fine["wings"] == "bat" else "#f0eef6"
     if "shirt" in bound:
         materials["inner"] = bound["shirt"]
-    if usual.get("outfit") == "overalls" and "cloth" in bound:  # that colours the shirt under them
+    if usual.get("outfit") == "overalls" and "cloth" in bound and (
+            fine.get("outfit") in (None, "overalls")):  # that colours the shirt under them
         materials.update({"inner": bound["cloth"], "cloth": colours["cloth"]})
         outfit = "overalls"
     if outfit in ("tunic", preset.get("outfit")):
@@ -527,6 +583,8 @@ def design_from_prompt(
             materials["armor"] = free
         elif rig != "humanoid":
             materials["skin"] = free
+            if rig in ("cat", "bear", "rat", "frog", "rabbit", "elephant"):
+                materials["hair"] = ramp(free)[1]
         elif outfit == "armor":
             materials.update({"armor": free, "shield": bound.get("shield", free)})
         elif outfit == "bare":
@@ -564,14 +622,48 @@ def design_from_prompt(
             usual.get("weapon") if not _pick(WEAPON_WORDS, text) else None) or weapon
     headgear = fine.get("headgear") or (
         usual.get("headgear") if headgear != "none" or "headgear" not in preset else None) or headgear
-    if named and "headgear" not in fine and not (named == "straw_hat" and usual.get("headgear")):
+    if named and "headgear" not in fine and not (
+            usual.get("headgear") and (named == "straw_hat" or usual["headgear"] == "space_helmet")):
         headgear = named
-    if person and headgear == preset.get("headgear") == "hood" and not named and (
+        if person and named == "straw_hat" and "headgear" not in preset and not (
+                re.search(r"palha|straw", text)):  # a plain hat, of felt
+            headgear = "cowboy_hat"
+            materials.update({} if "hat" in bound else {"hat": "#6b4a35"})
+    if person and headgear == preset.get("headgear") and headgear in ("hood",
+                                                                      "helmet") and not named and (
             "hair" in fine or re.search(r"\bcabelo|\bhair|\bloir[oa]|\bruiv[oa]", text)):
         headgear = "none"  # hair that the text describes should be seen
     if animal and not named:
         headgear = fine.get("headgear", "none")
+    if off_hand == "none" and usual.get("off_hand") and not fine.get("weapon"):
+        off_hand = usual["off_hand"]
+    if person and not pair:
+        if re.search(r"(?:duas|2|two|dual) (?:pistolas|armas|pistols|guns|revolveres)", text):
+            weapon = off_hand = "pistol"
+        elif off_hand == "none":
+            off_hand = "lantern" if re.search(r"lanterna|lampiao|lantern|flashlight", text) else \
+                "basket" if re.search(r"\bcesta|\bbasket\b", text) else "none"
+        if _pick(HAIR_WORDS, text) is None and not ({"hair"} & {*fine, *usual, *preset}) and (
+                looks.feminine(text)):
+            hair = ("long", "ponytail", "long", "bun", "braid")[seed % 5]
+    if person and re.search(r"\bluvas?\b|\bgloves?\b", text):
+        materials.setdefault("gloves", "#e9e4d8")
+    if person and headgear == "straw_hat" and "hat" not in {*bound, *preset, *colours}:
+        materials["hat"] = "#d9b45c"
+    if not person:
+        mount = "none"
+    if coat:
+        materials["mount"] = coat[0]
+    if mount == "centaur":
+        materials.setdefault("mount", "#8f5a36")
+    if mount != "none" and weapon in ("greatsword", "scythe"):
+        weapon = "sword"
+    known_person = person and bool(re.search(
+        r"\bavos?\b|\bvov[oa]\b|\bhome[mn]|\bmulher|\bmenin[oa]|\bgarot[oa]|\bmoc[oa]\b|\bvelh|\brapaz|\bman\b|\bwoman|\bboy|\bgirl",
+        text))
     build = {**usual, **fine}
+    if usual.get("extras") and fine.get("extras"):
+        build["extras"] = list(dict.fromkeys([*usual["extras"], *fine["extras"]]))
 
     body = BodyProportions(
         bulk=max(preset.get("bulk", 1.0), build.get("bulk", 1.0)) if build.get("bulk", 1.0) >= 1
@@ -592,14 +684,15 @@ def design_from_prompt(
             pointy_ears=preset.get("pointy_ears", usual.get("pointy_ears", False)),
             tail=preset.get("tail", usual.get("tail", False)),
             skeletal=preset.get("skeletal", usual.get("skeletal", False)),
-            face=animal[1] if animal else "human",  # type: ignore[arg-type]
+            face=animal[1] if animal else usual.get("face", "human"),  # type: ignore[arg-type]
             wings=build.get("wings", "none"), extras=build.get("extras", []),
         ),
         equipment=Equipment(
             weapon=weapon, off_hand=off_hand, headgear=headgear,  # type: ignore[arg-type]
             cape=cape or preset.get("cape", False) or usual.get("cape", False),
             backpack=bool(re.search(r"mochila|backpack", text)) or preset.get("backpack", False),
+            mount=mount,  # type: ignore[arg-type]
         ),
         body=body,
-        unmatched=not (matched or usual or fine),
+        unmatched=not (matched or usual or fine or known_person),
     )

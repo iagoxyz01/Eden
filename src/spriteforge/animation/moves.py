@@ -561,18 +561,18 @@ _HITS = _p(arm_r=58, arm_l=54, elbow_r=6, elbow_l=6, wrist=0, lean=30, leg_l=26,
 for _name, _label in (("chop", "Cortar lenha"), ("mine", "Minerar"), ("till", "Arar a terra"),
                       ("build", "Construir")):
     _deep = {"chop": 58.0, "mine": 52.0, "till": 34.0, "build": 62.0}[_name]
-    _add(_name, _label, _L, 6, [90, 100, 50, 90, 80, 80], {}, [
+    _add(_name, _label, _L, 8, [80, 80, 90, 45, 50, 90, 80, 70], {}, [
         (0, {}), (0.35, _WORK), (0.6, {**_HITS, "arm_r": _deep, "arm_l": _deep - 4}),
         (0.75, {**_HITS, "arm_r": _deep - 3, "arm_l": _deep - 7}), (1, {})],
         strike="weapon", active=(0.5, 0.65))
-_add("water", "Regar", _L, 6, 130, {**BOTH_HANDS, "arm_r": 58, "arm_l": 58}, [
+_add("water", "Regar", _L, 8, 100, {**BOTH_HANDS, "arm_r": 58, "arm_l": 58}, [
     (0, {}), (0.5, _p(lean=14, arm_r=66, arm_l=66, twist=10))], loop=True)
-_add("plant", "Plantar", _L, 6, 110, _p(leg_r=-4, knee_r=96, leg_l=84, knee_l=92), [
+_add("plant", "Plantar", _L, 8, 90, _p(leg_r=-4, knee_r=96, leg_l=84, knee_l=92), [
     (0, _p(lean=16)), (0.5, _p(lean=40, arm_l=50, elbow_l=0)), (1, _p(lean=16))])
-_add("fish_cast", "Lançar a vara", _L, 6, 90, {}, [
+_add("fish_cast", "Lançar a vara", _L, 8, 75, {}, [
     (0, {}), (0.4, _p(arm_r=160, elbow_r=50, wrist=20, lean=-10)),
     (0.7, _p(arm_r=80, elbow_r=0, wrist=20, lean=12)), (1, _p(arm_r=60, elbow_r=20, wrist=20))])
-_add("fish_wait", "Pescar", _L, 4, 220, _p(arm_r=60, elbow_r=20, wrist=20, arm_l=50, elbow_l=40), [
+_add("fish_wait", "Pescar", _L, 6, 150, _p(arm_r=60, elbow_r=20, wrist=20, arm_l=50, elbow_l=40), [
     (0, {}), (0.5, _p(arm_r=56, bob=-0.008))], loop=True)
 
 # --- sports ---------------------------------------------------------------------------------------

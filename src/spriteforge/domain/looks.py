@@ -29,6 +29,123 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
 ]
 # What one pictures for a kind of person, unless the text says something else.
 PEOPLE: list[tuple[str, Changes]] = [
+    (r"alienigena|extraterrestre|\bets?\b|marcian[oa]|\balien", {
+        "face": "alien", "outfit": "shirt", "skin": "#7cc46a", "eye": "#1f1a2b", "cloth": "#6a5f8c"}),
+    (r"\brobos?\b|\brobots?\b|androide|\bandroid\b", {
+        "face": "robot", "headgear": "none", "weapon": "none"}),
+    (r"\bmumia|\bmummy", {
+        "outfit": "bare", "extras": ["stripes"], "hair": "none", "weapon": "none", "skin": "#d8cda9",
+        "eye": "#c33025", "pants": "#bfb28a"}),
+    (r"espantalho|scarecrow", {
+        "headgear": "straw_hat", "outfit": "overalls", "hair": "spiky", "skin": "#d9b45c",
+        "hair_color": "#e3c462", "cloth": "#6b5a86", "inner": "#a8523c", "eye": "#2a1f2b"}),
+    (r"palhac|\bclown|\bbobo da corte|jester", {
+        "outfit": "overalls", "hair": "afro", "hair_color": "#e0462f", "skin": "#f4ece6",
+        "inner": "#f2c43a",
+        "cloth": "#3f74bd", "gloves": "#f4f1ea", "extras": ["stripes"], "weapon": "none"}),
+    (r"\bindi[oa]\b|indigena|\bcacique|\bpaje\b|\bcocar|native chief", {
+        "outfit": "bare", "headgear": "feathers", "hair": "long", "hair_color": "#2a2030",
+        "skin": "#b3714c", "pants": "#a8623c", "weapon": "spear"}),
+    (r"\bgueixa|geisha", {
+        "outfit": "dress", "hair": "bun", "hair_color": "#2a2030", "skin": "#f6e6dc", "weapon": "none"}),
+    (r"\bbard[oa]?\b|menestrel|trovador|minstrel|\bmusic[oa]\b|violeir|guitarrist", {
+        "outfit": "coat", "weapon": "lute", "cloth": "#5b8a4c", "inner": "#f0e6cf"}),
+    (r"sereia|mermaid|\btritao|merman", {
+        "outfit": "fishtail", "hair": "long", "pants": "#2f9d8f", "cloth": "#b35a9a", "weapon": "none"}),
+    (r"centaur", {"outfit": "bare", "weapon": "spear"}),
+    (r"bailarin|ballerina", {
+        "outfit": "dress", "hair": "bun", "cloth": "#f0a8c4", "weapon": "none"}),
+    (r"valquiria|valkyrie", {
+        "outfit": "armor", "headgear": "viking_helmet", "hair": "braid", "hair_color": "#e3bd55",
+        "weapon": "spear", "off_hand": "shield"}),
+    (r"\bsniper|atirador", {"weapon": "rifle", "cloth": "#5d6b45", "hat": "#4d5640",
+                            "pants": "#3f4636"}),
+    (r"lenhador|lumberjack|woodcutter", {
+        "outfit": "shirt", "weapon": "axe", "cloth": "#b23a36", "extras": ["stripes"],
+        "stripe": "#4b2030",         "pants": "#3f5578"}),
+    (r"motoqueir|motociclista|biker", {
+        "outfit": "coat", "cloth": "#34323f", "pants": "#3c4a6b", "inner": "#eeeaf0"}),
+    (r"super.?hero[i]?|superhero", {"outfit": "gi", "weapon": "none"}),
+    (r"\bavo\b|\bvovo\b|grandpa|grandma", {"extras": ["glasses"], "weapon": "none"}),
+    (r"piloto|motorista de corrida|race(?:r| driver)", {
+        "headgear": "space_helmet", "outfit": "shirt", "armor": "#c23b33", "visor": "#2c3550",
+        "cloth": "#c23b33", "pants": "#c23b33", "weapon": "none"}),
+    (r"motorista|taxista|\bdriver|carteir[oa]|entregador", {
+        "headgear": "cap", "outfit": "shirt", "cloth": "#e6c23c", "pants": "#34323f", "hat": "#34323f",
+        "weapon": "none"}),
+    (r"construtor|pedreir[oa]|engenheir[oa](?! de guerra)|\boperari[oa]|builder|construction", {
+        "headgear": "helmet", "outfit": "overalls", "armor": "#edb92e", "inner": "#d9722e",
+        "cloth": "#3f5578", "weapon": "hammer"}),
+    (r"apicultor|beekeeper", {
+        "headgear": "straw_hat", "outfit": "coat", "cloth": "#ece6d2", "pants": "#ece6d2",
+        "inner": "#ece6d2", "gloves": "#8a6a45", "weapon": "none"}),
+    (r"\bpastor(?:a|es)?\b|criador[a]? de|shepherd", {
+        "headgear": "straw_hat", "outfit": "tunic", "cloth": "#8a7a5a", "weapon": "staff"}),
+    (r"esquimo|\binuit|eskimo", {
+        "headgear": "hood", "outfit": "coat", "hat": "#e9e1d2", "cloth": "#8a6a4e", "pants": "#5c4636",
+        "gloves": "#e9e1d2", "weapon": "spear"}),
+    (r"\bfarao|cleopatra|pharaoh|egipci[oa]", {
+        "headgear": "hood", "outfit": "bare", "hat": "#e2b23c", "skin": "#b3774c", "pants": "#f0ead8",
+        "weapon": "scepter"}),
+    (r"skatista|skater", {"outfit": "shirt", "headgear": "beanie", "weapon": "none",
+                            "pants": "#4a5a80"}),
+    (r"patinador|\bginasta|figure skater|gymnast", {
+        "outfit": "skirt", "hair": "bun", "cloth": "#6fa8dc", "pants": "#a9cdf0", "weapon": "none"}),
+    (r"\bcrianca|\bbebe\b|\bkid\b|\bchild", {"outfit": "shirt", "weapon": "none"}),
+    (r"\bfadas?\b|\bfairy", {"outfit": "dress", "hair": "long", "cloth": "#8fcf7a"}),
+    (r"ciborgue|cyborg", {"headgear": "goggles", "hair": "short"}),
+    (r"\bvaqueir", {
+        "headgear": "cowboy_hat", "outfit": "shirt", "hat": "#7a5230", "cloth": "#a8623c",
+        "weapon": "none"}),
+    (r"astronaut|cosmonaut", {"headgear": "space_helmet"}),
+    (r"policia|\bpolice|\bguarda (?:de transito|municipal)|delegad[oa]", {
+        "headgear": "police_cap", "outfit": "shirt", "cloth": "#3f5f9e", "pants": "#2c3350",
+        "hat": "#2c3f73", "weapon": "pistol"}),
+    (r"bombeir|firefighter", {
+        "headgear": "helmet", "outfit": "coat", "cloth": "#c9a13a", "pants": "#3a3640",
+        "armor": "#c23b33", "weapon": "axe", "inner": "#3a3640"}),
+    (r"enfermeir|\bnurse", {
+        "headgear": "nurse_cap", "outfit": "dress", "cloth": "#eef0f4", "weapon": "none"}),
+    (r"agente secret|\bespia|\bespiao|secret agent|\bspy\b|mafios|empresari|executiv|detetive", {
+        "outfit": "coat", "cloth": "#34323f", "pants": "#34323f", "inner": "#eeeaf0", "extras": ["tie"],
+        "weapon": "pistol"}),
+    (r"\bpadre|\bpriest|\bfrade|\bmonge|\bmonk|sacerdot|\bcleri", {
+        "outfit": "robe", "cloth": "#4b4252", "weapon": "none", "hair": "short"}),
+    (r"\bfreira|\bnun\b", {
+        "outfit": "robe", "cloth": "#34323f", "headgear": "hood", "hat": "#34323f", "weapon": "none"}),
+    (r"druid|xama|\bshaman", {
+        "outfit": "robe", "cloth": "#5b7a45", "headgear": "antlers", "weapon": "staff",
+        "glow": "#9be36b"}),
+    (r"gladiador|gladiator", {
+        "outfit": "bare", "headgear": "helmet", "weapon": "sword", "off_hand": "shield", "bulk": 1.25,
+        "armor": "#c59a4a", "pants": "#8c4a34"}),
+    (r"roman[oa]\b|legionari|centuria|espartan|\bspartan|\broman\b", {
+        "outfit": "armor", "headgear": "helmet", "weapon": "spear", "off_hand": "shield", "cape": True,
+        "armor": "#c59a4a", "shield": "#a8323c"}),
+    (r"lanceir|spearman|piqueir", {"weapon": "spear"}),
+    (r"catapulteir|artilheir|engenheir[oa] de guerra", {"weapon": "hammer", "cloth": "#7d6a4e"}),
+    (r"pescador|fisher", {
+        "headgear": "straw_hat", "outfit": "overalls", "cloth": "#4f6d86", "weapon": "fishing_rod"}),
+    (r"jardineir[oa]|gardener", {
+        "headgear": "straw_hat", "outfit": "overalls", "cloth": "#5b8a4c", "weapon": "watering_can"}),
+    (r"goleir|goalkeeper", {"gloves": "#e9e4d8"}),
+    (r"\btenista|tennis player", {"outfit": "skirt", "cloth": "#eeeaf0", "pants": "#eeeaf0",
+                                  "headgear": "cap", "hat": "#eeeaf0"}),
+    (r"nadador|swimmer|surfista|surfer|salva.vidas|lifeguard", {
+        "outfit": "bare", "pants": "#c23b3b", "weapon": "none", "hair": "short"}),
+    (r"\bjuiz|arbitr[oa]|referee", {
+        "outfit": "shirt", "cloth": "#34323f", "pants": "#34323f",
+        "extras": ["stripes"], "weapon": "none"}),
+    (r"garcom|garconete|waiter|waitress|mordomo|butler", {
+        "outfit": "coat", "cloth": "#34323f", "pants": "#34323f", "inner": "#eeeaf0",
+        "extras": ["tie"], "weapon": "none"}),
+    (r"professor|teacher|estudante|student|alun[oa]\b", {"outfit": "shirt", "weapon": "none"}),
+    (r"\bbrux|\bwitch", {"hair": "long"}),
+    (r"(?:soldad\w*|guerrilheir\w*|soldier).*"
+     r"(?:camufl|metralh|\brifle|fuzil|granada|mascara de gas|moderno|gun)", {
+        "outfit": "shirt", "headgear": "helmet", "weapon": "rifle", "cloth": "#5d6b45",
+        "pants": "#4d5640", "armor": "#56633f"}),
+    (r"cacador|\bhunter", {"cloth": "#6d7450"}),
     (r"cowboy|pistoleir|gunslinger|xerife|sheriff", {"headgear": "cowboy_hat"}),
     (r"capita(?:o|a) pirata|pirate captain|capitan pirata", {
         "headgear": "pirate_hat", "outfit": "coat", "hat": "#2f2d3d"}),
@@ -65,6 +182,13 @@ HAIR = [
     (r"\btrancas?\b|\bbraids?\b", "braid"),
 ]
 HATS = [
+    (r"\bgorro|\btouca|beanie", "beanie"),
+    (r"\bcocar\b|penacho|feather headdress", "feathers"),
+    (r"chapeu (?:de )?(?:detetive|feltro)|fedora", "cowboy_hat"),
+    (r"capacete (?:de )?(?:astronauta|espacial)|space helmet", "space_helmet"),
+    (r"\bquepe|chapeu de policia|police (?:cap|hat)", "police_cap"),
+    (r"chifres de (?:veado|cervo|alce)|galhada|antlers", "antlers"),
+    (r"\bviseira|\bvisor cap", "cap"),
     (r"chapeu de (?:cowboy|vaqueiro)|cowboy hat", "cowboy_hat"),
     (r"chapeu de pirata|pirate hat|tricorn", "pirate_hat"), (r"\bbandana", "bandana"),
     (r"\bkabuto|(?:elmo|capacete) (?:de )?samurai", "kabuto"),
@@ -73,6 +197,14 @@ HATS = [
     (r"oculos de (?:aviador|protecao)|goggles", "goggles"),
 ]
 WEAPONS = [
+    (r"alaude|violao|\bviola\b|guitarra|\blute\b|guitar", "lute"), (r"\bcutelo|cleaver", "axe"),
+    (r"\btaco\b|baseball bat", "club"), (r"bengala|walking stick", "scepter"),
+    (r"(?:espada|sabre) (?:de )?(?:laser|luz|energia)|light ?saber|laser sword", "laser_sword"),
+    (r"arma (?:de )?laser|laser gun|ray ?gun|\bblaster", "pistol"),
+    (r"\bespingarda|escopeta|metralhadora", "rifle"), (r"\bcetro|sceptre|scepter", "scepter"),
+    (r"vassoura|\bbroom", "broom"), (r"\benxada|\bhoe\b", "hoe"),
+    (r"vara de pesca\w*|fishing rod", "fishing_rod"), (r"\bregador|watering can", "watering_can"),
+    (r"\bfacao|machete", "sword"),
     (r"katana", "katana"),
     (r"espadao|espada (?:gigante|enorme|grande|de duas maos)|montante|greatsword|"
      r"(?:big|giant|huge) sword", "greatsword"),
@@ -80,13 +212,16 @@ WEAPONS = [
     (r"tridente|trident", "trident"), (r"porrete|\btacape|\bclava|\bclub\b", "club"),
 ]
 OUTFITS = [
-    (r"vestido|\bdress\b|\bsaia|\bskirt", "dress"),
+    (r"vestido|\bdress\b", "dress"), (r"\bsaia|\bskirt", "skirt"),
+    (r"\bsunga|\bbiquini|sem camisa|shirtless", "bare"),
     (r"jaleco|casaco|sobretudo|\bterno|smoking|\bpalet|blazer|jaqueta|\bcoat\b|jacket|lab coat", "coat"),
     (r"macacao|jardineira|overalls", "overalls"),
 ]
 EXTRAS = [
+    (r"mascara (?:de )?gas|gas mask", "gas_mask"), (r"\bgravata|\btie\b", "tie"),
+    (r"\bavental|\bapron", "apron"), (r"\blistr|\bstriped?", "stripes"),
     (r"\boculos\b(?! de (?:aviador|protecao))|\bglasses", "glasses"),
-    (r"tapa[ -]?olho|eye ?patch", "eyepatch"), (r"\bmascar|\bmask", "mask"),
+    (r"tapa[ -]?olho|eye ?patch", "eyepatch"), (r"\bmascara(?! (?:de )?gas)|(?<!gas )\bmask", "mask"),
     (r"cachecol|\bscarf|echarpe", "scarf"),
 ]
 BODIES: list[tuple[str, Changes]] = [
@@ -99,7 +234,9 @@ BODIES: list[tuple[str, Changes]] = [
 ]
 _THINGS = (r"espada|machado|martelo|escudo|foice|asa|chapeu|arco|lanca|porrete|clava|maca|cajado|"
            r"tridente|sword|axe|hammer|shield|scythe|wing|hat|bow|spear|club|mace|staff|trident")
-_MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants"}
+_MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants", "armor", "glow", "gloves",
+              "shield",
+              "trim", "stripe", "visor"}
 
 
 def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
@@ -117,6 +254,75 @@ def _first(rules: list[tuple[str, str]], text: str) -> str | None:
         if found and not re.search(r"\b(?:sem|without|no) (?:\w+ )?$", text[: found.start()]):
             return value
     return None
+
+
+# Ice, fire and the like give a colour to whoever is made of them or commands them.
+ELEMENTS = [
+    (r"gelo|neve|ice|frost|snow", "#7fbfe0", "#c9f1ff"), (r"fogo|lava|fire|chamas", "#c9482f",
+                                                          "#ffc24a"),
+    (r"sombras?|trevas|shadow|darkness", "#3d3550", "#b06bff"), (r"veneno|poison", "#6f9a3c", "#c8ff5a"),
+    (r"agua|water|mar|sea", "#3a7fc0", "#8be4ff"), (r"areia|sand|deserto", "#c9a363", "#ffe08a"),
+    (r"cristal|crystal", "#8a6fd0", "#e3c9ff"), (r"luz|light", "#e9dfb8", "#fff3b0"),
+    (r"floresta|natureza|forest|nature", "#4f8a46", "#b6f07a"),
+    (r"raios?|trovao|lightning|thunder", "#5a5fb8", "#fff06a"), (r"ouro|gold", "#d9a63a", "#fff0a8"),
+]
+
+
+def element(text: str) -> tuple[str, str] | None:
+    """The main colour and the glow of "mago de gelo" or "golem de lava"."""
+    beings = r"(?:mag[oa]|feiticeir[oa]|brux[oa]|golem|dragao|slime|elemental|espirito|serpente|cobra|"\
+             r"aranha|demonio|hidra|lobo|rei|rainha|cavaleir[oa])"
+    for words, main, glow in ELEMENTS:
+        if re.search(rf"\b{beings} d[eoa]s? (?:{words})\b|"
+                     rf"\b(?:{words}) (?:mage|wizard|golem|dragon|witch)\b",
+                     text):
+            return main, glow
+    return None
+
+
+_MOUNTED = re.compile(
+    r"\b(?:montad[oa]|cavalgando|riding|mounted)"
+    r"(?: (?:em|n[oa]|on|a|an|um|uma|seu|sua))* (\w+)|\ba cavalo\b")
+
+
+def unmounted(text: str) -> tuple[str, str]:
+    """The text without the animal under the rider, and the word after it, such as its colour."""
+    found = _MOUNTED.search(text)
+    if not found:
+        return text, ""
+    word = re.match(r" ?(\w*)", text[found.end():])
+    return text[: found.start()] + " " + text[found.end():], word.group(1) if word else ""
+
+
+def mount(text: str) -> str:
+    if "centaur" in text:
+        return "centaur"
+    if re.search(r"montad[oa] (?:em|n[oa]) (?:um |uma |seu |sua )?lob|riding a wolf", text):
+        return "wolf"
+    if re.search(r"montad[oa]|\ba cavalo|cavalgando|cavalaria|riding|on horseback|mounted", text):
+        return "horse"
+    return "none"
+
+
+def feminine(text: str) -> bool:
+    return bool(re.search(
+        r"\bmulher|\bmenina|\bmoca|\bgarota|\bsenhora|\bvelhinha|\bwoman|\bgirl|\blady|\bprincesa|"
+        r"\brainha|\b\w+(?:eira|dora|tora|esa|ona)\b", text))
+
+
+def plain(text: str) -> str:
+    """Phrases that should not be read word by word: a raincoat is no cape."""
+    text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
+    text = re.sub(r"\b((?:home[mn]s?|mulher|menin[oa]|garot[oa]|rapaz|moc[oa]|senhora?|jogadora?|atleta|"
+                  r"velh[oa]|crianca)(?: de (?:basquete|futebol|volei|tenis))?) negr[oa]\b",
+                  r"\1 de pele escura", text)
+    return re.sub(r"\b(calcas?|macacao|jaqueta|saia|shorts?) (?:de )?jeans\b", r"\1 azul escuro", text)
+
+
+def words() -> list[str]:
+    """Every pattern of this module, so that the typo fixer leaves the words that it knows."""
+    return [rule[0] for rules in (HAIR, HATS, WEAPONS, OUTFITS, EXTRAS, PEOPLE, BODIES, FACES)
+            for rule in rules]
 
 
 def said(text: str) -> Changes:
@@ -146,6 +352,9 @@ def usual(text: str) -> tuple[Changes, dict[str, str]]:
     """What one pictures for the kind of person: changes, and colours the text may still replace."""
     out: Changes = {}
     colours: dict[str, str] = {}
+    if re.search(r"\bidos[oa]|\bvelh[oa]|\bvelhinh|\bancia|\bvov[oa]|"
+                 r"\bavos?\b|\bold (?:man|woman)|elderly", text):
+        colours["hair"] = "#d9d6de"
     for words, changes in PEOPLE:
         if re.search(words, text):
             for key, value in changes.items():

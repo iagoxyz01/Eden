@@ -3,20 +3,24 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from spriteforge.animation.beasts import BEASTS
 from spriteforge.animation.creatures import CREATURES
-from spriteforge.animation.poses import CORE
+from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
+from spriteforge.animation.rig import pose_character
 from spriteforge.config import Settings
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.engine import SpriteForge
-from spriteforge.render.character import fit_body_scale, genre_clips, render_character
+from spriteforge.render.character import fit_body_scale, fit_character, genre_clips, render_character
 from spriteforge.validation import metrics as m
 
 WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cavalo marrom",
          "chicken": "galinha", "spider": "aranha gigante", "crab": "caranguejo", "snake": "cobra verde",
          "eye": "olho voador", "plant": "planta carnívora", "golem": "golem de pedra",
-         "dragon": "dragão azul"}
+         "dragon": "dragão azul", "bear": "urso pardo", "cat": "gato laranja", "lion": "leão",
+         "tiger": "tigre", "elephant": "elefante", "rat": "rato gigante", "deer": "cervo",
+         "rabbit": "coelho branco", "frog": "sapo verde", "penguin": "pinguim"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -29,7 +33,7 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 
 def test_every_creature_has_words() -> None:
-    assert set(WORDS) == set(CREATURES)
+    assert set(WORDS) == {*CREATURES, *BEASTS}
 
 
 @pytest.mark.parametrize("rig", WORDS)
@@ -48,9 +52,26 @@ def test_a_creature_moves_inside_its_canvas_and_looks_different_from_each_side(r
 
 @pytest.mark.parametrize("prompt", [
     "cavaleiro com escudo de dragão", "domador de cobras", "homem aranha", "guerreira e seu cavalo",
-    "ninja com máscara de aranha", "fazendeiro com galinhas"])
+    "homem com fantasia de urso", "ninja com máscara de aranha", "fazendeiro com galinhas"])
 def test_people_stay_people(prompt: str) -> None:
     assert design_from_prompt(prompt, 1).appearance.rig == "humanoid"
+
+
+def test_an_element_colours_what_is_made_of_it() -> None:
+    ice, plain = (design_from_prompt(p, 1).appearance.materials for p in ("dragão de gelo", "dragão"))
+    assert ice["skin"] != plain["skin"] and "flame" in ice and "flame" not in plain
+    assert design_from_prompt("sapo gigante", 1).body.height > design_from_prompt("sapo", 1).body.height
+
+
+@pytest.mark.parametrize("prompt", ["hidra", "treant", "escorpião gigante"])
+def test_a_boss_has_a_special_attack_of_its_own(prompt: str) -> None:
+    spec, cast = spec_of(prompt, 64), BUILTIN["cast"]
+    fit_character(spec, [*CORE.values(), cast])
+    mid = pose_character(spec, sample_pose(cast, 0.6), 0).scene.prims
+    rest = pose_character(spec, sample_pose(cast, 0), 0).scene.prims
+    assert "flash" in {p.layer for p in mid} and "flash" not in {p.layer for p in rest}
+    for i in range(cast.frames):
+        assert m.clipped_pixels(render_character(spec, cast, i, Direction.E).rendered.rgba) == 0
 
 
 def test_the_colour_of_the_text_is_the_colour_of_the_creature() -> None:

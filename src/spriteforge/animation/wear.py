@@ -125,6 +125,46 @@ def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None
                         f"lens{sign}")
 
 
+    elif kind == "space_helmet":
+        s.ellipsoid(at(0, 0.08, -0.10), (r * 1.26, r * 1.20, r * 1.18), "armor", "headgear", f, "shell")
+        s.ellipsoid(at(0, 0.04, 0.42), (r * 0.98, r * 0.80, r * 0.84), "visor", "headgear", f, "visor")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 1.22, 0.02, -0.10), (r * 0.16, r * 0.34, r * 0.34), "cape",
+                        "headgear", f, f"side{sign}")
+        s.ellipsoid(at(-0.36, 0.34, 1.10), (r * 0.17, r * 0.13, r * 0.08), "eye_white", "headgear", f,
+                    "visor")
+    elif kind == "police_cap":
+        s.ellipsoid(at(0, 0.62, -0.14), (r * 1.06, r * 0.34, r * 1.02), "hat", "headgear", back, "band")
+        s.ellipsoid(at(0, 0.92, -0.10), (r * 1.26, r * 0.26, r * 1.18), "hat", "headgear", back, "top")
+        s.ellipsoid(at(0, 0.52, 0.86), (r * 0.72, r * 0.09, r * 0.34), "outline", "headgear", back,
+                    "peak")
+        s.ellipsoid(at(0, 0.82, 0.96), (r * 0.17, r * 0.19, r * 0.12), "gold", "headgear", back, "badge")
+    elif kind == "nurse_cap":
+        s.box(at(0, 0.90, 0.16), (r * 0.62, r * 0.30, r * 0.22), "eye_white", "headgear", back, "cap")
+        s.box(at(0, 0.92, 0.40), (r * 0.20, r * 0.07, r * 0.04), "cape", "headgear", back, "cross")
+        s.box(at(0, 0.92, 0.40), (r * 0.07, r * 0.20, r * 0.04), "cape", "headgear", back, "cross")
+    elif kind == "beanie":
+        s.ellipsoid(at(0, 0.52, -0.08), (r * 1.08, r * 0.62, r * 1.06), "hat", "headgear", back, "cap")
+        s.ellipsoid(at(0, 0.44, -0.02), (r * 1.14, r * 0.20, r * 1.12), "hat", "headgear", back, "roll")
+        s.ellipsoid(at(0, 1.18, -0.10), (r * 0.26,) * 3, "eye_white", "headgear", group="pompom")
+    elif kind == "feathers":
+        s.ellipsoid(at(0, 0.44, 0), (r * 1.07, r * 0.15, r * 1.07), "leather", "headgear", back, "band")
+        for i, a in enumerate(np.linspace(-1.25, 1.25, 7)):
+            low, top = at(0.80 * np.sin(a), 0.62, 0.20 - 0.35 * abs(a)), at(
+                1.55 * np.sin(a), 0.95 + 0.95 * np.cos(a), -0.35 - 0.35 * abs(a))
+            s.tube(low, top, r * 0.17, r * 0.15, "eye_white" if i % 2 else "cape", "headgear",
+                   f"feather{i}")
+            s.ellipsoid(top, (r * 0.15,) * 3, "outline", "headgear", group=f"feather{i}")
+    elif kind == "antlers":
+        for sign in (-1, 1):
+            low, mid, top = at(sign * 0.45, 0.80, 0), at(sign * 0.95, 1.35, -0.05), at(sign * 0.90,
+                                                                                       2.0, 0)
+            s.tube(low, mid, r * 0.14, r * 0.11, "bone", "headgear", f"antler{sign}")
+            s.tube(mid, top, r * 0.11, r * 0.05, "bone", "headgear", f"antler{sign}")
+            s.tube(mid, at(sign * 1.45, 1.70, 0.05), r * 0.10, r * 0.05, "bone", "headgear",
+                   f"antler{sign}")
+
+
 def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
     """The head of an animal on the body of a person: a muzzle, ears and horns around the same eyes."""
     if kind == "bull":
@@ -188,6 +228,29 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
                    "head", f"crest{i}")
 
 
+    elif kind == "robot":
+        s.box(at(0, 0.10, 0), (r * 0.94, r * 0.90, r * 0.90), "armor", "head", f, "skull")
+        s.box(at(0, -0.02, 0.88), (r * 0.76, r * 0.36, r * 0.12), "gunmetal", "head", f, "screen")
+        s.box(at(0, -0.62, 0.90), (r * 0.42, r * 0.07, r * 0.08), "gunmetal", "head", f, "mouth")
+        if p["eyes"] > 0.5:
+            for sign in (-1, 1):
+                s.box(at(sign * 0.36, -0.02, 1.00), (r * 0.17, r * 0.21, r * 0.08), "glow", "face", f,
+                      "eye")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 1.02, 0, 0), (r * 0.18, r * 0.34, r * 0.34), "gunmetal", "head", f,
+                        f"ear{sign}")
+        s.tube(at(0, 0.95, -0.1), at(0, 1.42, -0.1), r * 0.09, r * 0.07, "gunmetal", "head", "antenna")
+        s.ellipsoid(at(0, 1.52, -0.1), (r * 0.17,) * 3, "cape", "head", f, "tip")
+    elif kind == "alien":
+        s.ellipsoid(at(0, 0.36, -0.08), (r * 1.16, r * 1.08, r * 1.12), "skin", "head", f, "skull")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 0.46, -0.04, 0.90), (r * 0.22, r * 0.40, r * 0.16), "eye", "face",
+                        f @ rot_z(sign * 24), f"eye{sign}")
+            s.tube(at(sign * 0.40, 1.25, 0.1), at(sign * 0.62, 1.85, 0.2), r * 0.09, r * 0.07, "skin",
+                   "head", f"feeler{sign}")
+            s.ellipsoid(at(sign * 0.63, 1.92, 0.2), (r * 0.16,) * 3, "skin", "head", f, f"tip{sign}")
+
+
 def add_extras(
     s: Scene, extras: list[Any], at: At, f: Vec, r: float, p: Pose, neck: Vec, chest: Vec,
     wide: float, deep: float,
@@ -207,6 +270,27 @@ def add_extras(
                "patch")
     if "mask" in extras:
         s.ellipsoid(at(0, -0.50, 0.14), (r * 0.98, r * 0.42, r * 0.92), "mask", "headgear", f, "mask")
+    if "gas_mask" in extras:
+        s.ellipsoid(at(0, -0.24, 0.24), (r * 0.98, r * 0.72, r * 0.86), "gunmetal", "headgear", f,
+                    "mask")
+        s.tube(at(0, -0.52, 0.95), at(0, -0.60, 1.36), r * 0.32, r * 0.30, "outline", "headgear",
+               "filter")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 0.40, -0.06, 1.02), (r * 0.27, r * 0.27, r * 0.12), "glow",
+                        "headgear", f, f"lens{sign}")
+    long = 0.30
+    if "tie" in extras:
+        s.tube(neck + chest @ vec(0, -0.035, deep * 1.12), neck + chest @ vec(0, -0.18, deep * 1.20),
+               0.020, 0.030, "tie", "body", "tie")
+    if "stripes" in extras:
+        for i in range(3):
+            s.ellipsoid(neck - chest @ vec(0, 0.070 + 0.090 * i, 0), (wide * 1.07, 0.026, deep * 1.10),
+                        "stripe", "body", chest, f"stripe{i}", (1, 0.12, 1))
+    if "apron" in extras:
+        for t in np.linspace(0.15, 1.25, 9):
+            s.ellipsoid(neck - chest @ vec(0, long * t, -deep * (0.45 + 0.24 * t)),
+                        (wide * (0.55 + 0.30 * min(t, 1)), 0.030, deep * 0.72), "eye_white", "body",
+                        chest, "apron", (1, 0.1, 1))
     if "scarf" in extras:
         s.ellipsoid(neck + chest @ vec(0, 0.005, 0.01), (wide * 0.74, 0.048, deep * 1.12), "scarf",
                     "body",
@@ -258,12 +342,13 @@ def add_clothes(
     long = float(np.linalg.norm(neck - hips))
     stride = abs(p["leg_r"] - p["leg_l"]) / 60
     sway = root @ rot_x(-p["sway"] * 0.25)
-    if outfit == "dress":
-        depth = legs * 0.66
+    if outfit in ("dress", "skirt"):
+        depth = legs * (0.66 if outfit == "dress" else 0.46)
+        cloth = "cloth" if outfit == "dress" else "pants"
         for t in np.linspace(0, 1, 9):
             spread = 0.84 + 0.86 * t**0.8
             s.ellipsoid(hips + sway @ vec(0, 0.03 - depth * t, 0),
-                        (wide * spread, 0.040, deep * spread * (1.06 + 0.25 * stride * t)), "cloth",
+                        (wide * spread, 0.040, deep * spread * (1.06 + 0.25 * stride * t)), cloth,
                         "body", root, "skirt", (1, 0, 1))
         s.ellipsoid(hips + sway @ vec(0, 0.018 - depth, 0),
                     (wide * 1.70, 0.022, deep * 1.72 * (1.06 + 0.25 * stride)), "trim", "body", root,

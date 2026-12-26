@@ -22,7 +22,7 @@ from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
-from spriteforge.domain.genres import BOSS_CLIPS, FOE_CLIPS, get_genre
+from spriteforge.domain.genres import BOSS_CLIPS, BOSS_CLIPS_ABOVE, FOE_CLIPS, get_genre
 from spriteforge.domain.metadata import (
     AssetMetadata,
     Box,
@@ -78,7 +78,7 @@ from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
 from spriteforge.refine import Refiner
 from spriteforge.render.character import (
-    fit_body_scale,
+    fit_character,
     genre_clips,
     palette_for,
     render_character,
@@ -212,7 +212,7 @@ class SpriteForge:
             body=design.body, view=view_spec, painted=figure.name if figure else None,
             alpha_policy="binary" if style == "pixel_art" else "continuous")
         if fit:
-            spec.body_scale = fit_body_scale(spec)
+            fit_character(spec)
         spec.palette = PaletteSpec(
             palette_id=f"{ident}_locked", locked=style == "pixel_art",
             max_colors=spec.palette.max_colors)
@@ -309,7 +309,7 @@ class SpriteForge:
             wanted = wanted[:1]
         enemies: list[tuple[str, tuple[str, ...], int]] = [(foe, FOE_CLIPS, 1) for foe in game.foes]
         if game.boss:
-            enemies.append((game.boss, BOSS_CLIPS if game.view == "side" else FOE_CLIPS, 2))
+            enemies.append((game.boss, BOSS_CLIPS if game.view == "side" else BOSS_CLIPS_ABOVE, 2))
         for foe, clips, scale in enemies if foes else ():
             large = min((size or game.size) * scale, 1024)
             enemy, _ = self.create_character(
@@ -317,6 +317,8 @@ class SpriteForge:
                 width=large, height=large, style=style, view=game.view,
                 backend=backend, genre=genre if game.view == "side" else None,
                 directions=directions or list(game.directions), overwrite=overwrite)
+            if clips is BOSS_CLIPS_ABOVE and enemy.appearance.rig == "humanoid":
+                clips = (*FOE_CLIPS, "spin_attack")  # a warrior spins with what it holds
             wanted.append(GenerationRequest(
                 task="character_animation", character_id=enemy.id, animations=list(clips),
                 backend=backend, seed=None))
