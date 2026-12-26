@@ -17,6 +17,7 @@ from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, largest
 from spriteforge.fighter.masks import grow, shrink
 from spriteforge.fighter.physique import PHYSIQUES, plain
+from spriteforge.validation.defects import pieces
 
 WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|kickboxers?|muay ?thai|"
          r"lutador\w* de boxe|jogador[ae]?s? de (?:futebol|basquete|volei)|surfistas?|"
@@ -28,6 +29,7 @@ _WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "cri
          "robo": 1.0, "esqueleto": 0.45, "golem": 1.4, "gorila": 1.15, "leao": 1.1, "crocodilo": 1.1,
          "demonio": 1.1, "dragao": 1.1, "lobo": 0.9}
 _BEASTS = frozenset(n for n, p in PHYSIQUES.items() if p.creature)
+_ROLLED = {"gorila": ("tuck", "crouch")}
 # From the knee to the ankle: the shin in front and the calf behind, in body heights.
 _SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
 _SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
@@ -55,6 +57,8 @@ def wear(drawings: Mapping[str, Drawing], skin: str | None, body: str = "") -> d
     if skin is None:
         drawings = {pose: _with_feet(d) for pose, d in drawings.items()}
         skin = _tone_of_feet(drawings.get("idle") or next(iter(drawings.values())))
+        rolled = _ROLLED.get(body, ("tuck",))  # the knees lie before the chest, where no shin shows
+        return {pose: d if pose in rolled else _cut(d, skin, body) for pose, d in drawings.items()}
     return {pose: _cut(d, skin, body) for pose, d in drawings.items()}
 
 
@@ -150,6 +154,9 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         drawing.image[..., 3] > 0)
     whole = largest(_round(grow(shrink(rest, 25), 25)), 0.25)  # not a strip that hangs over a bent leg
     gone |= rest & ~whole & (np.maximum(shins["r"][0], shins["l"][0]) > 0.3) & (first < 0.12)
+    if body in _BEASTS:
+        left = cloth & (drawing.limbs == _LEGS) & ~gone & (drawing.image[..., 3] > 0)
+        gone |= grow(_discs(left), 7) & (cloth | ink) & (drawing.limbs == _LEGS)
     image = drawing.image.copy()
     image[gone] = 0
     kept = cloth & (drawing.limbs == _LEGS) & ~gone & (image[..., 3] > 0)
@@ -192,6 +199,20 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     return replace(drawing, image=made, stuff=stuff, limbs=limbs)
 
 
+def _discs(cloth: np.ndarray) -> np.ndarray:
+    """Small round pieces of cloth: the end of a thigh whose rest lies behind the other leg."""
+    marks, sizes = pieces(cloth)
+    out = np.zeros_like(cloth)
+    for i, size in enumerate(sizes, 1):
+        if not 100 < size < 0.7 * sizes.max():
+            continue
+        ys, xs = np.nonzero(marks == i)
+        wide, high = np.ptp(xs) + 1, np.ptp(ys) + 1
+        if size > 0.74 * wide * high and 0.75 < wide / high < 1.33:
+            out |= marks == i
+    return out
+
+
 def _off_the_hem(
     solid: np.ndarray, hip: np.ndarray, knee: np.ndarray, scale: float, ground: tuple[float, float],
 ) -> np.ndarray | None:
@@ -231,6 +252,8 @@ def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarr
         return top
     # the joint lies short of the foot, so the leg goes a little way into it
     foot = feet & (np.hypot(x - top[0], y - top[1]) < 0.12)
+    if not foot.any():
+        return top
     into = np.array([float(x[foot].mean()), float(y[foot].mean())]) - top
     far = 0.03 if nearest < 0.1 else 0.06
     return np.asarray(top + into * min(1.0, far / max(float(np.hypot(*into)), 1e-6)))
