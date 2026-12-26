@@ -77,14 +77,6 @@ def genre_requests(
             for r in forge.genre_requests(name, character_id, seed, backend)]
 
 
-@router.get("/genres/{name}/cast")
-def genre_cast(
-    name: str, size: Annotated[int, Query(ge=1, le=24)] = 6, seed: int = 0, boss: bool = True,
-) -> list[dict[str, Any]]:
-    """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
-    return [m.to_json() for m in cast(name, size, seed, boss)]
-
-
 def _plan(name: str, seed: int) -> World:
     get_genre(name)
     plan = plan_world(name, seed)
@@ -103,6 +95,14 @@ def genre_map(name: str, seed: int = Query(default=1, ge=0)) -> dict[str, Any]:
 def genre_map_picture(name: str, seed: int = Query(default=1, ge=0)) -> Response:
     """The same map as one picture, without the creatures."""
     return Response(png_bytes(draw_world(_plan(name, seed))), media_type="image/png")
+
+
+@router.get("/genres/{name}/cast")
+def genre_cast(
+    name: str, size: Annotated[int, Query(ge=1, le=24)] = 6, seed: int = 0, boss: bool = True,
+) -> list[dict[str, Any]]:
+    """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
+    return [m.to_json() for m in cast(name, size, seed, boss)]
 
 
 @router.get("/models")

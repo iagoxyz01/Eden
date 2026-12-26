@@ -206,7 +206,7 @@ class Rendered:
     masks: dict[str, NDArray[np.bool_]]
 
 
-FLAT_MATERIALS = {"eye", "eye_white", "mouth", "glow"}
+FLAT_MATERIALS = {"eye", "eye_white", "mouth", "glow", "slash", "slash_edge"}
 METALS = {"metal", "gold", "armor", "blade"}
 LINE = 4
 

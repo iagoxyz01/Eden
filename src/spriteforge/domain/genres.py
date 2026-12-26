@@ -25,6 +25,7 @@ class Genre:
     extras: tuple[Extra, ...] = ()
     example: str = ""
     tall: bool = False
+    body: float = 0.66  # the most of the canvas a person fills, so that a whole cast matches in size
     weapon: str | None = None  # used when the description names none
     turning: tuple[Direction, ...] = ()  # directions for vehicles and other extras
     foes: tuple[str, ...] = ()  # enemies and animals that suit the game, each a character
@@ -54,14 +55,14 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
               ("vfx", "bloqueio azul", 96, 96), ("vfx", "aura amarela", 128, 128),
               ("vfx", "poeira", 96, 96), ("ui", "barra de vida", 160, 20),
               ("ui", "barra azul", 120, 14), ("background", "por do sol", 384, 216)),
-          "lutador de karatê com faixa vermelha", tall=True),
+          "lutador de karatê com faixa vermelha", tall=True, body=0.85),
     Genre("briga_de_rua", "Briga de rua (beat 'em up)", r"beat.?em.?up|briga|brawler", "side", 96,
           (E,), (*_BASIC, *_PLATFORM, "light_punch", "medium_punch", "hook_punch", "uppercut",
                  "medium_kick", "heavy_kick", "knee_strike", "air_kick", "special_spin_kick", "grab",
                  "throw", "hit_high", "hit_low", "knockdown", "lying", "get_up", "pick_up",
                  "throw_item", "victory"),
           (*_HITS, ("object", "barril", 64, 64), ("object", "caixa", 64, 64),
-           ("ui", "barra de vida", 96, 12)), "lutadora de rua com cabelo roxo", tall=True),
+           ("ui", "barra de vida", 96, 12)), "lutadora de rua com cabelo roxo", tall=True, body=0.85),
     Genre("plataforma", "Plataforma", r"plataforma|platformer|metroidvania|\bmario\b", "side", 64,
           (E, W), (*_BASIC, *_PLATFORM, "double_jump", "dash", "slide", "roll", "climb",
                    "ledge_hang", "ledge_climb", "wall_slide", "swim", "push", "air_attack",
@@ -190,7 +191,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "gol", 96, 64), ("object", "cesta de basquete", 64, 96),
            ("object", "raquete", 32, 32), ("object", "trofeu", 48, 48), ("object", "cone", 32, 32),
            ("tileset", "gramado", 32, 32), ("tileset", "piso de madeira", 32, 32)),
-          "jogador de futebol de camisa amarela", tall=True, weapon="none"),
+          "jogador de futebol de camisa amarela", tall=True, body=0.85, weapon="none"),
     Genre("corrida", "Corrida de carros", r"corrida|racing|carros?\b|\bkart", "overhead", 64,
           extras=(("object", "carro de corrida vermelho", 64, 64),
                   ("object", "carro de corrida azul", 64, 64), ("object", "kart verde", 64, 64),

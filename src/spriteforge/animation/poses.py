@@ -22,6 +22,8 @@ REST: dict[str, float] = {
     "turn": 0, "charge": 0, "flash": 0, "aim": 88,
     # 1 puts the weapon away on the back, for moves that need both hands.
     "stow": 0,
+    # 1 lets a rifle rest across the body in both hands; 0 leaves the arms to the clip.
+    "ready": 0,
 }
 JOINTS = frozenset(REST)
 
@@ -39,7 +41,7 @@ def _gait(
         a, b = ("r", "l") if half == 0 else ("l", "r")
         s = 1 if half == 0 else -1
         base = half * 0.5
-        common = {"lean": lean, "elbow_r": elbow, "elbow_l": elbow}
+        common = {"ready": 1.0, "lean": lean, "elbow_r": elbow, "elbow_l": elbow}
         phases: list[tuple[float, float, float, float, float, float, float]] = [
             # t, front leg, back leg, front knee, back knee, bob, lift
             (0.0, 1.0, -1.0, 0.05, 0.25, 0.0, 0.0),
@@ -64,7 +66,7 @@ def _gait(
 
 
 # Weight on both legs, one a little ahead of the other.
-_STAND = {"leg_l": 10.0, "leg_r": -8.0, "knee_l": 4.0, "knee_r": 5.0}
+_STAND = {"leg_l": 10.0, "leg_r": -8.0, "knee_l": 4.0, "knee_r": 5.0, "ready": 1.0}
 
 # Every character is sized to fit these; a game genre adds its own clips.
 CORE: dict[str, AnimationSpec] = {
@@ -72,9 +74,10 @@ CORE: dict[str, AnimationSpec] = {
     for a in [
         AnimationSpec(name="idle", frames=4, frame_ms=180, keyframes=[
             _k(0, **_STAND, squash=0, wing=35),
-            _k(0.25, **_STAND, wing=-25, bob=-0.006, squash=0.05, sway=7),
-            _k(0.5, **_STAND, bob=-0.014, squash=0.12, sway=9, arm_r=9, arm_l=5, wing=35, wrist=101),
-            _k(0.75, **_STAND, wing=-25, bob=-0.006, squash=0.05, sway=7),
+            _k(0.25, **_STAND, wing=-25, bob=-0.012, squash=0.05, sway=7),
+            _k(0.5, **_STAND, bob=-0.030, squash=0.12, sway=10, arm_r=7, arm_l=3, elbow_r=33,
+               elbow_l=33, lean=2, wing=35, wrist=98),
+            _k(0.75, **_STAND, wing=-25, bob=-0.012, squash=0.05, sway=7),
         ]),
         AnimationSpec(name="walk", frames=8, frame_ms=100, keyframes=_gait(
             30, 48, 34, 3, 0.020, 26, 14)),
@@ -85,17 +88,17 @@ CORE: dict[str, AnimationSpec] = {
             strike="weapon", active=(0.35, 0.65),
             keyframes=[
                 _k(0, squash=0),
-                _k(0.2, arm_r=150, elbow_r=60, wrist=22, arm_r_out=26, twist=-28, lean=-8, leg_r=-14,
-                   leg_l=12, knee_r=8, arm_l=30, squash=0.25, sway=4, draw=0.4, wing=60),
+                _k(0.2, arm_r=150, elbow_r=60, wrist=22, arm_r_out=26, twist=-36, lean=-13, leg_r=-20,
+                   leg_l=16, knee_r=22, arm_l=44, squash=0.25, sway=4, draw=0.4, wing=60),
                 _k(0.4, arm_r=120, elbow_r=22, wrist=30, arm_r_out=34, twist=-2, lean=6, leg_r=4,
                    leg_l=6,
                    arm_l=14, squash=-0.2, sway=16, draw=1, wing=0),
-                _k(0.6, arm_r=52, elbow_r=6, wrist=36, arm_r_out=20, twist=26, lean=17, leg_r=30,
-                   knee_r=20,
-                   leg_l=-26, arm_l=-28, squash=-0.3, sway=30, draw=1, wing=-60),
-                _k(0.8, arm_r=26, elbow_r=10, wrist=34, arm_r_out=-4, twist=24, lean=12, leg_r=24,
-                   knee_r=16,
-                   leg_l=-20, arm_l=-20, squash=0.15, sway=18, draw=0, wing=-20),
+                _k(0.6, arm_r=52, elbow_r=6, wrist=36, arm_r_out=20, twist=32, lean=25, leg_r=42,
+                   knee_r=34,
+                   leg_l=-38, arm_l=-28, squash=-0.3, sway=30, draw=1, wing=-60),
+                _k(0.8, arm_r=26, elbow_r=10, wrist=34, arm_r_out=-4, twist=28, lean=19, leg_r=36,
+                   knee_r=28,
+                   leg_l=-32, arm_l=-20, squash=0.15, sway=18, draw=0, wing=-20),
                 _k(1, squash=0),
             ]),
         AnimationSpec(name="hurt", frames=4, frame_ms=90, loop=False, keyframes=[
