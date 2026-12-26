@@ -297,6 +297,12 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
     for x, y, w, h in note.get("mend", []):  # type: ignore[attr-defined]
         picture = picture.copy()  # a mistake of the painter gets the colour on its left
         picture[y:y + h, x:x + w] = np.median(picture[y:y + h, x - 6:x].reshape(-1, 3), 0)
+    for patch in note.get("patch", []):  # type: ignore[attr-defined]
+        whole_sheet = Image.fromarray(picture)  # a shape in the colour of a spot, with one inked edge
+        pen = ImageDraw.Draw(whole_sheet)
+        pen.polygon([tuple(p) for p in patch["shape"]], fill=whole_sheet.getpixel(tuple(patch["like"])))
+        pen.line([tuple(p) for p in patch["ink"]], fill="#0c1410", width=5, joint="curve")
+        picture = np.asarray(whole_sheet)
     pieces: list[tuple[str, str, Rgba]] = []
     saved: dict[str, object] = {}
     span = int(note.get("window", 235))  # type: ignore[call-overload]
@@ -308,7 +314,8 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
         if view == "E" and note.get("faces_left"):
             figure = figure[:, ::-1].copy()
         figure = whole(figure, painted,
-                       note.get("faces_left") and view == "E", int(note.get("close", 6)))  # type: ignore
+                       note.get("faces_left") and view == "E", int(
+                           note.get("close_back" if view == "N" else "close", note.get("close", 6))))  # type: ignore
         rows = np.nonzero((figure[..., 3] > 128).sum(1) > 4)[0]
         foot = (column - max(left, 0), float(rows.max() + 1))
         if view == "E" and "iris" in note:
