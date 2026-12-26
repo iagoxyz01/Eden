@@ -1630,3 +1630,13 @@ def test_the_arm_of_a_demon_does_not_make_the_face_red(tmp_path: Path) -> None:
     ).spec.appearance.materials["skin"] for ident, prompt in (
         ("a", "cavaleiro"), ("b", "cavaleiro com braço de demônio"))]
     assert skins[0] == skins[1]
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("body", sorted(n for n, p in PHYSIQUES.items() if p.creature and kit.ready(n)))
+def test_every_pose_of_a_creature_can_wear_shorts(body: str) -> None:
+    long, short = kit.paint(COLOURS, body), kit.paint(COLOURS, body, bare_legs=True)
+    assert long.keys() == short.keys()
+    for pose, drawing in short.items():
+        solid = drawing.image[..., 3] > 128
+        assert solid.sum() > 0.7 * (long[pose].image[..., 3] > 128).sum(), pose

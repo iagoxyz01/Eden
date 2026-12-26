@@ -223,14 +223,15 @@ def add_weapon(
         # Local y runs along the barrel; +z is the top of the gun.
         long = kind == "rifle"
         tip = WEAPON_REACH[kind]
-        s.tube(at(0, 0, 0.045), at(0, tip, 0.045), 0.024 if long else 0.022, 0.018, "metal", layer,
-               "barrel")
+        s.tube(at(0, 0, 0.045), at(0, tip, 0.045), 0.024 if long else 0.022, 0.018,
+               "gunmetal" if long else "metal", layer, "barrel")
         s.box(at(0, 0.08 if long else 0.05, 0.035), (0.026, 0.11 if long else 0.07, 0.032), "gunmetal",
               layer, f, "body")
         s.box(at(0, 0.0, -0.01), (0.020, 0.022, 0.045), "gunmetal", layer, f, "grip")
         if long:
             s.box(at(0, -0.11, 0.025), (0.022, 0.085, 0.036), "wood", layer, f, "stock")
-            s.box(at(0, 0.12, -0.025), (0.018, 0.024, 0.05), "gunmetal", layer, f, "magazine")
+            s.box(at(0, 0.235, 0.035), (0.026, 0.055, 0.028), "wood", layer, f, "forend")
+            s.box(at(0, 0.12, -0.030), (0.018, 0.026, 0.06), "gunmetal", layer, f, "magazine")
         if flash > 0.05:
             add_flash(s, at(0, tip, 0.045), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.10 * flash)
     elif kind == "laser_sword":

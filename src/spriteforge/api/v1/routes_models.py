@@ -114,22 +114,27 @@ def levels() -> dict[str, list[dict[str, Any]]]:
 
 
 @router.get("/genres/{name}/level")
-def genre_level(name: str, scene: str = "", seed: int = Query(default=1, ge=0)) -> dict[str, Any]:
+def genre_level(
+    name: str, scene: str = "", seed: int = Query(default=1, ge=0),
+    foes: str = Query(default="", max_length=400),
+    boss: str = Query(default="", max_length=200),
+) -> dict[str, Any]:
     """The plan of a level seen from the side: ground, items, enemies and boss, as rows of signs."""
     get_genre(name)
     if name not in LEVELS:
         raise NotFound(f"no level for {name!r}; there are levels for: {', '.join(LEVELS)}")
-    return plan_level(name, scene, seed).data()
+    return plan_level(name, scene, seed, foes, boss).data()
 
 
 @router.get("/genres/{name}/level.html", response_class=HTMLResponse)
 def genre_level_page(
     name: str, forge: Forge, hero: str = Query(default="", max_length=2000), scene: str = "",
-    seed: int = Query(default=1, ge=0),
+    seed: int = Query(default=1, ge=0), foes: str = Query(default="", max_length=400),
+    boss: str = Query(default="", max_length=200),
 ) -> HTMLResponse:
     """The same level, ready to play. ``hero`` describes who plays it."""
     get_genre(name)
-    return HTMLResponse(forge.level(name, hero, scene=scene, seed=seed))
+    return HTMLResponse(forge.level(name, hero, scene=scene, seed=seed, foes=foes, boss=boss))
 
 
 @router.get("/models")

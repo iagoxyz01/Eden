@@ -310,7 +310,8 @@ SCENES = {s.name: s for s in (
 
 def catalogue() -> dict[str, list[dict[str, Any]]]:
     """What a menu offers: the games with a level, and the places for those that have ground."""
-    return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly"}
+    return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly",
+                       "boss": v.boss is not None}
                       for n, v in LEVELS.items()],
             "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()]}
 
@@ -350,8 +351,87 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
     return (level.sections[0], *chosen, *level.sections[len(level.sections) - last:])
 
 
-def plan_level(genre: str, scene: str = "", seed: int = 1) -> Level:
-    """The level of a kind of game, in the place asked for. Seed 1 is the one drawn by hand."""
+_FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee"}
+_SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
+MAX_FOES = 6
+
+
+def _listed(text: str) -> list[str]:
+    """The enemies of a list. "lobo e corvo" are two; "ninja com espada e escudo" is one."""
+    out: list[str] = []
+    for part in re.split(r"[,;\n]+", text):
+        pair = re.split(r"\s+(?:e|and)\s+", part.strip())
+        beasts = [design_from_prompt(p, 1).appearance.rig != "humanoid" for p in pair]
+        out += pair if any(beasts) else [part.strip()]
+    return list(dict.fromkeys(p for p in out if p))
+
+
+def _foe_from(prompt: str, level: Level) -> Foe:
+    """How an enemy behaves follows from what it is."""
+    design = design_from_prompt(prompt, 1)
+    look, armed = design.appearance, design.equipment.weapon in GUNS
+    if level.mode == "fly":
+        if design.unmatched and (made := _made("object", prompt, 36, 36, Direction.E)).warnings:
+            raise ValueError(made.warnings[0])
+        return Foe(prompt, "fly", 56, 2, shoots=armed or "nave" in normalise(prompt))
+    if design.unmatched:
+        raise ValueError(f"não conheço o inimigo {prompt!r}")
+    shooter = level.genre == "tiro"
+    if look.rig == "turret":
+        return Foe(prompt, "still", 56, 3, shoots=True)
+    if look.rig in _FLYERS or look.wings != "none":
+        armed = armed or (shooter and look.rig == "drone")
+        return Foe(prompt, "fly", 56, 2 if shooter else 1, shoots=armed)
+    spiked = bool(re.search(_SPIKED, normalise(prompt)))
+    size = 56 if look.rig != "humanoid" else 80 if shooter else 64
+    return Foe(prompt, "walk", size, 3 if shooter else 2 if spiked else 1, shoots=armed, spiked=spiked)
+
+
+def _with_foes(level: Level, text: str) -> Level:
+    """The same level with other enemies: those that fly take the places in the air."""
+    asked = _listed(text)
+    if not asked:
+        return level
+    if len(asked) > MAX_FOES:
+        raise ValueError(f"cabem até {MAX_FOES} tipos de inimigo numa fase")
+    foes = tuple(_foe_from(p, level) for p in asked)
+    air = [n for n, f in enumerate(foes) if f.does == "fly"]
+    land = [n for n, f in enumerate(foes) if f.does != "fly"]
+    rows = [list(row) for row in level.rows]
+    turn = {"air": 0, "land": 0}
+    for x in range(len(rows[0])):
+        for y in range(ROWS):
+            if not rows[y][x].isdigit():
+                continue
+            above = level.foes[int(rows[y][x])].does == "fly"
+            rows[y][x] = " "
+            if above and not air:
+                continue  # nobody to be up there
+            if not above and not land:  # one that flies waits higher than one that walks
+                y -= next((up for up in (2, 1) if y >= up and rows[y - up][x] == " "), 0)
+            kind = "air" if above or not land else "land"
+            who = air if kind == "air" else land
+            rows[y][x] = str(who[turn[kind] % len(who)])
+            turn[kind] += 1
+    return replace(level, foes=foes, sections=(tuple("".join(row) for row in rows),))
+
+
+def plan_level(genre: str, scene: str = "", seed: int = 1, foes: str = "", boss: str = "") -> Level:
+    """The level of a kind of game, in the place asked for. Seed 1 is the one drawn by hand.
+
+    ``foes`` lists other enemies ("lobo, corvo") and ``boss`` describes another boss.
+    """
+    level = _with_foes(_in_place(genre, scene, seed), foes)
+    if not boss.strip():
+        return level
+    if level.boss is None:
+        raise ValueError("esta fase não tem chefe")
+    if design_from_prompt(boss, 1).unmatched:
+        raise ValueError(f"não conheço o chefe {boss!r}")
+    return replace(level, boss=replace(level.boss, prompt=boss.strip()))
+
+
+def _in_place(genre: str, scene: str, seed: int) -> Level:
     level = LEVELS[genre]
     if seed != 1:
         level = replace(level, sections=_another_way(level, seed))
@@ -512,7 +592,8 @@ def saved_character(spec: CharacterSpec, level: Level) -> CharacterSpec:
 
 
 def level_page(
-    genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1
+    genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1,
+    foes: str = "", boss: str = "",
 ) -> str:
     """A game in one HTML file. The hero comes from the text, or from a saved character.
 
@@ -520,7 +601,7 @@ def level_page(
     """
     if not scene and LEVELS[genre].mode != "fly":
         scene = find_scene(hero)
-    level = plan_level(genre, scene, seed)
+    level = plan_level(genre, scene, seed, foes, boss)
     if level.mode == "fly":
         if spec is not None:
             raise ValueError("the hero of this level is a ship: describe it in the text")
