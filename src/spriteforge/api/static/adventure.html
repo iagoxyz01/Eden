@@ -324,8 +324,8 @@ function battle() {
   const party = (heroes().length ? heroes() : [chosen()]).slice(0, 3);
   const enemies = foes().slice(0, 4);
   const people = [];
-  party.forEach((c, i) => people.push(Object.assign(new Actor(c, "hero", 330 - i * 95, 520 + i * 62), { mana: 60, face: 1 })));
-  enemies.forEach((c, i) => people.push(Object.assign(new Actor(c, "enemy", 830 + (i % 2) * 60 + i * 95, 505 + (i % 3) * 65), { mana: 99, face: -1 })));
+  party.forEach((c, i) => people.push(Object.assign(new Actor(c, "hero", [520, 440, 560][i], [510, 600, 685][i]), { mana: 60, face: 1 })));
+  enemies.forEach((c, i) => people.push(Object.assign(new Actor(c, "enemy", [800, 930, 1090, 1130][i], [505, 625, 520, 670][i]), { mana: 99, face: -1 })));
   const tall = (p) => (p.c.role === "boss" ? 250 : 205) * (.9 + (p.y - 500) / 900);
   const alive = (side) => people.filter((p) => p.side === side && p.alive);
   const line = []; let active = null, target = null, shots = [];
@@ -433,7 +433,7 @@ function battle() {
         else { pen.fillStyle = "#ffe9a8"; pen.beginPath(); pen.arc(s.x, s.y, 20, 0, 7); pen.fill(); }
       }
       loose(dt);
-      people.filter((p) => p.side === "hero").forEach((p, i) => { const y = 40 + i * 62; named(short(p.c), 34, y, "left", 20);
+      people.filter((p) => p.side === "hero").forEach((p, i) => { const y = 40 + i * 74; named(short(p.c), 34, y, "left", 20);
         bar(34, y + 10, 260, 13, p.health / p.full); bar(34, y + 30, 170, 7, p.mana / 100, "#5aa9e6"); });
     },
   };

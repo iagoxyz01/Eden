@@ -133,7 +133,7 @@ ARCHETYPES: list[tuple[str, Preset]] = [
     (r"arqueir|archer|ranger|cacador|hunter", {
         "outfit": "tunic", "headgear": "hood", "weapon": "bow", "cloth": "#4c7d3f",
         "hat": "#3c6634", "hair": "long"}),
-    (r"ladr[ao]|ladino|thief|rogue|assassin|ninja", {
+    (r"ladr[ao]|ladin[oa]|thief|rogue|assassin|ninja", {
         "outfit": "tunic", "headgear": "hood", "weapon": "dagger", "cloth": "#3c3a4c",
         "hat": "#2f2d3d", "bulk": 0.92}),
     (r"ferreir|blacksmith", {"weapon": "hammer", "beard": True, "cloth": "#8a5a34"}),

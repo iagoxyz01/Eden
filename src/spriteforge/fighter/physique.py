@@ -107,7 +107,7 @@ PHYSIQUES = {p.name: p for p in (
     Physique("feminino", "Mulher ágil", 0.94, _body(.138, .52, .385, .19, .84),
              "1girl, young woman, slender, toned arms", "ponytail",
              r"lutadora|guerreira|mulher|feminin[oa]|garota|moca|\w*heroina|princesa|rainha|bruxa|"
-             r"feiticeira|elfa|vampira|maga|ladra|monja|deusa|fada|dama|senhora|amazona|valquiria|"
+             r"feiticeira|elfa|vampira|maga|ladra|ladina|monja|deusa|fada|dama|senhora|amazona|valquiria|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
              r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh)eira|"
              r"(?!voadora|metralhadora|motosserradora|furadora)\w{2,}[aei]dora|woman|heroine|princess|queen|witch|female|girl",
