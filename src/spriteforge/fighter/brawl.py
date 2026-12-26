@@ -64,7 +64,7 @@ OWN_CLIPS: dict[str, Clip] = {
     "grabbed": Clip([_s("hit_high", 110, .01, .02, rot=-4, hold=_LIMP),
                      _s("hit_high", 110, -.01, .03, rot=-8, hold=_LIMP)], True),
     "pick_up": Clip([_s("crouch", 60), _s("grap_slam", 110, .02), _s("crouch", 70), _s("idle3", 60)]),
-    "lift": Clip([_s("crouch", 60), _s("grap_slam", 120, .02), 
+    "lift": Clip([_s("crouch", 60), _s("grap_slam", 120, .02),
                   _s("crouch", 60, hold=_arms((20, .7), (14, .7))),
                   _s("idle3", 60, sy=.98, hold=_LOAD), _s("idle", 90, hold=_LOAD)]),
     "carry_idle": Clip([_s("idle", 140, hold=_LOAD), _s("idle", 110, breath=.5, hold=_LOAD),
