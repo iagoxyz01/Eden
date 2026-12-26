@@ -32,7 +32,8 @@ from spriteforge.render.raster import (
 
 ZOOM = 3
 STEPS = (-0.12, 0.38, 0.86)  # light needed for the shade, base and highlight tones
-GLOWING = frozenset({"glow", "flame", "flame_core"})  # own light: no shadow, no dark outline
+# These have their own light: no shadow, no dark outline.
+GLOWING = frozenset({"glow", "flame", "flame_core", "slash", "slash_edge"})
 Ints = NDArray[np.int64]
 Floats = NDArray[np.float64]
 Mask = NDArray[np.bool_]

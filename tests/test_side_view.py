@@ -8,11 +8,20 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from spriteforge.animation.poses import BUILTIN
 from spriteforge.domain.base import slugify
+from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
+from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.engine import SpriteForge
+from spriteforge.render.character import (
+    CharacterFrame,
+    fit_body_scale,
+    render_character,
+    strike_boxes,
+)
 from spriteforge.standalone import StandaloneResult, render_standalone
 from spriteforge.tiles.autotile import BITS, MASK_TO_TILE
 
@@ -128,3 +137,39 @@ def test_enemies_come_with_the_hero_when_asked(forge: SpriteForge) -> None:
     assert {m.metadata.character_id for m in made} == {
         "mago", *(f"mago_{n}" for n in ("goblin", "esqueleto", "lobo", "slime_roxo", "orc")),
         f"mago_{slugify(game.boss)}"}
+
+
+def drawn(prompt: str, clip: str, index: int, genre: str = "plataforma") -> CharacterFrame:
+    game = GENRES[genre]
+    design = design_from_prompt(prompt, 1, tall=game.tall, weapon_hint=game.weapon)
+    spec = CharacterSpec(id="t", width=64, height=64, view=ViewSpec.preset("side"), genre=genre,
+                         appearance=design.appearance, equipment=design.equipment, body=design.body)
+    spec.body_scale = fit_body_scale(spec)
+    return render_character(spec, BUILTIN[clip], index, Direction.E)
+
+
+def test_a_blade_leaves_a_trail_only_while_it_strikes() -> None:
+    clip = BUILTIN["attack"]
+    trails = [i for i in range(clip.frames)
+              if "trail" in drawn("cavaleiro com espada", "attack", i).rendered.masks]
+    assert trails and all(clip.phase(i) == "active" for i in trails)
+    assert "trail" not in drawn("arqueiro com arco", "attack", 3).rendered.masks
+    assert "trail" not in drawn("soldado moderno", "attack", 2, "tiro").rendered.masks
+
+
+def test_the_trail_does_not_grow_the_hurtbox() -> None:
+    frame = drawn("cavaleiro com espada", "attack", 3)
+    game = CharacterSpec(id="t", width=64, height=64)
+    hurt, _ = strike_boxes(game, BUILTIN["attack"], frame, True)
+    trail = np.nonzero(frame.rendered.masks["trail"])[1].max()
+    assert hurt and hurt[2] <= trail
+
+
+def test_soldiers_fire_and_carry_the_rifle_in_both_hands() -> None:
+    shot = [drawn("soldado moderno", "attack", i, "tiro").rendered.masks for i in range(6)]
+    assert any("flash" in m and m["flash"].any() for m in shot)
+    for clip in ("idle", "walk", "run"):
+        for i in range(BUILTIN[clip].frames):
+            at = drawn("soldado moderno", clip, i, "tiro").joints
+            assert abs(at["wrist_l"][1] - at["wrist_r"][1]) < 12, (clip, i)
+            assert at["wrist_l"][0] > at["shoulder_r"][0], (clip, i)  # the front hand is on the barrel

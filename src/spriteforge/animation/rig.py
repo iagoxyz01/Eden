@@ -202,6 +202,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         p = {**p, "arm_r": p["arm_r"] * (1 - aim) + p["aim"] * aim,
              "elbow_r": p["elbow_r"] * (1 - aim), "arm_r_out": p["arm_r_out"] * (1 - aim)}
         if gear.weapon == "rifle":
+            p = _low_ready(p, aim)
             p.update({"arm_l": p["arm_l"] * (1 - aim) + (p["aim"] - 14) * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim) + 22 * aim,
                       "arm_l_out": p["arm_l_out"] * (1 - aim) - 34 * aim})
@@ -310,6 +311,14 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
             if low < 0:
                 prim.center = prim.center - vec(0, low, 0)
     return posed
+
+
+def _low_ready(p: Pose, aim: float) -> Pose:
+    """Carry a rifle across the body with both hands while standing, walking and running."""
+    calm = (1 - aim) * p["ready"]
+    carry = {"arm_r": -16 + 0.10 * p["arm_r"], "elbow_r": 74.0, "arm_r_out": 10.0,
+             "arm_l": 30 + 0.10 * p["arm_r"], "elbow_l": 34.0, "arm_l_out": -26.0}
+    return {**p, **{joint: p[joint] + (angle - p[joint]) * calm for joint, angle in carry.items()}}
 
 
 def _cape(
