@@ -24,7 +24,7 @@ WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LEGS = PARTS.index("legs") + 1
 _FINE = 4
-_WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "alto": 0.92}
+_WIDE = {"feminino": 0.88, "gigante": 1.3, "pesado": 1.36, "baixinho": 1.0, "crianca": 1.0, "alto": 0.92}
 # From the knee to the ankle: the shin in front and the calf behind, in body heights.
 _SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
 _SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)

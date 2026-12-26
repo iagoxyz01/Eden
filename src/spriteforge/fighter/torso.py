@@ -22,7 +22,7 @@ from spriteforge.fighter.physique import plain
 _WORDS = (r"sem camisa|peito nu|peitoral nu|torso nu|descamisad[oa]|shirtless|topless|"
           r"bare.?chest(?:ed)?|sumo|barbaros?|barbarian")
 _SKIN, _CLOTH = MADE_OF.index("skin"), MADE_OF.index("cloth")
-BODIES = ("atletico", "gigante", "pesado", "baixinho", "alto")
+BODIES = ("atletico", "gigante", "pesado", "baixinho", "crianca", "alto")
 
 
 # They fight like this, unless they dress.

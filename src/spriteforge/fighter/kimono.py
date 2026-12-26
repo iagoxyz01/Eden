@@ -27,7 +27,7 @@ _USUAL = 0.04
 # Half the width of the upper arm, in body heights: the median of all painted poses. It is fixed here
 # and not measured on the poses at hand, so that a move drawn alone equals the same move in the full set.
 _WIDTH = {"atletico": 0.042, "feminino": 0.0313, "gigante": 0.0606, "pesado": 0.061, "baixinho": 0.0431,
-          "alto": 0.0298}
+          "crianca": 0.0431, "alto": 0.0298}
 _REACH = 0.42  # where the cuff is, as a share of the forearm
 
 

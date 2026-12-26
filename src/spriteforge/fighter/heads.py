@@ -33,6 +33,7 @@ STYLES: dict[str, tuple[str, str]] = {
     "kasa": ("Chapéu de palha", r"chapeu (?:de palha|japones|conico|chines)|kasa|straw hat"),
     "careca": ("Careca", r"carecas?|calv[oa]|cabeca raspada|sem cabelo|bald|shaved head"),
     "moicano": ("Moicano", r"moicano|punk|mohawk"),
+    "espetado": ("Cabelo espetado", r"(?:cabelos? )(?:\w+ ){0,2}?(?:espetad|arrepiad)[oa]s?|spiky hair"),
     "topete": ("Topete", r"topete|pompadour|rockabilly"),
     "dreads": ("Dreads", r"dreads?|dreadlocks|rastafari"),
     "afro": ("Black power", r"black power|afro|cabelo (?:crespo|cacheado)|curly hair"),
@@ -78,8 +79,12 @@ def style_of(text: str, body: str) -> str | None:
     if "ninja" in drawn and re.search(r"\b(?:ninjas?|shinobi)\b", clean) and not re.search(
             r"cabelo|hair|careca|bald", clean):  # a hood would hide the hair that was asked for
         return "ninja"
-    return next((s for s, (_, words) in STYLES.items()
-                 if s in drawn and re.search(rf"\b(?:{words})\b", clean)), None)
+    found = next((s for s, (_, words) in STYLES.items()
+                  if s in drawn and re.search(rf"\b(?:{words})\b", clean)), None)
+    girl = r"\b(?:menina|menininha|garotinha|girl)s?\b"
+    if not found and body == "crianca" and re.search(girl, clean):
+        return "chanel"  # the child was painted as a boy
+    return found
 
 
 def load(body: str, style: str) -> Drawing:
