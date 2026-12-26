@@ -363,6 +363,24 @@ def feminine(text: str) -> bool:
 _PETS = r"(?:cachorr\w+|cao|lobo|gat\w+|raposa|dog|cat|wolf|fox)"
 
 
+# Who is black or brown by the skin, and not by the clothes as a black knight or a black ninja is.
+_PERSON = (r"home[mn]s?|mulher(?:es)?|menin[oa]|garot[oa]|rapaz|moc[oa]|senhora?|jogadora?|atleta|"
+           r"velh[oa]|crianca|lutadora?|boxeadora?|pugilista|capoeirista|karateca|judoca|guerreir[oa]|heroi|"
+           r"heroina|campe(?:ao|a)")
+_BUILD = (r"musculos[oa]|forte|magr[oa]|gord[oa]|alt[oa]|baix[oa]|baixinh[oa]|careca|jovem|grande|"
+          r"gigante|velh[oa]|idos[oa]|brasileir[oa]|american[oa]|barbud[oa]|bonit[oa]|agil|rapid[oa]")
+
+
+def skinned(text: str) -> str:
+    """A black boxer in the words that give the colour of a skin."""
+    text = re.sub(rf"\b((?:{_PERSON})(?: de (?:basquete|futebol|volei|tenis|boxe))?(?: (?:{_BUILD}))*) "
+                  r"(?:negr|afro ?american|african)[oa]s?\b", r"\1 de pele escura", text)
+    text = re.sub(rf"\b((?:{_PERSON})(?: (?:{_BUILD}))*) (?:moren|pard)[oa]s?\b",
+                  r"\1 de pele morena", text)
+    return re.sub(r"\b(?:black|african(?: american)?) "
+                  r"(?=(?:man|woman|boy|girl|fighter|boxer|athlete)\b)", "dark skin ", text)
+
+
 def plain(text: str) -> str:
     """Phrases that should not be read word by word: a raincoat is no cape."""
     text = re.sub(r"\b(cacador\w*|matador\w*|hunter|slayer) de (?:vampir|monstr|demoni|dragoe|"
@@ -371,9 +389,7 @@ def plain(text: str) -> str:
     text = re.sub(rf"(?<=\w\w) (?:com|e) (?:um |uma |o |a |seu |sua )?{_PETS}\b", "", text)
     text = re.sub(r"\bduendes? de natal|christmas elf", "elfo verde de gorro vermelho", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
-    text = re.sub(r"\b((?:home[mn]s?|mulher|menin[oa]|garot[oa]|rapaz|moc[oa]|senhora?|jogadora?|atleta|"
-                  r"velh[oa]|crianca)(?: de (?:basquete|futebol|volei|tenis))?) negr[oa]\b",
-                  r"\1 de pele escura", text)
+    text = skinned(text)
     return re.sub(r"\b(calcas?|macacao|jaqueta|saia|shorts?) (?:de )?jeans\b", r"\1 azul escuro", text)
 
 

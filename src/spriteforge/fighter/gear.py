@@ -19,20 +19,21 @@ from typing import Any, Literal
 import numpy as np
 from PIL import Image
 
-from spriteforge.fighter import bow, cloak, hide
+from spriteforge.fighter import bow, cloak, elements, hide
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import APART, Clip, Step, fluid, in_stance, stance_of, with_stand_ins
-from spriteforge.fighter.hybrid import Part
+from spriteforge.fighter.hybrid import Part, near_side
 from spriteforge.fighter.physique import Physique, plain
 from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
+from spriteforge.fighter.talents import ELEMENTS
 from spriteforge.parallel import spread
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(str(resources.files("spriteforge"))) / "data" / "fighter_gear"
 Casting = Callable[[Mapping[str, Clip], str | None], dict[str, Clip]]
-Kind = Literal["slash", "thrust", "smash", "wing", "tail", "arms"]
+Kind = Literal["slash", "thrust", "smash", "wing", "tail", "arms", "shield"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class Gear:
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
     tint: str = ""  # the colour of the hide, for the red wings and tail of a dragon that is not red
     colour: str = ""  # the one that the text gives to this thing: "espada dourada", "asas negras"
+    element: str = ""  # what a weapon burns, freezes or sparks with: "espada flamejante"
 
     @property
     def art(self) -> str:
@@ -62,7 +64,7 @@ class Gear:
 
 
 _ROLES = re.compile(
-    r"samurai|ninja\w*|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
+    r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
     r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
@@ -73,7 +75,7 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight"),
     Gear("machado", "Machado", "smash", .62, .16, r"machad(?:o|os|inho)|axe|viking|lenhador"),
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
-    Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]"),
+    Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]|espartan[oa]s?|spartans?"),
     Gear("foice", "Foice", "slash", .95, .24, r"foices?|scythe|ceifador\w*"),
     Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|staff|bo"),
     Gear("cajado", "Cajado mágico", "thrust", 1.05, .34,
@@ -81,6 +83,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
     Gear("adagas", "Duas adagas", "slash", .32, .16,
          rf"(?:{_TWO} )?(?:adagas|facas|punhais|daggers|knives)", "adaga"),
+    Gear("kunai", "Kunai", "slash", .27, .2, r"kunai|kunoichi"),
+    Gear("kunais", "Duas kunais", "slash", .27, .2, rf"(?:{_TWO} )?kunais|{_TWO} kunai", "kunai"),
     Gear("espadas", "Duas espadas", "slash", .54, .07, rf"{_TWO} (?:espadas|laminas|swords|blades)|"
          r"espadas (?:duplas|gemeas)|dual wield", "espada"),
     Gear("katanas", "Duas katanas", "slash", .56, .07, rf"katanas|{_TWO} katanas", "katana"),
@@ -104,6 +108,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
          muzzle=.021),
     Gear("arco", "Arco e flecha", "thrust", bow.ARROW, 0,
          r"arcos?(?![- ]iris)(?: e flechas?)?|flechas?|bow|arqueir[oa]s?|archer|robin hood"),
+    Gear("escudo", "Escudo", "shield", .4, 0,
+         r"escudos?|broquel|shield|buckler|espartan[oa]s?|spartans?"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -121,7 +127,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
 )}
 # What a body is born with, unless the text names another or says that it has none.
 _BORN = {"dragao": ("asa_dragao", "cauda_dragao_rubra"), "demonio": ("cauda_demonio",)}
-_WITHOUT = {"wing": r"sem asas?|wingless|without wings",
+_WITHOUT = {"shield": r"sem escudo|without (?:a )?shield",
+            "wing": r"sem asas?|wingless|without wings",
             "tail": r"sem (?:cauda|rabo)|without (?:a )?tail"}
 
 
@@ -141,7 +148,24 @@ def gear_of(prompt: str) -> list[str]:
     names = [name for _, name in found.values()]
     if "asa_anjo" in names and _DARK.search(text) and not re.search(r"\b(?:anjo|angel)\b", text):
         names[names.index("asa_anjo")] = "asa_dragao"  # a demon has no feathers
+    if re.search(rf"\b(?:{_WITHOUT['shield']})\b", text) and "escudo" in names:
+        names.remove("escudo")
     return names
+
+
+def element_of(prompt: str, name: str) -> str:
+    """What this weapon burns or freezes with, when the text says so next to it."""
+    gear = GEAR[name]
+    if not gear.weapon or gear.muzzle is not None or name == "arco":
+        return ""
+    text = plain(prompt)
+    for element in ELEMENTS.values():
+        words = "|".join(w for w in (element.sure, element.loose) if w)
+        if re.search(rf"\b(?:{gear.asked_by})(?: (?!(?:e|com|and|with)\b)\w+){{0,2}} (?:{words})\b",
+                     text) or (
+                re.search(rf"\b(?:{words}) (?:{gear.asked_by})\b", text)):
+            return element.name
+    return ""
 
 
 def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
@@ -160,12 +184,15 @@ def _art(name: str, tint: str = "", colour: str = "") -> Rgba:
     with Image.open(FOLDER / f"{name}.webp") as image:
         art = np.asarray(image.convert("RGBA"))
     if colour:
-        return _coloured(art, colour)
+        return _coloured(art, colour, field=name == "escudo")
     return hide.dyed(art, tint) if tint else art
 
 
-def _coloured(art: Rgba, colour: str) -> Rgba:
-    """The metal of a weapon in another colour, or all of a thing that has none, such as a wing."""
+def _coloured(art: Rgba, colour: str, field: bool = False) -> Rgba:
+    """The metal of a weapon in another colour, or all of a thing that has none, such as a wing.
+
+    Of a shield it is the ``field`` inside the rim.
+    """
     rgb = art[..., :3].astype(np.float32)
     light, dull = rgb.max(-1), rgb.max(-1) - rgb.min(-1)
     there = art[..., 3] > 0
@@ -173,6 +200,8 @@ def _coloured(art: Rgba, colour: str) -> Rgba:
     metal = drawn & (dull < 0.28 * light)
     gem = drawn & (rgb[..., 2] > 1.3 * rgb[..., 0]) & (dull > 0.4 * light)
     part = metal if metal.sum() > 0.25 * drawn.sum() else drawn & ~gem
+    if field:
+        part = gem
     if not part.any():
         return art
     shade = light / max(float(np.percentile(light[part], 70)), 1.0)
@@ -223,6 +252,7 @@ def dress(
     parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
     only: Collection[str] | None = None, pieces: dict[str, Pieces] | None = None,
     tint: str | None = None, colours: Mapping[str, str] | None = None, cast: Casting | None = None,
+    element: str = "",
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
@@ -230,21 +260,23 @@ def dress(
     ``drawings`` then needs no more than ``poses_for`` them. ``pieces`` keeps the poses that were cut
     into parts, for the next call with the same fighter. ``tint`` is the colour of the hide, which the
     wings and the tail of a dragon or a demon share. ``colours`` are those that the text gives to
-    the ``weapon``, the ``wings`` and the ``tail``.
+    the ``weapon``, the ``wings``, the ``tail`` and the ``shield``. ``element`` runs along the blade.
     """
     born = _BORN.get(physique.name, ())
     if born:  # a demon is born without wings, but they are of its hide too
         born = (*born, "asa_dragao")
     gears = [replace(GEAR[n], tint=tint) if tint and n in born else GEAR[n] for n in names]
     own = colours or {}
-    of_kind = {"wing": "wings", "tail": "tail"}
-    gears = [replace(g, colour=own.get("weapon" if g.weapon else of_kind.get(g.kind, ""), ""))
-             for g in gears]
+    of_kind = {"wing": "wings", "tail": "tail", "shield": "shield"}
+    gears = [replace(g, colour=own.get("weapon" if g.weapon else of_kind.get(g.kind, ""), ""),
+                     element=element if g.weapon else "") for g in gears]
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
+    shield = next((g for g in gears if g.kind == "shield"), None)
     extra = any(g.kind == "arms" for g in gears)
     puppet = Puppet({k: d.settled(k in AIRBORNE) for k, d in drawings.items()},
                     physique, parts, pieces)
+    puppet.shield = partial(_shield, shield) if shield else None
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
                   bool(weapon.twin_of), weapon.muzzle,
                   _bow if weapon.name == "arco" else None) if weapon else None
@@ -287,7 +319,38 @@ def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float) -> L
     long = gear.length * scale
     r = int(long * 1.1) + 10
     x, y = int(at[0]) - r, int(at[1]) - r
-    return _cropped(_put(gear, (2 * r, 2 * r), (at[0] - x, at[1] - y), angle, long), x, y)
+    size, hand = (2 * r, 2 * r), (at[0] - x, at[1] - y)
+    picture = _put(gear, size, hand, angle, long)
+    if gear.element:
+        way = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
+        root, tip = (tuple(np.array(hand) + way * long * share) for share in (0.24, 0.96 - gear.hold))
+        beat = round(angle / 9 + at[0] / 11) % 8
+        power = elements.along(size, root, tip, ELEMENTS[gear.element], scale, beat)
+        over = power.copy()  # the blade glows through what covers it
+        over.putalpha(power.getchannel("A").point([round(v * 0.45) for v in range(256)]))
+        power.alpha_composite(picture)
+        power.alpha_composite(over)
+        picture = power
+    return _cropped(picture, x, y)
+
+
+def _shield(
+    gear: Gear, joints: Mapping[str, np.ndarray], ground: tuple[float, float], scale: float,
+) -> Layer:
+    """A shield strapped to the far forearm, which leans with the back."""
+    far = "l" if near_side(joints) == "r" else "r"
+    at = joints[f"elbow_{far}"][:2] * 0.3 + joints[f"wrist_{far}"][:2] * 0.7
+    art = _art(gear.art, "", gear.colour)
+    if joints["nose"][0] < joints["neck"][0]:
+        art = art[:, ::-1]
+    back = joints["neck"][:2] - (joints["hip_r"][:2] + joints["hip_l"][:2]) / 2
+    tilt = (math.degrees(math.atan2(float(back[1]), float(back[0]))) - 90) * 0.7
+    r = round(gear.length * scale * 0.6) + 4
+    spot = (ground[0] + float(at[0]) * scale, ground[1] - float(at[1]) * scale)
+    x, y = int(spot[0]) - r, int(spot[1]) - r
+    return _cropped(_turned(
+        art, (art.shape[1] / 2, art.shape[0] / 2), (2 * r, 2 * r), (spot[0] - x, spot[1] - y), tilt,
+        gear.length * scale / art.shape[0], 0.94), x, y)
 
 
 def _cropped(picture: Image.Image, x: int, y: int) -> Layer:

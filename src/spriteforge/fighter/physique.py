@@ -82,7 +82,7 @@ _CREATURES = (
            "red scales, yellow belly, claws, toe claws",
            "#b32d2a", r"drag(?:ao|oes|on)|draconic\w*", 1.18, snout=.16, neck=.085),
     _beast("robo", "Robô", "robot, humanoid robot, mecha, white metal armor, joints, glowing blue visor",
-           "#b9c6d6", r"robos?|robot|androide|android|mecha|automato|ciborgue|cyborg", 1.08),
+           "#b9c6d6", r"robos?|robot|androide|android|mecha|automato", 1.08),
     _beast("demonio", "Demônio", "demon, oni, 1boy, red skin, black horns, fangs, "
            "glowing yellow eyes, black claws, toe claws",
            "#c23a35", r"demoni[oa]|diabo|oni|demon|devil|capeta", 1.12),

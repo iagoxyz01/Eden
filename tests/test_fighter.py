@@ -1552,3 +1552,46 @@ def test_a_body_that_flies_face_down_looks_ahead() -> None:
     assert np.allclose(neck, drawing.joints["neck"])
     assert nose[1] > drawing.joints["nose"][1] + 0.02
     assert np.isclose(np.hypot(*(nose - neck)[:2]), np.hypot(*(drawing.joints["nose"] - neck)[:2]))
+
+
+@pytest.mark.parametrize(("prompt", "names"), [
+    ("ninja com kunai", ["kunai"]), ("ninja com duas kunais", ["kunais"]),
+    ("cavaleiro com espada e escudo", ["espada", "escudo"]), ("espartano", ["lanca", "escudo"]),
+])
+def test_kunai_and_shield_come_from_the_text(prompt: str, names: list[str]) -> None:
+    assert gear_of(prompt) == names
+
+
+@pytest.mark.parametrize(("prompt", "name", "element"), [
+    ("samurai com katana flamejante", "katana", "fogo"), ("orc com martelo de gelo", "martelo", "gelo"),
+    ("samurai com katana e poder de fogo", "katana", ""), ("samurai com katana", "katana", ""),
+])
+def test_only_the_weapon_named_burns(prompt: str, name: str, element: str) -> None:
+    assert gear.element_of(prompt, name) == element
+
+
+def test_a_cyborg_is_a_person_with_a_metal_arm() -> None:
+    assert parts_of("ciborgue")[:2] == (None, {"arm_near": "robo"})
+    assert parts_of("lutadora com braço mecânico")[1] == {"arm_near": "robo"}
+    assert parts_of("lutador com pernas de metal")[1] == {"legs": "robo"}
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino"])
+def test_lent_legs_begin_under_the_jacket_without_a_patch(body: str) -> None:
+    """The hips of a person with metal legs are not covered by what the old legs were hiding."""
+    colours = {"cloth": "#2f6fcf", "pants": "#22aa22", "belt": "#dd2222"}
+    whole = kit.paint(COLOURS | colours, body)
+    mixed = kit.paint(COLOURS | colours, body, {"legs": "robo"})
+    for pose in ("idle", "walk3", "high_kick", "jab"):
+        blue, was = ((d.image[..., 2] > 150) & (d.image[..., 0] < 90) & (d.image[..., 3] > 200)
+                     for d in (mixed[pose], whole[pose]))
+        assert blue.sum() < 1.25 * was.sum(), pose
+
+
+def test_eyes_take_the_colour_asked_and_nothing_else_moves() -> None:
+    plain_ = {"idle": kit.paint(COLOURS, "atletico")["idle"]}
+    green = marks.eyes(plain_, "#22cc44", "atletico")["idle"].image
+    changed = (green != plain_["idle"].image).any(-1)
+    ys, xs = np.nonzero(changed)
+    assert len(ys) > 5
+    assert np.ptp(ys) < 0.06 * green.shape[0] and np.ptp(xs) < 0.1 * green.shape[1]

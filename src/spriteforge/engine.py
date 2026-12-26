@@ -60,6 +60,7 @@ from spriteforge.fighter.books import BOOKS, PAINTED
 from spriteforge.fighter.clips import CLAWED, EXTRA_CLIPS, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for, timed
+from spriteforge.fighter.gear import element_of as gear_element
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
@@ -612,6 +613,8 @@ class SpriteForge:
                 drawn_on = [m for m in drawn_on if m == "tatuagem"]
             beard = marks.beard_colour(text, spec.appearance.materials["hair"])
             drawings = marks.wear(drawings, drawn_on, beard, drawn)
+            if "eye" in named and own_head and not physique.creature:
+                drawings = marks.eyes(drawings, named["eye"], drawn)
             if physique.creature:
                 left += [marks.MARKS[m][0].lower() for m in marks.asked(text)]
             if physique.creature and armour.asked(text):
@@ -675,7 +678,8 @@ class SpriteForge:
         sofar = Painted(drawings, before.pieces)
         base, own_colours = drawings, read_colors(text)[0]
         drawings, clips = dress(
-            base, moves, gear, physique, parts, cloths, only, sofar.pieces, scales, own_colours, cast)
+            base, moves, gear, physique, parts, cloths, only, sofar.pieces, scales, own_colours, cast,
+            element=next((gear_element(text, g) for g in gear if GEAR[g].weapon), ""))
         for item in items:  # the same body again, with a thing from the floor in its hand
             assert book
             taken = Picked(book)

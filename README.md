@@ -311,6 +311,12 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   martelo, machado e clava pesam e batem no chão, foice puxa, adaga fura rápido. Com duas adagas, duas espadas ou
   duas katanas, há uma em cada mão e os golpes alternam as duas. Cada arma tem também três
   golpes só dela, como o corte em mortal, o salto apoiado na haste e o terremoto.
+- **Kunai, escudo e armas com elemento:** "ninja com duas kunais", "cavaleiro com espada e escudo vermelho" (o escudo fica
+  preso no outro antebraço em todos os golpes) e "espada flamejante", "martelo de gelo" ou "katana elétrica", com o
+  fogo, o gelo ou o raio correndo pela lâmina. Espartano já vem com elmo, capa, lança e escudo.
+- **Ciborgue:** uma pessoa com um braço de metal; "braço mecânico" e "pernas de metal" trocam só aquela parte.
+- **Tom de pele e olhos pelo texto:** "boxeador negro", "mulher morena", "olhos verdes". Nas criaturas a cor dos olhos
+  ainda não muda.
 - **Arena no celular:** a página de teste mostra botões de toque, aceita dois dedos ao mesmo tempo e carrega só os dois
   personagens em uso. Balas e flechas voam na direção do cano, pelas âncoras `muzzle` e `aim`.
 - **Cajado mágico:** magos e feiticeiras já vêm com um cajado de cristal, usado com os golpes de haste.

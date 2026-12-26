@@ -477,8 +477,7 @@ def design_from_prompt(
     ``creatures`` off keeps to two legs, for fighters, whose animals stand like people.
     """
     text = fix_typos(prompt)
-    if creatures:
-        text = looks.plain(text)
+    text = looks.plain(text) if creatures else looks.skinned(text)
     mount, coat = looks.mount(text) if creatures else "none", None
     if mount in ("horse", "wolf"):
         text, word = looks.unmounted(text)

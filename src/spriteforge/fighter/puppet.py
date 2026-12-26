@@ -97,6 +97,8 @@ class Puppet:
         near, far = ((parts or {}).get(part, physique.name) for part in PARTS[1:3])
         self.twins = near == far  # both arms come from the same kind of body
         self.grip = _CLAWS if PHYSIQUES[near].creature else _FINGERS
+        # what is strapped to the far forearm, from the skeleton, the ground point and the scale
+        self.shield: Callable[[Mapping[str, Vec], tuple[float, float], float], Layer] | None = None
         self._gaps: dict[tuple[str, bool], float] = {}
         self._hand: tuple[Rgba, Vec, float, Vec] | None = None
         self._heads: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
@@ -180,7 +182,9 @@ class Puppet:
             joints = self.drawings[step.pose].joints
             if step.hold:
                 return self.armed(step.pose, joints, step.hold, weapon, pair)
-            return self.bend(step.pose, joints, pair) if pair else self.drawings[step.pose]
+            if pair or self.shield:
+                return self.bend(step.pose, joints, pair)
+            return self.drawings[step.pose]
         first, second, t = step.pose, step.into, step.share
         turn = 0.5 + 0.24 * ((second in FOLDED) - (first in FOLDED))
         pose = first if t < turn else second  # the one that bends better
@@ -220,7 +224,8 @@ class Puppet:
         old = self.drawings[pose].joints
         side = near_side(old)
         other = "l" if side == "r" else "r"
-        if not pair and max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items()) < _SWAY:
+        moved = max(float(np.hypot(*(v - old[k])[:2])) for k, v in joints.items())
+        if not pair and not self.shield and moved < _SWAY:
             return self._finish([self._body(pose, joints, whole=True)], pose, joints, pair)
         body = self._body(pose, joints)
         layers = [self._limb(pose, joints, other, body), body, self._limb(pose, joints, side, body)]
@@ -377,6 +382,8 @@ class Puppet:
                 at = body + 1 if side == near else 0
                 layers[at:at] = limbs
                 body += len(limbs) if side != near else 0
+        if self.shield:  # over the far arm, and behind the body and what the near hand holds
+            layers.insert(body, self.shield(joints, drawing.ground, drawing.scale))
         return _flat(layers, drawing, joints, centre)
 
     def _limb(self, pose: str, joints: Mapping[str, Vec], side: str, body: Layer) -> Layer:

@@ -1090,6 +1090,8 @@ STYLES = {
     "chave": _CLUB,
     "pe_de_cabra": _CLUB,
     "garrafa": _DAGGER,
+    "kunai": _DAGGER,
+    "kunais": _TWINS,
     "arco": _ARCHER,
     "pistola": _PISTOL,
     "pistolas": _PISTOLS,

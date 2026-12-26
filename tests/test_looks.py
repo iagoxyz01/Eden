@@ -186,3 +186,17 @@ def test_a_long_weapon_does_not_shrink_the_body() -> None:
                             equipment=made.equipment, body=made.body, genre=game.name)
     fit_character(spec)
     assert spec.body_scale > 0.6 and 0.4 <= spec.body.weapon_length < 1
+
+
+@pytest.mark.parametrize(("prompt", "same"), [
+    ("boxeador negro", "boxeador de pele escura"), ("black boxer", "boxer with dark skin"),
+    ("mulher morena", "mulher de pele morena"),
+])
+def test_a_person_of_a_colour_has_that_skin(prompt: str, same: str) -> None:
+    asked, meant = (design_from_prompt(text, 1).appearance.materials for text in (prompt, same))
+    assert asked["skin"] == meant["skin"]
+
+
+def test_a_black_knight_wears_black() -> None:
+    assert design_from_prompt("cavaleiro negro", 1).appearance.materials["skin"] == (
+        design_from_prompt("cavaleiro", 1).appearance.materials["skin"])

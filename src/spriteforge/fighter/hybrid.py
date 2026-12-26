@@ -218,7 +218,7 @@ def graft(
     layers: dict[str, Image.Image] = {}
     joints = dict(base.joints)
     bare = None  # what the lent arms leave free, painted while its own arms and maps are known
-    if physique.creature and all(part.startswith("arm") for part in donors):
+    if all(part.startswith("arm") for part in donors):
         bare = without_arms(base, physique)
     for part in order:
         if part in donors:
@@ -227,9 +227,13 @@ def graft(
             continue
         own = base.image.copy()
         own[labels != names.index(part)] = 0
+        if part == TORSO and "legs" in donors and not physique.creature:
+            own[_down_a_leg(base, own.shape[:2])] = 0
         for gone in donors:  # what the removed part was hiding
             hidden = (labels == names.index(gone)) & (
                 rough_parts(base, physique, without=(gone,)) == names.index(part) + 1)
+            if gone == "legs" and not physique.creature:
+                continue  # the lent legs begin right under the jacket and hide the same
             if part != gone and bare is not None:
                 own[hidden] = bare[hidden]
             elif part != gone and hidden.any():
@@ -261,10 +265,62 @@ def graft(
     for part in order:
         canvas.alpha_composite(layers[part])
         map_[np.asarray(layers[part].getchannel("A")) > 128] = names.index(part)
+    if "legs" in donors and not physique.creature:
+        canvas = _hip_gaps(canvas, map_, joints, ground, base.scale)
     box = canvas.getchannel("A").getbbox() or (0, 0, *size)
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
                    base.scale, joints, map_[box[1]:box[3], box[0]:box[2]],
                    bare=None if bare is None else (bare, base.ground))
+
+
+def _down_a_leg(drawing: Drawing, shape: tuple[int, ...]) -> np.ndarray:
+    """Where a tail of the jacket lies along a leg, which is lost when the leg is another one."""
+    y, x = np.mgrid[: shape[0], : shape[1]]
+    out = np.zeros(shape, bool)
+    neck = np.array(_spot(drawing, drawing.joints["neck"]))
+    for side in "rl":
+        hip, knee = (np.array(_spot(drawing, drawing.joints[f"{n}_{side}"])) for n in ("hip", "knee"))
+        thigh, trunk = knee - hip, neck - hip
+        along, up = ((x - hip[0]) * way[0] + (y - hip[1]) * way[1] for way in (thigh, trunk))
+        long, tall = np.linalg.norm(thigh) + 1, np.linalg.norm(trunk) + 1
+        out |= (along / long > 0.1 * drawing.scale) & (along / long > up / tall)
+    if drawing.stuff is not None:
+        out &= drawing.stuff != MADE_OF.index("belt")
+    return out
+
+
+def _hip_gaps(
+    canvas: Image.Image, map_: np.ndarray, joints: Mapping[str, Vec], ground: tuple[float, float],
+    scale: float,
+) -> Image.Image:
+    """What is left open between a jacket and lent legs becomes trousers, here and in the map."""
+    from scipy import ndimage
+
+    image, legs = np.array(canvas), PARTS.index("legs") + 1
+    hips = (joints["hip_r"] + joints["hip_l"]) / 2
+    y, x = np.mgrid[: image.shape[0], : image.shape[1]]
+    about = np.hypot(x - ground[0] - hips[0] * scale, y - ground[1] + hips[1] * scale)
+    solid = image[..., 3] > 200
+    ways = []
+    for part in (0, legs):  # a gap has the jacket on one side and the trousers on the other
+        there = ndimage.distance_transform_edt(
+            ~(solid & (map_ == part)), return_distances=False, return_indices=True)
+        ways.append((there[1] - x, there[0] - y))
+    (ax, ay), (bx, by) = ways
+    far_a, far_b = np.hypot(ax, ay), np.hypot(bx, by)
+    gaps = ~solid & (about < 0.2 * scale) & (np.maximum(far_a, far_b) < 0.05 * scale) & (
+        ax * bx + ay * by < -0.5 * far_a * far_b)
+    holes, count = ndimage.label(~solid)
+    sizes = np.bincount(holes.ravel(), minlength=count + 1)
+    small = sizes < (0.05 * scale) ** 2
+    small[0] = False
+    gaps |= small[holes] & (about < 0.25 * scale)
+    cloth = solid & (map_ == legs) & (about < 0.25 * scale)
+    if gaps.any() and cloth.any():
+        image[gaps] = (*np.median(image[cloth][:, :3], axis=0).round().astype(np.uint8), 255)
+        map_[gaps] = legs
+    image[~largest(image[..., 3] > 0, 0.015)] = 0  # ends of a jacket tail that lost its middle
+    return Image.fromarray(image)
 
 
 def _calm(made: np.ndarray, body: np.ndarray) -> np.ndarray:
@@ -1012,6 +1068,9 @@ def combine(
 _NOUNS: tuple[tuple[str, str], ...] = (
     ("arms", r"bracos|arms"), ("arm", r"braco|arm"), ("head", r"cabeca|rosto|head"),
     ("legs", r"pernas?|legs?"), ("body", r"corpo|tronco|body|torso"))
+_METAL = (r"de (?:metal|aco|ferro)|mecanic[oa]s?|bionic[oa]s?|robotic[oa]s?|cibernetic[oa]s?|"
+          r"metalic[oa]s?|metal|mechanical|bionic|robotic|cybernetic")
+_CYBORG = r"ciborgues?|cyborgs?"
 _ENDS = r"[,;.]|\b(?:e|and|com|with|" + "|".join(p for _, p in _NOUNS) + r")\b"
 
 
@@ -1021,6 +1080,8 @@ def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
     The last value is the text without them, so that a gorilla arm does not make a gorilla.
     """
     text = plain(prompt)
+    text = re.sub(rf"\b(bracos?|pernas?|arms?|legs?) (?:{_METAL})\b", r"\1 de robo", text)
+    text = re.sub(rf"\b(?:{_METAL}) (?=(?:arms?|legs?)\b)", "robot ", text)
     # "um braço de gorila e o outro de crocodilo": say the second arm in full
     text = re.sub(r"\b(braco|arm)\b(.*?)\b((?:o )?outro|the other)(?= (?:e )?(?:d[eo]|of|is)\b)",
                   r"\1\2\3 \1", text, count=1)
@@ -1055,6 +1116,9 @@ def parts_of(prompt: str) -> tuple[str | None, dict[Part, str], str]:
             found["arm_far"] = name
         else:
             found["arm_near"] = name
+    if re.search(rf"\b(?:{_CYBORG})\b", rest):  # a person with something of a machine
+        rest = re.sub(rf"\b(?:{_CYBORG})\b", " ", rest)
+        found = found or {"arm_near": "robo"}
     return body, found, rest
 
 

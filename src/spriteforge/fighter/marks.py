@@ -17,6 +17,7 @@ from spriteforge.fighter.headgear import eye_of, looks_away, up_of
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.masks import odd, shrink
 from spriteforge.fighter.physique import plain
+from spriteforge.pixel.color import parse_hex
 
 MARKS: dict[str, tuple[str, str]] = {
     "barba": ("Barba", r"barba|barbud[oa]s?|barbas|beard(?:ed)?"),
@@ -40,6 +41,36 @@ def asked(prompt: str, body: str = "", head: str | None = None) -> list[str]:
     return [name for name, (_, words) in MARKS.items()
             if re.search(rf"\b(?:{words})\b", text) and not re.search(rf"{_NO}(?:{words})\b", text)
             and not (name in ("barba", "bigode") and bearded)]
+
+
+def eyes(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> dict[str, Drawing]:
+    """Every pose with an iris of this colour. The white behind it and the lashes stay."""
+    base = np.array(parse_hex(colour), np.float32)
+    return {pose: drawing if looks_away(drawing, body, pose) else _eyed(drawing, base)
+            for pose, drawing in drawings.items()}
+
+
+def _eyed(drawing: Drawing, base: np.ndarray) -> Drawing:
+    image, at = drawing.image.copy(), drawing.joints
+    y, x = np.mgrid[: image.shape[0], : image.shape[1]]
+    ahead = 1 if at["nose"][0] > at["neck"][0] else -1
+    rgb = image[..., :3].astype(np.float32)
+    # the white of an eye and its iris are paler or colder than any skin
+    cold = (image[..., 3] > 200) & (rgb[..., 2] > 0.88 * rgb[..., 0]) & (rgb.max(-1) > 90)
+    for name in ("eye_r", "eye_l"):
+        if name not in at:
+            continue
+        cx = drawing.ground[0] + at[name][0] * drawing.scale
+        cy = drawing.ground[1] - at[name][1] * drawing.scale
+        eye = cold & (np.hypot(x - cx, (y - cy) * 1.3) < 0.026 * drawing.scale)
+        if eye.sum() < 6:
+            continue
+        way = x * ahead
+        iris = eye & (way > np.quantile(way[eye], 0.42))
+        light = np.clip(rgb[iris].max(-1, keepdims=True) / 215, 0.45, 1.1)
+        image[iris, :3] = (base * light).clip(0, 255).round()
+        break  # the nearer one; the other is hardly seen from the side
+    return replace(drawing, image=image)
 
 
 def beard_colour(prompt: str, hair: str) -> str:

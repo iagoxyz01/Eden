@@ -120,6 +120,10 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
         _, knee, ankle = spots[side]
         tone = 1.0 if side == order[1] else 0.8
         leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0) * fit)
+        bare = _off_the_hem(image[..., 3] > 128, spots[side][0], knee, scale, drawing.ground)
+        if bare is not None:  # the trousers end before the knee, so some of the thigh shows
+            thigh = _shin(drawing, bare, knee, base * tone, _WIDE.get(body, 1.0) * fit * 1.15)
+            leg = np.where(thigh[..., 3:] > leg[..., 3:], thigh, leg)
         over = leg[..., 3:] / 255
         behind = np.dstack([leg[..., :3] * over + behind[..., :3] * (1 - over),
                             np.maximum(leg[..., 3], behind[..., 3])])
@@ -133,6 +137,19 @@ def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float
     stuff[new], limbs[new] = MADE_OF.index("skin"), _LEGS
     made[~largest(made[..., 3] > 0, 0.01)] = 0  # scraps of cloth that hung from nothing
     return replace(drawing, image=made, stuff=stuff, limbs=limbs)
+
+
+def _off_the_hem(
+    solid: np.ndarray, hip: np.ndarray, knee: np.ndarray, scale: float, ground: tuple[float, float],
+) -> np.ndarray | None:
+    """Where the cloth ends on the way from the knee to the hip, if a gap lies between them."""
+    for share in np.arange(0, 0.8, 0.05):
+        point = knee + (hip - knee) * share
+        x, y = round(ground[0] + point[0] * scale), round(ground[1] - point[1] * scale)
+        r = round(0.02 * scale)
+        if solid[max(y - r, 0):y + r, max(x - r, 0):x + r].any():
+            return None if share < 0.1 else np.asarray(point)
+    return None
 
 
 def _folded(drawing: Drawing, side: str) -> bool:
@@ -153,10 +170,17 @@ def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarr
     """Where the painted foot begins, because the joint may miss it a little."""
     away = np.where(feet, np.hypot(x - ankle[0], y - ankle[1]), 9.0)
     nearest = float(away.min())
-    if nearest > 0.26:
+    if nearest > 0.38:
         return ankle
     close = away < nearest + 0.025
-    return np.array([float(x[close].mean()), float(y[close].mean())])
+    top = np.array([float(x[close].mean()), float(y[close].mean())])
+    if nearest < 0.03:
+        return top
+    # the joint lies short of the foot, so the leg goes a little way into it
+    foot = feet & (np.hypot(x - top[0], y - top[1]) < 0.12)
+    into = np.array([float(x[foot].mean()), float(y[foot].mean())]) - top
+    far = 0.03 if nearest < 0.1 else 0.06
+    return np.asarray(top + into * min(1.0, far / max(float(np.hypot(*into)), 1e-6)))
 
 
 def _shin(

@@ -8,6 +8,9 @@
 - O lugar das fases sai do texto (floresta, deserto, neve, caverna, vulcão, noite ou cidade), e a semente remonta o caminho.
 - Corrida vista de cima contra quatro rivais, com o veículo do pedido, e mais doze criaturas em pixel art.
 - Oito cabeças novas para o lutador baixinho, com pescoço desenhado em todas as poses.
+- Kunai, escudo no braço, armas com fogo, gelo ou raio, ciborgue com braço de metal, e tom de pele e cor dos olhos
+  pelo texto nos lutadores anime.
+- Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
 
 ## 0.2.0
