@@ -140,7 +140,7 @@ def describe(name: str) -> dict[str, str]:
     return {"name": name, "label": move.label, "category": move.category}
 
 
-def get_animation(name: str, frames: int | None = None) -> AnimationSpec:
+def get_animation(name: str, frames: int | None = None, smooth: bool = False) -> AnimationSpec:
     if name not in BUILTIN:
         raise KeyError(f"unknown animation {name!r}; available: {', '.join(BUILTIN)}")
     spec = BUILTIN[name]
@@ -149,7 +149,30 @@ def get_animation(name: str, frames: int | None = None) -> AnimationSpec:
         spec = spec.model_copy(update={
             "frames": frames, "durations_ms": None, "frame_ms": max(10, round(total / frames)),
         })
-    return spec
+    return fluid(spec) if smooth and not frames else spec
+
+
+def fluid(spec: AnimationSpec, slow: int = 80) -> AnimationSpec:
+    """The same clip with a drawing in the middle of every step that lasts ``slow`` ms or more.
+
+    The old drawings stay, and so does the length of the clip. Fast steps, such as a hit, keep
+    their snap, and the last pose of a clip that ends is held as it was.
+    """
+    times: list[float] = []
+    lasts: list[int] = []
+    for i in range(spec.frames):
+        now, ms = spec.time(i), spec.duration(i)
+        end = i == spec.frames - 1
+        times.append(now)
+        if ms < slow or (end and not spec.loop):
+            lasts.append(ms)
+            continue
+        after = 1.0 if end else spec.time(i + 1)
+        times.append((now + after) / 2)
+        lasts += [ms - ms // 2, ms // 2]
+    if len(times) == spec.frames or len(times) > 64:
+        return spec
+    return spec.model_copy(update={"frames": len(times), "times": times, "durations_ms": lasts})
 
 
 def sample_pose(spec: AnimationSpec, t: float) -> dict[str, float]:

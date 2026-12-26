@@ -109,6 +109,10 @@ teclado" abre esse mapa com o personagem: água e paredes seguram, animais passe
 engine lê a planta em `GET /v1/genres/{tipo}/map` (chão de cada célula, objetos com posição, criaturas e
 células fechadas) e a imagem em `/map.png`. O mapa é fixo por tipo; `seed` só muda árvores e pedras de lugar.
 
+Em pixel art, os pacotes `plataforma`, `corrida_infinita`, `rpg_turnos` e `tiro` ganham um desenho a mais no meio
+de cada passo lento, sem mudar a duração dos movimentos; os quadros rápidos de um golpe ficam como estão. Em
+outros casos use `--fluid` em `generate animation` ou `"fluid": true` na API.
+
 Quatro jogos vistos de lado (`plataforma`, `tiro`, `corrida_infinita` e `nave_lateral`) têm uma fase jogável
 em pixel art, com inimigos, itens, som e controles de toque; as fases têm chefe, menos a corrida, que não acaba.
 `spriteforge level` escolhe o herói pelo texto ou por `--character ID` (a nave só pelo texto); no estúdio é o
