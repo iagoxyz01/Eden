@@ -99,20 +99,21 @@ class Puppet:
         self.grip = _CLAWS if PHYSIQUES[near].creature else _FINGERS
         self._gaps: dict[tuple[str, bool], float] = {}
         self._hand: tuple[Rgba, Vec, float, Vec] | None = None
+        self._heads: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
         self._pieces: dict[str, Pieces] = {} if pieces is None else pieces
 
     def pieces(self, pose: str) -> Pieces:
         if pose not in self._pieces:
-            drawing = self.drawings[pose]
-            pack = drawing.pack
+            stood = self.drawings[pose]
+            drawing, pack = _painted(stood), stood.pack
             if pack:
                 drawing = replace(pack.without, ground=drawing.ground)
             labels = part_map(drawing, self.physique)
             face = None
             if pose not in TURNED:
                 h, w = drawing.image.shape[:2]
-                face = turned_head(self.drawings["idle"], self.physique, drawing.joints, drawing.ground,
-                                   drawing.scale, (w, h))
+                face = turned_head(_painted(self.drawings["idle"]), self.physique, drawing.joints,
+                                   drawing.ground, drawing.scale, (w, h))
                 if self.physique.creature and face is not None:  # their own mane or snout is better
                     behind = (face[..., 3] > 128) & np.isin(labels, (NEAR, FAR))
                     if behind.sum() < _COVERED * (face[..., 3] > 128).sum():
@@ -122,7 +123,7 @@ class Puppet:
                 cloth, (x, y) = drawing.under_arms
                 below = Image.fromarray(body)
                 below.alpha_composite(Image.fromarray(cloth), (
-                    round(drawing.ground[0] - x), round(drawing.ground[1] - y)))
+                    round(stood.ground[0] - x), round(stood.ground[1] - y)))
                 body = np.array(below)
             head = cut_part(body, labels == HEAD)
             if pack:
@@ -421,6 +422,31 @@ class Puppet:
             pre = art.astype(np.float32)
             pre[..., :3] *= pre[..., 3:] / 255
             return Layer(pre, 0, 0, not head)
+        if not head and (kicked := self._kicked(pose)) is not None:
+            # a foot at the chin does not pull the jaw along when it leaves
+            apart, legs = kicked
+            others = [i for i in range(len(old)) if i != 1]  # all bones but the one of the head
+            rest, face = (
+                self._bent(np.where(shown[..., None], art, 0).astype(np.uint8), drawing,
+                           [old[i] for i in bones], [new[i] for i in bones])
+                for shown, bones in ((~grow(apart, 5) | legs, others),
+                                     (grow(apart, 13) & ~legs, [0, 1])))
+            covered = 1 - face.pixels[..., 3:] / 255
+            return Layer(rest.pixels * covered + face.pixels, rest.x, rest.y, True)
+        return replace(self._bent(art, drawing, old, new), body=not head)
+
+    def _kicked(self, pose: str) -> tuple[np.ndarray, np.ndarray] | None:
+        """The head and the legs of a pose where a foot touches the face."""
+        if pose not in self._heads:
+            drawing = self.drawings[pose]
+            labels, solid = part_map(drawing, self.physique), drawing.image[..., 3] > 100
+            face, legs = (solid & (labels == PARTS.index(n) + 1) for n in ("head", "legs"))
+            self._heads[pose] = (face, legs) if (grow(face, 5) & legs).any() else None
+        return self._heads[pose]
+
+    @staticmethod
+    def _bent(art: Rgba, drawing: Drawing, old: list[Bone], new: list[Bone]) -> Layer:
+        """A picture whose every pixel follows the bones close to it."""
         origin, scale, step, pad = drawing.ground, drawing.scale, 6, 72  # a coarse grid is enough
         size = (art.shape[1] + 2 * pad, art.shape[0] + 2 * pad)
         y, x = np.mgrid[0:size[1] + step:step, 0:size[0] + step:step].astype(np.float32) - pad
@@ -448,7 +474,7 @@ class Puppet:
         full = [np.asarray(Image.fromarray(m).transform(
             size, Image.Transform.AFFINE, (1 / step, 0, 0.5 - 0.5 / step, 0, 1 / step, 0.5 - 0.5 / step),
             Image.Resampling.BILINEAR)) for m in (sx, sy)]
-        return Layer(sample(art, full[0], full[1]), -pad, -pad, not head)
+        return Layer(sample(art, full[0], full[1]), -pad, -pad)
 
     # --- arms of other poses ----------------------------------------------------------
     def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
@@ -730,6 +756,12 @@ def _bend(arm: Sequence[Vec]) -> float:
     upper, fore = arm[1] - arm[0], arm[2] - arm[1]
     turn = math.degrees(math.atan2(fore[1], fore[0]) - math.atan2(upper[1], upper[0]))
     return (turn + 180) % 360 - 180
+
+
+def _painted(drawing: Drawing) -> Drawing:
+    """A drawing with its joints where they were painted, before its soles met the ground."""
+    x, y = drawing.ground
+    return replace(drawing, ground=(x, y - drawing.sunk), sunk=0.0)
 
 
 def _bones(joints: Mapping[str, Vec], physique: Physique) -> list[Bone]:

@@ -562,6 +562,32 @@ def test_another_head_leaves_the_body_alone() -> None:
             assert left >= 0.9 * had, pose
 
 
+def test_a_foot_at_the_chin_leaves_the_jaw_alone() -> None:
+    """The jaw of the dragon touches the foot of its high kick, and must not stretch after it."""
+    dragon = PHYSIQUES["dragao"]
+    bent = Puppet(kit.paint(COLOURS, "dragao"), dragon)
+    kick = bent.drawings["high_kick"]
+    legs, face = ((kick.limbs == part) & (kick.image[..., 3] > 128) for part in (4, 1))
+    made = bent.bend("high_kick", bent.between("chamber_2", "high_kick", 0.6))
+    solid = made.image[..., 3] > 128
+    assert largest(solid).sum() > 0.995 * solid.sum()  # the foot is not there twice
+    # between the jaw and the foot there is air again
+    tip = np.nonzero(face)[1].max()
+    low = np.nonzero(face[:, tip])[0].max()
+    x = round(tip - kick.ground[0] + made.ground[0]) + 6
+    y = round(low - kick.ground[1] + made.ground[1])
+    assert legs[low - 5:low + 5, tip + 6].any() and not solid[y - 5:y + 5, x].any()
+
+
+def test_a_hat_is_whole_behind_a_raised_arm() -> None:
+    """Soles that miss the floor move the ground, and the head behind the arm must not move with it."""
+    drawings = kit.paint(COLOURS, "atletico", poses=["idle", "upper_2", "dragon"], head="kasa")
+    painted = Puppet(drawings, PHYSIQUES["atletico"])
+    standing = Puppet({k: d.settled(False) for k, d in drawings.items()}, PHYSIQUES["atletico"])
+    for pose in ("upper_2", "dragon"):
+        assert (standing.pieces(pose).body == painted.pieces(pose).body).all(), pose
+
+
 def test_no_fist_floats_beside_its_forearm() -> None:
     """The arm of another pose can be drawn shorter than the arm it stands in for."""
     moves = {name: clips.moves_of("feminino")[name] for name in ("block_air", "high_knee")}

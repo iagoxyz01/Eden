@@ -74,6 +74,7 @@ class Drawing:
     pack: Pack | None = None  # what the fighter carries on the back
     # The chest as painted without the arms before it, and the ground point on that picture.
     chest: tuple[Rgba, tuple[float, float]] | None = None
+    sunk: float = 0.0  # how far ``settled`` has moved the ground, in pixels
 
     def settled(self, airborne: bool) -> Drawing:
         """Put the soles exactly on the ground, because the model may miss it by a few pixels."""
@@ -87,7 +88,7 @@ class Drawing:
         ) -> tuple[Rgba, tuple[float, float]] | None:
             return layer and (layer[0], (layer[1][0], layer[1][1] + miss))
 
-        return replace(self, ground=(self.ground[0], self.ground[1] + miss),
+        return replace(self, ground=(self.ground[0], self.ground[1] + miss), sunk=self.sunk + miss,
                        under_arms=moved(self.under_arms), chest=moved(self.chest))
 
 
