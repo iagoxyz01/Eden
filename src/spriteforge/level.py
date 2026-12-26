@@ -16,7 +16,7 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BUILTIN
+from spriteforge.animation.poses import BUILTIN, fluid
 from spriteforge.domain.base import canonical_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import GENRES
@@ -271,7 +271,7 @@ def _cast(spec: CharacterSpec, clips: tuple[str, ...]) -> list[SpriteFrame]:
     """Every drawing of the clips, facing right. The page mirrors them for the left."""
     out = []
     for name in clips:
-        clip = BUILTIN[name]
+        clip = fluid(BUILTIN[name])
         for i in range(clip.frames):
             drawn = render_character(spec, clip, i, Direction.E)
             x, y = spec.pivot_point

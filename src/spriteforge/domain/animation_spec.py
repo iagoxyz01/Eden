@@ -26,6 +26,8 @@ class AnimationSpec(SpecModel):
     frames: int = Field(default=8, ge=1, le=64)
     frame_ms: int = Field(default=100, ge=10, le=5000)
     durations_ms: list[int] | None = None
+    times: list[float] | None = Field(
+        default=None, description="Normalised time of each frame. Empty: evenly spread")
     loop: bool = True
     mode: AnimationMode = "deterministic_rig"
     keyframes: list[Keyframe] = Field(min_length=1, max_length=64)
@@ -37,6 +39,10 @@ class AnimationSpec(SpecModel):
     def _check(self) -> AnimationSpec:
         if self.durations_ms is not None and len(self.durations_ms) != self.frames:
             raise ValueError("durations_ms must have one entry per frame")
+        if self.times is not None and (
+                len(self.times) != self.frames or self.times != sorted(set(self.times))
+                or not 0 <= self.times[0] <= self.times[-1] <= 1):
+            raise ValueError("times must have one rising value inside 0..1 per frame")
         times = [k.t for k in self.keyframes]
         if times != sorted(set(times)):
             raise ValueError("keyframes must be sorted by unique t")
@@ -51,6 +57,8 @@ class AnimationSpec(SpecModel):
 
     def time(self, index: int) -> float:
         """Looping clips exclude t=1 because it equals t=0; one-shot clips include it."""
+        if self.times is not None:
+            return self.times[index]
         if self.loop:
             return index / self.frames
         return index / max(self.frames - 1, 1)

@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from spriteforge.animation.poses import BUILTIN
+from spriteforge.animation.poses import BUILTIN, fluid
+from spriteforge.config import Settings
 from spriteforge.domain.base import slugify
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
@@ -193,3 +194,26 @@ def test_blades_stay_above_the_floor(weapon: str) -> None:
         for i in range(BUILTIN[clip].frames):
             frame = drawn(f"guerreiro com {weapon}", clip, i, "rpg_turnos")
             assert frame.anchors["weapon_tip"].y <= frame.anchors["feet"].y, (weapon, clip, i)
+
+
+@pytest.mark.parametrize("name", list(BUILTIN))
+def test_fluid_clips_add_drawings_and_keep_the_timing(name: str) -> None:
+    plain, more = BUILTIN[name], fluid(BUILTIN[name])
+    lasts = [[c.duration(i) for i in range(c.frames)] for c in (plain, more)]
+    assert sum(lasts[0]) == sum(lasts[1])
+    assert {plain.time(i) for i in range(plain.frames)} <= {more.time(i) for i in range(more.frames)}
+    assert max(lasts[1][:-1], default=0) <= max(80, max(lasts[0]) // 2 + 1)
+    if plain.active:
+        assert "active" in [more.phase(i) for i in range(more.frames)]
+    type(more).model_validate(more.model_dump())
+
+
+def test_side_games_in_pixel_art_come_out_fluid(tmp_path: Path) -> None:
+    forge = SpriteForge(Settings(home=tmp_path))
+    forge.create_character("ninja azul", character_id="ninja", genre="corrida_infinita")
+    assert forge.genre_requests("corrida_infinita", "ninja")[0].fluid
+    assert not forge.genre_requests("luta", "ninja")[0].fluid
+    counts = [len(forge.generate(GenerationRequest(
+        task="character_animation", character_id="ninja", animations=["idle"], directions=[Direction.E],
+        fluid=on)).metadata.frames) for on in (False, True)]
+    assert counts == [4, 8]

@@ -270,9 +270,11 @@ class SpriteForge:
         game = get_genre(genre)
         made = []
         if game.has_character and character_id:
+            spec = self.workspace.load_character(character_id)
             made.append(GenerationRequest(
                 task="character_animation", character_id=character_id,
-                animations=genre_clips(self.workspace.load_character(character_id), genre),
+                animations=genre_clips(spec, genre),
+                fluid=game.fluid and spec.style == "pixel_art" and not spec.painted,
                 backend=backend, seed=None))
         for task, prompt, width, height in game.extras:
             made.append(GenerationRequest(
@@ -320,6 +322,7 @@ class SpriteForge:
                 directions=directions or list(game.directions), overwrite=overwrite)
             wanted.append(GenerationRequest(
                 task="character_animation", character_id=enemy.id, animations=list(clips),
+                fluid=game.fluid and enemy.style == "pixel_art" and not enemy.painted,
                 backend=backend, seed=None))
         results = []
         for i, request in enumerate(wanted):
@@ -713,7 +716,7 @@ class SpriteForge:
         if request.task != "character_animation":
             return [get_animation("idle", 1)]
         names = list(dict.fromkeys(request.animations))
-        clips = [get_animation(n, request.frames) for n in names if not (
+        clips = [get_animation(n, request.frames, request.fluid) for n in names if not (
             request.custom_animation and n == request.custom_animation.name)]
         if request.custom_animation:
             clips.append(request.custom_animation)
@@ -1058,7 +1061,7 @@ class SpriteForge:
             return request.custom_animation
         if request.task != "character_animation":
             return get_animation("idle", 1)
-        return get_animation(name, request.frames)
+        return get_animation(name, request.frames, request.fluid)
 
     @staticmethod
     def _region(

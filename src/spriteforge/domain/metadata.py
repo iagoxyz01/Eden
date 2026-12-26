@@ -39,6 +39,7 @@ class GenerationRequest(SpecModel):
     custom_animation: AnimationSpec | None = None
     directions: list[Direction] | None = None
     frames: int | None = Field(default=None, ge=1, le=64)
+    fluid: bool = Field(default=False, description="More drawings in the slow steps of each clip")
     width: int = Field(default=64, ge=8, le=1024)
     height: int = Field(default=64, ge=8, le=1024)
     style: Style = "pixel_art"
