@@ -520,6 +520,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if pin.any():
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
+        full, thick = out[..., 3] > 0, 2 * round(0.014 * drawing.scale) + 1
+        fin = made & full & ~grow(shrink(full, thick), thick + 2)
+        fin &= largest(fin, 0.2) & (under == names.index("legs") + 1)
+        if fin.sum() > 0.0004 * drawing.scale**2:  # the rim of a knee that is not there
+            out[fin] = 0
+            made &= ~fin
     if drawing.chest is not None and physique.creature:
         # Half clear marks where the painter saw nothing, but an arm needs its shoulder to hang from.
         empty = made & (painted[..., 3] > 60) & (painted[..., 3] < 140)

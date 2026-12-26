@@ -19,6 +19,7 @@
 - Roupa rasgada e calça jeans azul pelo texto nos lutadores anime.
 - Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
 - Mulheres musculosas, gigantes e gordas têm corpo próprio, com rosto e cabelo de mulher.
+- Ombro coberto quando o braço armado vai para trás, e menos sobras soltas onde um braço estava.
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
 - Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.

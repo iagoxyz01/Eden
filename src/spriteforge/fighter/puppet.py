@@ -243,6 +243,7 @@ class Puppet:
         far = "l" if near == "r" else "r"
         joints = _leaning(joints, hold.lean, hold.look)
         half = self.physique.body.arm_length / 2
+        _drawn_back(joints, near, hold.near, self.physique.body.bulk)
         _aim(joints, near, half, hold.near)
         bow = weapon.bow if weapon else None
         if bow and weapon and hold.two is not None:
@@ -664,6 +665,15 @@ def _aim(joints: dict[str, Vec], side: str, half: float, goal: Reach) -> None:
     way = math.radians(goal.angle)
     _reach(joints, side, half, joints[f"shoulder_{side}"][:2] + np.array(
         [math.cos(way), math.sin(way)]) * goal.reach * 2 * half, goal.elbow)
+
+
+def _drawn_back(joints: dict[str, Vec], side: str, goal: Reach, bulk: float) -> None:
+    """An arm drawn back takes its shoulder along, or the upper arm would lie across the chest."""
+    ahead = float(joints[f"shoulder_{side}"][0] - joints["neck"][0])
+    back = min(max(-1.5 * math.cos(math.radians(goal.angle)), 0.0), 1.0)
+    if 0 < ahead < 0.12 and joints["nose"][0] > _ear(joints)[0]:  # not of a back that is turned
+        joints[f"shoulder_{side}"] = joints[f"shoulder_{side}"] - np.array(
+            [back * (ahead + 0.035 * bulk), 0.0, 0.0])
 
 
 def _within_reach(

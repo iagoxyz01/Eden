@@ -36,7 +36,8 @@ def asked(prompt: str) -> tuple[str, ...]:
     text = plain(prompt)
     if not re.search(rf"\b(?:{WORDS})\b", text) or re.search(rf"{_NO}(?:{WORDS})\b", text):
         return ()
-    legs, chest = (re.search(rf"\b{kind}(?: \w+)? (?:{WORDS})\b|\b(?:torn|ripped|ragged) {kind}\b", text)
+    legs, chest = (re.search(rf"\b{kind}(?: \w+){{0,3}}? (?:{WORDS})\b|"
+                             rf"\b(?:torn|ripped|ragged) {kind}\b", text)
                    for kind in (_LEGS_ONLY, _CHEST_ONLY))
     if bool(legs) == bool(chest):
         return ("chest", "legs")

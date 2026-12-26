@@ -56,7 +56,7 @@ from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, jo
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
-from spriteforge.fighter.puppet import Puppet, _leaning
+from spriteforge.fighter.puppet import Puppet, _drawn_back, _leaning
 from spriteforge.fighter.talents import (
     _MOVES,
     ELEMENTS,
@@ -1647,6 +1647,7 @@ def test_every_pose_of_a_creature_can_wear_shorts(body: str) -> None:
 def test_torn_clothes_come_from_the_text() -> None:
     assert rags.asked("zumbi com roupa rasgada") == ("chest", "legs")
     assert rags.asked("lutador de calça jeans rasgada") == ("legs",)
+    assert rags.asked(outfit.fuller("lutadora de calça jeans rasgada")) == ("legs",)
     assert rags.asked("street fighter with a torn shirt") == ("chest",)
     assert rags.asked("lutador sem roupa rasgada") == rags.asked("karateca") == ()
 
@@ -1712,3 +1713,19 @@ def test_a_weapon_in_the_colour_of_the_sash_stays_straight() -> None:
 
 
 RED = (178, 58, 58)
+
+
+def test_an_arm_drawn_back_takes_its_shoulder_along() -> None:
+    joints = {k: np.array([*v, 0.0]) for k, v in {
+        "neck": (0.0, 0.8), "nose": (0.05, 0.85), "ear_r": (0.0, 0.86),
+        "shoulder_r": (0.08, 0.76)}.items()}
+    ahead = {k: v.copy() for k, v in joints.items()}
+    _drawn_back(joints, "r", clips.Reach(180, 0.8), 1.4)
+    _drawn_back(ahead, "r", clips.Reach(0, 0.8), 1.4)
+    assert joints["shoulder_r"][0] < 0 and ahead["shoulder_r"][0] == 0.08
+
+
+def test_no_rim_of_trousers_floats_where_a_far_arm_was() -> None:
+    drawing = kit.paint(COLOURS, "gigante", poses=["crouch"])["crouch"]
+    seen = without_arms(drawing, PHYSIQUES["gigante"])[..., 3] > 0
+    assert seen[184:225, 184:230].sum() < 500  # it was 1,112 with the rim
