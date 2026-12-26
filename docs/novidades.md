@@ -14,6 +14,10 @@
   pelo texto nos lutadores anime.
 - Roupas, sapatos, luvas, vestido, armadura, mochila e peito nu também em quem tem braço, perna ou cabeça de outro
   corpo; pernas de metal inteiras à mostra; calção em todas as criaturas.
+- Roupa rasgada e calça jeans azul pelo texto nos lutadores anime.
+- Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
+- Mulheres musculosas, gigantes e gordas têm corpo próprio, com rosto e cabelo de mulher.
+- A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
 - Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
 

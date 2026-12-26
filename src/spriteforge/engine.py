@@ -50,6 +50,7 @@ from spriteforge.fighter import (
     kit,
     marks,
     outfit,
+    rags,
     shorts,
     skirt,
     torso,
@@ -63,7 +64,14 @@ from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for,
 from spriteforge.fighter.gear import element_of as gear_element
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
-from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
+from spriteforge.fighter.physique import (
+    DEFAULT,
+    PHYSIQUES,
+    is_woman,
+    physique_of,
+    stand_in,
+    stature_of,
+)
 from spriteforge.fighter.puppet import Pieces
 from spriteforge.fighter.roles import Cast, Picked, special_moves
 from spriteforge.fighter.talents import told
@@ -555,24 +563,29 @@ class SpriteForge:
             pieces = {} if physique.creature else pieces_of(
                 text, spec.appearance.materials, named)
             armoured = not physique.creature and armour.asked(text)
-            shirtless = torso.asked(text) and not armoured and drawn in torso.BODIES
+            shirtless = torso.asked(text) and not armoured and drawn in torso.BODIES and not (
+                is_woman(text))
             worn = outfit.Worn() if physique.creature or armoured or shirtless else outfit.asked(
                 text, spec.appearance.materials, pieces, named)
             own_head = not physique.creature and "head" not in parts
             head = heads.chosen(drawn, text, request.head_style) if own_head else None
+            she = heads.of_woman(head)
+            face = "feminino" if she else drawn
             on_head = list(dict.fromkeys([*horns, *headgear.gear_of(text)]))
             if physique.name in hide.BODIES:  # it has horns of its own
                 on_head = [n for n in on_head if n != "chifres"]
-            hides_hair = ("mask" in pieces or "elmo" in on_head) and not head and not request.head_style
-            if hides_hair and "careca" in heads.styles(drawn):
-                head = "careca"  # a full mask or a helmet leaves no hair outside
+            bald = heads.SHE + "careca" if she else "careca"
+            hides_hair = ("mask" in pieces or "elmo" in on_head) and not request.head_style and (
+                head in (None, heads.SHE + "longo"))
+            if hides_hair and bald in heads.styles(drawn):
+                head = bald  # a full mask or a helmet leaves no hair outside
             hair = ("A roupa é a desse físico" if "mask" in pieces else
                     f"Cabeça: {heads.STYLES[head][0].lower()}. A roupa é a desse físico" if head
                     else "O corte de cabelo e a roupa são os desse físico")
             warnings.append(
                 f"Lutador que vem pronto ({physique.label.lower()}), com as cores do seu personagem. "
                 f"{hair}; para desenhos novos use o motor anime.")
-            spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard
+            spec.appearance.hair, spec.appearance.beard = physique.hair, physique.beard and not she
             step(0.1, "Pintando as poses")
             colours = dict(spec.appearance.materials)
             dress_or_skirt = None if physique.creature else skirt.asked(
@@ -616,14 +629,14 @@ class SpriteForge:
             left = not_drawn(text)
             if physique.creature and skirt.asked(text, "#000000"):
                 left.append("vestido ou saia")
-            drawn_on = [m for m in marks.asked(text, drawn, head)
+            drawn_on = [m for m in marks.asked(text, face, head)
                         if own_head or m == "tatuagem"] if not physique.creature else []
             if "mask" in pieces:  # it hides the face
                 drawn_on = [m for m in drawn_on if m == "tatuagem"]
             beard = marks.beard_colour(text, spec.appearance.materials["hair"])
-            drawings = marks.wear(drawings, drawn_on, beard, drawn)
+            drawings = marks.wear(drawings, drawn_on, beard, face)
             if "eye" in named and own_head and not physique.creature:
-                drawings = marks.eyes(drawings, named["eye"], drawn)
+                drawings = marks.eyes(drawings, named["eye"], face)
             if physique.creature:
                 left += [marks.MARKS[m][0].lower() for m in marks.asked(text)]
             if physique.creature and armour.asked(text):
@@ -631,7 +644,7 @@ class SpriteForge:
             if torso.asked(text) and not (shirtless or armoured or physique.creature):
                 left.append("peito nu")
             if own_head:
-                drawings = headgear.wear(drawings, on_head, spec.appearance.materials, drawn)
+                drawings = headgear.wear(drawings, on_head, spec.appearance.materials, face)
             else:  # an animal has the head that it was painted with
                 left += [headgear.GEAR[n][0].lower() for n in on_head]
                 on_head = []
@@ -646,20 +659,25 @@ class SpriteForge:
                 gems.pop("earrings", None)
             if armoured or boxer:  # the gauntlet or the glove covers the wrist
                 gems.pop("bracelets", None)
-            drawings = jewels.wear(drawings, gems, drawn)
+            drawings = jewels.wear(drawings, gems, face)
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
+            torn = () if armoured else rags.asked(text)
+            if dress_or_skirt or shirtless:
+                torn = tuple(t for t in torn if t != ("legs" if dress_or_skirt else "chest"))
+            drawings = rags.wear(drawings, torn, None if physique.creature else (
+                spec.appearance.materials["skin"]))
             if lent:
                 drawings = kit.lend(drawings, colours, drawn, lent, poses, bare_shins or (
                     lent.get("legs") == "robo" and not shorts.long_trousers(text)))
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
             if any((pieces, boxer, worn.label, worn.front, worn.necklace, on_head, cloths, armoured,
-                    shirtless, bare_shins, drawn_on, dress_or_skirt, packed, wide_sleeves, gems)):
+                    shirtless, bare_shins, drawn_on, dress_or_skirt, packed, wide_sleeves, gems, torn)):
                 warnings.append("Vestido com: " + ", ".join(
                     ["armadura"] * armoured + [worn.label] * bool(worn.label)
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
                     + ["sem camisa"] * shirtless + ["mangas de quimono"] * wide_sleeves
-                    + [jewels.JEWELS[g][0] for g in gems]
+                    + [jewels.JEWELS[g][0] for g in gems] + ["roupa rasgada"] * bool(torn)
                     + ["short"] * (bare_shins and not dress_or_skirt)
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]

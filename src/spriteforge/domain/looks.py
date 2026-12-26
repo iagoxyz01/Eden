@@ -432,8 +432,20 @@ _BUILD = (r"musculos[oa]|forte|magr[oa]|gord[oa]|alt[oa]|baix[oa]|baixinh[oa]|ca
           r"gigante|velh[oa]|idos[oa]|brasileir[oa]|american[oa]|barbud[oa]|bonit[oa]|agil|rapid[oa]")
 
 
+_NOT_BLUE = (r"pret|branc|cinza|clar|escur|azu|verde|vermelh|rosa|marrom|bege|"
+             r"black|white|gr[ae]y|blue|red|green")
+
+
+def jeans(text: str) -> str:
+    """Jeans are dark blue, unless the text has another colour for them."""
+    return re.sub(r"\b(cal[cç]as?|macac[aã]o|jaquetas?|saias?|shorts?|bermudas?) (?:de )?jeans\b"
+                  rf"(?! (?:rasgad[oa]s? )?(?:{_NOT_BLUE}))", r"\1 azul escuro", text,
+                  flags=re.IGNORECASE)
+
+
 def skinned(text: str) -> str:
-    """A black boxer in the words that give the colour of a skin."""
+    """A black boxer in the words that give the colour of a skin, and the blue of jeans."""
+    text = jeans(text)
     text = re.sub(rf"\b((?:{_PERSON})(?: de (?:basquete|futebol|volei|tenis|boxe))?(?: (?:{_BUILD}))*) "
                   r"(?:negr|afro ?american|african)[oa]s?\b", r"\1 de pele escura", text)
     text = re.sub(rf"\b((?:{_PERSON})(?: (?:{_BUILD}))*) (?:moren|pard)[oa]s?\b",
@@ -454,7 +466,7 @@ def plain(text: str) -> str:
     text = re.sub(r"\bcapa (?:de camuflagem|camuflada)", "capa verde escuro", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
     text = skinned(text)
-    return re.sub(r"\b(calcas?|macacao|jaqueta|saia|shorts?) (?:de )?jeans\b", r"\1 azul escuro", text)
+    return text
 
 
 def words() -> list[str]:

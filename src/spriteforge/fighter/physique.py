@@ -108,6 +108,8 @@ PHYSIQUES = {p.name: p for p in (
              "1girl, young woman, slender, toned arms", "ponytail",
              r"lutadora|guerreira|mulher|feminin[oa]|garota|moca|\w*heroina|princesa|rainha|bruxa|"
              r"feiticeira|elfa|vampira|maga|ladra|ladina|monja|deusa|fada|dama|senhora|amazona|valquiria|"
+             r"velhinha|idosa|gigantas?|grandona|palhaca|india|cowgirl|"
+             r"(?:^|(?<=uma ))(?:velha|ancia|loira|ruiva|morena|negra)|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
              r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh)eira|"
              r"(?!voadora|metralhadora|motosserradora|furadora)\w{2,}[aei]dora|woman|heroine|princess|queen|witch|female|girl",
@@ -175,8 +177,21 @@ def physique_of(prompt: str) -> Physique:
             thing = ((owner and not re.fullmatch(_BEING, owner[1]))
                      or re.match(r" (?:wings?|tail|tattoo|hammer|sword)\b", text[match.end():]))
             if not (physique.creature and thing):
-                return physique
+                return _her_build(text) if physique.name == "feminino" else physique
     return PHYSIQUES[DEFAULT]
+
+
+def is_woman(prompt: str) -> bool:
+    return bool(re.search(rf"\b(?:{PHYSIQUES['feminino'].asked_by})\b", plain(prompt)))
+
+
+def _her_build(text: str) -> Physique:
+    """A strong, giant or heavy woman has the body of one, and not the agile one."""
+    strong = rf"{PHYSIQUES['gigante'].asked_by}|gigantas?|enorme|grandona|fortona|muscular"
+    for name, words in (("gigante", strong), ("pesado", PHYSIQUES["pesado"].asked_by)):
+        if re.search(rf"\b(?:{words})\b", text):
+            return PHYSIQUES[name]
+    return PHYSIQUES["feminino"]
 
 
 def stand_in(physique: Physique, prompt: str, drawn: bool = False) -> tuple[Physique, list[str]]:

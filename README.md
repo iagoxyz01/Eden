@@ -252,7 +252,7 @@ girada ou espelhada.
   e "gladiador" já vêm com ela e com o elmo.
 - **Capa e cachecol:** a capa pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
   giros. É desenhada de novo em cada quadro. O cachecol voa sempre. Cada um tem a sua cor.
-- **Na cabeça:** chapéu de aba larga (o cowboy já vem com o dele), chapéu pontudo de bruxa ou mago, boné, elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
+- **Na cabeça:** cocar de penas, rosto e nariz de palhaço, chapéu de aba larga (o cowboy já vem com o dele), chapéu pontudo de bruxa ou mago, boné, elmo, chifres, orelhas pontudas, coroa, óculos e tapa-olho. São formas desenhadas pelo programa,
   presas ao olho de cada pose. Só vale para corpos de gente: um leão fica com a cabeça que tem.
 - **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
   asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
@@ -318,6 +318,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
   fogo, o gelo ou o raio correndo pela lâmina. Espartano já vem com elmo, capa, lança e escudo.
 - **Ciborgue:** uma pessoa com um braço de metal; "braço mecânico" e "pernas de metal" trocam só aquela parte. As
   roupas do pedido continuam no resto do corpo, e as pernas de metal aparecem inteiras, a menos que o texto diga "calça".
+- **Mulheres de vários corpos:** ágil, musculosa ou gigante ("guerreira musculosa") e gorda ("lutadora gorda"), com 14 cabelos.
+- **Roupa rasgada:** "zumbi com roupa rasgada", "calça jeans rasgada", com os rasgos no mesmo lugar do corpo em todos os golpes.
 - **Calção em criaturas:** "gorila boxeador de calção amarelo", "robô de bermuda", com a canela da cor do pé.
 - **Tom de pele e olhos pelo texto:** "boxeador negro", "mulher morena", "olhos verdes". Nas criaturas a cor dos olhos
   ainda não muda.

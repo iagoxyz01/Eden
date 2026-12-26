@@ -190,8 +190,11 @@ class Puppet:
         pose = first if t < turn else second  # the one that bends better
         if pose == "sweep":  # its far arm is out of sight, so it can not come back up
             pose = first if pose == second else second
+        if self.physique.name == "gigante" and {first, second} == {"crouch", "upper_1"}:
+            pose = "crouch"  # in the other one an arm hides a knee that was never painted
         joints = self.between(first, second, t)
         spread = _turned(self.drawings[pose].joints, joints)
+        spread *= max(self.physique.body.bulk, 1)  # thick thighs tear sooner
         if spread > 1:  # legs that cross would tear, so they stay closer to the drawing
             near = t / spread if pose == first else 1 - (1 - t) / spread
             joints = self.between(first, second, near)
@@ -303,6 +306,7 @@ class Puppet:
             helper, spot = self.hand(wrist, _wrist(arm, tip), _FAR_LIGHT)
             second = weapon.draw((float(spot[0]), float(spot[1])), tip, scale)
             second.pixels[..., :3] *= _FAR_LIGHT
+            _lay_shaft(joints, "l", height(spot), tip, weapon)
             if weapon.muzzle is not None:
                 along = np.array([math.cos(math.radians(tip)), math.sin(math.radians(tip))])
                 over = np.array([-along[1], along[0]]) * (1 if along[0] >= 0 else -1)
@@ -334,6 +338,7 @@ class Puppet:
         elif weapon:
             blade = weapon.draw((float(middle[0]), float(middle[1])), hold.blade, scale)
             layers.insert(0 if hold.behind else len(layers), blade)
+            _lay_shaft(joints, "r", held, hold.blade, weapon)
             tip = held + way * weapon.length * weapon.beyond
             if weapon.muzzle is not None:
                 over = np.array([-way[1], way[0]]) * (1 if way[0] >= 0 else -1)  # it is mirrored
@@ -601,6 +606,13 @@ class Weapon(NamedTuple):
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
     # a bow has another shape in every hold: hand on the string, direction, scale, pull, arrow on it
     bow: Callable[[tuple[float, float], float, float, float, bool], Layer] | None = None
+
+
+def _lay_shaft(joints: dict[str, Vec], side: str, held: Vec, angle: float, weapon: Weapon) -> None:
+    """Both ends of a weapon, so that nothing bends it later."""
+    way = np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))]) * weapon.length
+    joints[f"shaft_{side}"] = np.array([*(held - way * (1 - weapon.beyond)), 0.0])
+    joints[f"point_{side}"] = np.array([*(held + way * weapon.beyond), 0.0])
 
 
 def _as_held(joints: Mapping[str, Vec], physique: Physique, other: Hold | None) -> Hold:

@@ -17,6 +17,7 @@ from PIL import Image, ImageFilter
 from spriteforge.fighter.masks import grow, shrink
 from spriteforge.render.raster import Vec
 
+Line = tuple[tuple[float, float], tuple[float, float]]
 _LESS = 4  # the field is smooth, so it is made at a quarter of the size
 _SLICE = 1 / 240  # seconds of a step of the spring
 
@@ -70,8 +71,12 @@ def lags(path: Sequence[Vec], ms: Sequence[int], strand: Strand, loop: bool) -> 
 
 def bend(
     image: Image.Image, root: tuple[float, float], unit: float, away: Vec, strand: Strand,
+    stiff: Sequence[Line] = (),
 ) -> None:
-    """Move the strand in a premultiplied picture, in place. ``unit`` is a body height in pixels."""
+    """Move the strand in a premultiplied picture, in place. ``unit`` is a body height in pixels.
+
+    ``stiff`` are weapons, which may have the same colour as the strand and never bend.
+    """
     shift = np.asarray(away) * unit
     if float(np.hypot(*shift)) < 0.8:
         return
@@ -85,6 +90,15 @@ def bend(
     small = np.asarray(part.reduce(_LESS), np.float32)
     field = _field(small, ((root[0] - x0) / _LESS, (root[1] - y0) / _LESS), unit / _LESS, strand)
     if field is None:
+        return
+    for (ax, ay), (bx, by) in stiff:
+        gy, gx = np.mgrid[: field.shape[0], : field.shape[1]] * _LESS
+        gx, gy = gx + x0 - ax, gy + y0 - ay
+        dx, dy = bx - ax, by - ay
+        along = np.clip((gx * dx + gy * dy) / max(dx * dx + dy * dy, 1e-6), 0, 1)
+        off = np.hypot(gx - along * dx, gy - along * dy) / unit
+        field = np.asarray(field * np.clip((off - 0.02) / 0.03, 0, 1), np.float32)
+    if field.max() < 0.02:
         return
     h, w = part.height, part.width
     full = np.asarray(Image.fromarray(field).resize((w, h), Image.Resampling.BILINEAR))

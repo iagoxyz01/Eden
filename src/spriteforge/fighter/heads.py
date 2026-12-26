@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, turned_head
 from spriteforge.fighter.masks import closed, grow, shrink
-from spriteforge.fighter.physique import Physique, plain
+from spriteforge.fighter.physique import Physique, is_woman, plain
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_heads"
 OWN = "own"  # the head that the body was painted with
@@ -52,6 +52,11 @@ STYLES: dict[str, tuple[str, str]] = {
               r"short (?:\w+ )?hair|buzz ?cut|crew cut"),
 }
 
+# Strong and heavy bodies that also play a woman, with the heads of the agile one this much larger.
+_SISTER = {"gigante": 1.0, "pesado": 1.1}
+SHE = "mulher_"
+STYLES |= {SHE + k: (f"Rosto de mulher, {name.lower()}", r"(?!)") for k, (name, _) in STYLES.items()}
+
 
 @lru_cache
 def _notes() -> dict[str, dict[str, object]]:
@@ -61,7 +66,16 @@ def _notes() -> dict[str, dict[str, object]]:
 
 def styles(body: str) -> list[str]:
     """The heads that are drawn for a body."""
-    return [s for s in STYLES if f"{body}_{s}" in _notes()]
+    return [s for s in STYLES if "_".join(_drawn_as(body, s)) in _notes()]
+
+
+def _drawn_as(body: str, style: str) -> tuple[str, str]:
+    """The body and the style under which a head is kept."""
+    return ("feminino", style[len(SHE):]) if style.startswith(SHE) and body in _SISTER else (body, style)
+
+
+def of_woman(head: str | None) -> bool:
+    return bool(head and head.startswith(SHE))
 
 
 def chosen(body: str, text: str, asked: str | None = None) -> str | None:
@@ -77,6 +91,8 @@ def chosen(body: str, text: str, asked: str | None = None) -> str | None:
 def style_of(text: str, body: str) -> str | None:
     """The head that a text asks for, among those drawn for this body."""
     clean = plain(text)
+    if body in _SISTER and is_woman(text):
+        return SHE + (style_of(text, "feminino") or "longo")
     drawn = styles(body)
     if "ninja" in drawn and re.search(r"\b(?:ninjas?|shinobi)\b", clean) and not re.search(
             r"cabelo|hair|careca|bald", clean):  # a hood would hide the hair that was asked for
@@ -92,15 +108,18 @@ def style_of(text: str, body: str) -> str | None:
 
 
 def load(body: str, style: str) -> Drawing:
-    note: Mapping[str, object] = _notes()[f"{body}_{style}"]
-    path = FOLDER / f"{body}_{style}"
+    kept = "_".join(_drawn_as(body, style))
+    note: Mapping[str, object] = _notes()[kept]
+    zoom = _SISTER[body] if of_woman(style) else 1.0
+    path = FOLDER / kept
     with Image.open(path.with_suffix(".webp")) as image, Image.open(path.with_suffix(".png")) as map_:
         parts = np.asarray(map_)
         joints = note["joints"]
         ground = note["ground"]
         assert isinstance(joints, dict) and isinstance(ground, list)
         return Drawing(np.asarray(image.convert("RGBA")), (float(ground[0]), float(ground[1])),
-                       float(str(note["scale"])), {k: np.array(v) for k, v in joints.items()},
+                       float(str(note["scale"])) / zoom,
+                       {k: np.array(v) * zoom for k, v in joints.items()},
                        np.where(parts >> 4, HEAD, 0).astype(np.uint8), stuff=parts & 15)
 
 

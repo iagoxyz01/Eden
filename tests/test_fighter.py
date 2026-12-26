@@ -16,6 +16,7 @@ from spriteforge.backends.base import BackendRequest, GenerationBackend
 from spriteforge.config import Settings
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import get_genre
+from spriteforge.domain.looks import jeans
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge
@@ -33,6 +34,7 @@ from spriteforge.fighter import (
     marks,
     outfit,
     pairs,
+    rags,
     shorts,
     skirt,
 )
@@ -1640,3 +1642,73 @@ def test_every_pose_of_a_creature_can_wear_shorts(body: str) -> None:
     for pose, drawing in short.items():
         solid = drawing.image[..., 3] > 128
         assert solid.sum() > 0.7 * (long[pose].image[..., 3] > 128).sum(), pose
+
+
+def test_torn_clothes_come_from_the_text() -> None:
+    assert rags.asked("zumbi com roupa rasgada") == ("chest", "legs")
+    assert rags.asked("lutador de calça jeans rasgada") == ("legs",)
+    assert rags.asked("street fighter with a torn shirt") == ("chest",)
+    assert rags.asked("lutador sem roupa rasgada") == rags.asked("karateca") == ()
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "lobo"])
+def test_rips_show_on_every_standing_pose_and_never_leave_the_clothes(body: str) -> None:
+    whole = kit.paint(COLOURS, body, poses=["idle", "strong_1", "jab", "high_kick"])
+    for pose, drawing in rags.wear(whole, ("legs",), "#00ff00").items():
+        new = drawing.image[..., 1].astype(int) - whole[pose].image[..., 1] > 60
+        assert new.sum() > 0.0008 * drawing.scale**2, pose
+        stuff, limbs = whole[pose].stuff, whole[pose].limbs
+        assert stuff is not None and limbs is not None
+        assert not (new & np.isin(limbs, (1, 2, 3))).any(), pose
+        assert ((drawing.image[..., 3] > 0) <= (whole[pose].image[..., 3] > 0)).all()
+
+
+@pytest.mark.parametrize(("text", "body", "tall"), [
+    ("mulher gigante", "gigante", 1.24), ("guerreira musculosa", "gigante", 1.24),
+    ("lutadora gorda", "pesado", 1.04), ("rainha", "feminino", 0.94),
+    ("uma ruiva de espada", "feminino", 0.94), ("lutador de pele morena", "atletico", 1.0),
+    ("samurai com espada velha", "atletico", 1.0),
+])
+def test_who_is_a_woman_and_how_tall(text: str, body: str, tall: float) -> None:
+    found = physique_of(text)
+    assert (found.name, stature_of(text, found)) == (body, tall)
+
+
+@pytest.mark.parametrize("body", ["gigante", "pesado"])
+def test_a_strong_or_heavy_woman_has_the_face_of_a_woman(body: str) -> None:
+    assert heads.style_of("guerreira de tranças", body) == "mulher_tranca"
+    assert heads.style_of("guerreira", body) == "mulher_longo"
+    assert not heads.of_woman(heads.style_of("guerreiro de cabelo longo", body))
+    assert {"longo", "mulher_longo", "mulher_curto"} <= set(heads.styles(body))
+    assert "mulher_longo" not in heads.styles("feminino")
+    looks = [kit.paint(COLOURS, body, poses=["idle"], head=h)["idle"] for h in (None, "mulher_longo")]
+    sizes = [(d.limbs == heads.HEAD).sum() for d in looks if d.limbs is not None]
+    assert 0.6 < sizes[1] / sizes[0] < 2.2
+
+
+def test_jeans_are_blue_unless_the_text_says_otherwise() -> None:
+    assert jeans("Calça jeans rasgada") == "Calça azul escuro rasgada"
+    assert jeans("calça jeans preta") == "calça jeans preta"
+    assert "azul escuro" in outfit.fuller("lutadora de calça jeans")
+
+
+def test_clown_and_native_chief_come_dressed() -> None:
+    clown = outfit.fuller("palhaço assassino")
+    assert "black power" in clown and "luvas brancas" in clown
+    assert "nariz_palhaco" in headgear.gear_of(clown)
+    assert "cocar" in headgear.gear_of(outfit.fuller("cacique velho"))
+    assert "cocar" not in headgear.gear_of(outfit.fuller("cacique sem cocar"))
+    assert "cabelo preto" not in outfit.fuller("cacique de cabelo branco")
+    assert "calça marrom" not in outfit.fuller("lutador indiano")
+
+
+def test_a_weapon_in_the_colour_of_the_sash_stays_straight() -> None:
+    art = np.zeros((800, 800, 4), np.uint8)
+    art[391:409, 80:720] = (*RED, 255)
+    for lines, moved in (((), True), ([((80.0, 400.0), (720.0, 400.0))], False)):
+        picture = Image.fromarray(art.copy())
+        follow.bend(picture, (400.0, 400.0), 800.0, np.array([0.0, 0.05]), follow.sash(RED), lines)
+        assert (np.asarray(picture) != art).any() == moved
+
+
+RED = (178, 58, 58)

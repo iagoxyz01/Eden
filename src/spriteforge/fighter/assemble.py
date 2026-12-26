@@ -379,7 +379,9 @@ class Assembler:
             placed = self._place(step)
             for strand, ways in swings:
                 root = _root(placed.points, strand)
-                follow.bend(placed.image, root, self.body * SOFT, ways[i], strand)
+                follow.bend(placed.image, root, self.body * SOFT, ways[i], strand, [
+                    (placed.points[f"shaft_{side}"], placed.points[f"point_{side}"])
+                    for side in "rl" if f"shaft_{side}" in placed.points])
             placed.image = finish(placed.image, self.body * SOFT)
             strike = clip.strike and (step.strike or clip.strike)
             effects = []

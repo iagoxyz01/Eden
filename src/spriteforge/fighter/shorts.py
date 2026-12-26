@@ -88,6 +88,11 @@ def _with_feet(drawing: Drawing) -> Drawing:
     return replace(drawing, stuff=stuff)
 
 
+def feet_tone(drawings: Mapping[str, Drawing]) -> str:
+    """The colour of the hide of a creature, or of a metal foot."""
+    return _tone_of_feet(_with_feet(drawings.get("idle") or next(iter(drawings.values()))))
+
+
 def _tone_of_feet(drawing: Drawing) -> str:
     if drawing.stuff is None or drawing.limbs is None:
         return "#808080"

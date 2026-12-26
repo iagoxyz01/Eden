@@ -49,6 +49,23 @@ def _horn(at: Point, light: float, behind: bool) -> list[Shape]:
             Shape(tuple(dark), "bone", 0.62 * light, behind, ink=False), *rings]
 
 
+def _plume(root: Point, turn: float, long: float, light: float) -> list[Shape]:
+    """A feather with a dark tip that stands on the headband, ``turn`` degrees back from upright."""
+    a = np.deg2rad(turn)
+    along, wide = np.array([-np.sin(a), np.cos(a)]), np.array([np.cos(a), np.sin(a)])
+
+    def at(up: float, side: float) -> Point:
+        x, y = np.array(root) + along * up * long + wide * side
+        return float(x), float(y)
+
+    edge = [(0.0, 0.004), (0.35, 0.013), (0.7, 0.014), (0.9, 0.008), (1.0, 0.0)]
+    whole = [at(u, s) for u, s in edge] + [at(u, -s) for u, s in edge[-2::-1]]
+    tip = [at(0.74, 0.0135), at(0.9, 0.008), at(1.0, 0.0), at(0.9, -0.008), at(0.74, -0.0135),
+           at(0.8, 0.0)]
+    return [Shape(tuple(whole), "plume", light), Shape(tuple(tip), "ink", light, ink=False),
+            Shape((at(0.05, 0.0), at(0.76, 0.0)), "plume", 0.62 * light, line=True)]
+
+
 GEAR: dict[str, tuple[str, str, list[Shape]]] = {
     "chifres": ("Chifres", r"chifres?|chifrud[oa]|horns?|horned", [
         *_horn((0.022, 0.034), 0.72, True), *_horn((-0.014, 0.036), 1.0, False)]),
@@ -96,6 +113,23 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
                (0.04, 0.054)), "hat"),
         Shape(((0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026), (-0.176, 0.042),
                (-0.13, 0.036), (-0.04, 0.036), (0.044, 0.04)), "hat", 0.66, ink=False)]),
+    "cocar": ("Cocar", r"cocar(?:es)?|penachos?|(?:feather|war) (?:headdress|bonnet)", [
+        *(shape for x, y, turn, long in [
+            (-0.122, 0.02, 128, 0.12), (-0.122, 0.04, 106, 0.135), (-0.112, 0.06, 84, 0.145),
+            (-0.094, 0.066, 62, 0.15), (-0.072, 0.068, 42, 0.15), (-0.048, 0.066, 24, 0.145),
+            (-0.022, 0.064, 8, 0.135), (0.006, 0.06, -8, 0.12)]
+          for shape in _plume((x, y), turn, long, 1.0 if turn < 70 else 0.86)),
+        Shape(((0.034, 0.04), (0.03, 0.068), (-0.04, 0.076), (-0.122, 0.066), (-0.13, 0.036),
+               (-0.04, 0.046)), "trim"),
+        *(Shape(((x, y), (x + 0.012, y + 0.011), (x + 0.024, y), (x + 0.012, y - 0.011)), "gold",
+                ink=False) for x, y in [(-0.108, 0.054), (-0.066, 0.059), (-0.024, 0.059)])]),
+    "nariz_palhaco": ("Rosto de palhaço", r"palhac[oa]s?|clowns?|nariz vermelho|red nose", [
+        Shape(((-0.012, 0.016), (-0.006, 0.05), (0.002, 0.016)), "blue", ink=False),
+        Shape(((-0.012, -0.018), (-0.007, -0.042), (0.0, -0.018)), "blue", ink=False),
+        Shape(tuple((0.034 + 0.0165 * float(np.cos(a)), -0.014 + 0.0165 * float(np.sin(a)))
+                    for a in np.linspace(0, 2 * np.pi, 14, endpoint=False)), "red"),
+        Shape(tuple((0.037 + 0.005 * float(np.cos(a)), -0.008 + 0.004 * float(np.sin(a)))
+                    for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)), "red", 1.5, ink=False)]),
     "chapeu_mago": ("Chapéu pontudo", r"chapeu (?:pontudo|de (?:brux[oa]|mag[oa]))|brux[oa]s?|mag[oa]s?|"
                     r"feiticeir[oa]s?|wizards?|witch(?:es)?|mages?|sorcer\w+", [
         Shape(((0.034, 0.046), (0.014, 0.102), (-0.024, 0.158), (-0.076, 0.196), (-0.15, 0.198),
@@ -130,10 +164,11 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
 _HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046}  # no hair shows above this height
-_ON_THE_FACE = {"oculos", "tapa_olho"}
+_ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
-_COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a"}
+_COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
+            "plume": "#f0ece2", "red": "#d8322c", "blue": "#2f62c4"}
 
 
 def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:

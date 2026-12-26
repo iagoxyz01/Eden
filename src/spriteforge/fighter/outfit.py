@@ -13,6 +13,7 @@ from functools import partial
 
 import numpy as np
 
+from spriteforge.domain.looks import jeans
 from spriteforge.fighter.armour import chest_frame, chest_of, waist_line
 from spriteforge.fighter.assemble import Drawing
 from spriteforge.fighter.clothes import Piece
@@ -25,6 +26,7 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _BARE_FEET = r"muay ?thai|kickboxers?|surfistas?|judocas?|karatecas?|descalc[oa]s?|barefoot"
 _WHITE = "#e9e6df"
 _ARMS = [PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1]
+_CLOWN = r"palhac[oa]s?|clowns?|bob[oa] da corte|jesters?"
 BACKS = {"spin_2", "spin_3"}  # but the woman turns one step later
 
 
@@ -63,6 +65,8 @@ KINDS = [
     Kind("roupa de aventura", r"arqueir[oa]s?|cacador[ae]?s?|aventureir[oa]s?|explorador[ae]?s?|"
          r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?", None, "#5a4632",
          "#4a3020", "#5e3f2c", None, arms="#6e4c32"),
+    Kind("roupa de palhaço", _CLOWN, "#e6b93a", "#3f6fc0",
+         "#c8382f", "#c8382f", "#c8382f"),
     Kind("roupa velha", r"zumbis?|zombies?|mort[oa]s?.viv[oa]s?|mendig[oa]s?", None, "#4a4238",
          "#352c28", None, None),
     Kind("terno", r"ternos?|paletos?|smoking|blazers?|empresari[oa]s?|executiv[oa]s?|mafios[oa]s?|"
@@ -86,6 +90,7 @@ KINDS = [
     Kind("camiseta", r"camisetas?|camisas?|regatas?|blusas?|t.?shirts?|shirts?|tank tops?", None,
          "#465a86", boots="#33292a", sleeves=None),
 ]
+_NATIVE = r"indi[oa]s?(?! de)|indigenas?|caciques?|pajes?|native chief"
 # Who, unless the text has one of these, wears what else, in the words that the other readers know.
 _ALSO = [
     (r"princesas?|rainhas?|princess(?:es)?|queens?",
@@ -102,6 +107,14 @@ _ALSO = [
     (r"espartan[oa]s?|spartans?", r"elmo|capacete|helmet|careca|cabelos?", "elmo"),
     (r"espartan[oa]s?|spartans?", r"armaduras?|camisas?|camisetas?|roupas?|armou?r|shirt", "sem camisa"),
     (r"espartan[oa]s?|spartans?", r"capas?|mantos?|cape|cloak", "capa vermelha"),
+    (_CLOWN, r"pele|skin", "pele branca"),
+    (_CLOWN, r"cabelos?|careca|chapeu|hair|bald", "cabelo vermelho black power"),
+    (_CLOWN, r"luvas?|gloves?", "luvas brancas"),
+    (r"cacique|paje|native chief", r"cocar|penacho|elmo|chapeu", "cocar"),
+    (_NATIVE, r"cabelos?|careca|hair|bald", "cabelo preto longo"),
+    (_NATIVE, r"pele|skin", "pele morena"),
+    (_NATIVE, r"camisas?|camisetas?|roupas?|armaduras?|shirt|armou?r", "sem camisa"),
+    (_NATIVE, r"calcas?|shorts?|bermudas?|saias?|tangas?", "calça marrom"),
     (r"ciborgues?|cyborgs?", r"olhos?|eyes?", "olhos vermelhos"),
     (r"vampir[oae]s?|vampires?|dracula", r"capas?|mantos?|cape|cloak", "capa preta"),
     (r"vampir[oae]s?|vampires?|dracula", r"pele|skin", "pele clara"),
@@ -124,7 +137,7 @@ def fuller(prompt: str) -> str:
     text = plain(prompt)
     more = [words for who, unless, words in _ALSO
             if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
-    return ", ".join([prompt, *more])
+    return ", ".join([jeans(prompt), *more])
 
 
 def asked(
