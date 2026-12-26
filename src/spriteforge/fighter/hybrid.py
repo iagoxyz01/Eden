@@ -217,6 +217,9 @@ def graft(
     order = _order(base, physique)
     layers: dict[str, Image.Image] = {}
     joints = dict(base.joints)
+    bare = None  # what the lent arms leave free, painted while its own arms and maps are known
+    if physique.creature and all(part.startswith("arm") for part in donors):
+        bare = without_arms(base, physique)
     for part in order:
         if part in donors:
             donor, other = donors[part]  # type: ignore[index]
@@ -227,7 +230,9 @@ def graft(
         for gone in donors:  # what the removed part was hiding
             hidden = (labels == names.index(gone)) & (
                 rough_parts(base, physique, without=(gone,)) == names.index(part) + 1)
-            if part != gone and hidden.any():
+            if part != gone and bare is not None:
+                own[hidden] = bare[hidden]
+            elif part != gone and hidden.any():
                 hidden &= base.image[..., 3] > 0
                 if gone == "legs" and part == TORSO and physique.creature and base.stuff is not None:
                     hips = hidden & (base.stuff != MADE_OF.index("skin"))  # its own trousers stay
@@ -258,7 +263,8 @@ def graft(
         map_[np.asarray(layers[part].getchannel("A")) > 128] = names.index(part)
     box = canvas.getchannel("A").getbbox() or (0, 0, *size)
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
-                   base.scale, joints, map_[box[1]:box[3], box[0]:box[2]])
+                   base.scale, joints, map_[box[1]:box[3], box[0]:box[2]],
+                   bare=None if bare is None else (bare, base.ground))
 
 
 def _calm(made: np.ndarray, body: np.ndarray) -> np.ndarray:
@@ -300,6 +306,15 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         arms &= (foot > 0.09 * drawing.scale) | (
             np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands)) < foot)
     arms |= bare_scraps(drawing, physique, labels)
+    if drawing.bare is not None and drawing.relief is None:
+        body = _laid(drawing.bare, drawing)
+        gone = grow(arms, 5)
+        out = np.where(gone[..., None], body, drawing.image)
+        if face is not None:
+            seen = gone & (face[..., 3] > 0)
+            out[seen] = face[seen]
+        out[~largest(out[..., 3] > 0, 0.06)] = 0
+        return out
     if drawing.stuff is not None and not physique.creature:  # sleeveless: the jacket stays
         jacket = arms & (drawing.stuff == MADE_OF.index("cloth"))
         arms &= ~grow(shrink(jacket, 15), 15)
@@ -416,6 +431,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if pin.any():  # at the hip, where the hand hid both the sash and the trousers
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
+        full, thick = out[..., 3] > 0, 2 * round(0.035 * drawing.scale) + 1
+        shard = made & full & about_hips & ~grow(shrink(full, thick), thick)
+        out[shard] = 0  # a splinter of trousers beside the hip, where the hand was before the backdrop
+        made &= ~shard
         if sash is not None:  # it goes on where the hand or the arm was
             band = wide & (out[..., 3] > 0) & sash.band & ~_thighs(drawing)
             if band.sum() >= 30:
@@ -571,8 +590,13 @@ def _hide_on_cloth(drawing: Drawing, image: Rgba, seen: np.ndarray) -> np.ndarra
 def _painted_chest(drawing: Drawing) -> Rgba:
     """The chest that was painted without the arms, laid out on a picture of the size of the pose."""
     assert drawing.chest is not None
-    chest, out = drawing.chest[0], np.zeros_like(drawing.image)
-    dx, dy = (round(g - c) for g, c in zip(drawing.ground, drawing.chest[1], strict=True))
+    return _laid(drawing.chest, drawing)
+
+
+def _laid(picture: tuple[Rgba, tuple[float, float]], drawing: Drawing) -> Rgba:
+    """A picture of the same fighter, with its own ground point, on one of the size of the pose."""
+    chest, out = picture[0], np.zeros_like(drawing.image)
+    dx, dy = (round(g - c) for g, c in zip(drawing.ground, picture[1], strict=True))
     top, left = max(dy, 0), max(dx, 0)
     part = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
     out[top: top + part.shape[0], left: left + part.shape[1]] = part

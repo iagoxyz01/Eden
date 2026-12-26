@@ -143,5 +143,6 @@ def wear(
             theirs = np.isin(d.limbs, others)
             image = np.where(theirs[..., None], d.image, image)
         chest = (dye(d.chest[0]), d.chest[1]) if d.chest else None
-        out[pose] = replace(d, image=image, chest=chest)
+        bare = (dye(d.bare[0]), d.bare[1]) if d.bare else None
+        out[pose] = replace(d, image=image, chest=chest, bare=bare)
     return out
