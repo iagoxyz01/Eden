@@ -44,7 +44,7 @@ def joints(view: str, wide: float = 1.0) -> dict[str, Point]:
     return out
 
 
-def materials(rgb: np.ndarray) -> np.ndarray:
+def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     """What every pixel is made of, told by the hue that it was painted with."""
     pixels = np.asarray(Image.fromarray(rgb).convert("HSV"), np.float32)
     hue, rich, light = pixels[..., 0] * 360 / 255, pixels[..., 1] / 255, pixels[..., 2] / 255
@@ -55,14 +55,17 @@ def materials(rgb: np.ndarray) -> np.ndarray:
         tinted = (hue >= low) & (hue < high) & (rich > .5) & (light > .05)
         out[tinted] = STUFF.index(name)
         out[seen & (hue >= low) & (hue < high) & (rich > least)] = STUFF.index(name)
+    if "hair_light" in note:  # trimmings in the green of the hair, only darker
+        dull = (out == STUFF.index("hair")) & (light < float(note["hair_light"]))  # type: ignore[arg-type]
+        out[dull] = STUFF.index(str(note.get("green", "leather")))
     scarlet = seen & (hue >= 334) & (rich > .5) & (light > .35)
     out[scarlet] = STUFF.index("accent")
     warm = seen & ~scarlet & ((hue < 48) | (hue > 348))
     # Skin is light and pale, leather is dark or rich.
-    skin = warm & (light > .72) & (rich < .55)
+    skin = (light > .72) & (rich > .06) & (rich < .55) & ((hue < 48) | (hue > 348))
     out[skin] = STUFF.index("skin")
-    out[warm & ~skin & (light < .78)] = STUFF.index("leather")
-    grey = ~seen & (light > .16)
+    out[warm & ~skin & (light < .8)] = STUFF.index("leather")
+    grey = ~seen & ~skin & (light > .16)
     out[grey] = STUFF.index("grey")
     return np.asarray(ndimage.median_filter(out, 5))
 
@@ -78,7 +81,8 @@ def _far(shape: tuple[int, int], a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def _filled(image: Rgba, hidden: np.ndarray) -> Rgba:
     """What an arm covered gets the colours around it."""
     out = image.copy()
-    known = (image[..., 3] > 200) & ~hidden
+    light = image[..., :3].astype(np.float32) @ np.array([.299, .587, .114], np.float32)
+    known = (image[..., 3] > 200) & (light > 62) & ~ndimage.binary_dilation(hidden, iterations=5)
     if not known.any():
         return out
     rows, cols = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
@@ -90,10 +94,10 @@ def _filled(image: Rgba, hidden: np.ndarray) -> Rgba:
     return out
 
 
-def whole(figure: Rgba, painted: np.ndarray, turned: object) -> Rgba:
+def whole(figure: Rgba, painted: np.ndarray, turned: object, thick: int) -> Rgba:
     """Grey trimmings look like the backdrop. Thin gaps inside the figure get their pixels back."""
-    solid = np.pad(figure[..., 3] > 128, 12)
-    gaps = (ndimage.binary_closing(solid, iterations=6) & ~solid)[12:-12, 12:-12]
+    solid = np.pad(figure[..., 3] > 128, 40)
+    gaps = (ndimage.binary_closing(solid, iterations=thick) & ~solid)[40:-40, 40:-40]
     out = figure.copy()
     out[gaps, :3] = (painted[:, ::-1] if turned else painted)[gaps]
     out[gaps, 3] = 255
@@ -132,15 +136,16 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     robe, plated = bool(note.get("robe")), bool(note.get("plated"))
     ys, xs = np.mgrid[:shape[0], :shape[1]]
     reach = {}
+    thick = float(note.get("thick", 1)) * BODY  # type: ignore[arg-type]
     for side in "rl":
         if f"shoulder_{side}" not in at:
             continue
         hand = at[f"wrist_{side}"] + (at[f"wrist_{side}"] - at[f"elbow_{side}"]) * .7
-        reach[f"arm_{side}_1"] = _far(shape, at[f"shoulder_{side}"], at[f"elbow_{side}"]) / (.052 * BODY)
-        reach[f"arm_{side}_2"] = _far(shape, at[f"elbow_{side}"], hand) / (.056 * BODY)
+        reach[f"arm_{side}_1"] = _far(shape, at[f"shoulder_{side}"], at[f"elbow_{side}"]) / (.052 * thick)
+        reach[f"arm_{side}_2"] = _far(shape, at[f"elbow_{side}"], hand) / (.056 * thick)
         sole = at[f"ankle_{side}"] + np.array([0, .03 * BODY])
-        reach[f"leg_{side}_1"] = _far(shape, at[f"hip_{side}"], at[f"knee_{side}"]) / (.055 * BODY)
-        shin = _far(shape, at[f"knee_{side}"], sole) / (.06 * BODY)
+        reach[f"leg_{side}_1"] = _far(shape, at[f"hip_{side}"], at[f"knee_{side}"]) / (.055 * thick)
+        shin = _far(shape, at[f"knee_{side}"], sole) / (.06 * thick)
         if view == "E":
             shin = np.minimum(shin, _far(shape, sole, sole + np.array([.075 * BODY, 0])) / (.05 * BODY))
         reach[f"leg_{side}_2"] = shin
@@ -151,14 +156,16 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     part = np.array(names)[nearest]
 
     chin = at["neck"][1] - .03 * BODY
-    stuff = materials(figure[..., :3])
+    stuff = materials(figure[..., :3], note)
     hair = ndimage.binary_opening(stuff == STUFF.index("hair"), iterations=1) & solid
     head = solid & (ys < chin)
     arm_up = np.isin(part, [n for n in names if n.startswith("arm")]) & (ys > chin - .02 * BODY)
-    head &= ~arm_up
+    head &= ~arm_up | hair
     # Hair that hangs below the chin belongs to the head; seen from the front it lies behind the body.
+    locks, _ = ndimage.label(hair)
+    hair = np.isin(locks, np.unique(locks[hair & (ys < chin - .03 * BODY)]))
     tails = hair & (ys >= chin) & (ys < at["hips"][1] + .1 * BODY)
-    hem = at["hips"][1] + (.24 if robe else .055) * BODY
+    hem = at["hips"][1] + (.28 if robe else .055) * BODY
     skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & (
         (ys < hem) | ((stuff == STUFF.index("cloth")) & (ys < at["knee_r"][1] + .03 * BODY)))
     owner = np.where(head | tails, "head", np.where(skirt, "body", part))
@@ -166,11 +173,34 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         astray = np.char.startswith(owner, "leg") & (np.minimum(
             reach["leg_r_1"], reach["leg_r_2"]) > float(note.get("leg", 1.0)))  # type: ignore[arg-type]
         owner = np.where(astray, "", owner)
-    if not plated:  # trousers beside a hand
-        grey = ndimage.binary_opening(stuff == STUFF.index("grey"), iterations=2)
-        owner = np.where(grey & np.char.startswith(owner, "arm"), "", owner)
+    if view == "E":  # the whole hand and its cuff go along with the arm
+        by_hand = (np.abs(ys - at["wrist_r"][1] - .02 * BODY) < .1 * BODY) & (owner == "body")
+        cuff = (reach["arm_r_2"] < 1.7) & (stuff == STUFF.index("leather"))
+        owner = np.where(by_hand & (cuff | (
+            (reach["arm_r_2"] < 3.5) & (stuff == STUFF.index("skin")))), "arm_r_2", owner)
+    if robe:  # a sleeve ends at the hand, and the robe behind it goes on
+        palm = ndimage.binary_dilation(ndimage.binary_opening(
+            stuff == STUFF.index("skin"), iterations=2), iterations=4)
+        for side in "rl" if view != "E" else "r":
+            past = (ys > at[f"wrist_{side}"][1] - .01 * BODY) & ~palm & (stuff == STUFF.index("cloth"))
+            past = ndimage.binary_dilation(past, iterations=3) & ~palm
+            owner = np.where(past & np.char.startswith(owner, f"arm_{side}"), "body", owner)
+    elif view == "E" and not (plated or note.get("gloves")):  # what lies behind the hand is no hand
+        palm = ndimage.binary_dilation(ndimage.binary_opening(
+            stuff == STUFF.index("skin"), iterations=2), iterations=4)
+        low = ys > at["wrist_r"][1] + float(note.get("low", .045)) * BODY  # type: ignore
+        owner = np.where(low & ~palm & np.char.startswith(owner, "arm"), "", owner)
     loose = solid & (owner != "head") & (stuff == STUFF.index("accent")) & (
         np.min(np.stack(list(reach.values())), 0) > 1.25)  # a cape beside the body
+    if view == "E" and note.get("cape") == "cloth":  # one of the colour of the tabard
+        limb = np.char.startswith(owner, "arm") | np.char.startswith(owner, "leg") | (owner == "")
+        cloak = ndimage.binary_opening(stuff == STUFF.index("cloth"), iterations=3)
+        loose |= solid & limb & ndimage.binary_dilation(cloak, iterations=9) & (
+            ys > at["shoulder_r"][1]) & (xs < at["elbow_r"][0])
+        lining = (stuff == STUFF.index("leather")) | (stuff == STUFF.index("skin"))
+        loose |= solid & limb & ndimage.binary_dilation(lining, iterations=4) & (
+            ys > at["elbow_r"][1]) & (xs < at["wrist_r"][0] - .035 * BODY)
+    owner = np.where(loose, "back", owner)
 
     out: dict[str, Rgba] = {}
 
@@ -185,11 +215,14 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         layer[..., 3] = np.minimum(layer[..., 3], (soft * 255).round()).astype(np.uint8)
         out[name] = layer
 
-    behind = tails if view == "S" else np.zeros_like(tails)
+    behind = tails if view == "S" and not note.get("beard") else np.zeros_like(tails)
     keep("back", (behind | loose) & solid)
     keep("head", solid & (owner == "head") & ~behind)
     trunk = solid & (owner == "body") & ~loose
     middle = ndimage.binary_closing(np.pad(trunk, 60), iterations=26)[60:-60, 60:-60]
+    sides = np.where(trunk, xs, xs.max()).min(1), np.where(trunk, xs, 0).max(1)
+    middle |= (xs >= sides[0][:, None]) & (xs <= sides[1][:, None]) & np.char.startswith(owner, "arm")
+    middle |= reach["body"] < .92
     covered = middle & solid & ~trunk & ~loose & (ys > chin) & (ys < hem)
     # Below the chin the chest goes on for a little, so that a nod opens no gap.
     neckline = (np.abs(xs - at["neck"][0]) < .07 * BODY) & (ys >= chin - .04 * BODY) & (
@@ -215,12 +248,14 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
     picture = np.asarray(Image.open(sheet).convert("RGB"))
     pieces: list[tuple[str, str, Rgba]] = []
     saved: dict[str, object] = {}
+    span = int(note.get("window", 235))  # type: ignore[call-overload]
     for view, column in VIEWS.items():
-        left, right = column - 200, column + 200
+        left, right = column - span, column + span
         figure = cut_out(picture[:, max(left, 0):right])
         if view == "E" and note.get("faces_left"):
             figure = figure[:, ::-1].copy()
-        figure = whole(figure, picture[:, max(left, 0):right], note.get("faces_left") and view == "E")
+        figure = whole(figure, picture[:, max(left, 0):right],
+                       note.get("faces_left") and view == "E", int(note.get("close", 6)))  # type: ignore
         rows = np.nonzero((figure[..., 3] > 128).sum(1) > 4)[0]
         foot = (column - max(left, 0), float(rows.max() + 1))
         if view == "E" and "iris" in note:
@@ -257,7 +292,13 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
         saved[view]["layers"][part]["box"] = [*spot, layer.width, layer.height]  # type: ignore[index]
     FOLDER.mkdir(parents=True, exist_ok=True)
     atlas.save(FOLDER / f"{name}.webp", quality=92, method=6)
-    made_of = materials(np.asarray(atlas.convert("RGB"))) * (np.asarray(atlas)[..., 3] > 0)
+    made_of = materials(np.asarray(atlas.convert("RGB")), note) * (np.asarray(atlas)[..., 3] > 0)
+    for (_, part, layer), (x, y) in zip(small, spots, strict=True):  # olive trimmings are no hair
+        if part not in ("head", "back"):
+            piece = made_of[y:y + layer.height, x:x + layer.width]
+            piece[piece == STUFF.index("hair")] = STUFF.index(str(note.get("green", "leather")))
+            if part.startswith("leg") and note.get("leggings"):
+                piece[(piece == STUFF.index("cloth")) | (piece == 0)] = STUFF.index("grey")
     if not note.get("plated"):  # the white of the eyes is not a piece of the trousers
         for (_, part, layer), (x, y) in zip(small, spots, strict=True):
             if part == "head":

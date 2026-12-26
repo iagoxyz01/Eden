@@ -26,7 +26,7 @@ from spriteforge.fighter.gear import GEAR
 from spriteforge.overworld import skin
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import parse_hex
-from spriteforge.render.raster import Camera, Rendered, Scene, Vec, render
+from spriteforge.render.raster import Camera, Prim, Rendered, Scene, Vec, render
 
 SOFT = 2  # frames are composed at twice the final size
 _SHORTEST = 0.42  # of a limb that points at the viewer
@@ -96,6 +96,7 @@ class _Figure:
         elif self.view in "SN" and animation.strike == "weapon" and pose["arm_r"] > 40:
             # A blow straight ahead would hide behind the body, so it comes from the side.
             pose = {**pose, "arm_r_out": pose["arm_r_out"] + 38 * min(1.0, (pose["arm_r"] - 40) / 60)}
+        self.upright = animation.strike is None and spec.equipment.weapon in ("spear", "staff")
         self.spec, self.pose = spec, pose
         self.posed = pose_character(spec, pose, base)
         self.rest = pose_character(spec, {**REST, "arm_r_out": 0, "arm_l_out": 0}, "SENW".index(
@@ -109,6 +110,15 @@ class _Figure:
             return np.asarray((self.flat(posed, "hip_r") + self.flat(posed, "hip_l")) / 2)
         x, y, z = posed.joints[name] if name in posed.joints else posed.anchors[name]
         return np.asarray(np.array([x, y - z * self.slope]) / self.size)
+
+    def along(self) -> np.ndarray:
+        """The weapon as the viewer sees it, as a share of its length."""
+        tip, hand = self.posed.anchors["weapon_tip"], self.posed.joints["wrist_r"]
+        way = (self.flat(self.posed, "weapon_tip") - self.flat(self.posed, "wrist_r")) * self.size
+        way = way / max(float(np.linalg.norm(tip - hand)), 1e-6)
+        if self.upright and self.view in "SN":  # carried beside the body, not across it
+            way[0] = .06 * (-1 if self.view == "S" else 1)
+        return np.asarray(way)
 
     def depth(self, name: str) -> float:
         """How much nearer to the viewer than the middle of the body."""
@@ -312,7 +322,7 @@ def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction
             whole = fallen @ matrix
             points.append(rim @ whole[:2, :2].T + whole[:2, 2])
     if spec.equipment.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
-        way = who.flat(who.posed, "weapon_tip") - who.flat(who.posed, "wrist_r")
+        way = who.along()
         gear = GEAR[PAINTED[spec.equipment.weapon]]
         way = way / max(math.hypot(*way), 1e-6) * gear.length * .9
         points.append(np.array([_apply(fallen, hands["wrist_r"] + way * end)
@@ -373,10 +383,8 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
     gear = spec.equipment
     modelled = {"flash"}
     if gear.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
-        way = who.flat(who.posed, "weapon_tip") - who.flat(who.posed, "wrist_r")
-        reach = float(np.linalg.norm(who.posed.anchors["weapon_tip"] - who.posed.joints["wrist_r"]))
         items.append(_Item("weapon", order["r"] + .15, _held(
-            gear.weapon, hands["wrist_r"], way * who.size / max(reach, 1e-6), spec, canvas, size)))
+            gear.weapon, hands["wrist_r"], who.along(), spec, canvas, size)))
     elif gear.weapon != "none":
         modelled.add("weapon")
     if gear.off_hand in PAINTED:
@@ -392,9 +400,9 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
         side = "l" if name == "off_hand" or gear.weapon == "bow" else "r"
         gap = (hands[f"wrist_{side}"] - who.flat(who.posed, f"wrist_{side}")) * u
         moved = replace(camera, pivot=(camera.pivot[0] + gap[0], camera.pivot[1] - gap[1]))
-        made = render(Scene(prims), moved, _materials(spec), "anime", spec.view.light).rgba
+        made = _modelled(prims, moved, spec)
         items.append(_Item(name, 9 if name in ("energy", "flash") else order[side] + (
-            .3 if name == "off_hand" else .15), Image.fromarray(made).convert("RGBa")))
+            .3 if name == "off_hand" else .15), made))
     effects: list[Overlay] = []
     glow = spec.appearance.materials.get("glow", "#8fd3ff")
     if who.pose["charge"] > .02:
@@ -409,9 +417,24 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
                  {k: tuple(_apply(canvas, v) / SOFT) for k, v in joints.items()}, effects)
 
 
-def _materials(spec: CharacterSpec) -> dict[str, str]:
+def _modelled(prims: list[Prim], camera: Flat, spec: CharacterSpec) -> Image.Image:
+    """Things without a painting, such as a shield. Only the part of the canvas they cover is worked out."""
     from spriteforge.render.character import character_materials
-    return character_materials(spec)
+
+    middle = [camera.project(p.center) for p in prims]
+    room = [float(np.max(p.radii)) * 1.8 * camera.scale + 4 for p in prims]
+    left = int(max(0, min(m[0] - r for m, r in zip(middle, room, strict=True))))
+    top = int(max(0, min(m[1] - r for m, r in zip(middle, room, strict=True))))
+    right = int(min(camera.width, max(m[0] + r for m, r in zip(middle, room, strict=True))))
+    low = int(min(camera.height, max(m[1] + r for m, r in zip(middle, room, strict=True))))
+    whole = Image.new("RGBa", (camera.width, camera.height))
+    if right - left < 2 or low - top < 2:
+        return whole
+    window = Flat(right - left, low - top, (camera.pivot[0] - left, camera.pivot[1] - top),
+                  camera.scale, camera.pitch)
+    made = render(Scene(prims), window, character_materials(spec), "anime", spec.view.light).rgba
+    whole.paste(Image.fromarray(made).convert("RGBa"), (left, top))
+    return whole
 
 
 def _flatten(items: Iterable[_Item], size: tuple[int, int]) -> Rendered:
