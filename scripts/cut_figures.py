@@ -68,7 +68,7 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     out[skin] = STUFF.index("skin")
     out[warm & ~skin & (light < .8)] = STUFF.index("leather")
     grey = ~seen & ~skin & (light > .16)
-    out[grey] = STUFF.index("grey")
+    out[grey] = STUFF.index("skin" if "bone" in note else "grey")
     return np.asarray(ndimage.median_filter(out, 5))
 
 
@@ -204,7 +204,7 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
 
         fore = np.char.startswith(owner, "arm") & np.char.endswith(owner, "_2")
         strange = np.char.startswith(owner, "arm") & ~near(note["arm_of"]) & (
-            (reach["body"] < 1.1) | (view == "E"))
+            reach["body"] < (1.1 if view != "E" else 1.3 if "bone" in note else 99))
         if "fore" in note:
             strange |= fore & ~near(note["fore"]) & ((reach["body"] < 1.7) | (view == "E"))
         if view == "E" and "hand_end" in note:
@@ -293,6 +293,9 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
 
 def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
     picture = np.asarray(Image.open(sheet).convert("RGB"))
+    for x, y, w, h in note.get("mend", []):  # type: ignore[attr-defined]
+        picture = picture.copy()  # a mistake of the painter gets the colour on its left
+        picture[y:y + h, x:x + w] = np.median(picture[y:y + h, x - 6:x].reshape(-1, 3), 0)
     pieces: list[tuple[str, str, Rgba]] = []
     saved: dict[str, object] = {}
     span = int(note.get("window", 235))  # type: ignore[call-overload]
