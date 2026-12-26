@@ -20,6 +20,8 @@ REST: dict[str, float] = {
     "squash": 0, "sway": 6, "wing": 20, "eyes": 1, "draw": 0,
     # Whole-body spin, energy between the hands, muzzle flash, and where a gun points (90 = ahead).
     "turn": 0, "charge": 0, "flash": 0, "aim": 88,
+    # 1 puts the weapon away on the back, for moves that need both hands.
+    "stow": 0,
 }
 JOINTS = frozenset(REST)
 
@@ -61,14 +63,18 @@ def _gait(
     return keys
 
 
+# Weight on both legs, one a little ahead of the other.
+_STAND = {"leg_l": 10.0, "leg_r": -8.0, "knee_l": 4.0, "knee_r": 5.0}
+
 # Every character is sized to fit these; a game genre adds its own clips.
 CORE: dict[str, AnimationSpec] = {
     a.name: a
     for a in [
         AnimationSpec(name="idle", frames=4, frame_ms=180, keyframes=[
-            _k(0, squash=0, wing=35), _k(0.25, wing=-25, bob=-0.006, squash=0.05, sway=7),
-            _k(0.5, bob=-0.014, squash=0.12, sway=9, arm_r=9, arm_l=5, wing=35, wrist=101),
-            _k(0.75, wing=-25, bob=-0.006, squash=0.05, sway=7),
+            _k(0, **_STAND, squash=0, wing=35),
+            _k(0.25, **_STAND, wing=-25, bob=-0.006, squash=0.05, sway=7),
+            _k(0.5, **_STAND, bob=-0.014, squash=0.12, sway=9, arm_r=9, arm_l=5, wing=35, wrist=101),
+            _k(0.75, **_STAND, wing=-25, bob=-0.006, squash=0.05, sway=7),
         ]),
         AnimationSpec(name="walk", frames=8, frame_ms=100, keyframes=_gait(
             30, 48, 34, 3, 0.020, 26, 14)),

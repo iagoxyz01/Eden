@@ -52,7 +52,7 @@ def genre_info(game: Genre) -> dict[str, Any]:
     return {
         "name": game.name, "title": game.title, "view": game.view, "size": game.size,
         "directions": [d.value for d in game.directions], "animations": list(game.animations),
-        "example": game.example, "extras": len(game.extras)}
+        "example": game.example, "extras": len(game.extras), "foes": list(game.foes)}
 
 
 @router.get("/genres")
