@@ -355,7 +355,8 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
     return (level.sections[0], *chosen, *level.sections[len(level.sections) - last:])
 
 
-_FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee"}
+_FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee", "toucan",
+           "dragonfly", "jellyfish", "dolphin", "whale", "seahorse"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
 MAX_FOES = 6
 
