@@ -171,6 +171,54 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "rig": "quadruped", "skin": "#7d8291"}),
 ]
 
+# Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
+CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"vacas?|bois?|touros?|cows?|bull", "cow", 0.95, {
+        "skin": "#efe9e2", "hair": "#3d3340", "belly": "#e8a69c", "boots": "#4a3b40"}),
+    (r"porc[oa]s?|porquinh[oa]|leit(?:ao|oes)|pigs?", "pig", 0.8, {
+        "skin": "#eea6a2", "hair": "#d97f86", "belly": "#f6c1b6", "boots": "#8f5458"}),
+    (r"ovelhas?|carneir[oa]s?|sheep|lambs?", "sheep", 0.8, {
+        "skin": "#f1ecdf", "hair": "#4a4152", "belly": "#d9cdbd", "boots": "#2f2936"}),
+    (r"caval[oa]s?|egua|potro|horses?|pony", "horse", 1.05, {
+        "skin": "#a5653b", "hair": "#4b2c2c", "belly": "#f0e4d0", "boots": "#3c2b30"}),
+    (r"galinhas?|galos?|pintinhos?|chickens?|hens?|rooster", "chicken", 0.62, {
+        "skin": "#f4efe3", "hair": "#d8cdbb", "belly": "#d8413f", "wing": "#dfd5c4", "gold": "#efa93a"}),
+    (r"aranhas?|tarantula|spiders?", "spider", 0.9, {
+        "skin": "#5f4b78", "hair": "#8a72a8", "belly": "#d8413f", "eye": "#ff5a4a"}),
+    (r"caranguejos?|siris?|crabs?", "crab", 0.8, {
+        "skin": "#d9553c", "hair": "#b23a3a", "belly": "#f0b48a"}),
+    (r"cobras?|serpentes?|snakes?|naja", "snake", 0.9, {
+        "skin": "#5f9e45", "hair": "#37694a", "belly": "#ead98f", "eye": "#c33025"}),
+    (r"olho voador|olho gigante|olhos voadores|beholder|flying eye", "eye", 0.9, {
+        "skin": "#8c4a8f", "hair": "#6a3a7c", "wing": "#5b3370", "glow": "#e8a53a", "eye": "#241c33"}),
+    (r"plantas? carnivoras?|planta monstro|carnivorous plant|man.eating plant", "plant", 1.0, {
+        "skin": "#cf3f4f", "hair": "#4a9a4c", "belly": "#f0b9a4", "eye": "#4a1830"}),
+    (r"golens?|golems?", "golem", 1.1, {
+        "skin": "#848a99", "hair": "#5f9b50", "glow": "#66e0f0"}),
+    (r"dragao|dragoes|dragon", "dragon", 1.15, {
+        "skin": "#b8453c", "hair": "#6e2c3e", "belly": "#f0c27a", "wing": "#8a3044", "eye": "#ffd84a"}),
+]
+
+
+def find_creature(text: str) -> tuple[str, float, dict[str, str]] | None:
+    """The animal or monster that the text is about, or ``None`` if it is about somebody.
+
+    "Cavaleiro com escudo de dragão" and "domador de cobras" are people.
+    """
+    found = [(m.start(), rig, size, colours) for words, rig, size, colours in CREATURES
+             if (m := re.search(rf"\b(?:{words})\b", text))]
+    if not found:
+        return None
+    start, rig, size, colours = min(found, key=lambda f: f[0])
+    before = text[:start]
+    somebody = any((m := re.search(p, text)) and m.start() < start for p, _ in ARCHETYPES)
+    if somebody or re.search(
+            r"\b(?:d[eoa]s?|com|n[oa]|of|with|on|the|homem|mulher|menin[oa]|cabeca|cara) $|"
+            r"\b(?:homem|mulher|menin[oa]|man|woman|boy|girl)\b", before):
+        return None
+    return rig, size, colours
+
+
 HAIR_WORDS = [
     (r"careca|bald|sem cabelo", "none"),
     (r"rabo de cavalo|ponytail", "ponytail"),
@@ -327,11 +375,13 @@ def _denied(pattern: str, text: str) -> bool:
 
 
 def design_from_prompt(
-    prompt: str, seed: int = 0, *, tall: bool = False, weapon_hint: str | None = None
+    prompt: str, seed: int = 0, *, tall: bool = False, weapon_hint: str | None = None,
+    creatures: bool = True,
 ) -> Design:
     """Turn a sentence into a concrete, serialisable character design.
 
     ``tall`` and ``weapon_hint`` come from a game genre and yield to what the text says.
+    ``creatures`` off keeps to two legs, for fighters, whose animals stand like people.
     """
     text = fix_typos(prompt)
     rng = random.Random(seed)
@@ -342,6 +392,11 @@ def design_from_prompt(
             matched = True
             for key, value in values.items():
                 preset.setdefault(key, value)
+
+    creature = find_creature(text) if creatures else None
+    if creature:
+        matched = True
+        preset = {"rig": creature[0], "height": creature[1]}
 
     materials = dict(DEFAULT_MATERIALS)
     # The seed varies only what the text leaves open.
@@ -376,6 +431,8 @@ def design_from_prompt(
     elif re.search(r"\brobe|vestido|\bdress\b|\bmanto", text):
         outfit = "robe"
 
+    if creature:
+        materials.update(creature[2])
     bound, free = read_colors(text)
     if re.search(r"black[ -]?power|afro|dread|pele (?:escura|negra|preta)|(?:dark|black) skin", text) \
             and "hair_color" not in preset:

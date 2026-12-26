@@ -73,7 +73,13 @@ from spriteforge.pixel.color import parse_hex
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
 from spriteforge.refine import Refiner
-from spriteforge.render.character import fit_body_scale, palette_for, render_character, strike_boxes
+from spriteforge.render.character import (
+    fit_body_scale,
+    genre_clips,
+    palette_for,
+    render_character,
+    strike_boxes,
+)
 from spriteforge.render.props import turns
 from spriteforge.reproducibility import apply_profile, environment
 from spriteforge.standalone import StandaloneResult, render_standalone
@@ -172,7 +178,8 @@ class SpriteForge:
             raise FileExistsError(f"character {ident!r} already exists")
         root = derive_seed(0, ident, prompt) if seed is None else seed
         design = design_from_prompt(
-            prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None)
+            prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None,
+            creatures=genre != "luta")
         view_spec = ViewSpec.preset(view)
         if game and view == "side":
             view_spec.quarter = 24  # show some of the face and chest, as side-view games do
@@ -251,7 +258,8 @@ class SpriteForge:
         if game.has_character and character_id:
             made.append(GenerationRequest(
                 task="character_animation", character_id=character_id,
-                animations=list(game.animations), backend=backend, seed=None))
+                animations=genre_clips(self.workspace.load_character(character_id), genre),
+                backend=backend, seed=None))
         for task, prompt, width, height in game.extras:
             made.append(GenerationRequest(
                 task=task, prompt=prompt, width=width, height=height,  # type: ignore[arg-type]

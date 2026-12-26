@@ -248,8 +248,8 @@ def _liquid(kind: str, phase: float = 0.0) -> Callable[[int, np.random.Generator
             return level
         for _ in range(max(2, round(size * size / 256 * 1.6))):
             x, y = (int(v) for v in rng.integers(0, size, 2))
-            age = (rng.random() + phase) % 1
-            wide = round(5 * float(np.sin(np.pi * age)))
+            beat = (rng.random() + phase) % 1
+            wide = round(5 * float(np.sin(np.pi * beat)))
             for dx in range(-wide // 2, wide // 2 + 1 if wide else 0):
                 level[y, (x + dx) % size] = GROUND + 1
             if wide >= 4:

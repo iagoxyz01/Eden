@@ -27,9 +27,11 @@ class Posed:
 
 
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
+    from spriteforge.animation.creatures import CREATURES  # they build on the helpers below
+
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
-        "quadruped": _quadruped,
+        "quadruped": _quadruped, **CREATURES,
     }[spec.appearance.rig]
     yaw += pose["turn"]
     posed = builder(spec, {**pose, "yaw": yaw})
