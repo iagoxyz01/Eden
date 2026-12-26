@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, turned_head
@@ -25,6 +25,8 @@ FOLDER = Path(__file__).parent.parent / "data" / "fighter_heads"
 OWN = "own"  # the head that the body was painted with
 _FLAGS = tuple(MADE_OF.index(k) for k in ("skin", "hair", "cloth"))
 HEAD = PARTS.index("head") + 1
+# bodies painted with a beard over the neck, which has to be drawn under any other head: half its width
+_HIDDEN_NECK = {"baixinho": 0.045}
 
 # style -> its name and the words that ask for it; the first match wins
 STYLES: dict[str, tuple[str, str]] = {
@@ -81,6 +83,8 @@ def style_of(text: str, body: str) -> str | None:
         return "ninja"
     found = next((s for s, (_, words) in STYLES.items()
                   if s in drawn and re.search(rf"\b(?:{words})\b", clean)), None)
+    if body in _HIDDEN_NECK and found == "careca" and re.search(r"\b(?:barba|barbud[oa]|beard)", clean):
+        return None  # that is how it was painted
     girl = r"\b(?:menina|menininha|garotinha|girl)s?\b"
     if not found and body == "crianca" and re.search(girl, clean):
         return "chanel"  # the child was painted as a boy
@@ -157,6 +161,65 @@ def _nape(
     return np.asarray(back), np.asarray((away @ ahead > 0.048) & (away @ down < 0.1))
 
 
+def _draw_neck(
+    image: np.ndarray, limbs: np.ndarray, stuff: np.ndarray, face: np.ndarray,
+    joints: Mapping[str, np.ndarray], half: float, ground: tuple[float, float], scale: float,
+) -> None:
+    """Draws the neck from the collar to under the jaw, behind the face and the arms, for a body that
+    never had one. The collar, torn where the beard lay on it, gets one clean line."""
+    def spot(name: str) -> np.ndarray:
+        return np.array([ground[0] + joints[name][0] * scale, ground[1] - joints[name][1] * scale])
+
+    skin, wide = MADE_OF.index("skin"), half * scale
+    y, x = np.mgrid[: image.shape[0], : image.shape[1]]
+    nose = spot("nose")
+    ear = np.mean([spot(k) for k in ("ear_r", "ear_l") if k in joints], axis=0)
+    top, base = ear * 0.72 + nose * 0.28, spot("neck")
+    trunk = (limbs == 0) & (image[..., 3] > 127)
+    cloth = trunk & (stuff != skin) & shrink(trunk, 7)
+    ys, xs = np.nonzero(cloth)
+    shift = -0.35
+    if len(xs):  # a body that lies back or rolls up has its collar beside the joint
+        nearest = np.hypot(xs - base[0], ys - base[1]).argmin()
+        gap = np.array([xs[nearest], ys[nearest]]) - base
+        ahead = float(gap[0] * np.sign(nose[0] - ear[0]))
+        if np.hypot(*gap) > 1.3 * wide or ahead > 0.3 * wide:
+            base, shift = np.array([xs[nearest], ys[nearest]], dtype=float), 0.2 if ahead > 0 else 0.9
+    up = (top - base) / max(float(np.hypot(*(top - base))), 1e-6)
+    out = np.array([-up[1], up[0]])
+    out = -out if out @ (nose - ear) < 0 else out
+    base = base + out * wide * shift
+    edge = [(-1.2, -0.7), (0.0, -1.05), (None, -0.95), (None, 0.95), (0.0, 1.2), (-1.4, 1.1)]
+    points = [(top if along is None else base + up * wide * along) + out * wide * aside
+              for along, aside in edge]
+    mask = Image.new("L", (image.shape[1], image.shape[0]))
+    ImageDraw.Draw(mask).polygon([(float(px), float(py)) for px, py in points], fill=255)
+    zone = np.asarray(mask) > 127
+    height = (x - base[0]) * up[0] + (y - base[1]) * up[1]
+    aside = np.abs((x - base[0]) * out[0] + (y - base[1]) * out[1])
+    middle = (base + top) / 2
+    around = np.hypot(x - middle[0], y - middle[1]) < 3 * wide
+    even = np.asarray(Image.fromarray((trunk * 255).astype(np.uint8)).filter(
+        ImageFilter.GaussianBlur(0.011 * scale))) > 127
+    high = (height > 0.12 * wide) & (aside < 3 * wide)
+    torn = (limbs == 0) & around & (high | (stuff == skin) | trunk & ~even)
+    image[torn] = 0
+    limbs[torn] = stuff[torn] = 0
+    notch = even & around & ~high & (image[..., 3] < 128) & (limbs == 0)
+    if notch.any() and (cloth & around).any():
+        image[notch] = (*np.median(image[cloth & around][:, :3], axis=0).round().astype(np.uint8), 255)
+        stuff[notch] = MADE_OF.index("cloth")
+    solid = image[..., 3] > 127
+    whole = solid | zone
+    whole |= closed(whole, 2 * round(0.012 * scale) + 1) & _near(zone, round(0.02 * scale))
+    bare = whole & ~solid
+    tone = np.median(image[face & (stuff == skin)][:, :3], axis=0) * (0.86, 0.77, 0.72)
+    image[bare] = (*tone.round().astype(np.uint8), 255)
+    collar = _near(solid & (limbs == 0), 1)
+    image[bare & (~shrink(whole, 5) | collar), :3] = (38, 24, 30)
+    limbs[bare], stuff[bare] = HEAD, skin
+
+
 def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -> Drawing:
     margin = round(0.35 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
@@ -175,7 +238,8 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     throat = np.hypot(x - ground[0] - neck[0] * drawing.scale, y - ground[1] + neck[1] * drawing.scale)
     skin = stuff == MADE_OF.index("skin")
     nape, chin = _nape(drawing, ground, x, y)
-    old &= ~(skin & ((throat < 0.04 * drawing.scale) & ~chin | nape))
+    if physique.name not in _HIDDEN_NECK:
+        old &= ~(skin & ((throat < 0.04 * drawing.scale) & ~chin | nape))
     # the ink around the old hair goes with it, unless it also draws the body
     ink = (stuff == 0) & ~arms & _near(stuff == MADE_OF.index("hair"), 8)
     old |= ink & ~_near((stuff > 0) & ~old, 2)
@@ -202,6 +266,9 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     if slit.any() and lit.any():
         image[slit] = (*(np.median(image[lit][:, :3], axis=0) * 0.78).round().astype(np.uint8), 255)
         limbs[slit], stuff[slit] = HEAD, MADE_OF.index("skin")
+    if physique.name in _HIDDEN_NECK and lit.any():
+        _draw_neck(image, limbs, stuff, new, drawing.joints, _HIDDEN_NECK[physique.name], ground,
+                   drawing.scale)
     ys, xs = np.nonzero(image[..., 3])
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     return Drawing(image[y0:y1, x0:x1], (ground[0] - x0, ground[1] - y0), drawing.scale,

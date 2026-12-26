@@ -5,6 +5,7 @@
 - Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
 - Profissões, montarias, dez animais e armas de rua em pixel art.
 - Crianças lutadoras com pescoço e braços de criança.
+- Oito cabeças novas para o lutador baixinho, com pescoço desenhado em todas as poses.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
 
 ## 0.2.0

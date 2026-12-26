@@ -31,14 +31,15 @@ _INK = np.array([24, 20, 30], np.float32)
 # Ahead of the eye and up from it, in body heights: where the skin ends and the beard begins.
 _CHEEK = ((-0.080, 0.012), (-0.062, 0.0), (-0.050, -0.026), (-0.030, -0.040), (-0.014, -0.034),
           (-0.002, -0.026), (0.03, -0.024))
-_BEARDED = {"baixinho", "gigante"}  # painted with one, whatever the haircut
+_BEARDED = {"baixinho", "gigante"}  # painted with one; the other heads of baixinho have none
 
 
-def asked(prompt: str, body: str = "") -> list[str]:
+def asked(prompt: str, body: str = "", head: str | None = None) -> list[str]:
+    bearded = body in _BEARDED and not (head and body == "baixinho")
     text = plain(prompt)
     return [name for name, (_, words) in MARKS.items()
             if re.search(rf"\b(?:{words})\b", text) and not re.search(rf"{_NO}(?:{words})\b", text)
-            and not (name in ("barba", "bigode") and body in _BEARDED)]
+            and not (name in ("barba", "bigode") and bearded)]
 
 
 def beard_colour(prompt: str, hair: str) -> str:

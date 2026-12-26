@@ -530,6 +530,20 @@ def test_a_text_chooses_the_haircut() -> None:
         heads.chosen("atletico", "", "peruca")
 
 
+def test_the_short_man_has_a_neck_under_every_head_without_his_beard() -> None:
+    assert {"careca", "moicano", "longo", "ninja", "afro"} <= set(heads.styles("baixinho"))
+    assert heads.chosen("baixinho", "anão careca barbudo") is None  # painted that way
+    assert marks.asked("anão de moicano com barba", "baixinho", "moicano") == ["barba"]
+    assert marks.asked("anão com barba", "baixinho") == []
+    for pose, drawing in kit.paint(COLOURS, "baixinho", poses=["idle", "jab", "sweep", "tuck", "win"],
+                                   head="careca").items():
+        at, k = drawing.joints, drawing.scale
+        ear = np.mean([at[e][:2] for e in ("ear_r", "ear_l") if e in at], axis=0)
+        under = (ear * 0.72 + at["nose"][:2] * 0.28) * 0.6 + at["neck"][:2] * 0.4
+        x, y = round(drawing.ground[0] + under[0] * k), round(drawing.ground[1] - under[1] * k)
+        assert drawing.image[y, x, 3] > 200, pose
+
+
 def test_black_power_and_dreads_fit_every_person_that_has_them() -> None:
     hair = kit.MADE_OF.index("hair")
     colours = {"skin": "#e0a070", "hair": "#30a040", "cloth": "#f0f0f4", "cape": "#b02030"}

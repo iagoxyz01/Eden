@@ -605,7 +605,7 @@ class SpriteForge:
             left = not_drawn(text)
             if physique.creature and skirt.asked(text, "#000000"):
                 left.append("vestido ou saia")
-            drawn_on = [m for m in marks.asked(text, drawn)
+            drawn_on = [m for m in marks.asked(text, drawn, head)
                         if own_head or m == "tatuagem"] if not physique.creature else []
             if "mask" in pieces:  # it hides the face
                 drawn_on = [m for m in drawn_on if m == "tatuagem"]
