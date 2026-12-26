@@ -104,7 +104,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
           (("vfx", "projetil amarelo", 32, 32), ("vfx", "explosao", 96, 96), *_HITS,
            ("object", "tanque de guerra", 96, 64), ("object", "granada", 32, 32),
            ("background", "deserto", 384, 216)), "soldado moderno verde", tall=True, weapon="rifle",
-          foes=("torreta", "drone", "zumbi", "robô vermelho")),
+          foes=("torreta", "drone", "zumbi sem arma", "robô vermelho")),
     Genre("tiro_topo", "Tiro visto de cima (twin-stick)", r"twin.?stick|tiro (?:de|visto de) cima",
           "topdown", 64, tuple(EIGHT_DIRECTIONS), ("idle", "walk", "run", *_GUNPLAY, "shoot_auto",
                                                    "run_shoot", "throw_item", "roll", "dash",
