@@ -98,25 +98,28 @@ function countMoves() {
   $("#count").textContent = `(${all.filter((c) => c.checked).length} escolhidas)`;
 }
 
+const paintedGenres = () => state.capabilities.genres.filter((g) => g.painted).map((g) => g.title).join(", ");
+
 function applyBackend() {
   if (!state.capabilities) return;
   const form = $("#character");
-  const allowed = !form.hidden && form.genre.value === "luta";
+  const genre = genreOf(form);
+  const allowed = !form.hidden && Boolean(genre?.painted);
   const select = $("#backend");
   for (const opt of select.options) opt.disabled = fighterBackend(opt.value) && !allowed;
   if (fighterBackend(select.value) && !allowed) select.value = "auto";
   const fighter = allowed && fighterBackend(select.value);
-  const genre = genreOf(form);
   $("#body").hidden = !fighter;
+  if ($("#role")) $("#role").parentElement.hidden = genre?.name === "luta";
   $("#preview-mode").hidden = fighter || Boolean(genre && !genre.animations.length) ||
     !state.capabilities.backends.some(b => b.name === "procedural" && b.ready);
   $("#character-style").hidden = fighter;
   form.view.closest(".row").hidden = fighter || form.hidden || Boolean(genre && !genre.animations.length);
   $("#moves").hidden = fighter || Boolean(genre && !genre.animations.length);
   form.eight.parentElement.hidden = fighter || Boolean(genre && !genre.animations.length);
-  $("#backend-help").textContent = fighter ? "Lutador anime: poses e resolução definidas pelo motor; extras usam modo automático."
-    : allowed ? "Escolha Kit/Anime para lutadores pintados; os demais motores usam a configuração acima."
-      : "Kit/Anime de lutadores é exclusivo do gênero Luta. Para outros jogos, use um motor geral.";
+  $("#backend-help").textContent = fighter ? "Personagem anime pintado: movimentos e resolução definidos pelo motor; extras usam modo automático."
+    : allowed ? "Escolha Kit/Anime para personagens pintados; os demais motores usam a configuração acima."
+      : `Kit/Anime pinta personagens de: ${paintedGenres()}. Para outros jogos, use um motor geral.`;
 }
 
 function applyGenre() {
@@ -553,8 +556,9 @@ $("#character").onsubmit = (event) => {
       return;
     }
     if (["anime", "kit"].includes($("#backend").value)) {
-      if (!genre || genre.name !== "luta") throw new Error("Este motor cria lutadores: escolha o tipo de jogo Luta");
+      if (!genre?.painted) throw new Error(`Este motor pinta personagens de: ${paintedGenres()}`);
       await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, talents: $("#talents").value.trim(),
+        genre: genre.name, role: genre.name === "luta" ? "hero" : $("#role").value,
         ...bodyPicker.values() }, ...jobs.map(job => ({ ...job, style: "anime", backend: "auto" }))]);
       return;
     }
@@ -756,9 +760,9 @@ window.addEventListener("resize", draw);
       new Option("Livre (eu escolho tudo)", ""), ...caps.genres.map((g) => new Option(g.title, g.name)));
     $("#character").genre.onchange = () => {
       applyGenre();
-      // The painted fighters are the best that this computer can make, so a fighting game begins with them.
+      // The painted characters are the best that this computer can make, so their games begin with them.
       const engine = $("#backend");
-      if ($("#character").genre.value === "luta" && engine.value === "auto" && [...engine.options].some((o) => o.value === "kit")) {
+      if (genreOf($("#character"))?.painted && engine.value === "auto" && [...engine.options].some((o) => o.value === "kit")) {
         engine.value = "kit";
         applyBackend();
       }
@@ -767,9 +771,11 @@ window.addEventListener("resize", draw);
     const ready = caps.backends.filter((b) => b.ready && b.name !== "mock");
     $("#backend").replaceChildren(
       new Option("Automático", "auto"),
-      ...ready.map((b) => new Option(b.neural ? `${b.name} (neural)` : b.name === "kit" ? "Lutador anime pronto" : "Desenho por código", b.name)));
+      ...ready.map((b) => new Option(b.neural ? `${b.name} (neural)` : b.name === "kit" ? "Personagem anime pronto" : "Desenho por código", b.name)));
     bodyPicker = physiquePicker(caps);
     $("#body").replaceChildren(
+      el("label", {}, "Papel no jogo", el("select", { id: "role" }, new Option("Herói", "hero"),
+        new Option("Inimigo comum", "enemy"), new Option("Chefe", "boss"))),
       el("label", {}, "Poderes, estilo de luta e golpes", el("textarea", { id: "talents", rows: 3, maxLength: 4000,
         placeholder: "Estilo de luta: muay thai. Poderes: fogo. Golpes: Bola de Fogo, Joelhada do Tigre" })),
       ...bodyPicker.fields);

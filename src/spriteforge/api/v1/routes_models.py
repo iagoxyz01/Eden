@@ -15,6 +15,7 @@ from spriteforge.domain.metadata import Task
 from spriteforge.domain.tileset_spec import Material, TileLayout
 from spriteforge.domain.view_spec import Direction, ViewKind
 from spriteforge.fighter import heads, kit
+from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.licenses import load_registry
@@ -52,7 +53,7 @@ def genre_info(game: Genre) -> dict[str, Any]:
     return {
         "name": game.name, "title": game.title, "view": game.view, "size": game.size,
         "directions": [d.value for d in game.directions], "animations": list(game.animations),
-        "example": game.example, "extras": len(game.extras)}
+        "example": game.example, "extras": len(game.extras), "painted": game.name in PAINTED}
 
 
 @router.get("/genres")

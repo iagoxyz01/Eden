@@ -1,0 +1,95 @@
+"""Painted characters outside the fighting game: street brawls and battles in turns."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from spriteforge.api.v1.routes_models import genre_info
+from spriteforge.config import Settings
+from spriteforge.domain.genres import GENRES
+from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.engine import SpriteForge, Take
+from spriteforge.fighter import kit
+from spriteforge.fighter.books import BOOKS, LABELS, item_of
+from spriteforge.fighter.clips import moves_of
+from spriteforge.fighter.gear import GEAR, timed
+from spriteforge.fighter.physique import PHYSIQUES
+from spriteforge.fighter.roles import SPECIALS, Cast, Picked
+
+
+def _plan(genre: str, weapon: str | None = None, role: str = "hero", body: str = "atletico"):
+    book = BOOKS[genre]
+    return timed({**moves_of(body), **book.own}, [weapon] if weapon else [], PHYSIQUES[body],
+                 kit.poses_of(body, {}), Cast(book, role))  # type: ignore[arg-type]
+
+
+def _take(home: Path, only: list[str], **asked: object) -> Take:
+    return SpriteForge(Settings(home=home)).fighter_take(
+        GenerationRequest(task="fighter", backend="kit", seed=1, **asked), only=only)  # type: ignore
+
+
+@pytest.mark.parametrize("genre", BOOKS)
+@pytest.mark.parametrize("role", SPECIALS)
+@pytest.mark.parametrize("weapon", [None, "espada", "cajado", "taco", "pistola", "arco"])
+def test_every_role_has_the_moves_that_its_game_asks_for(genre, role, weapon):
+    book, plan = BOOKS[genre], _plan(genre, weapon, role)
+    more = {"hero": book.hero, "boss": book.boss, "enemy": ()}[role]
+    missing = {n for n in (*book.always, *more) if not (weapon and n in book.bare)} - set(plan)
+    assert not missing
+    assert all(n in LABELS or n in moves_of("atletico") or n in book.own or n in book.same for n in plan)
+
+
+def test_a_common_enemy_has_fewer_moves_than_a_hero():
+    for genre in BOOKS:
+        assert len(_plan(genre, role="enemy")) < len(_plan(genre, role="hero"))
+
+
+def test_the_name_of_a_move_gives_the_thing_from_the_floor():
+    assert item_of("walk_pe_de_cabra") == ("walk", "pe_de_cabra")
+    assert item_of("walk") == ("walk", "")
+    book = BOOKS["briga_de_rua"]
+    made = timed(moves_of("atletico"), ["cano"], PHYSIQUES["atletico"],
+                 kit.poses_of("atletico", {}), Picked(book))
+    assert made and all(item_of(n)[1] == "cano" for n in made)
+
+
+@pytest.mark.parametrize("name", ["taco", "cano", "chave", "pe_de_cabra", "garrafa"])
+def test_street_weapons_are_drawn_and_read_from_the_text(name):
+    from spriteforge.fighter.gear import gear_of
+    assert GEAR[name].weapon and GEAR[name].ready
+    assert name in gear_of(f"valente com {GEAR[name].label.lower()}")
+
+
+def test_a_brawler_picks_up_a_pipe(tmp_path):
+    take = _take(tmp_path, ["idle", "idle_cano"], prompt="punk de jaqueta vermelha",
+                 genre="briga_de_rua")
+    assert take.spec.genre == "briga_de_rua"
+    assert {f.animation for f in take.frames} == {"idle", "idle_cano"}
+
+
+def test_a_mage_casts_from_the_staff(tmp_path):
+    take = _take(tmp_path, ["cast"], prompt="mago com cajado e poder de fogo", genre="rpg_turnos")
+    assert {f.animation for f in take.frames} == {"cast"} and len(take.frames) > 5
+
+
+def test_only_painted_games_and_real_weapons_are_accepted(tmp_path):
+    with pytest.raises(ValueError, match="servem para"):
+        _take(tmp_path, ["idle"], prompt="punk", genre="corrida")
+    with pytest.raises(ValueError, match="armas do chão"):
+        _take(tmp_path, ["idle"], prompt="punk", genre="briga_de_rua", pickups=["asa_anjo"])
+
+
+def test_the_studio_knows_which_games_are_painted():
+    painted = {g.name for g in GENRES.values() if genre_info(g)["painted"]}
+    assert painted >= {"luta", "briga_de_rua", "rpg_turnos"}
+
+
+def test_a_painted_game_starts_with_its_character(tmp_path, monkeypatch):
+    forge = SpriteForge(Settings(home=tmp_path))
+    asked: list[GenerationRequest] = []
+    monkeypatch.setattr(forge, "generate", lambda request: asked.append(request))
+    forge.create_game("rpg_turnos", "mago", backend="kit")
+    assert (asked[0].task, asked[0].genre) == ("fighter", "rpg_turnos")
+    assert all(r.style == "anime" for r in asked[1:]) and len(asked) > 3

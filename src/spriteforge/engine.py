@@ -271,6 +271,9 @@ class SpriteForge:
     ) -> list[GenerationResult]:
         """One character with all the moves of a genre, plus its effects, items and scenery."""
         game = get_genre(genre)
+        if game.name in PAINTED and "fighter" in create_backend(backend, self.settings).capabilities:
+            return self._painted_game(
+                game.name, prompt or game.example, seed or 0, backend, extras, progress)
         ident = None
         if game.has_character:
             side = size or game.size
@@ -282,6 +285,19 @@ class SpriteForge:
         wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
         if not extras and ident:
             wanted = wanted[:1]
+        results = []
+        for i, request in enumerate(wanted):
+            progress(i / len(wanted), request.prompt or genre)
+            results.append(self.generate(request))
+        return results
+
+    def _painted_game(
+        self, genre: str, prompt: str, seed: int, backend: str, extras: bool, progress: Progress,
+    ) -> list[GenerationResult]:
+        wanted = [GenerationRequest(
+            task="fighter", prompt=prompt, seed=seed, backend=backend, genre=genre)]
+        if extras:
+            wanted += self.genre_requests(genre, seed=seed, style="anime")
         results = []
         for i, request in enumerate(wanted):
             progress(i / len(wanted), request.prompt or genre)

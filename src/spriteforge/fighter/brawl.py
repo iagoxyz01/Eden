@@ -114,7 +114,7 @@ BOOK = Book(
           "victory", "defeat"),
     boss=("combo", "heavy_kick", "stomp", "special_rush", "special_spin_kick", "intro", "transform",
           "victory", "defeat"),
-    bare=frozenset({"lift", "carry_idle", "carry_walk", "throw_item"}),
+    bare=frozenset({"lift", "carry_idle", "carry_walk", "throw_item", "ground_punch", "throw_back"}),
     with_item=("idle", "walk", "run", "light_punch", "medium_punch", "heavy_punch", "air_punch", "hurt"),
     pickups=("cano", "garrafa"),
     labels={

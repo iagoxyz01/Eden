@@ -21,6 +21,7 @@ from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.heads import STYLES
 from spriteforge.fighter.physique import PHYSIQUES
@@ -236,11 +237,19 @@ def fighter(
     hd: Annotated[bool, typer.Option("--hd", help="Quadros maiores, com mais detalhe.")] = False,
     talents: Annotated[str, typer.Option(
         "--poderes", help='Ex.: "Estilo de luta: boxe. Poderes: fogo. Golpes: Bola de Fogo".')] = "",
+    genre: Annotated[str, typer.Option("--jogo", help=f"{', '.join(PAINTED)}.")] = "luta",
+    role: Annotated[str, typer.Option(
+        "--papel", help="hero, enemy ou boss; muda os golpes fora do jogo de luta.")] = "hero",
+    pickups: Annotated[list[str] | None, typer.Option(
+        "--pegar", help="Arma que o personagem pode pegar do chão. Vazio: as do jogo.")] = None,
 ) -> None:
-    """Criar um lutador anime completo. Sem o modelo anime, usa o que vem pronto."""
+    """Criar um personagem anime completo, com os movimentos do tipo de jogo.
+
+    Sem o modelo anime, usa o que vem pronto."""
     request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend,
                                 physique=physique, stature=stature, gear=gear or None, talents=talents,
                                 head_style=head, definition="hd" if hd else "normal",
+                                genre=_genre(genre), role=cast(Any, role), pickups=pickups,
                                 parts=cast(Any, dict(p.split("=", 1) for p in parts or ())))
 
     def show(fraction: float, message: str) -> None:

@@ -35,9 +35,16 @@ from spriteforge.domain.base import sha256_bytes
 from spriteforge.domain.character_spec import CharacterSpec as RenderSpec
 from spriteforge.domain.character_spec import Style
 from spriteforge.domain.genres import get_genre
-from spriteforge.domain.metadata import AssetMetadata, Definition, GenerationRequest, GenerationResult
+from spriteforge.domain.metadata import (
+    AssetMetadata,
+    Definition,
+    GenerationRequest,
+    GenerationResult,
+    Role,
+)
 from spriteforge.engine import Progress, SpriteForge
 from spriteforge.fighter import heads
+from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.talents import Element, from_card, told
 from spriteforge.intelligence.canon import Canon, identity_hash
 from spriteforge.observability import span
@@ -127,14 +134,17 @@ class Production:
         self, character_id: str, animations: list[str] | None = None, mode: Mode = "PRODUCTION",
         *, physique: str | None = None, stature: float | None = None,
         parts: dict[Any, str] | None = None, gear: list[str] | None = None,
-        head_style: str | None = None, definition: Definition = "normal", **options: Any,
+        head_style: str | None = None, definition: Definition = "normal", role: Role = "hero",
+        pickups: list[str] | None = None, **options: Any,
     ) -> GenerationRequest:
         """PRODUCTION draws over a rig, CONSISTENT paints beside a reference, FAST does the first
         with fewer steps."""
         backend = str(options.get("backend", "auto"))
         if mode == "CONSISTENT":
-            if options.get("genre", "luta") != "luta":
-                raise ValueError("CONSISTENT é exclusivo para jogos de luta; use PRODUCTION ou FAST")
+            genre = str(options.get("genre", "luta"))
+            if genre not in PAINTED:
+                raise ValueError(
+                    f"CONSISTENT pinta personagens de: {', '.join(PAINTED)}; use PRODUCTION ou FAST")
             if animations is not None:
                 raise ValueError(
                     "CONSISTENT gera um lutador completo; não aceita uma lista de movimentos")
@@ -150,7 +160,8 @@ class Production:
                 task="fighter", character_id=character_id, prompt=canon.prompt,
                 talents=from_card({k: a.value for k, a in canon.combat.attributes.items()}),
                 backend=backend, physique=physique, stature=stature, parts=parts or {}, gear=gear,
-                head_style=head_style, definition=definition)
+                head_style=head_style, definition=definition, genre=genre,
+                role=role, pickups=pickups)
         spec = self.render_spec(character_id, **options)
         names = animations or (
             list(MINIMUM) if spec.genre == "luta" else list(get_genre(spec.genre or "luta").animations))
