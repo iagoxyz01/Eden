@@ -315,7 +315,9 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Kunai, escudo e armas com elemento:** "ninja com duas kunais", "cavaleiro com espada e escudo vermelho" (o escudo fica
   preso no outro antebraço em todos os golpes) e "espada flamejante", "martelo de gelo" ou "katana elétrica", com o
   fogo, o gelo ou o raio correndo pela lâmina. Espartano já vem com elmo, capa, lança e escudo.
-- **Ciborgue:** uma pessoa com um braço de metal; "braço mecânico" e "pernas de metal" trocam só aquela parte.
+- **Ciborgue:** uma pessoa com um braço de metal; "braço mecânico" e "pernas de metal" trocam só aquela parte. As
+  roupas do pedido continuam no resto do corpo, e as pernas de metal aparecem inteiras, a menos que o texto diga "calça".
+- **Calção em criaturas:** "gorila boxeador de calção amarelo", "robô de bermuda", com a canela da cor do pé.
 - **Tom de pele e olhos pelo texto:** "boxeador negro", "mulher morena", "olhos verdes". Nas criaturas a cor dos olhos
   ainda não muda.
 - **Arena no celular:** a página de teste mostra botões de toque, aceita dois dedos ao mesmo tempo e carrega só os dois

@@ -262,14 +262,22 @@ def graft(
         layers["arm_far"] = _hung(layers["arm_far"], points, base.scale, front)
     canvas = Image.new("RGBA", size)
     map_ = np.zeros((size[1], size[0]), np.uint8)
+    stuff = None
+    if base.stuff is not None and not physique.creature:  # so that it can still wear a backpack
+        stuff, own_stuff = np.zeros_like(map_), np.pad(base.stuff, margin)
     for part in order:
         canvas.alpha_composite(layers[part])
-        map_[np.asarray(layers[part].getchannel("A")) > 128] = names.index(part)
+        there = np.asarray(layers[part].getchannel("A")) > 128
+        map_[there] = names.index(part)
+        if stuff is not None:
+            stuff[there] = own_stuff[there] if part not in donors else MADE_OF.index(
+                "cloth" if part == "legs" else "other")
     if "legs" in donors and not physique.creature:
         canvas = _hip_gaps(canvas, map_, joints, ground, base.scale)
     box = canvas.getchannel("A").getbbox() or (0, 0, *size)
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
                    base.scale, joints, map_[box[1]:box[3], box[0]:box[2]],
+                   stuff=None if stuff is None else stuff[box[1]:box[3], box[0]:box[2]],
                    bare=None if bare is None else (bare, base.ground))
 
 

@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageFilter
 
-from spriteforge.fighter import heads
+from spriteforge.fighter import heads, shorts
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, box_mean, combine, rough_parts, trace_parts
@@ -47,11 +47,13 @@ def poses_of(physique: str, parts: Mapping[Part, str] | None = None) -> list[str
 def paint(
     materials: dict[str, str], physique: str = DEFAULT, parts: Mapping[Part, str] | None = None,
     trousers: str | None = None, poses: Collection[str] | None = None, head: str | None = None,
+    bare_legs: bool = False,
 ) -> dict[str, Drawing]:
     """Every pose of one body in the colours of a character, with parts of other bodies if asked.
 
     A person wears one colour from neck to ankles, unless ``trousers`` gives the legs their own.
     ``poses`` asks for a few of them only, which is quick. ``head`` is a style of ``heads``.
+    ``bare_legs`` gives shorts to whichever creature lends the legs.
     """
     colours = {
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
@@ -64,7 +66,9 @@ def paint(
     def load(name: str) -> dict[str, Drawing]:
         beast = PHYSIQUES[name].creature  # it wears nothing but trousers
         if beast:
-            return _load(name, {**colours, "cloth": materials["pants"]}, poses)
+            made = _load(name, {**colours, "cloth": materials["pants"]}, poses)
+            legs = bare_legs and name == (parts or {}).get("legs", physique)
+            return shorts.wear(made, None, name) if legs else made
         made = _load(name, {**colours, "trousers": trousers} if trousers else colours, poses)
         if not head or name != physique:
             return made
@@ -74,6 +78,28 @@ def paint(
         return heads.wear(made, PHYSIQUES[name], worn)
 
     return combine(PHYSIQUES[physique], parts or {}, load)
+
+
+def lend(
+    dressed: Mapping[str, Drawing], materials: dict[str, str], physique: str,
+    parts: Mapping[Part, str], poses: Collection[str] | None = None, bare_legs: bool = False,
+) -> dict[str, Drawing]:
+    """A dressed person who gets ``parts`` of other bodies, so that the clothes stay on the rest.
+
+    ``bare_legs`` ends the trousers of the lent legs above the knee, where they are drawn.
+    """
+    kits: dict[str, dict[str, Drawing]] = {}
+
+    def load(name: str) -> dict[str, Drawing]:
+        if name == physique:
+            return dict(dressed)
+        if name not in kits:
+            kits[name] = paint(materials, name, poses=None if poses is None else {
+                *poses, *(p.arm_from for p in PHYSIQUES.values() if p.arm_from)},
+                bare_legs=bare_legs and name == parts.get("legs"))
+        return kits[name]
+
+    return combine(PHYSIQUES[physique], parts, load)
 
 
 def _load(
