@@ -15,6 +15,7 @@ from spriteforge.overworld import skin
 SIZE = 256  # pixels of a frame, unless the request gives another size
 FOE_MOVES = frozenset({"idle", "walk", "run", "attack", "spin_attack", "block", "cast", "shoot", "hurt",
                        "death", "sleep", "roll", "dash"})  # of enemies and bosses
+HATS = frozenset({"ladino", "maga", "mago", "mercador"})  # figures with cloth on the head
 SMALLEST = 96  # below this a painted face is only a smudge
 
 
@@ -45,6 +46,8 @@ FIGURES = (
            r"armadura|armor|guardas?"),
     Figure("ladino", "Ladino", r"ladin[oa]s?|ladr\w+|ninjas?|assassin\w*|rogue|thief|capuz|hood|"
            r"arqueir[oa]s?|archer|ranger|cacador\w*|hunter"),
+    Figure("menina", "Menina", r"meninas?|garotinhas?|garotas?|little girl|\bgirls?\b|"
+           r"(?:crianca|child|kid)\b.*\b(?:vestido|saia|dress|skirt)", .8),
     Figure("crianca", "Criança", r"criancas?|menin[oa]s?|garot[oa]s?|child|kid|\bboy\b|\bgirl\b", .8),
     Figure("aldea", "Aldeã", r"alde(?:a|as)\b|camponesas?|fazendeiras?|moca|senhora|rainha|princesa|"
            r"queen|princess|vestido|dress"),
@@ -96,6 +99,11 @@ def hide_of(name: str | None, prompt: str) -> str | None:
         if found:
             return read_colors(found[0].split()[-1])[1]
     return None
+
+
+def hat_of(name: str | None, prompt: str) -> str | None:
+    """The colour that the text gives to a hood, a hat or a turban, where the figure wears one."""
+    return read_colors(prompt)[0].get("hat") if name in HATS else None
 
 
 def body(figure: Figure) -> BodyProportions:
