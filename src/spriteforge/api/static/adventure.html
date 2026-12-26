@@ -188,7 +188,7 @@ function brawl() {
     things.push({ name: names[n % names.length], x, y: horizon + 34 + (n % 2) * 14 });
   }
   let camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
-  const size = (y) => 205 * (.86 + .24 * (y - horizon) / (near - horizon));
+  const size = (y) => 250 * (.86 + .24 * (y - horizon) / (near - horizon));
   const waves = [2, 3, 3].map((n, w) => Array.from({ length: n }, (_, i) => mobs[(w * 2 + i) % Math.max(1, mobs.length)] ?? foes()[0]));
   waves.push([bosses[0] ?? foes()[0], mobs[0]].filter(Boolean));
   const living = () => people.filter((p) => p !== hero && p.alive);
@@ -251,11 +251,15 @@ function brawl() {
     p.face = Math.sign(dx) || 1;
     // Only two press on at a time. The others keep their distance and walk around.
     const rank = living().sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x)).indexOf(p);
-    const wanted = rank < 2 ? 82 : 260 + rank * 40;
+    const wanted = rank < 2 ? 100 : 270 + rank * 40;
     let mx = 0, my = 0;
+    for (const other of living()) { // nobody stands inside somebody else
+      if (other !== p && Math.abs(other.x - p.x) < 70 && Math.abs(other.y - p.y) < 26) {
+        p.x += (Math.sign(p.x - other.x) || 1) * 90 * dt; p.y += (Math.sign(p.y - other.y) || 1) * 50 * dt; }
+    }
     if (gap > wanted + 12) mx = Math.sign(dx); else if (gap < wanted - 30) mx = -Math.sign(dx);
     if (rank < 2 ? Math.abs(dy) > 8 : false) my = Math.sign(dy); else if (rank >= 2) my = Math.sin(performance.now() / 900 + rank * 2) * .6;
-    if (rank < 2 && gap < 105 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
+    if (rank < 2 && gap < 125 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
       const boss = p.c.role === "boss";
       p.heavy = boss ? Math.random() < .5 : Math.random() < .22;
       p.play(p.heavy ? [pickOne(["heavy_punch", "heavy_kick", "special_rush"]), "heavy_punch", "attack"]
@@ -278,14 +282,14 @@ function brawl() {
         p.x += p.vx * dt; p.vx *= .0008 ** dt;
         if (p.up > 0 || p.rise > 0) { p.up += p.rise * dt; p.rise -= 1700 * dt;
           if (p.up <= 0) { p.up = p.rise = 0; if (p === hero && p.alive && p.anim !== "knockdown") p.play("land", true); } }
-        p.y = clamp(p.y, horizon + 40, near); p.x = clamp(p.x, camera + 40, p === hero ? camera + W - 40 : length + 400);
+        p.y = clamp(p.y, horizon + 40, near); p.x = clamp(p.x, camera + (p === hero ? 40 : -90), p === hero ? camera + W - 40 : length + 400);
         if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) p.play(["get_up", "idle"], true);
         if (!p.alive && p.over && p !== hero) p.gone += dt;
       }
       for (let i = people.length; i--;) if (people[i].gone > 1.1) people.splice(i, 1);
       tallyT -= dt; if (tallyT < 0) tally = 0;
       if (!living().length && wave < waves.length && hero.x > gate - 300) {
-        waves[wave].forEach((c, i) => people.push(new Actor(c, "enemy", camera + W + 60 + i * 90, horizon + 70 + i * 60)));
+        waves[wave].forEach((c, i) => people.push(new Actor(c, "enemy", wave && i === 1 ? camera - 60 : camera + W + 60 + i * 90, horizon + 70 + i * 60)));
         wave += 1; gate += 1100;
       }
       const limit = living().length ? camera : length - W;
