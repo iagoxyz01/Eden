@@ -18,7 +18,9 @@ from spriteforge.domain.view_spec import Direction
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import ramp
 from spriteforge.pixel.palette import reduce_palette
+from spriteforge.render.equipment import GUNS
 from spriteforge.render.raster import Camera, Rendered, Scene, _extent, material_ramps, render
+from spriteforge.render.slash import add_slash, leaves_trail
 
 
 @dataclass
@@ -40,6 +42,8 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("mask", m.get("cloth", "#3c3a4c"))
     m.setdefault("flame", "#e8702a")
     m.setdefault("flame_core", "#ffd75a")
+    m.setdefault("slash", "#bfe6ff")
+    m.setdefault("slash_edge", "#ffffff")
     return m
 
 
@@ -53,7 +57,11 @@ def camera_for(spec: CharacterSpec) -> Camera:
 
 
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
-    return pose_character(spec, sample_pose(animation, animation.time(index)), spec.view.yaw(direction))
+    t = animation.time(index)
+    armed = spec.appearance.rig == "humanoid" and spec.equipment.weapon in GUNS
+    if armed and animation.name == "attack":
+        animation = BUILTIN["shoot"]  # nobody swings a rifle like a sword
+    return pose_character(spec, sample_pose(animation, t), spec.view.yaw(direction))
 
 
 def render_character(
@@ -66,6 +74,8 @@ def render_character(
         return CharacterFrame(made.rendered, made.anchors, made.joints, made.effects)
     figure = posed(spec, animation, index, direction)
     camera = camera_for(spec)
+    if (style or spec.style) == "pixel_art":
+        add_slash(figure, spec, animation, index, direction, camera)
     big = camera.scaled(zoom)
     image = render(figure.scene, big, character_materials(spec), style or spec.style,
                    light=spec.view.light)
@@ -77,7 +87,7 @@ def render_character(
     return CharacterFrame(image, anchors, joints)
 
 
-CARRIED = frozenset({"weapon", "off_hand", "cape", "backpack", "energy", "flash"})
+CARRIED = frozenset({"weapon", "off_hand", "cape", "backpack", "energy", "flash", "trail"})
 LIMB_START = {"wrist": "elbow", "elbow": "shoulder", "ankle": "knee", "knee": "hip"}
 
 
@@ -134,6 +144,8 @@ def palette_for(spec: CharacterSpec) -> list[str]:
     if spec.genre:  # special moves and shots add colours that the idle pose does not show
         pose = {**pose, "charge": 1.0, "flash": 1.0}
     used = {p.material for p in pose_character(spec, pose, 0).scene.prims}
+    if spec.style == "pixel_art" and leaves_trail(spec):
+        used |= {"slash", "slash_edge"}
     ramps = material_ramps({
         k: v for k, v in character_materials(spec).items() if k in used or k == "outline"})
     colors = [c for name in sorted(ramps, key=lambda n: (n != "outline", n)) for c in ramps[name]]
@@ -167,7 +179,7 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     camera = replace(camera_for(spec), scale=1.0)
     px, py = camera.pivot
     room = (px - 2.5, spec.width - px - 2.5, spec.height - py - 2.5, py - 2.5)
-    scale = (0.85 if spec.genre else spec.body_scale) * spec.height
+    scale = (get_genre(spec.genre).body if spec.genre else spec.body_scale) * spec.height
     clips = animations or list(CORE.values())
     if spec.genre and not animations:
         clips = clips + [BUILTIN[n] for n in genre_clips(spec, spec.genre) if n not in CORE]
