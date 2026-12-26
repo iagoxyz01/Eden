@@ -64,7 +64,8 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
     out[scarlet] = STUFF.index("accent")
     warm = seen & ~scarlet & ((hue < 48) | (hue > 348))
     # Skin is light and pale, leather is dark or rich.
-    skin = (light > .72) & (rich > .06) & (rich < .55) & ((hue < 48) | (hue > 348))
+    palest = float(note.get("skin_rich", .06))  # type: ignore[arg-type]
+    skin = (light > .72) & (rich > palest) & (rich < .55) & ((hue < 48) | (hue > 348))
     out[skin] = STUFF.index("skin")
     out[warm & ~skin & (light < .8)] = STUFF.index("leather")
     grey = ~seen & ~skin & (light > .16)
