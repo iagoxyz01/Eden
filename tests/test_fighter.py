@@ -1517,3 +1517,14 @@ def test_the_body_under_a_borrowed_arm_is_the_painted_one() -> None:
     seen = under[y[inside], x[inside]].astype(int)
     same = np.abs(seen - own[y[inside] - dy, x[inside] - dx]).max(axis=-1) < 24
     assert same.mean() > 0.97
+
+
+def test_a_child_has_its_own_body_and_young_heads() -> None:
+    assert physique_of("menino lutador de roupa azul").name == "crianca"
+    assert physique_of("menina ninja").name == "crianca"
+    assert physique_of("mulher ninja").name == "feminino"
+    assert stature_of("menino lutador", PHYSIQUES["crianca"]) == PHYSIQUES["crianca"].height
+    assert heads.chosen("crianca", "menino lutador") is None
+    assert heads.chosen("crianca", "menina lutadora") == "chanel"
+    assert heads.chosen("crianca", "menina de maria-chiquinha") == "chiquinhas"
+    assert set(kit.poses_of("crianca", {})) == set(kit.poses_of("baixinho", {}))

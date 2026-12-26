@@ -22,6 +22,7 @@
    {"id": "gigante", "name": "Gigante", "words": "lutador gigante"},
    {"id": "pesado", "name": "Pesado", "words": "lutador pesado"},
    {"id": "baixinho", "name": "Baixinho", "words": "lutador baixinho"},
+   {"id": "crianca", "name": "Criança", "words": "menino lutador"},
    {"id": "alto", "name": "Alto e magro", "words": "lutador alto"},
    {"id": "demonio", "name": "Demônio", "words": "demônio", "kind": "beast"},
    {"id": "gorila", "name": "Gorila", "words": "gorila", "kind": "beast"},

@@ -250,6 +250,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Corpos prontos no motor `kit`:** atlético, feminino, gigante, pesado (gordo ou sumô), leão,
   gorila, crocodilo, lobo, demônio, dragão, robô, esqueleto, golem, baixinho e alto (magro). As outras criaturas pedem o motor `anime`.
 - **Baixinho:** "mestre baixinho", "anão" e parecidos têm um corpo só deles, de barba, com 58 poses próprias.
+- **Criança:** "menino", "menina" e "criança" têm um corpo só deles, de cabeça grande, com 17 cabelos (o menino vem despenteado e a menina de chanel).
 - **Alto e magro:** "lutador magro", "homem alto" e parecidos têm um corpo só deles, de pernas e braços
   compridos, com 74 poses próprias, incluindo corrida, boxe, muay thai e agarrões. Só a queda longa
   usa a pose mais próxima.

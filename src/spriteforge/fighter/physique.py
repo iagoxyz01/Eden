@@ -100,9 +100,13 @@ _CREATURES = (
 PHYSIQUES = {p.name: p for p in (
     Physique("atletico", "Atlético", 1.0, _body(.135, .50, .40, .23, 1.0),
              "1boy, young man, muscular", "spiky"),
+    Physique("crianca", "Criança", 0.7, _body(.19, .42, .38, .22, 1.0),
+             "1boy, child, short stature, big head, tousled hair", "short",
+             r"criancas?|menin[oa]s?|menininh[oa]|garotinh[oa]|gurizinho|child|kid|little (?:boy|girl)",
+             avoid="tall, beard, old, long legs"),
     Physique("feminino", "Mulher ágil", 0.94, _body(.138, .52, .385, .19, .84),
              "1girl, young woman, slender, toned arms", "ponytail",
-             r"lutadora|guerreira|mulher|feminin[oa]|garota|menina|moca|\w*heroina|princesa|rainha|bruxa|"
+             r"lutadora|guerreira|mulher|feminin[oa]|garota|moca|\w*heroina|princesa|rainha|bruxa|"
              r"feiticeira|elfa|vampira|maga|ladra|monja|deusa|fada|dama|senhora|amazona|valquiria|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
              r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh)eira|"
@@ -152,11 +156,11 @@ def stature_of(prompt: str, physique: Physique) -> float:
     if physique.creature and re.search(
             rf"\b(?:{_HUGE}|(?:{physique.asked_by}) enorme|huge (?:{physique.asked_by}))\b", text):
         size *= 1.24
-    elif re.search(r"\b(?:criancas?|menin[oa]s?|child|kid)\b", text):
+    elif physique.name != "crianca" and re.search(r"\b(?:criancas?|menin[oa]s?|child|kid)\b", text):
         size *= 0.78
     if physique.name != "alto" and re.search(rf"\b{_TALL}\b", text):
         size *= 1.12
-    if physique.name != "baixinho" and re.search(rf"\b(?:{_SHORT})\b", text):
+    if physique.name not in ("baixinho", "crianca") and re.search(rf"\b(?:{_SHORT})\b", text):
         size *= 0.8
     return round(size, 3)
 
