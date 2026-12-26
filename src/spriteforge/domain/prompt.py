@@ -230,6 +230,14 @@ def find_creature(text: str) -> tuple[str, float, dict[str, str]] | None:
 
 
 # Enemies of side-view games. They count only when the text names no person or other creature.
+# Machines big enough to be the boss of a stage. They win over the words of a common robot.
+BOSS_WORDS: list[tuple[str, Preset]] = [
+    (r"\bmecha|robo gigante|giant robot|maquina de guerra|war machine", {
+        "rig": "mecha", "armor": "#5f7f52", "eye": "#ff5a3c"}),
+    (r"encouracado|nave.?mae|mother.?ship|battle.?ship|nave (?:chefe|gigante)|cruzador", {
+        "rig": "battleship", "armor": "#6a7390", "eye": "#ff5a3c"}),
+]
+
 FOES: list[tuple[str, Preset]] = [
     (r"cogumelo|mushroom", {"rig": "mushroom", "skin": "#c8402f"}),
     (r"tartaruga|turtle|jabuti|ourico|hedgehog|casco", {
@@ -418,7 +426,17 @@ def design_from_prompt(
     rng = random.Random(seed)
     preset: Preset = {}
     matched = False
+    for pattern, values in BOSS_WORDS:
+        if not matched and re.search(pattern, text):
+            matched = True
+            preset = dict(values)
+    boss = matched
+    # The king of the slimes is a slime with a crown, not a person.
+    crowned = bool(re.search(r"\brei\b|\bking|rainha|queen|\bchefe|\bboss", text)) and bool(
+        re.search(r"slime|gosma|geleca|gelatina|cogumelo|mushroom", text))
     for pattern, values in ARCHETYPES:
+        if boss or (crowned and values.get("headgear") == "crown"):
+            continue
         if re.search(pattern, text):
             matched = True
             for key, value in values.items():
@@ -432,6 +450,9 @@ def design_from_prompt(
         if not matched and re.search(pattern, text):
             matched = True
             preset = dict(values)
+
+    if crowned:
+        preset.update({"headgear": "crown", "bulk": 1.3})
 
     materials = dict(DEFAULT_MATERIALS)
     # The seed varies only what the text leaves open.
@@ -502,7 +523,7 @@ def design_from_prompt(
     if free:
         if rig == "shell":
             materials["cloth"] = free
-        elif rig in ("turret", "drone"):
+        elif rig in ("turret", "drone", "mecha", "battleship"):
             materials["armor"] = free
         elif rig != "humanoid":
             materials["skin"] = free

@@ -12,7 +12,7 @@ Style = Literal["pixel_art", "flat", "anime", "painted"]
 RigKind = Literal[
     "humanoid", "slime", "ghost", "bat", "quadruped", "cow", "pig", "sheep", "horse", "chicken",
     "spider", "crab", "snake", "eye", "plant", "golem", "dragon", "mushroom", "shell", "turret",
-    "drone", "fish", "hydra", "treant", "scorpion",
+    "drone", "fish", "mecha", "battleship", "hydra", "treant", "scorpion",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",

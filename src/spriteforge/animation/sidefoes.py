@@ -12,7 +12,7 @@ import numpy as np
 
 from spriteforge.animation.rig import Pose, Posed, _creature_eyes, _finish, b_bulk
 from spriteforge.domain.character_spec import CharacterSpec
-from spriteforge.render.equipment import add_flash
+from spriteforge.render.equipment import add_crown, add_flash
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 
@@ -56,6 +56,8 @@ def _mushroom(spec: CharacterSpec, p: Pose) -> Posed:
     for sign in (-1, 1):
         s.box(f @ (body + vec(sign * 0.035, -0.063, 0.178 * bulk)), (0.011, 0.02, 0.012), "eye_white",
               "body", f, "body")
+    if spec.equipment.headgear == "crown":
+        add_crown(s, f @ (top + vec(0, 0.07, 0)) + cap @ vec(0, 0.19 * sq, 0), cap, 0.15)
     _feet(s, p, f, 0.095, 0.03, 0.07, "boots")
     return _finish(Posed(s, {"head": f @ top, "chest": f @ body}), p["lift"] * 2 + 0.02 * _hop(p))
 

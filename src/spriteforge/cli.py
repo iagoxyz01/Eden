@@ -303,7 +303,7 @@ def make_game(
     size: Annotated[int | None, typer.Option(help="Lado do quadro; vazio = o do gênero.")] = None,
     style: Style = "pixel_art", directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
     extras: Annotated[bool, typer.Option(help="Incluir efeitos, itens, interface e cenário.")] = True,
-    foes: Annotated[bool, typer.Option(help="Incluir os inimigos, animais e chefes do jogo.")] = False,
+    foes: Annotated[bool, typer.Option(help="Incluir os inimigos e o chefe do jogo.")] = False,
     overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
 ) -> None:
     """Criar o pacote completo de um tipo de jogo: personagem com todos os golpes e o resto."""

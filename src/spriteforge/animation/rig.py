@@ -17,7 +17,7 @@ from spriteforge.animation.wear import (
 )
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.pixel.color import parse_hex
-from spriteforge.render.equipment import GUNS, WEAPON_REACH, add_off_hand, add_weapon
+from spriteforge.render.equipment import GUNS, WEAPON_REACH, add_crown, add_off_hand, add_weapon
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 Pose = dict[str, float]
@@ -36,13 +36,14 @@ class Posed:
 
 
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
-    from spriteforge.animation.creatures import CREATURES  # these build on this module
+    from spriteforge.animation.bosses import BOSSES  # these build on this module
+    from spriteforge.animation.creatures import CREATURES
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.sidefoes import SIDE_FOES
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
-        "quadruped": _quadruped, **CREATURES, **GIANTS, **SIDE_FOES,
+        "quadruped": _quadruped, **CREATURES, **SIDE_FOES, **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -509,7 +510,7 @@ def _slime(spec: CharacterSpec, p: Pose) -> Posed:
     reach = (p["lean"] / 100) if p["draw"] else 0
     c = vec(0, h * 0.8, reach)
     s.ellipsoid(c, (w, h, w * 0.92), "skin", "body")
-    s.ellipsoid(c + vec(0, -h * 0.45, 0), (w * 1.06, h * 0.42, w * 0.98), "skin", "body")
+    s.ellipsoid(c + vec(0, -h * 0.60, 0), (w * 1.06, h * 0.42, w * 0.98), "skin", "body")
     turn = rot_y(-p["yaw"])  # the shine belongs to the light, so it does not turn with the body
     for x, y, a in ((-0.46, 0.56, 0.13), (-0.62, 0.30, 0.06)):
         s.ellipsoid(c + turn @ vec(w * x, h * y, w * 0.62), (w * a, h * a * 1.1, 0.03), "eye_white",
@@ -519,6 +520,8 @@ def _slime(spec: CharacterSpec, p: Pose) -> Posed:
     _creature_eyes(s, c, f, (w * 0.99, h, w * 0.91), p, 0.060, 0.105, 24, 6)
     s.ellipsoid(c + vec(0, -h * 0.22, w * 0.93), (0.05, 0.016 + 0.03 * max(p["draw"], 0), 0.03),
                 "eye", "face", group="body")
+    if spec.equipment.headgear == "crown":
+        add_crown(s, c + vec(0, h * 0.90, 0), f, 0.15)
     return _finish(Posed(s, {"head": c, "chest": c}), p["lift"] * 2.6 + hop * 0.05)
 
 

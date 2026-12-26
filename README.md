@@ -329,6 +329,8 @@ avisa.
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+- **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
+  minotauro; "chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
   - Gente: capitão pirata, princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador.
   - Com cabeça de animal: minotauro, lobisomem, homem lagarto, homem gato, homem porco, harpia.
@@ -338,7 +340,6 @@ avisa.
   - Na cabeça e no rosto: chapéu de cowboy, de pirata e de cozinheiro, bandana, kabuto, elmo viking, óculos,
     óculos de aviador, tapa-olho, máscara, cachecol.
   - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete.
-  - Chefes: hidra, treant (árvore viva), escorpião gigante, rei slime; "chefe" deixa uma pessoa maior.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
