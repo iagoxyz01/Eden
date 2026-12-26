@@ -418,7 +418,7 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
 
 
 def _modelled(prims: list[Prim], camera: Flat, spec: CharacterSpec) -> Image.Image:
-    """Things without a painting, such as a shield. Only the part of the canvas they cover is worked out."""
+    """Things without a painting, such as a shield. Only what they cover is worked out."""
     from spriteforge.render.character import character_materials
 
     middle = [camera.project(p.center) for p in prims]

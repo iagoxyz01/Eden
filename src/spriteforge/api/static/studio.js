@@ -110,7 +110,8 @@ function applyBackend() {
   if (fighterBackend(select.value) && !allowed) select.value = "auto";
   const fighter = allowed && fighterBackend(select.value);
   $("#body").hidden = !fighter;
-  if ($("#role")) $("#role").parentElement.hidden = genre?.name === "luta";
+  if ($("#role")) $("#role").parentElement.hidden = genre?.name === "luta" || genre?.view === "topdown";
+  if ($("#cast")) $("#cast").hidden = genre?.name === "luta";
   $("#preview-mode").hidden = fighter || Boolean(genre && !genre.animations.length) ||
     !state.capabilities.backends.some(b => b.name === "procedural" && b.ready);
   $("#character-style").hidden = fighter;
@@ -555,6 +556,11 @@ $("#character").onsubmit = (event) => {
       await runAll(jobs.map(job => ({ ...job, style: form.style.value, backend })));
       return;
     }
+    if (event.submitter?.id === "make-cast") {
+      const cast = await api(`/genres/${genre.name}/cast?size=${Number($("#cast-size").value)}&seed=${seed}`);
+      await runAll(cast.map((member) => member.request));
+      return;
+    }
     if (["anime", "kit"].includes($("#backend").value)) {
       if (!genre?.painted) throw new Error(`Este motor pinta personagens de: ${paintedGenres()}`);
       await runAll([{ task: "fighter", prompt: form.prompt.value.trim(), seed, talents: $("#talents").value.trim(),
@@ -778,7 +784,10 @@ window.addEventListener("resize", draw);
         new Option("Inimigo comum", "enemy"), new Option("Chefe", "boss"))),
       el("label", {}, "Poderes, estilo de luta e golpes", el("textarea", { id: "talents", rows: 3, maxLength: 4000,
         placeholder: "Estilo de luta: muay thai. Poderes: fogo. Golpes: Bola de Fogo, Joelhada do Tigre" })),
-      ...bodyPicker.fields);
+      ...bodyPicker.fields,
+      el("div.row", { id: "cast" }, el("label", {}, "Quantos personagens no elenco",
+        el("input", { id: "cast-size", type: "number", min: 1, max: 24, value: 6 })),
+        el("button", { id: "make-cast", type: "submit", formNoValidate: true }, "Criar elenco variado com chefe")));
     $("#backend").onchange = applyBackend;
     applyBackend();
     $("#engine").textContent = ready.some((b) => b.neural)

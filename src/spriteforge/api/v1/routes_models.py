@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from typing import Any, get_args
+from typing import Annotated, Any, get_args
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from spriteforge import __version__
 from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.api.deps import Forge
 from spriteforge.api.v1.schemas import Capabilities
 from spriteforge.backends.registry import list_backends
+from spriteforge.casting import cast
 from spriteforge.domain.character_spec import Headgear, OffHand, Style, Weapon
 from spriteforge.domain.genres import GENRES, Genre, get_genre
 from spriteforge.domain.metadata import Task
@@ -71,6 +72,14 @@ def genre_requests(
     get_genre(name)
     return [r.model_dump(mode="json", exclude_none=True)
             for r in forge.genre_requests(name, character_id, seed, backend)]
+
+
+@router.get("/genres/{name}/cast")
+def genre_cast(
+    name: str, size: Annotated[int, Query(ge=1, le=24)] = 6, seed: int = 0, boss: bool = True,
+) -> list[dict[str, Any]]:
+    """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
+    return [m.to_json() for m in cast(name, size, seed, boss)]
 
 
 @router.get("/models")

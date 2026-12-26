@@ -33,7 +33,7 @@ OWN_CLIPS: dict[str, Clip] = {
                   _s("jump_top", 80, rot=4), _s("jump_down", 90), _s("jump_down", 80, sy=1.03)]),
     "fall": Clip([_s("jump_down", 90), _s("jump_down", 90, sy=1.02)], True),
     "run_attack": _strike(
-        [_s("dash", 45, .02), _s("jump_up", 45, .04, .10)],
+        [_s("dash", 45, .02), _s("chamber", 45, .05, .08)],
         [_s("air_kick", 45, .08, .20, sx=1.03), _s("air_kick", 60, .10, .22),
          _s("air_kick", 60, .11, .18), _s("air_kick", 50, .12, .10)],
         [_s("jump_down", 45, .08, .03), _s("crouch", 60, .04), _BACK], _FOOT, False),
