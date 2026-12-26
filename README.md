@@ -239,6 +239,7 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Brincos e pulseiras:** "brincos de ouro" e "pulseiras vermelhas" aparecem em todos os golpes em que a orelha e o pulso ficam à vista.
 - **Sapatos e botas:** "sapatos" e "tênis" têm bico, cadarço, salto e sola. "Botas" e "coturnos", e também soldado, policial, pirata, caubói e bombeiro, têm cano alto com a calça por dentro.
 - **Criaturas na cor pedida:** "robô vermelho", "lobo branco", "gorila marrom", "esqueleto dourado", "golem azul". Olhos, dentes, roupa e barriga clara ficam como são. "Robô azul e dourado" tem os braços na segunda cor.
+- **Cabeças do gigante:** careca, moicano, cabelo longo e topete.
 - **Cabeças do gordo e do alto:** careca, moicano, cabelo longo, topete e ninja no lutador gordo; careca, moicano, cabelo longo, topete, coque e ninja no alto.
 - **Cabeças da mulher:** curto, chanel, longo, coque, coques, chiquinhas, trança, moicano, black power, careca, capuz de ninja, chapéu de palha e faixa na testa, sempre com o mesmo rosto em todos os golpes.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
