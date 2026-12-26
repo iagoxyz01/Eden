@@ -10,12 +10,14 @@ from numpy.typing import NDArray
 from spriteforge.domain.prompt import normalise
 from spriteforge.pixel.color import parse_hex, ramp
 from spriteforge.render.noise import periodic_noise
+from spriteforge.render.vistas import LAND, PLACES, VISTAS, draw_layer
 
 Theme = tuple[list[str], list[str], str]
 Rgba = NDArray[np.uint8]
 Floats = NDArray[np.float64]
 # sky (top to horizon), silhouettes (far to near), what stands on them
 THEMES: list[tuple[str, str, Theme]] = [
+    *PLACES,
     ("night", r"noite|noturn|night|lua\b|moon",
      (["#0d1030", "#1a1d4a", "#2c2f66", "#454a86"], ["#3a4180", "#28305e", "#171c3c"], "pines")),
     ("city", r"cidade|\bcity|urban|metropole|predios",
@@ -38,12 +40,39 @@ THEMES: list[tuple[str, str, Theme]] = [
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
 
 
+HOURS = ("night", "sunset")
+CLOSED = ("sea", "cave", "space")  # places that keep their own light
+
+
 def find_theme(prompt: str) -> tuple[str, Theme, bool]:
     text = normalise(prompt)
-    for name, pattern, theme in THEMES:
-        if re.search(pattern, text):
-            return name, theme, True
+    named = {name: theme for name, pattern, theme in THEMES if re.search(pattern, text)}
+    hour = next((name for name in HOURS if name in named), None)
+    place = next((name for name in named if name not in HOURS and name != "forest"), None)
+    if place and hour and place not in CLOSED:  # "praia ao entardecer": the place in that light
+        return place, _in_light(named[place], hour), True
+    for name in ([place] if place else named):
+        return name, named[name], True
     return "forest", THEMES[-1][2], False
+
+
+def _light(sky: list[str]) -> tuple[tuple[int, int, int], float] | None:
+    """The colour that night or dusk gives to a place, told by its sky."""
+    for name, _, theme in THEMES:
+        if name in HOURS and theme[0] == sky:
+            return (parse_hex(sky[1]), 0.58) if name == "night" else (parse_hex(sky[2]), 0.28)
+    return None
+
+
+def _in_light(theme: Theme, hour: str) -> Theme:
+    sky = next(t[0] for name, _, t in THEMES if name == hour)
+    light = _light(sky)
+    if light is None or theme[2] in VISTAS:  # these take the light once they are drawn
+        return sky, theme[1], theme[2]
+    tint, much = light
+    hills = ["#" + "".join(f"{round(a * (1 - much) + b * much):02x}" for a, b in zip(
+        parse_hex(colour), tint, strict=True)) for colour in theme[1]]
+    return sky, hills, theme[2]
 
 
 def _tones(colour: str) -> NDArray[np.uint8]:
@@ -74,9 +103,9 @@ def _sky(sky: list[str], w: int, h: int, name: str, rng: np.random.Generator) ->
     level = np.clip(np.floor(pos + 0.5 + (tile - 0.47) * 0.5), 0, len(fine) - 1).astype(int)
     out = np.full((h, w, 4), 255, dtype=np.uint8)
     out[..., :3] = fine[level]
-    if name in ("pines", "stars") and sum(parse_hex(sky[0])) < 160:
-        count = w * h // (700 if name == "pines" else 260)
-        ys, xs = rng.integers(0, h // 2 if name == "pines" else h, count), rng.integers(0, w, count)
+    if name not in ("spikes", "sea") and sum(parse_hex(sky[0])) < 160:
+        count = w * h // (260 if name == "stars" else 700)
+        ys, xs = rng.integers(0, h if name == "stars" else h // 2, count), rng.integers(0, w, count)
         for y, x, bright in zip(ys, xs, rng.random(count), strict=True):
             tone = np.array([250, 248, 225] if bright > 0.6 else [150, 156, 205], np.uint8)
             _put(out, np.array([y]), np.array([x]), tone)
@@ -161,10 +190,10 @@ def _pine(layer: Rgba, x: float, foot: float, tall: float, tones: NDArray[np.uin
 
 
 def _oak(layer: Rgba, x: float, foot: float, tall: float, tones: NDArray[np.uint8],
-         rng: np.random.Generator) -> None:
+         rng: np.random.Generator, brown: bool = False) -> None:
     trunk = np.arange(int(x - tall * 0.045), int(x + tall * 0.045) + 1)
     for y in range(int(foot - tall * 0.5), int(foot) + 1):
-        _put(layer, np.full(len(trunk), y), trunk, tones[0])
+        _put(layer, np.full(len(trunk), y), trunk, _tones("#7a5240")[0] if brown else tones[0])
     puffs = [(dx * tall, foot - tall * up, tall * r * rng.uniform(0.9, 1.1)) for dx, up, r in (
         (-0.20, 0.52, 0.17), (0.20, 0.52, 0.17), (0.0, 0.56, 0.22), (-0.13, 0.72, 0.17),
         (0.13, 0.70, 0.17), (0.0, 0.82, 0.15))]
@@ -204,7 +233,7 @@ def background_layers(
     sky, hills, kind = theme
     back = _sky(sky, w, h, kind, rng)
     dark = sum(parse_hex(sky[0])) < 160
-    if kind != "spikes":
+    if kind not in ("spikes", "sea"):
         x, y, r = w * 0.74, h * 0.22, h * (0.085 if dark else 0.075)
         glow = np.array(parse_hex(sky[-1]), float)
         disc = np.array([246, 240, 214] if dark else [255, 246, 200], float)
@@ -226,14 +255,17 @@ def background_layers(
     for i, colour in enumerate(hills):
         layer = np.zeros((h, w, 4), dtype=np.uint8)
         tones = _tones(colour)
+        land = _tones(LAND[kind]) if kind in LAND else tones
         soft = periodic_noise(w, 1, 3 + 2 * i, 1, rng)[0] * 0.7 + (
             periodic_noise(w, 1, 4 * (3 + 2 * i), 1, rng)[0] * 0.3)
         top = h * (0.46 + 0.16 * i) + (0.5 - soft) * h * (0.22 - 0.05 * i)
-        if kind == "stars":
+        if kind in VISTAS:
+            draw_layer(kind, layer, tones, i, sky, rng, _light(sky))
+        elif kind == "stars":
             _rocks(layer, tones, i, rng)
         elif kind == "spikes":
             _cavern(layer, tones, i, soft, rng)
-        elif i == 0 and kind in ("pines", "snowpines", "woods", "mesas"):
+        elif i == 0 and kind in ("pines", "snowpines", "woods", "mesas", *LAND):
             if kind == "mesas":
                 line = np.clip((soft - 0.42) * 7, 0, 1)
                 _mountains(layer, np.asarray(h * 0.60 - line * h * 0.20), tones, False, False)
@@ -241,12 +273,12 @@ def background_layers(
                 layer[strata, :3] = tones[0]
             else:
                 _mountains(layer, np.asarray(h * 0.62 - _ridge(w, 7, rng) * h * 0.36), tones,
-                           kind != "pines")
+                           kind not in ("pines", *LAND))
         elif kind == "towers":
             _towers(layer, h * (0.72 + 0.12 * i), h * (0.56 - 0.10 * i), tones, i > 0, rng)
         else:
             on = rows >= top[None, :]
-            layer[on] = (*tones[1], 255)
+            layer[on] = (*land[1], 255)
             if kind == "mesas":  # dunes: a sharp crest, lit on one side
                 slope = np.roll(top, -3) - np.roll(top, 3)
                 depth = rows - top[None, :]
@@ -261,20 +293,20 @@ def background_layers(
                     x = (k + rng.uniform(0.25, 0.75)) * w / count
                     foot = float(top[int(x) % w]) + h * 0.03
                     tall = h * (0.20 + 0.13 * (i - 1)) * rng.uniform(0.75, 1.25)
-                    if kind == "woods" and rng.random() < 0.55:
-                        _oak(layer, x, foot, tall * 0.95, tones, rng)
+                    if kind in LAND or (kind == "woods" and rng.random() < 0.55):
+                        _oak(layer, x, foot, tall * 0.95, tones, rng, kind in LAND)
                     else:
                         _pine(layer, x, foot, tall, tones, kind == "snowpines")
                 if i == 2:  # the nearest ground has its own edge of grass or snow
                     tuft = top + h * 0.03 - (np.arange(w) * 7 % 5 < 2) * max(1, h // 90)
                     ground = rows >= tuft[None, :]
-                    layer[ground] = (*tones[1], 255)
-                    layer[ground & (rows < tuft[None, :] + max(2, h // 60)), :3] = tones[2]
+                    layer[ground] = (*land[1], 255)
+                    layer[ground & (rows < tuft[None, :] + max(2, h // 60)), :3] = land[2]
                     speck = ground & ((rows * 13 + np.arange(w)[None, :] * 7) % 61 < 2)
-                    layer[speck, :3] = tones[0]
+                    layer[speck, :3] = land[0]
         rim = (layer[..., 3] > 0) & (np.roll(layer[..., 3], 1, 0) == 0)
         rim[0] = False
-        if kind not in ("spikes", "stars", "towers"):
+        if kind not in ("spikes", "stars", "towers", *VISTAS):
             layer[rim & (layer[..., :3] == tones[1]).all(-1), :3] = tones[2]
         layers.append((f"layer_{i + 1}", layer))
     return layers

@@ -11,6 +11,8 @@
   motosserra e alabarda em pixel art. Nos mapas vistos de cima, cada chefe usa o seu golpe próprio.
 - Bichos selvagens (onça, panda, girafa, zebra, rinoceronte e outros), tiranossauro, triceratops, elementais,
   medusa, ciclope e cavaleiro sem cabeça em pixel art.
+- 13 cenários de fundo novos em pixel art (praia, fundo do mar, castelo, fazenda, selva, fábrica e outros), também à
+  noite e ao entardecer.
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
