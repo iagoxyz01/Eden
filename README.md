@@ -162,7 +162,7 @@ Na tela **Acervo** você guarda PDFs, imagens, folhas de sprites, JSON e textos,
 coisas diferentes, e a tela não mistura: *consulta* são textos em que se pesquisa (por palavras, sem modelo),
 *referência* são imagens para olhar, e *treino* são arquivos que podem entrar em um ajuste de modelo. O conjunto de
 treino só sai com arquivos conferidos e de licença permitida ([política](DATASET_POLICY.md)). Guardar um PDF não
-treina nada, e este projeto ainda não treinou nenhum peso.
+treina a rede. O aprendizado local de silhuetas usa apenas desenhos gerados pela própria Eden.
 
 ### Corpos, criaturas, armas e misturas
 
@@ -452,6 +452,14 @@ Cada asset é uma pasta em `spriteforge_data/artifacts/`:
 | `NOME.unity.json` | [Unity 6](examples/unity/README.md) |
 | `metadata.json` | modelo, licença, semente, paleta, versões, métricas e avisos |
 
+## Aprendizado local
+
+Abra **Aprendizado** no estúdio e escolha **Iniciar treino**. A rede pequena roda na CPU e usa
+exemplos desenhados pela Eden para reconhecer humanoides, slimes, fantasmas, morcegos e quadrúpedes.
+Você pode testar uma imagem, conferir os acertos de cada classe, restaurar o modelo anterior e ativar
+o treino automático. A sugestão de corpo aparece na revisão do Card. O gerador de imagens continua
+independente. Veja [como treinar, avaliar e recuperar o modelo](docs/aprendizado-local.md).
+
 ## Validação
 
 Toda geração é medida: paleta, transparência, pivô, silhueta, tremor da caixa e dos pés, bordas, fechamento
@@ -464,8 +472,9 @@ spriteforge benchmark --calibrate
 
 ## Limites conhecidos
 
-- O Card é lido por OCR. Do desenho saem só a paleta e um palpite da cor da pele, do cabelo e da roupa, por
-  regras de cor em volta do rosto, sem modelo de visão. Em 150 desenhos do próprio programa, com cores
+- O Card é lido por OCR. Uma rede local opcional sugere o corpo em desenhos isolados.
+  A paleta e as estimativas de pele, cabelo e roupa usam regras de cor em volta do rosto.
+  Em 150 desenhos do próprio programa, com cores
   sorteadas, ele acertou 95% das peles, 84% dos cabelos e 91% das roupas; com foto ou desenho de outro estilo
   ainda não foi medido. Corte de cabelo, modelo da roupa e criaturas você completa na revisão.
 - A pesquisa na web lê a Wikipedia e o Wikidata por regras de palavras, sem modelo de linguagem: confira cada item antes de usar. Os testes automáticos usam respostas de exemplo.

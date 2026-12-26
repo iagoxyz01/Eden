@@ -127,6 +127,21 @@ def main() -> None:
             if payload["task"] in ("fighter", "character_animation"):
                 result_id = "fighter"
             data = dict(id="test", status="succeeded", asset_id=result_id)
+        elif path == "/v1/learning/inspect":
+            data = dict(version=2, body="slime", pixels=[0] * 256, side=16)
+        elif path.startswith("/v1/learning"):
+            history = []
+            if path == "/v1/learning/train":
+                requests.append(route.request.post_data_json)
+                score = dict(hits=[15, 20, 17, 15, 19], mistakes=1, missed=13, false_positives=0)
+                history.append(dict(candidate=score, previous=None, accepted=True, version=2,
+                                    samples=348, reason="Aprovado na comparação", focus=["morcego"]))
+            data = dict(active=2 if history else None, enabled=True, automatic=False, seen=0,
+                        trigger=8, classes=["humanoide", "slime", "fantasma", "morcego", "quadrúpede"],
+                        per_class=20, samples=348 if history else 0, running=False,
+                        progress=int(bool(history)),
+                        history=history,
+                        message="Treino concluído" if history else "Pronto para treinar")
         elif path == "/api/v1/characters":
             requests.append(route.request.post_data_json)
             data = {"character": {"id": "fixture"}}
@@ -233,6 +248,19 @@ def main() -> None:
             page.get_by_role("button", name="Gerar animações").wait_for()
             assert requests[-2]["genre"] == "luta" and requests[-2]["style"] == "anime"
             assert requests[-2]["animations"] is None
+            page.locator('#rail a[href="#/aprendizado"]').click()
+            page.get_by_text("Pronto para treinar").wait_for()
+            page.locator("#learn-rounds").select_option("2")
+            page.locator("#learn-start").click()
+            page.get_by_text("86 de 100 personagens reconhecidos").wait_for()
+            assert requests[-1] == {"rounds": 2}
+            page.locator("#learn-image").set_input_files(
+                {"name": "sprite.png", "mimeType": "image/png", "buffer": image})
+            page.get_by_text("v2 sugere slime.").wait_for()
+            if os.environ.get("EDEN_SCREENSHOT"):
+                page.screenshot(path="sprite-lab-learning.png", full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
             browser.close()
     finally:

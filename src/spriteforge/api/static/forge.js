@@ -6,6 +6,7 @@ import { anatomy } from "./anatomy.js";
 import { explore } from "./explore.js";
 import { deliver, integrate } from "./deliver.js";
 import { library } from "./library.js";
+import { learning } from "./learning.js";
 
 const STEPS = [["criar", "Criar"], ["revisar", "Revisar"], ["animar", "Animar"], ["combate", "Combate"], ["exportar", "Exportar"]];
 const SOURCES = { card: "Card", user: "Você", web: "Web", inferred: "Dedução", default: "Padrão", prompt: "Descrição" };
@@ -492,7 +493,8 @@ async function route() {
   view.hidden = workshop;
   if (workshop) { window.dispatchEvent(new Event("resize")); return; }
   try {
-    if (page === "forja") await (id ? character(decodeURIComponent(id), step) : characters());
+    if (page === "aprendizado") await learning(view);
+    else if (page === "forja") await (id ? character(decodeURIComponent(id), step) : characters());
     else await ({ fila: queue, ajustes: settings, anatomia: () => anatomy(view), pesquisa: () => explore(view), acervo: () => library(view),
       exportar: () => deliver(view, contracts), integracao: () => integrate(view, contracts) }[page] || dashboard)();
   } catch (error) {

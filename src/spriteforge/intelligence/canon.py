@@ -35,8 +35,9 @@ from spriteforge.intelligence.normalise import (
 )
 from spriteforge.intelligence.ocr import RapidReader, TextReader
 from spriteforge.intelligence.web import SearchProvider, Wikipedia, conflicts, research
+from spriteforge.learning.lab import suggest
 from spriteforge.storage.artifacts import NotFound, Workspace, write_json
-from spriteforge.storage.images import write_png
+from spriteforge.storage.images import Rgba, write_png
 from spriteforge.storage.paths import check_id, safe_join
 
 KNOWN = (*VISUAL, *PERSONAL)
@@ -166,23 +167,45 @@ class Canon:
         spec = self.get(character_id)
         self._must_be_open(spec)
         spec.warnings = []
+        portrait: Rgba | None = None
+        body = spec.group_of("body_type").get("body_type")
+        if body and body.source == "inferred" and any(
+            e.id == body.evidence_id and e.text.startswith("Silhueta do Card reconhecida")
+            for e in spec.evidence
+        ):
+            # Recompute only our provisional guess when the draft or classifier changes.
+            del spec.group_of("body_type")["body_type"]
         for source in spec.sources:
             digest = source.content_hash.removeprefix("sha256:")
             data = (self.folder(character_id) / "sources" / digest).read_bytes()
             card = read_card(data, source.name, self.reader)
             found, evidence = read_data(card.data) if card.data else read_lines(card.lines)
             self._merge(spec, found, evidence)
-            self._portrait(spec, card)
+            if card.pages:
+                portrait = self._portrait(spec, card)
             spec.warnings += [w for w in card.warnings if w not in spec.warnings]
+        explicit = {"species", "body_type", "archetype"} & spec.attributes().keys()
+        if portrait is not None and not explicit and not self._description(spec):
+            self._suggest_body(spec, portrait)
         missing = [k for k in ("name", "hair", "outfit") if k not in spec.attributes()]
         if missing:
             spec.warnings.append("Faltou no Card: " + ", ".join(missing) + ". Confira na revisão.")
         spec.revision += 1
         return self._save(spec)
 
-    def _portrait(self, spec: CharacterSpec, card: Card) -> None:
-        if not card.pages:
+    def _suggest_body(self, spec: CharacterSpec, portrait: Rgba) -> None:
+        result = suggest(self.workspace.root, portrait)
+        if result is None:
             return
+        body, version = result
+        proof = Evidence(id="shape", source="inferred",
+                         text=f"Silhueta do Card reconhecida pela rede local v{version}")
+        # Conservative review priority, not an estimate of accuracy on real cards.
+        proposal = Attribute(value=body, confidence=0.4, source="inferred", evidence_id=proof.id)
+        self._merge(spec, {"body_type": proposal}, [proof])
+        spec.warnings.append(f"A rede local v{version} sugere corpo {body}. Confira antes de aprovar.")
+
+    def _portrait(self, spec: CharacterSpec, card: Card) -> Rgba:
         looks = [look_of(page).items() for page in card.pages]
         # A card may have a written cover and the drawing on a later page.
         index = max(range(len(looks)), key=lambda i: len(looks[i]))
@@ -193,7 +216,7 @@ class Canon:
         seen = {name: value for name, value in looks[index]
                 if name not in spec.attributes()}  # what the card says in words is surer
         if not seen:
-            return
+            return portrait
         proof = Evidence(id="look", source="inferred",
                          text=f"Cores vistas na imagem do Card, página {index + 1}")
         guesses = {name: Attribute(value=value, confidence=0.4, source="inferred", evidence_id=proof.id)
@@ -201,6 +224,7 @@ class Canon:
         self._merge(spec, guesses, [proof])
         spec.warnings.append("Tirei das cores da imagem: " + ", ".join(seen.values())
                              + ". É um palpite, confira na revisão.")
+        return portrait
 
     def _merge(
         self, spec: CharacterSpec, found: dict[str, Attribute], evidence: Iterable[Evidence]

@@ -20,6 +20,7 @@ from spriteforge.api.v1 import (
     routes_characters,
     routes_generate,
     routes_jobs,
+    routes_learning,
     routes_library,
     routes_models,
 )
@@ -30,6 +31,7 @@ from spriteforge.intelligence.canon import Canon, Locked
 from spriteforge.intelligence.web import SearchFailed
 from spriteforge.jobs.queue import LocalJobQueue, QueueFull
 from spriteforge.jobs.worker import make_handler
+from spriteforge.learning.lab import LearningLab
 from spriteforge.licenses import LicenseError
 from spriteforge.observability import METRICS, correlation
 from spriteforge.production import NotApproved, Production
@@ -55,8 +57,14 @@ def create_app(settings: Settings | None = None, canon: Canon | None = None) -> 
         app.state.factory = Production(forge, canon)
         app.state.queue = LocalJobQueue(
             forge.workspace.root / "jobs", make_handler(forge, app.state.factory))
-        yield
-        app.state.queue.close()
+        lab = LearningLab(forge.workspace.root)
+        app.state.learning = lab
+        app.state.queue.on_asset = lab.generated
+        try:
+            yield
+        finally:
+            lab.close()
+            app.state.queue.close()
 
     app = FastAPI(title="SpriteForge AI", version=__version__, lifespan=lifespan)
 
@@ -101,6 +109,7 @@ def create_app(settings: Settings | None = None, canon: Canon | None = None) -> 
     app.include_router(routes_characters.router, prefix="/v1")
     app.include_router(routes_anatomy.router, prefix="/v1")
     app.include_router(routes_library.router, prefix="/v1")
+    app.include_router(routes_learning.router, prefix="/v1")
     for module in (routes_models, routes_jobs, routes_generate):
         app.include_router(module.router, prefix="/v1", include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
