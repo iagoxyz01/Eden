@@ -14,8 +14,9 @@ from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.render.background import THEMES, background_layers
 from spriteforge.render.character import fit_body_scale, palette_for, render_character
-from spriteforge.render.effects import EFFECTS, effect_frames
+from spriteforge.render.effects import EFFECTS, effect_frames, find_effect
 from spriteforge.render.props import PROPS, build_prop
+from spriteforge.render.spells import SPELLS
 from spriteforge.validation import metrics as m
 
 GOLDEN = Path(__file__).parent / "golden.json"
@@ -99,11 +100,28 @@ def test_props_effects_and_backgrounds() -> None:
         scene, materials, _ = build_prop("placa" if name == "sign" else name, 1)
         assert scene.prims and all(p.material in materials for p in scene.prims)
     assert build_prop("flibbertigibbet", 1)[2] is None
-    for kind, _, colour, _ in EFFECTS:
+    for kind, _, colour, *_ in [*EFFECTS, *SPELLS]:
         frames = effect_frames(kind, colour, 32, 32, 6, 1, True)
         assert len(frames) == 6 and max(f[..., 3].max() for f in frames) == 255
     for _, _, theme in THEMES:
         assert len(background_layers(theme, 64, 36, 1, False)) == 4
+
+
+@pytest.mark.parametrize("text, kind, colour", [
+    ("explosão de gelo", "explosion", "#7fd4f8"), ("bola de gelo", "projectile", "#7fd4f8"),
+    ("tornado de fogo", "tornado", "#e8702a"), ("buraco negro", "black_hole", "#7a4ae0"),
+    ("nuvem de veneno", "poison", "#7ac943"), ("onda de choque", "shockwave", "#e0b070"),
+    ("raio", "lightning", "#6fb8ff"), ("magia", "magic", "#9a5ce0"), ("chuva", "rain", "#5f9fe0")])
+def test_effects_are_named_in_plain_words(text: str, kind: str, colour: str) -> None:
+    assert find_effect(text)[:2] == (kind, colour) and find_effect(text)[3]
+
+
+@pytest.mark.parametrize("name", [name for name, _, _, again, _ in SPELLS if again])
+def test_effects_that_repeat_have_no_jump(name: str) -> None:
+    """The step from the last frame to the first is no larger than the other steps."""
+    frames = [f[..., 3] > 0 for f in effect_frames(name, "#5f9fe0", 48, 48, 16, 1, True)]
+    steps = [int((a ^ b).sum()) for a, b in zip(frames, [*frames[1:], frames[0]], strict=True)]
+    assert steps[-1] <= max(steps[:-1]) * 1.35 + 12
 
 
 def _signature(image: np.ndarray) -> str:

@@ -16,7 +16,7 @@ Rgba = NDArray[np.uint8]
 Ints = NDArray[np.int64]
 INK = "#1b1526"
 SOFT = frozenset({"grass", "snow", "sand", "dirt"})  # these lie on soil with an uneven lower edge
-LIQUID = frozenset({"water", "lava"})
+LIQUID = frozenset({"water", "lava", "swamp"})
 PEBBLE = ("011110", "122221", "123321", "012210")
 
 

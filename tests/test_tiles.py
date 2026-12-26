@@ -96,8 +96,9 @@ def test_variants_are_loose_tiles_of_the_same_ground() -> None:
         assert np.array_equal(extra[0], plain[0]) and np.array_equal(extra[:, 0], plain[:, 0])
 
 
-def test_water_moves_and_comes_back() -> None:
-    a, b, c = (ground("water", 32, 1, phase) for phase in (0.0, 0.4, 1.0))
+@pytest.mark.parametrize("liquid", ["water", "swamp"])
+def test_liquids_move_and_come_back(liquid: str) -> None:
+    a, b, c = (ground(liquid, 32, 1, phase) for phase in (0.0, 0.4, 1.0))
     assert not np.array_equal(a, b)
     assert np.array_equal(a, c)
 
@@ -106,7 +107,10 @@ def test_water_moves_and_comes_back() -> None:
     ("terra arada sobre grama", "soil", "grass"),
     ("estrada de asfalto sobre gramado", "asphalt", "lawn"),
     ("grama sobre terra", "grass", "dirt"), ("caminho sobre grama", "path", "grass"),
-    ("piso de masmorra", "floor", "dirt"), ("gelo sobre neve", "ice", "snow")])
+    ("piso de masmorra", "floor", "dirt"), ("gelo sobre neve", "ice", "snow"),
+    ("piso de mármore", "marble", "dirt"), ("pedra com musgo sobre lama", "moss", "mud"),
+    ("grama roxa sobre pântano", "gloom", "swamp"), ("piso de madeira", "wood", "dirt"),
+    ("chapa de metal", "metal", "dirt"), ("água suja sobre terra", "swamp", "dirt")])
 def test_ground_words(prompt: str, top: str, base: str) -> None:
     spec = tileset_from_prompt(prompt, 0, 32)
     assert (spec.material, spec.base) == (top, base)

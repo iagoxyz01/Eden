@@ -8,7 +8,9 @@ from spriteforge.domain.base import SAFE_ID, SpecModel
 
 Material = Literal[
     "grass", "dirt", "stone", "water", "sand", "lava", "snow", "wood", "brick", "soil", "path", "floor",
-    "asphalt", "lawn", "leaves", "ice",
+    "asphalt", "lawn", "leaves", "ice", "mud", "swamp", "moss", "gloom", "marble", "tiles", "carpet",
+    "metal",
+    "cloud",
 ]
 TileLayout = Literal["seamless", "wang16", "blob47"]
 

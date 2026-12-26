@@ -10,10 +10,12 @@ from numpy.typing import NDArray
 from spriteforge.domain.prompt import normalise, read_colors
 from spriteforge.pixel.color import parse_hex, ramp
 from spriteforge.render.noise import fractal
+from spriteforge.render.spells import PAPER, SPELLS, Grid
 
 EFFECTS: list[tuple[str, str, str, bool]] = [
     ("projectile", r"projetil|projeteis|\btiros?\b|\bbalas?\b|hadouken|fireball|bullet|projectile|"
-                   r"bola de (?:fogo|energia)", "#ffb13a", True),
+                   r"(?:bola|flecha|esfera) de (?:fogo|energia|gelo|agua|veneno|luz|raio)", "#ffb13a",
+                   True),
     ("aura", r"\baura|carregar|power.?up", "#ffd75a", True),
     ("block", r"bloqueio|defesa|\bblock|\bguard", "#6fb8ff", False),
     ("explosion", r"explos|explod|\bboom", "#e8702a", False),
@@ -27,14 +29,30 @@ EFFECTS: list[tuple[str, str, str, bool]] = [
 ]
 
 
+# What an effect can be made of, when no colour is named.
+ELEMENTS: list[tuple[str, str, str]] = [
+    ("fire", r"\bfogo|\bfire|flame", "#e8702a"), ("ice", r"\bgelo|\bice\b|frost", "#7fd4f8"),
+    ("splash", r"\bagua|\bwater", "#4fa8f0"), ("poison", r"veneno|\bacido|poison", "#7ac943"),
+    ("lightning", r"\braio|eletric|lightning|electric", "#6fb8ff"),
+]
+
+
 def find_effect(prompt: str) -> tuple[str, str, bool, bool]:
     """Return kind, colour, loop and whether the prompt named a known effect."""
     text = normalise(prompt)
-    bound, free = read_colors(prompt)
-    for name, pattern, colour, loop in EFFECTS:
-        if re.search(pattern, text):
-            return name, free or next(iter(bound.values()), colour), loop, True
-    return "magic", free or "#9a5ce0", True, False
+    bound, free = read_colors(re.sub(r"buraco negro|black hole", "", text))
+    named = free or next(iter(bound.values()), None)
+    found = sorted((m.start(), i, *rule) for i, rule in enumerate(
+        [*EFFECTS, *((name, words, colour, loop) for name, words, colour, loop, _ in SPELLS)])
+        if rule[0] != "magic" and (m := re.search(rule[1], text)))
+    if found:
+        # The first one named gives the shape: "explosão de gelo" is an explosion in the colour of ice.
+        _, _, kind, _, colour, loop = found[0]
+        element = next((c for name, words, c in ELEMENTS if name != kind and re.search(words, text)),
+                       colour)
+        return kind, named or element, loop, True
+    known = bool(re.search(EFFECTS[-1][1], text))
+    return "magic", named or "#9a5ce0", True, known
 
 
 def _polar(size: tuple[int, int]) -> tuple[NDArray[np.float64], ...]:
@@ -52,18 +70,24 @@ def effect_frames(
     x, y, r, a = _polar((height, width))
     noise = fractal(width, height, 4, 3, rng)
     noise2 = fractal(width, height, 5, 2, rng)
-    if kind in ("fire", "explosion") and colour == "#e8702a":
+    if kind in ("fire", "explosion", "meteor") and colour == "#e8702a":
         tones = ["#7c2424", "#c9402a", "#f08a2c", "#ffd75a", "#fff6cf"]
     else:
         tones = [*ramp(colour, 4, 1.1), "#ffffff" if kind != "smoke" else ramp(colour, 4)[3]]
+    if kind == "confetti" and colour == PAPER:
+        tones = ["#e8483f", "#3f8fe0", "#4fc060", "#ffd34a", "#f8f4ff"]
     table = np.array([parse_hex(c) for c in tones])
     parts = rng.random((26, 4))
+    spell = next((draw for name, *_, draw in SPELLS if name == kind), None)
+    grid = Grid(x, y, r, a, noise, parts)
     frames = []
     for i in range(count):
         u = i / count
         v = (i + 0.5) / count
         heat = np.zeros((height, width))
-        if kind == "fire":
+        if spell:
+            heat = spell(grid, u, v)
+        elif kind == "fire":
             flow = np.roll(noise, -round(u * height), 0) * 0.6
             flow += np.roll(noise2, -round(u * height) * 2, 0) * 0.4
             yy = (y + 0.95) / 1.85  # 0 at the tip, 1 at the base

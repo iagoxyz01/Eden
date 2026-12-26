@@ -37,6 +37,15 @@ PALETTES: dict[str, tuple[str, str, str, str, str, str]] = {
     "brick": ("#4a2838", "#74393f", "#a4513f", "#b9614a", "#cf7a5c", "#e79e7c"),
     "water": ("#274b86", "#3069ab", "#3c86c4", "#479ad0", "#7cc4e4", "#e2f8fb"),
     "lava": ("#3a1c30", "#7a2230", "#c93f2c", "#ea6a2c", "#f9a53a", "#ffe682"),
+    "mud": ("#33242a", "#4a3434", "#60453d", "#6f5146", "#876657", "#b0917c"),
+    "swamp": ("#25352f", "#33503c", "#4a6b3e", "#5b7d42", "#86a24c", "#c3d678"),
+    "moss": ("#2c3a3c", "#46585a", "#69787a", "#7b8a88", "#6fa04c", "#a2cc62"),
+    "gloom": ("#241c3c", "#352c58", "#463d70", "#524a80", "#7466a4", "#b79be0"),
+    "marble": ("#4a4c68", "#8a8ca8", "#5d6080", "#dcdce8", "#f0f0f8", "#ffffff"),
+    "tiles": ("#5a86a4", "#8fb4c8", "#c4dde6", "#dcecf0", "#f0f9fa", "#ffffff"),
+    "carpet": ("#4c1830", "#701f38", "#92293f", "#a83244", "#c9503f", "#f0c050"),
+    "metal": ("#272c3c", "#454d62", "#66708a", "#76819a", "#97a3b8", "#c8d2e0"),
+    "cloud": ("#6f8fc4", "#a3bfe6", "#d2e2f6", "#e8f1fc", "#f8fbff", "#ffffff"),
 }
 GROUND = 3
 
@@ -81,6 +90,7 @@ def _soft(kind: str) -> Callable[[int, np.random.Generator], Levels]:
         "leaves": [(_LEAF, 6.0, 3.4)],
         "dirt": [(_PEBBLE, 0.5, 11), (_GRAIN, 4.5, 4)],
         "sand": [(_PEBBLE[1:2], 0.25, 12), (_GRAIN, 3.0, 4)],
+        "gloom": [(_TUFT, 0.9, 8), (_BLADE, 3.0, 4), (_SPARK[1:], 0.4, 11)],
         "snow": [(_SPARK, 0.3, 12), (_GRAIN[1:3], 2.0, 5)],
     }
     stamps = details[kind]
@@ -215,6 +225,120 @@ def _boards(size: int, rng: np.random.Generator) -> Levels:
     return level
 
 
+def _checker(size: int, rng: np.random.Generator) -> Levels:
+    """Two marbles, side by side, with a vein across some of the squares."""
+    half = size // 2
+    yy, xx = np.mgrid[0:size, 0:size]
+    dark = (yy // half + xx // half) % 2 == 1
+    level = np.where(dark, 2, GROUND)
+    y, x = yy % half, xx % half
+    level[(y == 0) | (x == 0)] = np.where(dark, 1, 4)[(y == 0) | (x == 0)]
+    level[(y == half - 1) | (x == half - 1)] = np.where(dark, 0, 1)[(y == half - 1) | (x == half - 1)]
+    for left, top in ((0, 0), (half, half), (half, 0), (0, half)):
+        at = int(rng.integers(half // 3, half - 2))
+        for step in range(half - 3):
+            at = int(np.clip(at + rng.integers(-1, 1), 2, half - 3))
+            if rng.random() < 0.75:
+                level[top + 2 + step - (step > half - 5), left + at] = 1 if not dark[top, left] else 0
+    return level
+
+
+def _tiles(size: int, rng: np.random.Generator) -> Levels:
+    """Small glazed squares with a glint, as in a kitchen or a bathroom."""
+    pitch = max(4, size // max(1, round(size / 8)))
+    yy, xx = np.mgrid[0:size, 0:size]
+    y, x = yy % pitch, xx % pitch
+    tone = np.where(rng.random((size // pitch + 1, size // pitch + 1)) > 0.8, 2, GROUND)
+    level = tone[yy // pitch, xx // pitch]
+    level[(y == 0) | (x == 0)] = 4
+    level[(y == pitch - 1) | (x == pitch - 1)] = 1
+    level[(y == 1) & (x == 1)] = 5
+    return np.asarray(level)
+
+
+def _carpet(size: int, rng: np.random.Generator) -> Levels:
+    """A woven lattice with a small flower where the threads cross and one in each opening."""
+    pitch = size // max(1, round(size / 16))
+    yy, xx = np.mgrid[0:size, 0:size]
+    y, x = yy % pitch, xx % pitch
+    level = np.where((yy + xx) % 2 == 0, GROUND, 2)
+    middle = pitch // 2
+    far = np.abs(x - middle) + np.abs(y - middle)
+    level[far == middle] = 4
+    level[far == middle - 1] = 1
+    level[far <= 2] = 4
+    level[far == 0] = 5
+    around = np.minimum(x, pitch - x) + np.minimum(y, pitch - y)
+    level[around <= 1] = 5
+    return level
+
+
+def _plates(size: int, rng: np.random.Generator) -> Levels:
+    """Steel plates with a rivet in each corner and a few scratches."""
+    pitch = size // max(1, round(size / 16))
+    yy, xx = np.mgrid[0:size, 0:size]
+    y, x = yy % pitch, xx % pitch
+    level = np.where((yy // pitch + xx // pitch) % 2 == 0, GROUND, 2)
+    for _ in range(max(2, size // 8)):
+        a, b = (int(v) for v in rng.integers(0, size, 2))
+        for step in range(int(rng.integers(2, 5))):
+            level[(a - step) % size, (b + step) % size] = 4
+    level[(y == 0) | (x == 0)] = 4
+    level[(y == pitch - 1) | (x == pitch - 1)] = 0
+    for corner_y in (3, pitch - 4):
+        for corner_x in (3, pitch - 4):
+            level[(y == corner_y) & (x == corner_x)] = 5
+            level[(y == corner_y + 1) & (x == corner_x)] = 1
+    return level
+
+
+def _mossy(size: int, rng: np.random.Generator) -> Levels:
+    """Old stones: the moss, in the two light tones, fills joints and covers some corners."""
+    owner, edge = _cells(size, rng, 2.2)
+    level = np.where(rng.random(int(owner.max()) + 1) > 0.6, 2, GROUND)[owner]
+    level[np.roll(edge, -1, 0) | np.roll(edge, -1, 1)] = 1
+    level[edge] = 0
+    yy, xx = np.mgrid[0:size, 0:size]
+    for _ in range(max(2, size // 7)):
+        b, a = (int(v) for v in rng.integers(0, size, 2))
+        far = np.hypot((xx - a + size / 2) % size - size / 2,
+                       ((yy - b + size / 2) % size - size / 2) * 1.3)
+        patch = far < rng.uniform(1.8, 3.6) + 0.8 * rng.random((size, size))
+        level[patch] = 4
+        level[patch & np.roll(~patch, 1, 0)] = 5
+    return level
+
+
+def _puffs(size: int, rng: np.random.Generator) -> Levels:
+    """Clouds from above: round heads lit from the upper left, one over the other."""
+    level = np.full((size, size), GROUND)
+    yy, xx = np.mgrid[0:size, 0:size]
+    for _ in range(max(4, round(size * size / 256 * 3))):
+        b, a = (int(v) for v in rng.integers(0, size, 2))
+        dx, dy = (xx - a + size / 2) % size - size / 2, (yy - b + size / 2) % size - size / 2
+        radius = rng.uniform(2.6, 5.0)
+        far = np.hypot(dx, dy)
+        level[far < radius] = GROUND
+        level[(far < radius) & (dx + dy < -radius * 0.55)] = 4
+        level[(np.abs(far - radius) < 0.6) & (dx + dy > radius * 0.5)] = 2
+    return level
+
+
+def _mud(size: int, rng: np.random.Generator) -> Levels:
+    """Wet earth with puddles that shine."""
+    level = np.full((size, size), GROUND)
+    _scatter(level, rng, _GRAIN, 4.0, 4, [])
+    yy, xx = np.mgrid[0:size, 0:size]
+    for _ in range(max(1, size // 14)):
+        b, a = (int(v) for v in rng.integers(0, size, 2))
+        dx, dy = (xx - a + size / 2) % size - size / 2, (yy - b + size / 2) % size - size / 2
+        far = np.hypot(dx / 1.7, dy) / rng.uniform(1.8, 3.0)
+        level[far < 1] = 1
+        level[(far >= 1) & (far < 1.5) & (dy > 0)] = 4
+        level[(np.abs(dx + 1) < 1.1) & (dy == -1)] = 5
+    return level
+
+
 def _asphalt(size: int, rng: np.random.Generator) -> Levels:
     level = np.full((size, size), GROUND)
     _scatter(level, rng, (("4",), ("2",), ("22",), ("1",)), 5.0, 3, [])
@@ -246,6 +370,9 @@ def _liquid(kind: str, phase: float = 0.0) -> Callable[[int, np.random.Generator
             level[warm] = 3
             level[joint] = np.where(np.sin(2 * np.pi * age) > 0, 5, 4)[joint]
             return level
+        if kind == "swamp":  # weed that floats still, under the moving crests
+            still = np.random.default_rng([size, 7])
+            _scatter(level, still, ((".22.", "2222", ".22."), ("44.", "444", ".1."), ("5",)), 2.4, 5, [])
         for _ in range(max(2, round(size * size / 256 * 1.6))):
             x, y = (int(v) for v in rng.integers(0, size, 2))
             beat = (rng.random() + phase) % 1
@@ -262,14 +389,19 @@ def _liquid(kind: str, phase: float = 0.0) -> Callable[[int, np.random.Generator
 
 
 DRAW: dict[str, Callable[[int, np.random.Generator], Levels]] = {
-    **{k: _soft(k) for k in ("grass", "leaves", "dirt", "sand", "snow")},
+    **{k: _soft(k) for k in ("grass", "leaves", "dirt", "sand", "snow", "gloom")},
     "lawn": _lawn, "soil": _soil, "stone": _stones(2.6), "path": _stones(1.7), "floor": _slabs,
     "brick": _blocks(4, 2, True), "wood": _boards, "asphalt": _asphalt, "ice": _ice,
-    "water": _liquid("water"), "lava": _liquid("lava"),
+    "water": _liquid("water"), "lava": _liquid("lava"), "swamp": _liquid("swamp"),
+    "mud": _mud, "moss": _mossy, "marble": _checker, "tiles": _tiles, "carpet": _carpet,
+    "metal": _plates,
+    "cloud": _puffs,
 }
-LIQUIDS = frozenset({"water", "lava"})
-HARD = frozenset({"stone", "path", "floor", "brick", "wood", "asphalt", "ice"})
-BLADES = frozenset({"grass", "lawn", "leaves"})
+LIQUIDS = frozenset({"water", "lava", "swamp"})
+HARD = frozenset({"stone", "path", "floor", "brick", "wood", "asphalt", "ice", "moss", "marble",
+                  "tiles", "carpet",
+                  "metal"})
+BLADES = frozenset({"grass", "lawn", "leaves", "gloom"})
 
 
 def tones(material: str) -> Rgb:
@@ -387,7 +519,7 @@ def edge(
     if material in LIQUIDS:  # the ground stands higher than the liquid
         bank = tones(below)[1] if below and below not in LIQUIDS else table[0]
         lip = tones(below)[0] if below and below not in LIQUIDS else table[0]
-        glow = table[4 if material == "water" else 5]
+        glow = table[5 if material == "lava" else 4]
         paint(mask & (_grown(~mask, 0, 2) | _grown(~mask, 0, -2) | _grown(~mask, -2, 0)), glow)
         for step, colour in ((5, glow), (4, lip), (3, bank), (2, bank)):  # the bank faces the viewer
             paint(mask & _grown(~mask, step, 0), colour)
