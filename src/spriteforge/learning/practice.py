@@ -21,15 +21,7 @@ class Score(SpecModel):
     hits: list[int] = Field(min_length=OTHER, max_length=OTHER)
     missed: int = Field(ge=0)
     mistakes: int = Field(ge=0)
-    false_positives: int = Field(ge=0, le=CHECK)
-
-    @model_validator(mode="after")
-    def check_counts(self) -> Self:
-        if min(self.hits) < 0 or max(self.hits) > CHECK:
-            raise ValueError("invalid class scores")
-        if self.correct + self.missed + self.mistakes != CHECK * OTHER:
-            raise ValueError("invalid character count")
-        return self
+    false_positives: int = Field(ge=0)
 
     @property
     def correct(self) -> int:
@@ -45,6 +37,18 @@ class Round(SpecModel):
     previous: Score | None
     accepted: bool
     reason: str
+
+    @model_validator(mode="after")
+    def check_counts(self) -> Self:
+        # Only promotion rounds have a fixed sample size. Standalone audits choose their own.
+        for score in (self.candidate, self.previous):
+            if score is None:
+                continue
+            if min(score.hits) < 0 or max(score.hits) > CHECK or score.false_positives > CHECK:
+                raise ValueError("invalid validation scores")
+            if score.correct + score.missed + score.mistakes != CHECK * OTHER:
+                raise ValueError("invalid validation count")
+        return self
 
 
 class State(SpecModel):

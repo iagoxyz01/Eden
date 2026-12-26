@@ -18,7 +18,7 @@ from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.intelligence.canon import Canon
 from spriteforge.intelligence.ocr import Line, TextReader
 from spriteforge.jobs.queue import LocalJobQueue
-from spriteforge.learning.audit import audit_set
+from spriteforge.learning.audit import audit_set, report
 from spriteforge.learning.examples import CHECK, TRAIN_FROM, group, render_sample
 from spriteforge.learning.lab import TRIGGER, LearningLab, suggest
 from spriteforge.learning.practice import Progress, Score, State, decide, load_state, save_state
@@ -81,6 +81,11 @@ def test_real_training_and_card_review(tmp_path: Path) -> None:
         score = state.history[0].candidate
         assert score.correct + score.missed + score.mistakes == CHECK * OTHER
         assert score.false_positives == 0
+        small = audit_set(1)
+        for copies in (1, 50):
+            audit = report(state.active, small * copies)
+            assert audit["correct"] + audit["wrong"] + audit["abstained"] == copies * OTHER
+            assert audit["objects"] == copies
         assert not app.state.forge.workspace.list_assets()
         info = client.get("/v1/learning").json()
         assert "weights" not in str(info) and "replay" not in info
