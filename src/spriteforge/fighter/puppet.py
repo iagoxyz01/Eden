@@ -233,7 +233,7 @@ class Puppet:
         ground, scale = drawing.ground, drawing.scale
         near = near_side(joints)
         far = "l" if near == "r" else "r"
-        joints = _leaning(joints, hold.lean)
+        joints = _leaning(joints, hold.lean, hold.look)
         half = self.physique.body.arm_length / 2
         _aim(joints, near, half, hold.near)
         bow = weapon.bow if weapon else None
@@ -620,10 +620,10 @@ def _reach_of(joints: Mapping[str, Vec], side: str, half: float) -> Reach:
                  min(float(np.hypot(*way)) / (2 * half), 0.98))
 
 
-def _leaning(joints: Mapping[str, Vec], degrees: float) -> dict[str, Vec]:
+def _leaning(joints: Mapping[str, Vec], degrees: float, look: float = 0) -> dict[str, Vec]:
     """The same pose with the back bent forwards from the hips. The head keeps looking ahead."""
     out = dict(joints)
-    if not degrees:
+    if not degrees and not look:
         return out
     base = _hips(joints)
 
@@ -637,7 +637,7 @@ def _leaning(joints: Mapping[str, Vec], degrees: float) -> dict[str, Vec]:
             out[k] = base + turn(v - base, degrees)
     for k, v in joints.items():
         if k.startswith(("nose", "eye", "ear")):
-            out[k] = out["neck"] + turn(v - joints["neck"], degrees * 0.35)
+            out[k] = out["neck"] + turn(v - joints["neck"], degrees * 0.35 - look)
     return out
 
 

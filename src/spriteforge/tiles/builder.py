@@ -11,6 +11,7 @@ from spriteforge.domain.tileset_spec import TilesetSpec
 from spriteforge.pixel.color import parse_hex, ramp
 from spriteforge.render.noise import fractal
 from spriteforge.tiles.autotile import BITS, BLOB_MASKS, MASK_TO_TILE, blob_mask
+from spriteforge.tiles.ground import decorated, edge, scraps
 from spriteforge.tiles.seamless import MATERIAL_COLORS, material_texture
 from spriteforge.tiles.wang import CORNERS, wang_mask
 
@@ -57,6 +58,13 @@ def build_tileset(
         "terrain": spec.material, "base": spec.base,
     }
     tiles: list[tuple[str, Rgba]] = []
+    drawn = top is None and under is None
+
+    def compose(mask: NDArray[np.bool_]) -> Rgba:
+        if drawn:
+            return edge(mask, texture, base, spec.material, spec.base)
+        return _compose(mask, texture, base, spec.material)
+
     if spec.layout == "seamless":
         tiles.append((f"{spec.material}_center", _opaque(texture)))
         if base is not None and spec.base != spec.material:
@@ -67,7 +75,7 @@ def build_tileset(
         meta["tiles"] = []
         for index in range(16):
             mask = wang_mask(index, size, wobble)
-            tiles.append((f"wang_{index:02d}", _compose(mask, texture, base, spec.material)))
+            tiles.append((f"wang_{index:02d}", compose(mask)))
             meta["tiles"].append({
                 "id": index, "corners": [k for k, bit in CORNERS.items() if index & bit]})
     else:
@@ -76,7 +84,18 @@ def build_tileset(
         meta["tiles"] = []
         for i, bits in enumerate(BLOB_MASKS):
             mask = blob_mask(bits, size, wobble)
-            tiles.append((f"blob_{bits:03d}", _compose(mask, texture, base, spec.material)))
+            tiles.append((f"blob_{bits:03d}", compose(mask)))
             meta["tiles"].append({
                 "id": i, "mask": bits, "neighbours": [k for k, b in BITS.items() if bits & b]})
+    if spec.variants and drawn:
+        meta["variants"] = {}
+        for name in dict.fromkeys(m for m in (spec.material, spec.base) if m):
+            plain = texture if name == spec.material else base
+            if plain is None:
+                continue
+            for which in range(scraps(name)):
+                meta["variants"].setdefault(name, []).append(len(tiles))
+                meta["tiles"].append({"id": len(tiles), "variant_of": name})
+                tiles.append((f"{name}_extra_{which}",
+                              _opaque(decorated(plain, name, which, spec.seed))))
     return tiles, meta

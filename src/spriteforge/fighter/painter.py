@@ -80,11 +80,12 @@ def tags(spec: CharacterSpec, poses: list[str], physique: Physique) -> str:
                  f"{colour['cape']} karate belt", "barefoot", "clenched hands"]
         parts += list(dict.fromkeys(WORDS[p] for p in poses if p in WORDS))
         return ", ".join([*parts, STYLE])
-    parts = [physique.who, "martial artist", HAIRS[look.hair].format(**colour), "sharp blue eyes"]
+    hair = HAIRS.get(look.hair, HAIRS["short"]).format(**colour)
+    parts = [physique.who, "martial artist", hair, "sharp blue eyes"]
     parts += ["dark skin"] if sum(parse_hex(look.materials["skin"])) < 360 else []
     parts += [f"{colour['hair']} beard"] if look.beard else []
     parts += [f"{colour['cape']} headband"] if spec.equipment.headgear == "headband" else []
-    parts += [OUTFITS[look.outfit].format(**colour)]
+    parts += [OUTFITS.get(look.outfit, OUTFITS["shirt"]).format(**colour)]
     parts += [f"{colour['gloves']} boxing gloves"] if "gloves" in colour else ["bandaged forearms"]
     parts += list(dict.fromkeys(WORDS[p] for p in poses if p in WORDS))
     return ", ".join([*parts, STYLE])

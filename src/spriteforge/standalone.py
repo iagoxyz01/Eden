@@ -238,10 +238,16 @@ def _background(request: GenerationRequest, seed: int, refiner: Refiner | None) 
 
 
 MATERIAL_WORDS = [
+    ("soil", ("plantacao", "terra arada", "canteiro", "tilled", "farmland", "lavoura")),
+    ("path", ("calcada", "caminho", "trilha", "pavement", "walkway")),
+    ("floor", ("piso", "masmorra", "dungeon", "laje", "floor")),
+    ("asphalt", ("asfalto", "estrada", "rua ", "pista", "asphalt", "road")),
+    ("lawn", ("gramado", "campo de futebol", "lawn", "pitch")),
+    ("leaves", ("folhas", "outono", "leaves", "autumn")), ("ice", ("gelo", "ice ")),
     ("grass", ("grama", "grass", "mato", "relva")), ("dirt", ("terra", "dirt", "barro", "lama")),
-    ("stone", ("pedra", "stone", "rocha", "calcada")), ("water", ("agua", "water", "rio", "mar ")),
+    ("stone", ("pedra", "stone", "rocha")), ("water", ("agua", "water", "rio", "mar ")),
     ("sand", ("areia", "sand", "praia", "deserto")), ("lava", ("lava", "magma")),
-    ("snow", ("neve", "snow", "gelo")), ("wood", ("madeira", "wood", "tabua")),
+    ("snow", ("neve", "snow")), ("wood", ("madeira", "wood", "tabua")),
     ("brick", ("tijolo", "brick", "parede", "muro")),
 ]
 
@@ -251,11 +257,15 @@ def tileset_from_prompt(prompt: str, seed: int, tile_size: int) -> TilesetSpec:
     text = normalise(prompt) + " "
     found = sorted((text.find(w), name) for name, words in MATERIAL_WORDS for w in words if w in text)
     order = list(dict.fromkeys(name for _, name in found))
+    if "soil" in order and "terra arada" in text:
+        order.remove("dirt")  # the same words name both
+    if "lawn" in order and "grass" in order and "grama " not in text:
+        order.remove("grass")
     top = order[0] if order else "grass"
     base = order[1] if len(order) > 1 else ("dirt" if top != "dirt" else "grass")
     return TilesetSpec(
         name=slugify(prompt, "tileset"), material=top, base=base,  # type: ignore[arg-type]
-        tile_size=tile_size, seed=seed)
+        tile_size=tile_size, seed=seed, variants=True)
 
 
 def _tileset(request: GenerationRequest, seed: int, refiner: Refiner | None) -> StandaloneResult:

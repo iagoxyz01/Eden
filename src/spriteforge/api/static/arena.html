@@ -156,6 +156,7 @@ const DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]; // clockwise on scree
 const down = new Set();
 let cast, me, foe, W, H, SIZE, SIDE, FIGHT, floor, layers, place = null;
 const TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+let land = null, beasts = [], cameraY = 0; // a map seen from above, and what lives there
 let shots = [], sparks = [], camera = 0, freeze = 0, want = null, combo = 0, comboUntil = 0, clock = 0, paused = false;
 
 // --- sprites --------------------------------------------------------------------------------
@@ -287,7 +288,7 @@ let actions = {}, digits = [];
 function bind() {
   const sheet = cast[$("#character").value];
   FIGHT = sheet.has("fight_idle");
-  $("#mode").textContent = FIGHT ? "Combate · visão lateral" : SIDE ? "Teste · visão lateral" : "Teste · visão superior";
+  $("#mode").textContent = FIGHT ? "Combate · visão lateral" : SIDE ? "Teste · visão lateral" : land ? `Mapa · ${land.title}` : "Teste · visão superior";
   $("#pause").disabled = $("#step").disabled = false;
   actions = { ...(FIGHT ? ACTIONS : COMMON), ...EXTRA };
   const used = new Set(Object.values(actions).flatMap((a) => [sheet.pick(...a.stand)]));
@@ -560,8 +561,58 @@ function physics(a, dt) {
   if (a.busy && HOP[a.clip] && !a.air) a.z = Math.sin(Math.PI * Math.min(a.index / (a.frames.length - 1), 1)) * HOP[a.clip] * SIZE;
   a.x += a.slide * dt;
   a.slide *= Math.exp(-7 * dt);
-  a.x = Math.max(SIZE * 0.4, Math.min(W * 2 - SIZE * 0.4, a.x));
-  if (!SIDE) a.y = Math.max(SIZE * 0.8, Math.min(H - SIZE * 0.12, a.y));
+  a.x = Math.max(SIZE * 0.4, Math.min((land ? land.w : W * 2) - SIZE * 0.4, a.x));
+  if (!SIDE) a.y = Math.max(SIZE * 0.8, Math.min((land ? land.h : H) - SIZE * 0.12, a.y));
+}
+
+// --- maps ------------------------------------------------------------------------------------
+/** Water, walls and solid objects, felt by the feet. */
+function solid(x, y) {
+  const row = land.blocked[Math.floor(y / land.tile)];
+  if (!row || row[Math.floor(x / land.tile)] !== "0") return true;
+  return land.things.some((t) => t.r && ((x - t.x) / (t.r + 5)) ** 2 + ((y - t.y + t.r * 0.3) / (t.r * 0.6 + 4)) ** 2 < 1);
+}
+/** Undo the part of a step that enters something solid, so that one slides along walls. */
+function stop(a, [x, y]) {
+  if (!solid(a.x, a.y) || solid(x, y)) return false;
+  if (!solid(a.x, y)) a.y = y;
+  else if (!solid(x, a.y)) a.x = x;
+  else [a.x, a.y] = [x, y];
+  return true;
+}
+/** Creatures walk about; the hostile ones come after a player who is near. */
+function roam(b, dt) {
+  if (b.busy) return;
+  const far = Math.hypot(me.x - b.x, me.y - b.y), angry = b.herd.hostile && me.hp > 0 && far < SIZE * 2.4;
+  if (angry && far < SIZE * 0.42 + Math.max(0, b.herd.size - SIZE) * 0.25) {
+    head(b, me.x - b.x, me.y - b.y);
+    if (clock > b.next) { b.play("attack", true); b.next = clock + 1300 + Math.random() * 900; } else b.keep("idle");
+    return;
+  }
+  if (clock > b.until) {
+    b.until = clock + 900 + Math.random() * 2600;
+    const [x0, y0, x1, y1] = b.herd.area;
+    b.goal = Math.random() < 0.45 ? null : [x0 + Math.random() * (x1 - x0), y0 + Math.random() * (y1 - y0)];
+  }
+  const goal = angry ? [me.x, me.y] : b.goal;
+  const dx = goal ? goal[0] - b.x : 0, dy = goal ? goal[1] - b.y : 0, long = Math.hypot(dx, dy);
+  if (long < 4) { b.keep("idle"); return; }
+  head(b, dx, dy);
+  b.keep("walk");
+  const pace = SIZE * (angry ? 0.62 : 0.38) * dt;
+  b.x += dx / long * pace;
+  b.y += dy / long * pace * 0.8;
+}
+function head(b, dx, dy) { b.dir = DIRS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]; }
+function populate() {
+  beasts = land ? land.herds.flatMap((herd) => Array.from({ length: herd.count }, () => {
+    const [x0, y0, x1, y1] = herd.area;
+    let x, y, tries = 0;
+    do { x = x0 + Math.random() * (x1 - x0); y = y0 + Math.random() * (y1 - y0); } while (solid(x, y) && ++tries < 60);
+    const b = new Actor(herd.view, x, y, "S");
+    const full = Math.round(30 * Math.max(1, herd.size / SIZE) ** 2); // a boss takes more blows
+    return Object.assign(b, { herd, until: 0, full, hp: full });
+  })) : [];
 }
 
 function finish(a) {
@@ -574,7 +625,7 @@ function finish(a) {
     a.wait = (a.wait || 0) + 1;
     if (a.wait < 90) return;
     a.wait = 0;
-    a.hp = 100;
+    a.hp = a.full || 100;
     a.play(s.pick("get_up") || a.rest(), s.has("get_up"));
     return;
   }
@@ -643,7 +694,9 @@ function step(ms, single = false) {
   clock += ms;
   if (freeze > 0 && !single) { freeze -= ms; return; }
   const dt = ms / 1000;
+  const before = land && new Map([me, foe, ...beasts].filter(Boolean).map((a) => [a, [a.x, a.y]]));
   control(dt);
+  for (const b of beasts) roam(b, dt);
   if (foe) {
     if (FIGHT || SIDE) {
       if (!foe.busy && !foe.air) foe.dir = me.x < foe.x ? "W" : "E";
@@ -651,7 +704,7 @@ function step(ms, single = false) {
     } else if (!foe.busy) foe.dir = DIRS[(Math.round(Math.atan2(me.y - foe.y, me.x - foe.x) / (Math.PI / 4)) + 8) % 8];
     rival(dt);
   }
-  const all = foe ? [me, foe] : [me];
+  const all = foe ? [me, foe, ...beasts] : [me, ...beasts];
   for (const a of all) {
     a.look();
     if (a.air && !a.busy && /^fight_jump/.test(a.clip)) { // the clip lasts exactly as long as the jump
@@ -660,6 +713,12 @@ function step(ms, single = false) {
     } else a.advance(ms);
     if (!a.done) fire(a);
     physics(a, dt);
+    if (land && stop(a, before.get(a))) a.goal = null;
+  }
+  for (const b of beasts) {
+    if (!b.herd.hostile) continue;
+    if (!me.done) strike(me, b);
+    if (!b.done) strike(b, me);
   }
   if (foe) {
     if (!me.done) strike(me, foe);
@@ -676,8 +735,8 @@ function step(ms, single = false) {
     s.y += s.vy * dt;
     s.ground += s.vy * dt;
     s.life -= ms;
-    const target = s.by === me ? foe : me;
-    if (target && !GUARDED.test(target.clip) && (SIDE || Math.abs(s.ground - target.y) < SIZE * 0.5)
+    const targets = s.by === me ? [foe, ...beasts.filter((b) => b.herd.hostile)] : [me];
+    for (const target of targets) if (target && s.life > 0 && !GUARDED.test(target.clip) && (SIDE || Math.abs(s.ground - target.y) < SIZE * 0.5)
         && cross([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], target.box(target.frame.hurt))) {
       s.life = 0;
       hurt(s.by, target, s.name, [s.x, s.y]);
@@ -693,8 +752,12 @@ function step(ms, single = false) {
 function draw() {
   pen.imageSmoothingEnabled = false;
   const middle = foe ? me.x * 0.65 + foe.x * 0.35 : me.x;
-  camera += (Math.max(0, Math.min(W, middle - W / 2)) - camera) * 0.15;
-  const cx = Math.round(camera);
+  if (!land) camera += (Math.max(0, Math.min(W, middle - W / 2)) - camera) * 0.15;
+  if (land) {
+    camera = Math.max(0, Math.min(land.w - W, camera + (me.x - W / 2 - camera) * 0.12));
+    cameraY = Math.max(0, Math.min(land.h - H, cameraY + (me.y - SIZE * 0.3 - H / 2 - cameraY) * 0.15));
+  }
+  const cx = Math.round(camera), cy = land ? Math.round(cameraY) : 0;
   if (place && me.sheet.painted) {
     const high = H * 0.9 / place.ground; // a little closer, so that the floor lies where the feet are
     pen.imageSmoothingEnabled = true;
@@ -725,6 +788,10 @@ function draw() {
     pen.fillStyle = "rgba(12,16,24,.35)";
     pen.fillRect(cx, 0, W, 2);
     pen.restore();
+  } else if (land) {
+    pen.drawImage(land.picture, -cx, -cy);
+    const beat = Math.floor(clock / 260) % (land.waters.length + 1);
+    if (beat) pen.drawImage(land.waters[beat - 1], -cx, -cy);
   } else {
     pen.save();
     pen.translate(-cx, 0);
@@ -733,15 +800,18 @@ function draw() {
     pen.restore();
   }
   pen.save();
-  pen.translate(-cx, 0);
-  const all = (foe ? [foe, me] : [me]).sort((a, b) => a.y - b.y || (a === me) - (b === me));
+  pen.translate(-cx, -cy);
+  const all = [...(foe ? [foe, me] : [me]), ...beasts].sort((a, b) => a.y - b.y || (a === me) - (b === me));
+  const standing = land ? [...land.things] : [];
+  const behind = (y) => { while (standing.length && standing[0].y <= y) { const t = standing.shift(); pen.drawImage(t.picture, t.x - t.px, t.y - t.py); } };
   for (const a of all) {
     pen.fillStyle = "rgba(8,12,18,.35)";
     pen.beginPath();
-    pen.ellipse(a.x, a.y, SIZE * 0.2 * (1 - Math.min(a.z / SIZE, 1) * 0.4), SIZE * 0.045, 0, 0, 7);
+    pen.ellipse(a.x, a.y, a.sheet.size * 0.2 * (1 - Math.min(a.z / SIZE, 1) * 0.4), SIZE * 0.045, 0, 0, 7);
     pen.fill();
   }
   for (const a of all) {
+    behind(a.y);
     const f = a.frame;
     pen.save();
     pen.translate(Math.round(a.x), Math.round(a.y - a.z));
@@ -763,6 +833,7 @@ function draw() {
       pen.strokeRect(Math.round(r[0]) + 0.5, Math.round(r[1]) + 0.5, Math.round(r[2] - r[0]) - 1, Math.round(r[3] - r[1]) - 1);
     }
   }
+  behind(Infinity);
   for (const s of shots) {
     const art = s.gun ? [] : s.by.sheet.shotImages;
     if (art.length) {
@@ -888,6 +959,18 @@ async function start() {
   }
   for (const a of DATA.arenas) if (a !== wanted && a.ready) { a.ready = false; for (const l of a.layers) l.picture = null; }
   place = wanted;
+  const map = DATA.lands[sheet.land] || null;
+  if (map && !map.picture) {
+    const names = [map.ground, ...map.water, ...map.things.map((t) => t.image), ...map.herds.map((h) => h.sheet)];
+    const got = Object.fromEntries(await Promise.all([...new Set(names)].map(async (n) => [n, await load(DATA.images[n])])));
+    if (mine !== turnOf) return;
+    map.waters = map.water.map((n) => got[n]);
+    for (const t of map.things) t.picture = got[t.image];
+    map.things.sort((a, b) => a.y - b.y);
+    for (const h of map.herds) h.view = Object.assign(new Sheet(h, got[h.sheet]), { k: 1, shotImages: [], burstImages: [] });
+    map.picture = got[map.ground];
+  }
+  land = map;
   for (const c of cast) if (!needed.includes(c)) c.image = c.tint = null;
   for (const c of needed) {
     if (!c.image) {
@@ -904,20 +987,24 @@ function begin(sheet) {
   SIZE = sheet.size;
   SIDE = sheet.side;
   H = Math.round(SIZE * (SIDE ? 1.55 : 2.6));
+  if (land) H = Math.round(Math.min(land.h, land.w * 9 / 16, Math.max(270, SIZE * 3)));
   W = Math.round(H * 16 / 9);
   [$("#screen").width, $("#screen").height] = [W, H];
   floor = pen.createPattern(sheet.floorImage, "repeat");
   layers = sheet.layerImages;
   const y = SIDE ? Math.round(H * 0.93) : Math.round(H * 0.6);
   $("#screen").style.imageRendering = sheet.smooth ? "auto" : "pixelated";
-  me = new Actor(sheet, W * 0.8, y, "E");
+  const [atX, atY] = land ? land.start : [W * 0.8, y];
+  me = new Actor(sheet, atX, atY, land ? "S" : "E");
   bind();
   foe = null;
-  camera = W * 0.4;
+  camera = land ? atX - W / 2 : W * 0.4;
+  cameraY = land ? atY - H / 2 : 0;
+  populate();
   shots = [];
   if ($("#rival").value !== "none") {
     const other = rivalOf(sheet);
-    foe = new Actor(other || sheet, W * 1.12, y, "W");
+    foe = new Actor(other || sheet, land ? atX + SIZE : W * 1.12, land ? atY : y, "W");
     if (!other) foe.tint = sheet.tint ||= tinted(sheet.image, sheet.smooth);
   }
   $("#other").hidden = !foe;
@@ -938,10 +1025,12 @@ function begin(sheet) {
   $("#place").replaceChildren(new Option("Dojo", -1), ...DATA.arenas.map((a, i) => new Option(a.title, i)));
   $("#character").onchange = $("#rival").onchange = $("#place").onchange = (e) => { start(); e.target.blur(); $("#screen").focus({ preventScroll: true }); };
   $("#speed").onchange = (e) => { e.target.blur(); $("#screen").focus({ preventScroll: true }); };
+  if (cast[0].land) $("#rival").value = "none"; // the map has its own creatures
   await start();
   $("#screen").focus({ preventScroll: true });
   $("#focus").hidden = TOUCH || document.hasFocus();
-  self.arena = { state: () => ({ clip: me.clip, x: me.x, y: me.y, z: me.z, dir: me.dir, hp: me.hp, foe: foe && { clip: foe.clip, hp: foe.hp, x: foe.x } }) };
+  self.arena = { state: () => ({ clip: me.clip, x: me.x, y: me.y, z: me.z, dir: me.dir, hp: me.hp, land: land && land.title,
+    beasts: beasts.map((b) => ({ name: b.herd.title, clip: b.clip, hp: b.hp, x: b.x, y: b.y })), foe: foe && { clip: foe.clip, hp: foe.hp, x: foe.x } }) };
   requestAnimationFrame((t) => { last = t; loop(t); });
 })();
 }

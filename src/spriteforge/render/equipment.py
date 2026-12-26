@@ -9,7 +9,7 @@ import numpy as np
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 GUNS = frozenset({"pistol", "rifle"})
-WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40}
+WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "greatsword": 0.62, "trident": 0.56, "katana": 0.50}
 
 
 def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
@@ -20,6 +20,21 @@ def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
         s.tube(tip, tip + reach, size * 0.42, 0.008, "flame", "flash", "flash")
         s.tube(tip, tip + reach * 0.62, size * 0.27, 0.006, "flame_core", "flash", "flash")
     s.ellipsoid(tip, (size * 0.45,) * 3, "flame_core", "flash", group="flash")
+
+
+def add_crown(s: Scene, at: Vec, f: Vec, r: float) -> None:
+    """A king's crown standing on ``at``."""
+    for i in range(12):
+        turn = f @ rot_y(i * 30)
+        tall = 0.55 if i % 2 else 0.95
+        s.ellipsoid(at + turn @ vec(0, r * tall * 0.5, r * 0.88), (r * 0.27, r * tall * 0.62, r * 0.13),
+                    "gold", "headgear", turn, "crown")
+    s.ellipsoid(at + f @ vec(0, r * 0.12, 0), (r * 1.04, r * 0.17, r * 1.04), "gold", "headgear", f,
+                "ring")
+    for side in (-38, 0, 38):
+        d = f @ rot_y(side)
+        s.ellipsoid(at + d @ vec(0, r * 0.14, r * 1.02), (r * 0.13, r * 0.13, r * 0.07), "cape",
+                    "headgear", d, "jewel")
 
 
 def add_weapon(
@@ -46,6 +61,47 @@ def add_weapon(
                   "metal", layer, f @ rot_y(sign * 38), "blade")
         s.tube(at(0, 0.06 + length * 0.86), at(0, 0.06 + length), width * 0.85, 0.006, "metal", layer,
                "blade", flat=0.5, rot=f)
+    elif kind == "katana":
+        shaft(-0.10, 0.05, 0.019, "leather")
+        s.ellipsoid(at(0, 0.055), (0.045, 0.012, 0.045), "gold", layer, f, "guard")
+        for a, b in itertools.pairwise(np.linspace(0, 1, 8)):  # one edge and a slight curve
+            s.tube(at(0, 0.06 + 0.44 * a, 0.055 * a * a), at(0, 0.06 + 0.44 * b, 0.055 * b * b), 0.026,
+                   0.026 if b < 1 else 0.006, "metal", layer, "blade", flat=0.5, rot=f)
+    elif kind == "greatsword":
+        shaft(-0.12, 0.06, 0.024, "leather")
+        s.ellipsoid(at(0, -0.14), (0.034,) * 3, "gold", layer, f, "pommel")
+        s.box(at(0, 0.07), (0.125, 0.024, 0.032), "gold", layer, f, "guard")
+        for sign in (-1, 1):
+            s.box(at(sign * 0.030, 0.33), (0.038, 0.25, 0.017), "metal", layer, f @ rot_y(sign * 34),
+                  "blade")
+        s.tube(at(0, 0.56), at(0, 0.68), 0.056, 0.006, "metal", layer, "blade", flat=0.5, rot=f)
+    elif kind == "scythe":
+        shaft(-0.30, 0.40, 0.020)
+        for a, b in itertools.pairwise(np.linspace(0, 1, 9)):
+            one, two = (at(0.36 * t, 0.40 + 0.05 * np.sin(np.pi * t * 0.6) - 0.20 * t * t) for t in (a,
+                                                                                                     b))
+            s.tube(one, two, 0.046 * (1 - a) + 0.008, 0.046 * (1 - b) + 0.006, "metal", layer, "blade",
+                   flat=0.45, rot=f)
+        s.ellipsoid(at(0, 0.39), (0.032, 0.040, 0.032), "gold", layer, f, "band")
+    elif kind == "mace":
+        shaft(-0.10, 0.26, 0.019, "leather")
+        s.ellipsoid(at(0, 0.32), (0.072,) * 3, "metal", layer, f, "ball")
+        for x, y, z in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0), (0.7, 0.6, 0),
+                        (-0.7, 0.6, 0), (0.7, -0.6, 0), (-0.7, -0.6, 0)):
+            s.tube(at(0.06 * x, 0.32 + 0.06 * y, 0.06 * z), at(0.115 * x, 0.32 + 0.115 * y, 0.115 * z),
+                   0.022, 0.005, "metal", layer, f"spike{x}{y}{z}")
+    elif kind == "trident":
+        shaft(-0.28, 0.40, 0.018, "gold")
+        s.box(at(0, 0.41), (0.088, 0.018, 0.020), "metal", layer, f, "bar")
+        for x, top in ((-0.08, 0.55), (0, 0.60), (0.08, 0.55)):
+            s.tube(at(x, 0.41), at(x, top), 0.022, 0.006, "metal", layer, f"prong{x}")
+    elif kind == "club":
+        s.tube(at(0, -0.10), at(0, 0.34), 0.022, 0.066, "wood", layer, "shaft")
+        s.ellipsoid(at(0, 0.35), (0.068, 0.045, 0.068), "wood", layer, f, "shaft")
+        for i in range(9):
+            a = np.radians(i * 137)
+            s.ellipsoid(at(0.058 * np.sin(a), 0.16 + 0.022 * i, 0.058 * np.cos(a)), (0.018,) * 3, "bone",
+                        layer, f, f"stud{i}")
     elif kind == "axe":
         shaft(-0.12, 0.34)
         for t in np.linspace(0, 1, 6):
