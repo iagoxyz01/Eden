@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from spriteforge.domain.prompt import normalise, read_colors
 from spriteforge.pixel.color import parse_hex, ramp
+from spriteforge.render.widgets import SIGNS, WIDGETS, widget_frames
 
 UI_KINDS = [
     ("bar", r"barra|\bbar\b|\bvida|mana|health|\bhp\b|\bxp\b|progress"),
@@ -22,6 +23,10 @@ def find_ui(prompt: str) -> tuple[str, str, bool]:
     text = normalise(prompt)
     bound, free = read_colors(prompt)
     kind = next((k for k, pattern in UI_KINDS if re.search(pattern, text)), None)
+    widget = next(((name, colour) for name, words, colour, *_ in WIDGETS if re.search(words, text)
+                   and not (kind == "slot" or (name in SIGNS and kind in ("bar", "panel")))), None)
+    if widget:
+        return widget[0], free or next(iter(bound.values()), widget[1]), True
     default = {"bar": "#c93b46", "slot": "#5d6072", "panel": "#4a5478"}.get(kind or "", "#3a78c4")
     if kind == "bar" and re.search(r"mana", text):
         default = "#3a78c4"
@@ -37,6 +42,8 @@ def _rounded(w: int, h: int, inset: int, radius: int) -> NDArray[np.bool_]:
 
 
 def ui_frames(kind: str, colour: str, w: int, h: int) -> list[tuple[str, NDArray[np.uint8]]]:
+    if any(kind == name for name, *_ in WIDGETS):
+        return widget_frames(kind, colour, w, h)
     unit = max(1, min(w, h) // 24)
     out = []
     states = {

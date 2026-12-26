@@ -26,7 +26,8 @@ from spriteforge.render.places import PLACES
 from spriteforge.render.props import PROPS, build_prop, turns
 from spriteforge.render.raster import Scene
 from spriteforge.render.ui import find_ui
-from spriteforge.standalone import find_theme
+from spriteforge.render.widgets import WIDGETS, widget_frames
+from spriteforge.standalone import find_theme, render_standalone
 from spriteforge.world import Thing, draw_thing
 
 PLAYABLE = [g for g in GENRES.values() if g.has_character]
@@ -156,6 +157,35 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))
     assert (image[..., 3] > 0).sum() > 90
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("três corações de vida", "hearts"), ("balão de fala", "bubble"), ("botão de pausa", "pause"),
+    ("direcional", "dpad"), ("minimapa", "minimap"), ("barra de vida", "bar"),
+    ("janela de configurações", "panel"),
+    ("ícone de coração", "slot"), ("botão verde", "button"), ("faixa de título", "ribbon"),
+    ("caixa de seleção", "checkbox"), ("cursor", "cursor")])
+def test_interface_words(text: str, kind: str) -> None:
+    assert find_ui(text)[0] == kind and find_ui(text)[2]
+
+
+@pytest.mark.parametrize("name", [name for name, *_ in WIDGETS])
+def test_the_states_of_a_piece_differ_and_fit(name: str) -> None:
+    for width, height in ((32, 32), (96, 32), (24, 40)):
+        states = widget_frames(name, "#3a78c4", width, height)
+        assert all(im.shape == (height, width, 4) and (im[..., 3] > 0).any() for _, im in states)
+        assert len({im.tobytes() for _, im in states}) == len(states)
+
+
+def test_an_icon_shows_its_object() -> None:
+    def icon(text: str) -> np.ndarray:
+        made = render_standalone(GenerationRequest(task="ui", prompt=text, width=48, height=48), 1, None)
+        return made.frames[0].image[..., :3].astype(int)
+
+    empty, potion, red = icon("ícone"), icon("ícone de poção"), icon("ícone de poção vermelha")
+    assert (np.abs(empty - potion).sum(-1) > 0).mean() > 0.1
+    assert np.array_equal(empty[:4], red[:4])  # the frame keeps its colour
+    assert (np.abs(potion - red).sum(-1) > 0).mean() > 0.05
 
 
 def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:

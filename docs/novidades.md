@@ -13,6 +13,7 @@
   medusa, ciclope e cavaleiro sem cabeça em pixel art.
 - Mais de 140 objetos novos em pixel art: comida, móveis, aparelhos, prédios, tesouros, ferramentas, brinquedos,
   roupas e plantas. Cama, moeda, torre de canhão e elmo foram redesenhados.
+- 29 peças novas de interface em pixel art, com os seus estados, e ícones com o objeto pedido dentro da moldura.
 - 21 efeitos novos em pixel art (tornado, gelo, veneno, chuva, meteoro, laser e outros) e nove terrenos: pântano, lama,
   pedra com musgo, grama assombrada, mármore, azulejo, tapete, metal e nuvem.
 - Oito cabeças novas para o lutador baixinho, com pescoço desenhado em todas as poses.
