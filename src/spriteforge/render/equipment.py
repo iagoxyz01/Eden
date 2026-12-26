@@ -10,6 +10,7 @@ from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 GUNS = frozenset({"pistol", "rifle"})
 WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "greatsword": 0.62, "trident": 0.56, "katana": 0.50,
+                "fishing_rod": 0.46, "scepter": 0.30,
                 "bat": 0.44, "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
 
 
@@ -169,6 +170,51 @@ def add_weapon(
             s.box(at(0, 0.12, -0.025), (0.018, 0.024, 0.05), "gunmetal", layer, f, "magazine")
         if flash > 0.05:
             add_flash(s, at(0, tip, 0.045), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.10 * flash)
+    elif kind == "laser_sword":
+        shaft(-0.09, 0.06, 0.024, "gunmetal")
+        s.ellipsoid(at(0, 0.065), (0.036, 0.018, 0.036), "metal", layer, f, "guard")
+        s.tube(at(0, 0.08), at(0, 0.48), 0.036, 0.030, "glow", layer, "blade")
+        s.tube(at(0, 0.10, 0.018), at(0, 0.46, 0.018), 0.019, 0.016, "eye_white", layer, "heart")
+    elif kind == "lute":  # held across the belly
+        s.ellipsoid(at(0, 0.02, 0.02), (0.085, 0.105, 0.050), "wood", layer, f, "bowl")
+        s.ellipsoid(at(0, 0.03, 0.062), (0.026, 0.028, 0.016), "outline", layer, f, "hole")
+        s.tube(at(0, 0.10, 0.03), at(0, 0.34, 0.03), 0.020, 0.017, "leather", layer, "neck")
+        s.ellipsoid(at(0, 0.36, 0.02), (0.034, 0.038, 0.022), "leather", layer, f, "head")
+    elif kind == "scepter":
+        shaft(-0.12, 0.24, 0.020, "gold")
+        s.ellipsoid(at(0, 0.29), (0.056,) * 3, "cape", layer, f, "jewel")
+        s.ellipsoid(at(0, 0.24), (0.050, 0.020, 0.050), "gold", layer, f, "cup")
+        s.ellipsoid(at(0, 0.355), (0.022,) * 3, "gold", layer, f, "top")
+    elif kind == "broom":
+        shaft(-0.30, 0.26, 0.018)
+        s.tube(at(0, 0.27), at(0, 0.50), 0.034, 0.092, "straw", layer, "brush", flat=0.6, rot=f)
+        s.ellipsoid(at(0, 0.29), (0.046, 0.018, 0.036), "cape", layer, f, "band")
+    elif kind == "hoe":
+        shaft(-0.16, 0.36, 0.019)
+        s.tube(at(0, 0.36), at(0.10, 0.37), 0.022, 0.022, "metal", layer, "blade")
+        s.box(at(0.135, 0.31), (0.018, 0.075, 0.065), "metal", layer, f, "blade")
+    elif kind == "fishing_rod":
+        shaft(-0.12, 0.04, 0.024, "leather")
+        s.tube(at(0, 0.02), at(0, 0.46), 0.018, 0.009, "wood", layer, "rod")
+        s.ellipsoid(at(0, 0.06, -0.035), (0.030,) * 3, "metal", layer, f, "reel")
+        end = at(0, 0.46)
+        low = vec(end[0], max(0.05, end[1] - 0.42), end[2])
+        s.tube(end, low, 0.006, 0.006, "eye_white", "line", "line")
+        s.ellipsoid(low, (0.030, 0.034, 0.030), "cape", "line", group="float")
+        s.ellipsoid(low - vec(0, 0.016, 0), (0.031, 0.020, 0.031), "eye_white", "line", group="low")
+    elif kind == "watering_can":
+        # Its frame is that of the chest, tipped forward by ``draw``: +z is ahead.
+        c = at(0.05, 0.10, 0.06)
+        s.tube(c - f @ vec(0, 0.055, 0), c + f @ vec(0, 0.050, 0), 0.080, 0.072, "metal", layer, "can")
+        s.tube(hand, c + f @ vec(0, 0.06, 0), 0.018, 0.018, "metal", layer, "handle")
+        rose = c + f @ vec(0, 0.055, 0.21)
+        s.tube(c + f @ vec(0, -0.02, 0.05), rose, 0.026, 0.020, "metal", layer, "spout")
+        s.ellipsoid(rose, (0.044, 0.024, 0.036), "metal", layer, f, "rose")
+        for i in range(8 if draw > 0.2 else 0):
+            fall = (i * 0.37 + draw * 0.9) % 1
+            s.ellipsoid(rose + vec(0.034 * np.sin(i * 2.4), -0.04 - rose[1] * 0.8 * fall,
+                                   0.03 + 0.07 * fall), (0.012, 0.026, 0.012), "water", "line",
+                        group=f"drop{i}")
     elif kind == "bow":
         points = [at(0, u * 0.27 * (1 - 0.06 * draw), -0.12 * u * u * (1 + 0.5 * draw))
                   for u in np.linspace(-1, 1, 13)]
@@ -201,6 +247,26 @@ def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
         s.tube(top, top + vec(0, 0.10, 0), 0.055, 0.012, "flame", layer, "flame")
         s.tube(top - vec(0, 0.01, -0.03), top + vec(0, 0.05, 0.03), 0.032, 0.01, "flame_core", layer,
                "flame")
+    elif kind == "lantern":
+        c = hand - vec(0, 0.11, 0) + chest @ vec(0.01, 0, 0.03)
+        s.tube(hand, c + vec(0, 0.07, 0), 0.012, 0.012, "gunmetal", layer, "handle")
+        s.ellipsoid(c, (0.052, 0.058, 0.052), "flame_core", layer, group="light")
+        s.ellipsoid(c + vec(0, 0.055, 0), (0.060, 0.022, 0.060), "gunmetal", layer, group="lid")
+        s.ellipsoid(c - vec(0, 0.055, 0), (0.060, 0.018, 0.060), "gunmetal", layer, group="base")
+        for a in range(4):
+            side = rot_y(45 + 90 * a) @ vec(0, 0, 0.052)
+            s.tube(c + side - vec(0, 0.05, 0), c + side + vec(0, 0.05, 0), 0.010, 0.010, "gunmetal",
+                   layer, f"bar{a}")
+    elif kind == "basket":
+        c = hand - vec(0, 0.11, 0) + chest @ vec(0.03, 0, 0.04)
+        for i, y in enumerate((-0.045, 0, 0.040)):
+            s.ellipsoid(c + vec(0, y, 0), (0.074 + 0.009 * i, 0.028, 0.074 + 0.009 * i), "straw", layer,
+                        group=f"weave{i}")
+        for i, (x, z) in enumerate(((-0.03, 0.02), (0.035, 0.0), (0.0, -0.035), (0.0, 0.045))):
+            s.ellipsoid(c + vec(x, 0.065, z), (0.032,) * 3, "cape" if i % 2 else "leaf", layer,
+                        group=f"fruit{i}")
+        s.tube(hand, c + chest @ vec(0.075, 0.05, 0), 0.013, 0.013, "leather", layer, "arc")
+        s.tube(hand, c + chest @ vec(-0.075, 0.05, 0), 0.013, 0.013, "leather", layer, "arc")
     elif kind == "book":
         frame = chest @ rot_x(-28)
         c = hand + frame @ vec(-0.01, 0.03, 0.05)

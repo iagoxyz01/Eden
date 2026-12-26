@@ -49,6 +49,37 @@ def _hydra_head(s: Scene, p: Pose, root: Vec, side: int, strike: float) -> Vec:
     return head
 
 
+def _venom(s: Scene, start: Vec, way: Vec, power: float, beat: float, drop: float = 0.10) -> None:
+    """A spray of poison that widens as it flies."""
+    if power < 0.5:
+        return
+    for i in range(9):
+        t = (i + 0.5) / 9 * (0.55 + 0.45 * power)
+        side = 0.045 * t * np.sin(i * 2.4 + beat)
+        at = start + way * 0.30 * t + vec(side, 0.03 * np.cos(i * 1.7 + beat) * t - drop * t * t, 0)
+        size = 0.020 + 0.036 * t
+        s.ellipsoid(at, (size,) * 3, "venom", "flash", group="venom")
+        s.ellipsoid(at + vec(0, size * 0.4, size * 0.4), (size * 0.5,) * 3, "venom_core", "flash",
+                    group="drop")
+
+
+def _roots(s: Scene, power: float) -> None:
+    """Roots that break out of the ground around whoever stands in front."""
+    if power < 0.3:
+        return
+    for i, turn in enumerate((-52, -26, 0, 26, 52)):
+        way = rot_y(turn) @ vec(0, 0, 1)
+        foot = way * (0.40 + 0.05 * (i % 2))
+        tall = power * (0.34 - 0.05 * (i % 2))
+        bend = foot + way * 0.05 + vec(0, tall * 0.6, 0)
+        s.tube(foot, bend, 0.044, 0.032, "skin", "flash", f"spike{i}")
+        s.tube(bend, bend - way * 0.05 + vec(0, tall * 0.4, 0), 0.032, 0.006, "skin", "flash",
+               f"spike{i}")
+        for sign in (-1, 1):  # the broken ground
+            s.ellipsoid(foot + rot_y(turn) @ vec(sign * 0.055, 0.012, 0), (0.036, 0.022, 0.034), "pants",
+                        "flash", group=f"earth{i}{sign}")
+
+
 def _hydra(spec: CharacterSpec, p: Pose) -> Posed:
     s = Scene()
     bulk = b_bulk(spec)
@@ -72,6 +103,10 @@ def _hydra(spec: CharacterSpec, p: Pose) -> Posed:
     chest = mid + vec(0, 0.07, 0.13)
     heads = [_hydra_head(s, p, chest + vec(0.075 * side, 0, -0.03 * abs(side)), side, strike)
              for side in (-1, 1, 0)]
+    if not _dead(p):
+        for side, head in zip((-1, 1, 0), heads, strict=True):
+            way = rot_y(side * 24) @ vec(0, -0.10, 1)
+            _venom(s, head + way * 0.17, way, p["charge"], side)
     wag = 0.12 * np.sin(p["sway"] / 7) + 0.05 * _stride(p)
     root = mid + vec(0, 0, -0.20)
     for t in np.linspace(0, 1, 14):
@@ -157,6 +192,8 @@ def _treant(spec: CharacterSpec, p: Pose) -> Posed:
         s.ellipsoid(elbow + fore @ vec(sign * 0.045, 0.01, 0), (0.045, 0.04, 0.045), "hair", layer,
                     group=f"tuft{side}")
         joints.update({f"shoulder_{side}": sh, f"elbow_{side}": elbow, f"wrist_{side}": hand})
+    if not _dead(p):
+        _roots(s, min(p["charge"], 1.0))
     return _end(s, {**p, "draw": 0}, face, hips, tip=-86, joints=joints)
 
 
@@ -215,6 +252,8 @@ def _scorpion(spec: CharacterSpec, p: Pose) -> Posed:
     aim = (sting - last) / max(float(np.linalg.norm(sting - last)), 1e-6)
     s.tube(sting + vec(0, 0.01, 0.10), sting + vec(0, -0.075, 0.15) + aim * 0.02, 0.034, 0.007, "hair",
            "tail", "sting")
+    if not _dead(p):
+        _venom(s, sting + vec(0, -0.03, 0.12), vec(0, -0.3, 1.0), p["charge"], 0.0, 0.20)
     return _end(s, p, head, c, tip=180)
 
 

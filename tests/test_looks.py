@@ -9,9 +9,10 @@ import pytest
 
 from spriteforge.animation.poses import BUILTIN
 from spriteforge.domain import character_spec as cs
+from spriteforge.domain.genres import GENRES
 from spriteforge.domain.prompt import Design, design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
-from spriteforge.render.character import fit_body_scale, render_character
+from spriteforge.render.character import fit_body_scale, fit_character, posed, render_character
 from spriteforge.validation import metrics as m
 
 
@@ -81,6 +82,22 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("cavaleiro lobo", {"face": "wolf", "weapon": "sword", "outfit": "armor"}),
     ("guerreiro com capa de lobo", {"face": "human", "weapon": "sword"}),
     ("mago sem óculos", {"extras": []}),
+    ("robô com espada de laser", {"face": "robot", "weapon": "laser_sword"}),
+    ("alienígena com arma laser", {"face": "alien", "weapon": "pistol"}),
+    ("astronauta", {"headgear": "space_helmet"}),
+    ("policial com lanterna", {"headgear": "police_cap", "off_hand": "lantern"}),
+    ("mulher de cabelo azul com duas pistolas", {"weapon": "pistol", "off_hand": "pistol"}),
+    ("soldado com máscara de gás", {"extras": ["gas_mask"], "weapon": "rifle"}),
+    ("agente secreto de terno preto e gravata vermelha", {"outfit": "coat", "extras": ["tie"]}),
+    ("vaqueiro", {"headgear": "cowboy_hat", "weapon": "none"}),
+    ("tenista de saia branca", {"outfit": "skirt"}),
+    ("bardo com alaúde", {"weapon": "lute"}),
+    ("sereia", {"outfit": "fishtail"}),
+    ("centauro com arco", {"mount": "centaur", "weapon": "bow"}),
+    ("cavaleiro montado em cavalo branco", {"mount": "horse", "outfit": "armor"}),
+    ("orc montado em lobo com lança", {"mount": "wolf", "weapon": "spear"}),
+    ("piloto com capacete azul", {"headgear": "space_helmet"}),
+    ("pescador com capa de chuva amarela", {"outfit": "coat", "cape": False, "weapon": "fishing_rod"}),
 ])
 def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> None:
     design = design_from_prompt(prompt, 1)
@@ -91,7 +108,7 @@ def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> Non
 
 @pytest.mark.parametrize("prompt", ["raposa", "cachorro marrom", "lobo cinza", "gato de olhos verdes"])
 def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
-    assert design_from_prompt(prompt, 1).appearance.rig == "quadruped"
+    assert design_from_prompt(prompt, 1).appearance.rig in ("quadruped", "cat")
 
 
 def test_the_words_choose_the_build() -> None:
@@ -122,3 +139,45 @@ def test_a_character_keeps_its_colours_from_every_side(prompt: str) -> None:
     assert len(everywhere) <= 60
     tall = [int(np.ptp(np.nonzero(v[..., 3])[0])) for v in views[::2]]
     assert max(tall) - min(tall) <= 8
+
+
+def test_colours_go_to_what_they_name() -> None:
+    def colours(prompt: str) -> dict[str, str]:
+        return design_from_prompt(prompt, 1).appearance.materials
+
+    horse = colours("cavaleiro montado em cavalo branco")
+    assert horse["mount"] == "#e4e4ea" and horse["armor"] != "#e4e4ea"
+    assert colours("piloto com capacete azul")["armor"] == "#3a68c4"
+    assert colours("menina negra")["cloth"] != "#34323f"
+
+
+@pytest.mark.parametrize("value", [v for v in get_args(cs.Mount) if v != "none"])
+def test_a_rider_fits_the_canvas_with_the_animal(value: str) -> None:
+    spec = plain()
+    spec.equipment.mount = value  # type: ignore[assignment]
+    clips = [BUILTIN[c] for c in ("idle", "walk", "attack", "death")]
+    fit_character(spec, clips)
+    for clip in clips:
+        for i in range(clip.frames):
+            image = render_character(spec, clip, i, Direction.E).rendered.rgba
+            assert m.clipped_pixels(image) == 0 and m.solid(image).mean() > 0.05
+
+
+def test_each_job_on_the_farm_uses_its_own_tool() -> None:
+    spec = spec_of(design_from_prompt("fazendeiro", 1))
+    looks = {clip: {p.group for p in posed(spec, BUILTIN[clip], 3, Direction.E).scene.prims
+                    if p.layer in ("weapon", "line")}
+             for clip in ("till", "water", "fish_wait", "plant")}
+    assert {"rose", "can"} <= looks["water"] and "rod" in looks["fish_wait"]
+    assert looks["till"] and not looks["plant"]
+
+
+def test_a_long_weapon_does_not_shrink_the_body() -> None:
+    game = GENRES["tiro_topo"]
+    made = design_from_prompt("soldado com rifle", 1, tall=game.tall, weapon_hint=game.weapon)
+    view = ViewSpec.preset("topdown")
+    view.directions, view.quarter = list(game.directions), 12
+    spec = cs.CharacterSpec(id="t", width=64, height=64, appearance=made.appearance, view=view,
+                            equipment=made.equipment, body=made.body, genre=game.name)
+    fit_character(spec)
+    assert spec.body_scale > 0.6 and 0.4 <= spec.body.weapon_length < 1

@@ -13,24 +13,31 @@ RigKind = Literal[
     "humanoid", "slime", "ghost", "bat", "quadruped", "cow", "pig", "sheep", "horse", "chicken",
     "spider", "crab", "snake", "eye", "plant", "golem", "dragon", "mushroom", "shell", "turret",
     "drone", "fish", "mecha", "battleship", "hydra", "treant", "scorpion",
+    "bear", "cat", "lion", "tiger", "elephant", "rat", "deer", "rabbit", "frog", "penguin",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
     "braid",
 ]
-Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls"]
-Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird"]
-Extra = Literal["glasses", "eyepatch", "mask", "scarf"]
+Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
+                 "fishtail"]
+Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien"]
+Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
+    "space_helmet", "police_cap", "nurse_cap", "antlers", "feathers", "beanie",
 ]
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
     "katana", "greatsword", "scythe", "mace", "trident", "club",
+    "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
     "bat", "pipe", "wrench", "crowbar", "bottle",
 ]
-OffHand = Literal["none", "shield", "torch", "book", "sword", "dagger"]
+OffHand = Literal[
+    "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
+]
+Mount = Literal["none", "horse", "wolf", "centaur"]
 
 
 class BodyProportions(SpecModel):
@@ -44,6 +51,8 @@ class BodyProportions(SpecModel):
     bulk: float = Field(default=1.0, ge=0.5, le=1.8)
     height: float = Field(default=1.0, ge=0.3, le=1.4)
     belly: float = Field(default=0, ge=0, le=1.2)
+    # Long weapons are drawn shorter rather than making a small canvas shrink the whole body.
+    weapon_length: float = Field(default=1.0, ge=0.4, le=1.0)
 
 
 class Equipment(SpecModel):
@@ -54,6 +63,7 @@ class Equipment(SpecModel):
     headgear: Headgear = "none"
     cape: bool = False
     backpack: bool = False
+    mount: Mount = "none"
 
 
 class Appearance(SpecModel):

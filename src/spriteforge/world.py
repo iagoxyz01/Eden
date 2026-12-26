@@ -23,7 +23,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.tileset_spec import Material
 from spriteforge.domain.view_spec import Direction, ViewSpec
-from spriteforge.render.character import fit_body_scale, render_character
+from spriteforge.render.character import fit_character, render_character
 from spriteforge.render.noise import fractal
 from spriteforge.standalone import render_standalone
 from spriteforge.tiles.autotile import blob_mask, neighbour_mask, reduce_mask
@@ -474,7 +474,7 @@ def draw_creature(prompt: str, size: int, clips: tuple[str, ...], seed: int = 1)
         id=slugify(prompt, "creature"), prompt=prompt, seed=seed, backend="procedural",
         model_id="spriteforge/procedural-v1", width=size, height=size, view=view,
         appearance=design.appearance, equipment=design.equipment, body=design.body)
-    spec.body_scale = fit_body_scale(spec, [BUILTIN[c] for c in clips])
+    fit_character(spec, [BUILTIN[c] for c in clips])
     out = []
     for name in clips:
         clip = BUILTIN[name]

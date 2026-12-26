@@ -364,18 +364,25 @@ avisa.
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
-  morcego, lobo, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+  morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
-  minotauro; "chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
+  minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes e o escorpião lança veneno. "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
-  - Gente: capitão pirata, princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador.
+  - Gente: capitão pirata, princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador,
+    policial, bombeiro, enfermeira, padre, freira, druida, gladiador, romano, pescador, vaqueiro, construtor, piloto,
+    apicultor, juiz, tenista, nadador, agente secreto, bardo, palhaço, múmia, espantalho, indígena, faraó, bailarina,
+    alienígena, sereia, centauro.
+  - Montaria: "montado em cavalo branco", "a cavalo", "montado em lobo".
+  - Elementos: "mago de gelo", "golem de lava", "dragão de gelo" mudam a cor e o brilho.
   - Com cabeça de animal: minotauro, lobisomem, homem lagarto, homem gato, homem porco, harpia.
   - Corpo: gordo, magro, musculoso, gigante, baixinho, criança. Asas de penas ou de morcego.
-  - Cabelo: moicano, black power, coque, coque de samurai, maria-chiquinha, trança. Roupa: vestido, jaleco,
-    casaco, jaqueta, macacão.
+  - Cabelo: moicano, black power, coque, coque de samurai, maria-chiquinha, trança. Roupa: vestido, saia,
+    jaleco, casaco, jaqueta, macacão, sunga, camisa listrada, avental, gravata.
   - Na cabeça e no rosto: chapéu de cowboy, de pirata e de cozinheiro, bandana, kabuto, elmo viking, óculos,
-    óculos de aviador, tapa-olho, máscara, cachecol.
-  - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete.
+    óculos de aviador, tapa-olho, máscara, máscara de gás, cachecol, quepe, gorro, cocar, capacete espacial.
+  - Armas: katana, espada gigante, foice, maça de guerra, tridente, porrete, espada de laser, cetro, vassoura, duas
+    pistolas, alaúde; na outra mão, lanterna ou cesta.
+  - Na fazenda, cada trabalho usa a sua ferramenta: enxada, regador, vara de pescar, machado, picareta, martelo.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,

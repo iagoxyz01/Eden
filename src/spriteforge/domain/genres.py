@@ -46,6 +46,7 @@ _SWORDPLAY = ("combo_1", "combo_2", "combo_3")
 _GUNPLAY = ("aim", "shoot", "reload")
 FOE_CLIPS = ("idle", "walk", "attack", "hurt", "death")  # what every enemy of a pack can do
 BOSS_CLIPS = (*FOE_CLIPS, "shoot", "cast")
+BOSS_CLIPS_ABOVE = (*FOE_CLIPS, "cast")  # the breath of a hydra, the roots of a treant
 _HITS: tuple[Extra, ...] = (("vfx", "impacto", 64, 64), ("vfx", "poeira", 64, 64))
 
 GENRES: dict[str, Genre] = {g.name: g for g in [
@@ -158,7 +159,7 @@ GENRES: dict[str, Genre] = {g.name: g for g in [
            ("object", "flores", 32, 32), ("object", "arbusto", 48, 48), ("object", "barril", 48, 48),
            ("tileset", "terra arada sobre grama", 32, 32), ("tileset", "agua sobre grama", 32, 32),
            ("tileset", "caminho sobre grama", 32, 32)),
-          "fazendeiro de camisa vermelha", weapon="pickaxe",
+          "fazendeiro de camisa vermelha", weapon="none",
           foes=("vaca", "porco", "ovelha", "galinha", "cavalo")),
     Genre("estrategia", "Estratégia (isométrico)", r"estrateg|strategy|\brts\b|isometric", "isometric",
           64, (Direction.SE, Direction.SW, Direction.NE, Direction.NW),
