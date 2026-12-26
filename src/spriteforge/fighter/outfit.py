@@ -168,10 +168,15 @@ def wear(
         return dict(drawings)
     backs = BACKS - {"spin_2"} if body == "feminino" else BACKS
     return {pose: d if pose in backs or d.stuff is None or d.limbs is None
-            else _with(d, parts, materials) for pose, d in drawings.items()}
+            else _with(d, parts, materials, _TOP.get(body, 0.97)) for pose, d in drawings.items()}
 
 
-def _with(drawing: Drawing, parts: Collection[str], materials: Mapping[str, str]) -> Drawing:
+_TOP = {"alto": 0.89}  # how far up the chest is bare of a collar, where the hips are 0 and the neck is 1
+
+
+def _with(
+    drawing: Drawing, parts: Collection[str], materials: Mapping[str, str], top: float,
+) -> Drawing:
     where = chest_of(drawing, reach=0.02)
     if where.sum() < 200:
         return drawing
@@ -181,7 +186,7 @@ def _with(drawing: Drawing, parts: Collection[str], materials: Mapping[str, str]
     whole = grow(shrink(where, 9), 9) & (up > 0.25) & (up < 0.9)  # no scrap beside a hand
     seen = side[whole if whole.sum() > 200 else where]
     front, rear = (float(v) for v in np.quantile(seen, (0.97, 0.03)))
-    where &= up < 0.97
+    where &= up < top
     if drawing.joints["nose"][0] < drawing.joints["neck"][0]:
         front, rear = rear, front
     width = front - rear if abs(front - rear) > 0.04 else 0.04
@@ -193,7 +198,7 @@ def _with(drawing: Drawing, parts: Collection[str], materials: Mapping[str, str]
     paint = partial(_front, parts=parts, materials=materials, up=up, off=off, long=long,
                     thick=2.6 / drawing.scale)
     assert drawing.limbs is not None
-    arms = np.isin(drawing.limbs, _ARMS) & (up > waist_line(drawing)) & (up < 0.97)
+    arms = np.isin(drawing.limbs, _ARMS) & (up > waist_line(drawing)) & (up < top)
     chest = closed(where | (arms & (across > -0.05) & (across < 1.05)), 9)
     return replace(drawing, image=paint(drawing.image, where),
                    front=(drawing.image, lambda image, whole: paint(image, whole & chest)))

@@ -6,14 +6,28 @@ cuff where the trousers end and a sole on the side away from the leg.
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 from PIL import Image, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.masks import closed, grow, odd, shrink
+from spriteforge.fighter.physique import plain
 
-_GAP, _CUFF, _SOLE = 17, 9, 6  # pixels of a drawing at scale 512
+_GAP, _CUFF, _SOLE, _TOE = 17, 9, 6, 7  # pixels of a drawing at scale 512
+_BOOTED = {"farda", "colete e camisa", "uniforme de polícia", "roupa de pirata", "roupa de bombeiro",
+           "roupa de aventura", "roupa real"}
+_LACE = np.array([196, 184, 166], np.float32)
+
+
+def tall(text: str, outfit: str) -> bool:
+    """Whether the trousers go into the boots: the text says boots, or the ``outfit`` has them."""
+    said = plain(text)
+    if re.search(r"\b(?:sapat\w+|tenis|shoes?|sneakers|botas? (?:curtas?|baixas?))\b", said):
+        return False
+    return outfit in _BOOTED or bool(re.search(r"\b(?:botas?|coturnos?|boots?)\b", said))
 
 
 def boots(
@@ -61,20 +75,51 @@ def boots(
         top = np.array([x[ankle].mean(), y[ankle].mean()]) if ankle.any() else middle - (0, 1)
         if (middle - top) @ down < 0:
             down = -down
+        if (middle - top) @ ahead < 0:  # the toes are the end far from the ankle
+            ahead = -ahead
+        along = (x - middle[0]) * ahead[0] + (y - middle[1]) * ahead[1]
+        heel, toe = (float(v) for v in np.quantile(along[whole], (0.02, 0.98)))
+        length = max(toe - heel, 1.0)
+        part = (along - heel) / length  # 0 at the heel, 1 at the tip
+        free = (image[..., 3] < 128) | (whole & ink)
+        tip = whole & (part > 0.7)
+        round_ = _blur(_grow(tip, _TOE * scale) * 1.0, 2.5 * scale) > 0.5
+        whole |= round_ & free & (part > 0.62) & ~_grow(cloth, 21 * scale)
         sole = whole & ~_moved(whole, -down * _SOLE * scale) & ~ankle
+        sole |= whole & ~_moved(whole, -down * _SOLE * 1.7 * scale) & ~ankle & (part < 0.3)  # the heel
         edge = whole & ~_shrink(whole, 3)
         rim = whole & ~_shrink(whole | (image[..., 3] >= 128), 3)
         band = ankle & ~_shrink(ankle | ~whole, 3)
         made = np.clip(level[..., None] * base, 0, 255)
         made[ankle] *= 0.8
+        deep = _depths(whole, down, scale)
+        cap = part + 0.1 * np.clip(deep / (12 * scale), 0, 1) > 0.8
+        made[cap & ~sole] *= 1.12
+        made[cap & (deep > 3 * scale) & (deep < 7 * scale) & (part < 0.95)] += 38
+        made[whole & ~sole & (np.abs((part + 0.1 * np.clip(deep / (12 * scale), 0, 1) - 0.8) * length)
+                              < 1.1 * scale)] = base * 0.3
+        slant = (part - 0.02 * deep / scale) * length / scale  # laces cross the instep
+        lace = (deep > 1.5 * scale) & (deep < 9 * scale) & (part > 0.4) & (part < 0.74)
+        lace &= (np.mod(slant, 8) < 3) & ~ankle & ~sole
+        made[lace] = _LACE if base.mean() < 150 else base * 0.4
         made[sole] = base * 0.3 + 14
         made[band | (edge & ankle)] = base * 0.3
         made[rim] = base * 0.14
-        out[whole, :3] = made[whole].astype(np.uint8)
+        out[whole, :3] = np.clip(made[whole], 0, 255).astype(np.uint8)
         out[whole, 3] = np.maximum(out[whole, 3], 255)
         stuff[whole] = MADE_OF.index("skin")
         limbs[whole] = PARTS.index("legs") + 1
     return out, stuff, limbs
+
+
+def _depths(mask: np.ndarray, down: np.ndarray, scale: float) -> np.ndarray:
+    """How far each pixel lies under the upper edge of the foot, up to 14 pixels."""
+    deep = np.zeros(mask.shape, np.float32)
+    here = mask.copy()
+    for step in range(1, round(14 * scale) + 1):
+        here = here & _moved(mask, down * step)
+        deep += here
+    return np.where(mask, deep, 0)
 
 
 def _grow(mask: np.ndarray, size: float) -> np.ndarray:

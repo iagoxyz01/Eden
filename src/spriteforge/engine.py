@@ -40,6 +40,7 @@ from spriteforge.fighter import (
     boxing,
     cloak,
     follow,
+    footwear,
     headgear,
     heads,
     hide,
@@ -488,6 +489,9 @@ class SpriteForge:
                 drawings = boxing.wear(drawings, named.get("gloves", boxing.RED), drawn)
             if bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
+            elif "shoes" in pieces and not (armoured or dress_or_skirt or physique.creature) and (
+                    footwear.tall(text, worn.label)):
+                drawings = shorts.tall_boots(drawings, pieces["shoes"], drawn)
             drawings = skirt.wear(drawings, dress_or_skirt, painted)
             quiver = "arco" in gear and not physique.creature and not backpack.asked(text)
             packed = quiver or (not physique.creature and backpack.asked(text))

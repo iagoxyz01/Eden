@@ -165,3 +165,38 @@ def test_jewels_take_their_colour_and_stay_on_the_ear():
         for pose, drawing in dressed.items():
             rgb = drawing.image[..., :3].astype(int)
             assert (rgb[..., 1] > rgb[..., 0] + 80).sum() > 15, (body, pose)
+
+
+def test_shoes_have_a_shape_and_keep_their_colour() -> None:
+    from spriteforge.fighter import clothes
+
+    for body in ("atletico", "feminino", "pesado", "alto"):
+        drawings = kit.paint(DEFAULT_MATERIALS, body, poses=("idle", "crouch", "side_kick"))
+        for colour in ("#f0f0f4", "#5a3a26"):
+            dressed = clothes.wear(drawings, {"shoes": colour})
+            for pose, before in drawings.items():
+                after = dressed[pose].image.astype(int)
+                new = np.any(after != before.image, axis=-1) & (after[..., 3] > 0)
+                assert new.sum() > 200, (body, pose)
+                if colour == "#f0f0f4":  # white shoes are white, grey or ink, never another colour
+                    spread = after[new][:, :3].max(1) - after[new][:, :3].min(1)
+                    assert spread.max() < 40, (body, pose)
+
+
+def test_who_asks_for_boots_gets_the_trousers_tucked_in(tmp_path) -> None:
+    from spriteforge.fighter import footwear
+
+    assert footwear.tall("guerreiro de botas marrons", "")
+    assert footwear.tall("soldado", "farda")
+    assert not footwear.tall("soldado de tênis branco", "farda")
+    assert not footwear.tall("executivo de sapatos pretos", "terno")
+    forge = SpriteForge(Settings(home=tmp_path))
+    low, high = (forge.fighter_take(GenerationRequest(
+        task="fighter", prompt=f"lutador de calça azul, {shoe} marrons", backend="kit", seed=1),
+        only=["fight_idle"]) for shoe in ("sapatos", "botas"))
+
+    def blue(shot) -> int:
+        image = shot.image.astype(int)
+        return int(((image[..., 2] > image[..., 0] + 25) & (image[..., 3] > 0)).sum())
+
+    assert blue(high.frames[0]) < 0.92 * blue(low.frames[0])

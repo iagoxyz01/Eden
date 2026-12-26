@@ -11,11 +11,11 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, largest
-from spriteforge.fighter.masks import grow
+from spriteforge.fighter.masks import grow, shrink
 from spriteforge.fighter.physique import plain
 
 WORDS = (r"shorts?|bermudas?|calcao|calcoes|boxeador[ae]?s?|boxers?|pugilistas?|kickboxers?|muay ?thai|"
@@ -30,6 +30,7 @@ _SHARE = (-0.1, 0.0, 0.12, 0.3, 0.5, 0.72, 0.9, 1.0, 1.1)
 _SHIN = (0.032, 0.035, 0.033, 0.032, 0.029, 0.024, 0.021, 0.021, 0.021)
 _CALF = (0.030, 0.031, 0.038, 0.048, 0.044, 0.030, 0.022, 0.023, 0.023)
 _CUT = 0.06  # the hem, as a share of the shin
+_SHAFT = 0.4  # and the top of a tall boot
 
 
 def asked(prompt: str) -> bool:
@@ -43,7 +44,12 @@ def wear(drawings: Mapping[str, Drawing], skin: str, body: str = "") -> dict[str
     return {pose: _cut(d, skin, body) for pose, d in drawings.items()}
 
 
-def _cut(drawing: Drawing, skin: str, body: str) -> Drawing:
+def tall_boots(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> dict[str, Drawing]:
+    """Every pose with the trousers tucked into the shaft of the boots, which are already on the feet."""
+    return {pose: _cut(d, colour, body, _SHAFT, 1.12) for pose, d in drawings.items()}
+
+
+def _cut(drawing: Drawing, skin: str, body: str, start: float = _CUT, fit: float = 1.0) -> Drawing:
     if drawing.stuff is None or drawing.limbs is None:
         return drawing
     scale, at = drawing.scale, drawing.joints
@@ -65,14 +71,24 @@ def _cut(drawing: Drawing, skin: str, body: str) -> Drawing:
     cloth = drawing.stuff == MADE_OF.index("cloth")
     ink = (drawing.stuff == 0) & ~grow(belt, 9)
     share = np.where(shins["r"][1] <= shins["l"][1], shins["r"][0], shins["l"][0])
-    gone = (drawing.limbs == _LEGS) & (cloth | ink) & (share > _CUT) & (
+    gone = (drawing.limbs == _LEGS) & (cloth | ink) & (share > start) & (
         first < np.minimum(*thighs) * 1.05)
     gone |= (cloth | ink & np.isin(drawing.limbs, (0, _LEGS))) & (
         share > 0.45) & (first < 0.12) & (np.minimum(*thighs) > 0.12)  # the wide end of a trouser leg
+    nearest = np.minimum(shins["r"][1] / 0.05 + 9 * (shins["r"][0] < 0.55),
+                         shins["l"][1] / 0.05 + 9 * (shins["l"][0] < 0.55))
+    gone |= (drawing.limbs == _LEGS) & (cloth | ink) & (nearest < 1)  # the hem of a bent leg
     feet = (drawing.limbs == _LEGS) & (drawing.stuff == MADE_OF.index("skin"))
     gone &= ~(ink & grow(feet, 7) & ~grow(cloth, 5))  # the outline of the foot
+    # The cuff of a shoe followed the wide trousers: what stands off the ankle goes with them.
+    thin = feet & ~grow(shrink(feet, 11), 11)
+    gone |= thin & (share > 0.3) & (share < 1.2) & (first > 0.02) & (first < 0.09)
     if gone.sum() < 60:
         return drawing
+    rest = (cloth | ink & ~grow(feet, 9)) & (drawing.limbs == _LEGS) & ~gone & (
+        drawing.image[..., 3] > 0)
+    whole = largest(_round(grow(shrink(rest, 25), 25)), 0.25)  # not a strip that hangs over a bent leg
+    gone |= rest & ~whole & (np.maximum(shins["r"][0], shins["l"][0]) > 0.3) & (first < 0.12)
     image = drawing.image.copy()
     image[gone] = 0
     kept = cloth & (drawing.limbs == _LEGS) & ~gone & (image[..., 3] > 0)
@@ -92,7 +108,7 @@ def _cut(drawing: Drawing, skin: str, body: str) -> Drawing:
     for side in order:
         _, knee, ankle = spots[side]
         tone = 1.0 if side == order[1] else 0.8
-        leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0))
+        leg = _shin(drawing, knee, ankle, base * tone, _WIDE.get(body, 1.0) * fit)
         over = leg[..., 3:] / 255
         behind = np.dstack([leg[..., :3] * over + behind[..., :3] * (1 - over),
                             np.maximum(leg[..., 3], behind[..., 3])])
@@ -106,6 +122,12 @@ def _cut(drawing: Drawing, skin: str, body: str) -> Drawing:
     stuff[new], limbs[new] = MADE_OF.index("skin"), _LEGS
     made[~largest(made[..., 3] > 0, 0.01)] = 0  # scraps of cloth that hung from nothing
     return replace(drawing, image=made, stuff=stuff, limbs=limbs)
+
+
+def _round(mask: np.ndarray) -> np.ndarray:
+    """The mask without its square corners."""
+    soft = Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(7))
+    return np.asarray(soft) > 118
 
 
 def _top_of_foot(feet: np.ndarray, ankle: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
