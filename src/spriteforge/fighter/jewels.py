@@ -20,7 +20,7 @@ GOLD = "#e8b838"
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _ARMS = [PARTS.index(p) + 1 for p in ("arm_near", "arm_far")]
 # From the ear joint to the lobe, in body heights: down and towards the back of the head.
-_LOBE = {"": (0.017, 0.0), "baixinho": (0.03, 0.0), "alto": (0.013, -0.006)}
+_LOBE = {"": (0.017, 0.0), "baixinho": (0.03, 0.0), "crianca": (0.026, 0.0), "alto": (0.013, -0.006)}
 
 
 def asked(prompt: str, named: Mapping[str, str]) -> dict[str, str]:

@@ -517,10 +517,10 @@ _STYLES: dict[str, tuple[str, ...]] = {
     "machine": ("torpedo", "lariat", "low_wave", "hundred_fists", "double_palm", "giant_stomp",
                 "shoulder_charge", "headbutt"),
 }
-_STYLE_OF = {"feminino": "quick", "baixinho": "quick", "esqueleto": "quick", "gigante": "heavy",
-             "pesado": "heavy", "golem": "heavy", "touro": "heavy", "gorila": "ape", "robo": "machine",
-             "demonio": "demon", "dragao": "demon", "leao": "beast", "tigre": "beast", "lobo": "beast",
-             "crocodilo": "reptile", "tubarao": "reptile"}
+_STYLE_OF = {"feminino": "quick", "baixinho": "quick", "crianca": "quick", "esqueleto": "quick",
+             "gigante": "heavy", "pesado": "heavy", "golem": "heavy", "touro": "heavy", "gorila": "ape",
+             "robo": "machine", "demonio": "demon", "dragao": "demon", "leao": "beast", "tigre": "beast",
+             "lobo": "beast", "crocodilo": "reptile", "tubarao": "reptile"}
 # The usual moves that these styles do in another way.
 _OWN: dict[str, dict[str, str]] = {
     "quick": {"heavy_kick": "spin_heel", "hook_punch": "backfist"},
@@ -550,7 +550,7 @@ _SPARE: dict[str, tuple[str, ...]] = {
     "machine": ("power_slam", "hammer_fist", "clap", "body_blow", "ground_slam"),
 }
 _TEMPO = {"gigante": 1.1, "pesado": 1.06, "golem": 1.12, "touro": 1.05, "robo": 1.02,
-          "baixinho": .85, "feminino": .9, "lobo": .9, "tigre": .9, "esqueleto": .92}
+          "baixinho": .85, "crianca": .85, "feminino": .9, "lobo": .9, "tigre": .9, "esqueleto": .92}
 CLAWED = {"leao", "tigre", "lobo", "crocodilo", "dragao", "tubarao", "demonio"}
 
 
