@@ -346,7 +346,10 @@ function bossThink(e, dt) {
     return;
   }
   if (!e.air) e.way = h.x < e.x ? -1 : 1;
-  e.vx = Math.abs(h.x - e.x) > 20 ? e.way * (e.kind.shoots ? 26 : angry ? 62 : 42) * (e.air ? 2 : 1) : 0;
+  const far = Math.abs(h.x - e.x);
+  /* One that shoots is too tall to jump over, so it steps back instead of pressing the hero to the wall. */
+  if (e.kind.shoots) e.vx = far > 170 ? e.way * 26 : far < 120 ? -e.way * 44 : 0;
+  else e.vx = far > 20 ? e.way * (angry ? 62 : 42) * (e.air ? 2 : 1) : 0;
   if (e.wait < 0 && !e.air) {
     e.wait = angry ? 1.5 : 2.4;
     if (e.kind.shoots) { e.clip.play("shoot", true); for (const a of angry ? [-.22, 0, .22] : [0]) aim(e, 165, a); }
