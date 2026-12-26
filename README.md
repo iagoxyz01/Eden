@@ -381,7 +381,8 @@ avisa.
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, gorila, macaco, jacaré, coruja,
-  águia, fênix, abelha, formiga, camelo, unicórnio, tubarão, boneco de neve, abóbora, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+  águia, fênix, abelha, formiga, camelo, unicórnio, cabra, burro, pato, peru,
+  polvo, tubarão, boneco de neve, abóbora, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
   minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes e o escorpião lança veneno. "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):

@@ -186,3 +186,26 @@ def test_a_long_weapon_does_not_shrink_the_body() -> None:
                             equipment=made.equipment, body=made.body, genre=game.name)
     fit_character(spec)
     assert spec.body_scale > 0.6 and 0.4 <= spec.body.weapon_length < 1
+
+
+@pytest.mark.parametrize(("text", "slot", "value"), [
+    ("tenista com raquete", "weapon", "racket"), ("soldado com lança-chamas", "weapon", "flamethrower"),
+    ("jogador de basquete com a bola", "off_hand", "basketball"),
+    ("médica com maleta", "off_hand", "case"),
+    ("bruxa montada em vassoura", "mount", "broom"), ("bruxo voando numa vassoura", "mount", "broom"),
+    ("cavaleiro montado com lança", "mount", "horse"), ("faxineira com vassoura", "weapon", "broom"),
+])
+def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> None:
+    assert getattr(design_from_prompt(text).equipment, slot) == value
+
+
+def test_a_lantern_does_not_bring_the_axe_of_the_game() -> None:
+    made = design_from_prompt("menino com lanterna", weapon_hint="axe").equipment
+    assert (made.weapon, made.off_hand) == ("none", "lantern")
+    both = design_from_prompt("caçador com lanterna e machado", weapon_hint="axe").equipment
+    assert (both.weapon, both.off_hand) == ("axe", "lantern")
+
+
+def test_paws_are_no_ducks_and_a_gargoyle_has_wings() -> None:
+    assert design_from_prompt("urso com patas brancas").appearance.rig == "bear"
+    assert design_from_prompt("gárgula de pedra").appearance.wings == "bat"

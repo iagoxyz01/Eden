@@ -60,6 +60,8 @@ SHAPES = {
     "pig": Grazer(0.21, 0.185, 0.165, 0.13, 0.050, (0.145, 0.138, 0.125), 0.12, (0.10, 0.17)),
     "sheep": Grazer(0.21, 0.200, 0.180, 0.17, 0.040, (0.105, 0.118, 0.108), 0.09, (0.14, 0.18)),
     "horse": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
+    "goat": Grazer(0.19, 0.135, 0.130, 0.22, 0.034, (0.082, 0.098, 0.100), 0.14, (0.21, 0.16)),
+    "donkey": Grazer(0.23, 0.150, 0.150, 0.26, 0.042, (0.104, 0.112, 0.118), 0.17, (0.22, 0.17)),
     "unicorn": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
 }
 
@@ -205,7 +207,45 @@ def _unicorn(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: fl
     s.tube(low, low + f @ vec(0, 0.17, 0.085), 0.027, 0.005, "gold", "horns", "horn")
 
 
-_FEATURES = {"cow": _cow, "pig": _pig, "sheep": _sheep, "horse": _horse, "unicorn": _unicorn}
+def _goat(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float, deep: float) -> None:
+    _ears(s, head, f, k, 0.095, -0.015, 0.2)
+    for sign in (-1, 1):  # horns that sweep back
+        low = head + f @ vec(sign * 0.034, 0.080, 0.0)
+        bend = low + f @ vec(sign * 0.020, 0.105, -0.045)
+        s.tube(low, bend, 0.027, 0.021, "bone", "horns", f"horn{sign}")
+        s.tube(bend, bend + f @ vec(sign * 0.030, 0.020, -0.095), 0.021, 0.007, "bone", "horns",
+               f"horn{sign}")
+    chin = head + f @ vec(0, -0.085, 0.115)
+    s.tube(chin, chin + f @ vec(0, -0.115, 0.005), 0.034, 0.008, "belly", "head", "beard")
+    s.ellipsoid(mid + vec(0, -deep * 0.30, 0), (wide * 0.94, deep * 0.78, k.long * 1.0), "belly", "body",
+                group="trunk")
+    back = mid + vec(0, deep * 0.55, -k.long * 1.05)
+    s.tube(back, back + vec(0.03 * np.sin(p["sway"] / 5), 0.085, -0.050), 0.038, 0.014, "skin", "tail")
+
+
+def _donkey(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float,
+            deep: float) -> None:
+    for sign in (-1, 1):
+        low = head + f @ vec(sign * 0.055, 0.080, -0.03)
+        tip = low + f @ vec(sign * 0.060, 0.205, -0.02 + 0.02 * np.sin(p["sway"] / 6 + sign))
+        s.tube(low, tip, 0.040, 0.016, "skin", "head", f"ear{sign}")
+        s.tube(low + f @ vec(0, 0.03, 0.022), tip + f @ vec(0, -0.04, 0.014), 0.020, 0.008, "belly",
+               "head", f"ear{sign}")
+    s.ellipsoid(head + f @ vec(0, -0.040, k.muzzle), (0.084, 0.072, 0.066), "belly", "head", f, "muzzle")
+    for sign in (-1, 1):
+        s.ellipsoid(head + f @ vec(sign * 0.034, -0.025, k.muzzle + 0.058), (0.015, 0.018, 0.013), "eye",
+                    "face", f, "muzzle")
+    chest = mid + vec(0, 0.05, k.long * 0.75)
+    for i, t in enumerate(np.linspace(0, 1, 7)):  # a short stiff mane
+        at = chest + (head + f @ vec(0, 0.09, -0.05) - chest) * t + vec(0, 0.065, -0.075)
+        s.ellipsoid(at, (0.026, 0.044, 0.040), "hair", "mane", group=f"lock{i // 2}")
+    s.ellipsoid(mid + vec(0, -deep * 0.35, 0), (wide * 0.93, deep * 0.74, k.long * 1.02), "belly",
+                "body", group="trunk")
+    _tail(s, p, mid + vec(0, deep * 0.5, -k.long * 1.05), 0.22, "hair")
+
+
+_FEATURES = {"goat": _goat, "donkey": _donkey, "cow": _cow, "pig": _pig, "sheep": _sheep,
+             "horse": _horse, "unicorn": _unicorn}
 
 
 def _chicken(spec: CharacterSpec, p: Pose) -> Posed:
