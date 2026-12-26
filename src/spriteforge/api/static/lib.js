@@ -71,6 +71,9 @@ export function say(text, bad = false) {
 }
 
 const LABELS = {
+  katana: "Katana", greatsword: "Espadão", scythe: "Foice", mace: "Maça", trident: "Tridente", club: "Porrete",
+  cowboy_hat: "Chapéu de cowboy", pirate_hat: "Chapéu de pirata", bandana: "Bandana", kabuto: "Kabuto",
+  viking_helmet: "Elmo viking", chef_hat: "Chapéu de cozinheiro", goggles: "Óculos de aviador",
   pistol: "Pistola", rifle: "Fuzil", headband: "Faixa", cap: "Boné",
   grass: "Grama", dirt: "Terra", stone: "Pedra", water: "Água", sand: "Areia", lava: "Lava",
   snow: "Neve", wood: "Madeira", brick: "Tijolo", none: "Nada", sword: "Espada", axe: "Machado",

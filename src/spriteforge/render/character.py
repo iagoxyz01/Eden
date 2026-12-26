@@ -33,6 +33,9 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("belly", skin[3])
     m.setdefault("trim", ramp(m["cloth"])[3] if "cloth" in m else "#e4e4ea")
     m.setdefault("wing", skin[1])
+    m.setdefault("inner", "#e9e4d8")
+    m.setdefault("scarf", m.get("cape", "#b23a3a"))
+    m.setdefault("mask", m.get("cloth", "#3c3a4c"))
     m.setdefault("flame", "#e8702a")
     m.setdefault("flame_core", "#ffd75a")
     return m
@@ -140,6 +143,12 @@ def scene_extents(scene: Scene, camera: Camera) -> tuple[float, float, float, fl
     return left, right, down, up
 
 
+def genre_clips(spec: CharacterSpec, genre: str) -> list[str]:
+    """What this body can do in that kind of game. A cow walks and falls, but it does not fish."""
+    names = get_genre(genre).animations
+    return [n for n in names if spec.appearance.rig == "humanoid" or n in CORE]
+
+
 def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None = None) -> float:
     """Largest scale, up to the spec's own, at which no built-in pose leaves the canvas.
 
@@ -152,7 +161,7 @@ def fit_body_scale(spec: CharacterSpec, animations: list[AnimationSpec] | None =
     scale = (0.85 if spec.genre else spec.body_scale) * spec.height
     clips = animations or list(CORE.values())
     if spec.genre and not animations:
-        clips = clips + [BUILTIN[n] for n in get_genre(spec.genre).animations if n not in CORE]
+        clips = clips + [BUILTIN[n] for n in genre_clips(spec, spec.genre) if n not in CORE]
     for animation in clips:
         for direction in spec.view.directions:
             for i in range(animation.frames):

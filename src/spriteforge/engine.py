@@ -22,7 +22,7 @@ from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
-from spriteforge.domain.genres import FOE_CLIPS, get_genre
+from spriteforge.domain.genres import BOSS_CLIPS, FOE_CLIPS, get_genre
 from spriteforge.domain.metadata import (
     AssetMetadata,
     Box,
@@ -73,7 +73,13 @@ from spriteforge.pixel.color import parse_hex
 from spriteforge.pixel.palette import extract_palette, violation_rate
 from spriteforge.pixel.quantize import quantize
 from spriteforge.refine import Refiner
-from spriteforge.render.character import fit_body_scale, palette_for, render_character, strike_boxes
+from spriteforge.render.character import (
+    fit_body_scale,
+    genre_clips,
+    palette_for,
+    render_character,
+    strike_boxes,
+)
 from spriteforge.render.props import turns
 from spriteforge.reproducibility import apply_profile, environment
 from spriteforge.standalone import StandaloneResult, render_standalone
@@ -172,12 +178,15 @@ class SpriteForge:
             raise FileExistsError(f"character {ident!r} already exists")
         root = derive_seed(0, ident, prompt) if seed is None else seed
         design = design_from_prompt(
-            prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None)
+            prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None,
+            creatures=genre != "luta")
         view_spec = ViewSpec.preset(view)
         if game and view == "side":
             view_spec.quarter = 24  # show some of the face and chest, as side-view games do
         if directions:
             view_spec.directions = directions
+        if view == "topdown":  # part of the face from the sides; less where diagonals show it already
+            view_spec.quarter = 12 if len(view_spec.directions) > 4 else 24
         if allow_mirroring:
             view_spec.allow_mirroring = True
             view_spec.light = (0.0, view_spec.light[1], view_spec.light[2])
@@ -251,7 +260,8 @@ class SpriteForge:
         if game.has_character and character_id:
             made.append(GenerationRequest(
                 task="character_animation", character_id=character_id,
-                animations=list(game.animations), backend=backend, seed=None))
+                animations=genre_clips(self.workspace.load_character(character_id), genre),
+                backend=backend, seed=None))
         for task, prompt, width, height in game.extras:
             made.append(GenerationRequest(
                 task=task, prompt=prompt, width=width, height=height,  # type: ignore[arg-type]
@@ -268,7 +278,8 @@ class SpriteForge:
     ) -> list[GenerationResult]:
         """One character with all the moves of a genre, plus its effects, items and scenery.
 
-        With `foes` the enemies that suit the genre come along, each saved as its own character."""
+        With `foes` the enemies and animals of the genre come along, each saved as its own character.
+        They get the basic clips only: a zombie neither farms nor plays ball."""
         game = get_genre(genre)
         ident = None
         if game.has_character:
@@ -281,14 +292,18 @@ class SpriteForge:
         wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
         if not extras and ident:
             wanted = wanted[:1]
-        for foe in game.foes if foes else ():
+        enemies: list[tuple[str, tuple[str, ...], int]] = [(foe, FOE_CLIPS, 1) for foe in game.foes]
+        if game.boss:
+            enemies.append((game.boss, BOSS_CLIPS if game.view == "side" else FOE_CLIPS, 2))
+        for foe, clips, scale in enemies if foes else ():
+            large = min((size or game.size) * scale, 1024)
             enemy, _ = self.create_character(
-                foe, character_id=f"{ident}_{slugify(foe)}" if ident else None, seed=seed,
-                width=size or game.size, height=size or game.size, style=style, view=game.view,
-                backend=backend, genre=genre, directions=directions or list(game.directions),
-                overwrite=overwrite)
+                foe, character_id=f"{ident[:40]}_{slugify(foe)}"[:64] if ident else None, seed=seed,
+                width=large, height=large, style=style, view=game.view,
+                backend=backend, genre=genre if game.view == "side" else None,
+                directions=directions or list(game.directions), overwrite=overwrite)
             wanted.append(GenerationRequest(
-                task="character_animation", character_id=enemy.id, animations=list(FOE_CLIPS),
+                task="character_animation", character_id=enemy.id, animations=list(clips),
                 backend=backend, seed=None))
         results = []
         for i, request in enumerate(wanted):

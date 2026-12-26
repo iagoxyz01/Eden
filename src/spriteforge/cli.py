@@ -17,6 +17,7 @@ from spriteforge.backends.base import BackendUnavailable
 from spriteforge.backends.registry import choose_backend, download_models, list_backends
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
+from spriteforge.domain.base import canonical_json
 from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
@@ -29,7 +30,8 @@ from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
 from spriteforge.production import Production
 from spriteforge.storage.artifacts import NotFound
-from spriteforge.storage.images import read_image
+from spriteforge.storage.images import png_bytes, read_image
+from spriteforge.world import PLANS, draw_world, plan_world
 
 app = typer.Typer(no_args_is_help=True, help="SpriteForge AI: sprites 2D consistentes.",
                   pretty_exceptions_enable=False)
@@ -262,7 +264,8 @@ def list_genres() -> None:
     """Listar os tipos de jogo prontos."""
     for g in GENRES.values():
         typer.echo(f"{g.name:18} {g.title:36} {len(g.animations):3} animações  "
-                   f"{len(g.extras):2} itens e efeitos")
+                   f"{len(g.extras):2} itens e efeitos  "
+                   f"{len(g.foes)} inimigos ou animais  {int(bool(g.boss))} chefe")
 
 
 @app.command("moves")
@@ -276,6 +279,22 @@ def list_moves() -> None:
         typer.echo(f"  {info['name']:22} {info['label']}")
 
 
+@app.command("map")
+def make_map(
+    genre: Annotated[str, typer.Argument(help="Tipo de jogo visto de cima, ex.: fazenda.")],
+    out: Annotated[Path, typer.Option(help="Pasta de saída.")] = Path("mapa"),
+    seed: Annotated[int, typer.Option(min=0, help="Outro número muda árvores e pedras de lugar.")] = 1,
+) -> None:
+    """Montar um mapa pronto: a imagem (PNG) e a planta com chão, objetos e criaturas (JSON)."""
+    plan = plan_world(_genre(genre), seed)
+    if plan is None:
+        raise typer.BadParameter(f"há mapas para: {', '.join(PLANS)}")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{plan.genre}.png").write_bytes(png_bytes(draw_world(plan)))
+    (out / f"{plan.genre}.json").write_text(canonical_json(plan.data()), "utf-8")
+    typer.secho(f"OK  {out / plan.genre}.png e .json", fg="green")
+
+
 @app.command("game")
 def make_game(
     genre: Annotated[str, typer.Argument(help="Tipo de jogo, ex.: luta. Veja 'spriteforge genres'.")],
@@ -284,7 +303,7 @@ def make_game(
     size: Annotated[int | None, typer.Option(help="Lado do quadro; vazio = o do gênero.")] = None,
     style: Style = "pixel_art", directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
     extras: Annotated[bool, typer.Option(help="Incluir efeitos, itens, interface e cenário.")] = True,
-    foes: Annotated[bool, typer.Option(help="Incluir os inimigos que combinam com o jogo.")] = False,
+    foes: Annotated[bool, typer.Option(help="Incluir os inimigos e o chefe do jogo.")] = False,
     overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
 ) -> None:
     """Criar o pacote completo de um tipo de jogo: personagem com todos os golpes e o resto."""

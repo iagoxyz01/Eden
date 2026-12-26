@@ -6,8 +6,10 @@ import numpy as np
 import pytest
 
 from spriteforge.domain.tileset_spec import Material, TilesetSpec
+from spriteforge.standalone import tileset_from_prompt
 from spriteforge.tiles.autotile import BITS, BLOB_MASKS, MASK_TO_TILE, neighbour_mask, reduce_mask
 from spriteforge.tiles.builder import build_tileset
+from spriteforge.tiles.ground import ground
 from spriteforge.tiles.seamless import corner_error, make_seamless, material_texture, seam_error
 from spriteforge.tiles.wang import wang_mask, wang_neighbours_match
 
@@ -81,3 +83,30 @@ def test_wang_edges_depend_only_on_shared_corners() -> None:
 def test_tileset_metadata(layout: str, count: int) -> None:
     tiles, meta = build_tileset(TilesetSpec(layout=layout, tile_size=16))  # type: ignore[arg-type]
     assert len(tiles) == len(meta["tiles"]) == count
+
+
+def test_variants_are_loose_tiles_of_the_same_ground() -> None:
+    tiles, meta = build_tileset(TilesetSpec(material="grass", base="dirt", tile_size=32, variants=True))
+    assert len(tiles) == len(meta["tiles"]) == 47 + sum(map(len, meta["variants"].values()))
+    assert set(meta["variants"]) == {"grass", "dirt"}
+    plain = tiles[MASK_TO_TILE[255]][1]
+    for index in meta["variants"]["grass"]:
+        extra = tiles[index][1]
+        assert not np.array_equal(extra, plain)
+        assert np.array_equal(extra[0], plain[0]) and np.array_equal(extra[:, 0], plain[:, 0])
+
+
+def test_water_moves_and_comes_back() -> None:
+    a, b, c = (ground("water", 32, 1, phase) for phase in (0.0, 0.4, 1.0))
+    assert not np.array_equal(a, b)
+    assert np.array_equal(a, c)
+
+
+@pytest.mark.parametrize(("prompt", "top", "base"), [
+    ("terra arada sobre grama", "soil", "grass"),
+    ("estrada de asfalto sobre gramado", "asphalt", "lawn"),
+    ("grama sobre terra", "grass", "dirt"), ("caminho sobre grama", "path", "grass"),
+    ("piso de masmorra", "floor", "dirt"), ("gelo sobre neve", "ice", "snow")])
+def test_ground_words(prompt: str, top: str, base: str) -> None:
+    spec = tileset_from_prompt(prompt, 0, 32)
+    assert (spec.material, spec.base) == (top, base)
