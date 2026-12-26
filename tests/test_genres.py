@@ -12,7 +12,7 @@ import pytest
 
 from spriteforge.animation.poses import BUILTIN, JOINTS, describe
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
-from spriteforge.domain.genres import GENRES, find_genre
+from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction
@@ -134,9 +134,10 @@ def test_game_pack_without_a_character(forge: SpriteForge) -> None:
     assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
 
 
-@pytest.mark.parametrize("genre", [g for g in GENRES.values() if g.enemies], ids=lambda g: g.name)
+@pytest.mark.parametrize("genre", [
+    g for g in GENRES.values() if g.foes and g.view != "side"], ids=lambda g: g.name)
 def test_enemies_of_a_genre_are_known_bodies(genre) -> None:  # type: ignore[no-untyped-def]
-    for prompt in genre.enemies:
+    for prompt in genre.foes:
         design = design_from_prompt(prompt, 1)
         people = prompt.startswith(("zumbi", "esqueleto", "goblin"))
         assert (design.appearance.rig == "humanoid") == people
@@ -145,12 +146,11 @@ def test_enemies_of_a_genre_are_known_bodies(genre) -> None:  # type: ignore[no-
 
 def test_a_farm_comes_with_its_animals(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch) -> None:
     farm = replace(GENRES["fazenda"], animations=("idle", "walk"), extras=(), size=48,
-                   directions=(Direction.S,), enemies=("vaca", "galinha"))
+                   directions=(Direction.S,), foes=("vaca", "galinha"))
     monkeypatch.setitem(GENRES, "fazenda", farm)
-    made = forge.create_game("fazenda", character_id="ana")
+    made = forge.create_game("fazenda", character_id="ana", foes=True)
     assert [r.metadata.character_id for r in made] == ["ana", "ana_vaca", "ana_galinha"]
-    assert {f.animation for f in made[1].metadata.frames} == {
-        "idle", "walk", "run", "attack", "hurt", "death"}
+    assert {f.animation for f in made[1].metadata.frames} == set(FOE_CLIPS)
     assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
 
 

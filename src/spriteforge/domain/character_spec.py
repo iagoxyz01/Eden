@@ -11,7 +11,8 @@ from spriteforge.domain.view_spec import ViewSpec
 Style = Literal["pixel_art", "flat", "anime", "painted"]
 RigKind = Literal[
     "humanoid", "slime", "ghost", "bat", "quadruped", "cow", "pig", "sheep", "horse", "chicken",
-    "spider", "crab", "snake", "eye", "plant", "golem", "dragon",
+    "spider", "crab", "snake", "eye", "plant", "golem", "dragon", "mushroom", "shell", "turret",
+    "drone", "fish",
 ]
 Hair = Literal["none", "short", "long", "spiky", "ponytail", "topknot"]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt"]

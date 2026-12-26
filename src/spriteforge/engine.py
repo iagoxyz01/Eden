@@ -15,14 +15,14 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BUILTIN, CORE, get_animation
+from spriteforge.animation.poses import BUILTIN, get_animation
 from spriteforge.backends.base import BackendUnavailable, GenerationBackend
 from spriteforge.backends.registry import create_backend
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec, Equipment, Style
-from spriteforge.domain.genres import get_genre
+from spriteforge.domain.genres import FOE_CLIPS, get_genre
 from spriteforge.domain.metadata import (
     AssetMetadata,
     Box,
@@ -270,34 +270,16 @@ class SpriteForge:
                 and turns(prompt) else None))
         return made
 
-    def enemy_requests(
-        self, genre: str, owner: str, seed: int = 0, style: Style = "pixel_art", backend: str = "auto",
-        size: int | None = None, overwrite: bool = False,
-    ) -> list[GenerationRequest]:
-        """Save the monsters and animals of a genre beside its main character, and ask for their clips.
-
-        They get the six basic clips and no genre of their own: a zombie neither farms nor plays ball.
-        """
-        game = get_genre(genre)
-        side = size or game.size
-        made = []
-        for prompt in game.enemies:
-            spec, _ = self.create_character(
-                prompt, character_id=f"{owner[:40]}_{slugify(prompt, 'enemy')}"[:64], seed=seed,
-                width=side, height=side, style=style, view=game.view, backend=backend,
-                directions=list(game.directions), overwrite=overwrite)
-            made.append(GenerationRequest(
-                task="character_animation", character_id=spec.id, animations=list(CORE),
-                backend=backend, seed=None))
-        return made
-
     def create_game(
         self, genre: str, prompt: str = "", *, character_id: str | None = None,
         seed: int | None = None, size: int | None = None, style: Style = "pixel_art",
         backend: str = "auto", directions: list[Direction] | None = None, extras: bool = True,
-        overwrite: bool = False, progress: Progress = _silent,
+        overwrite: bool = False, progress: Progress = _silent, foes: bool = False,
     ) -> list[GenerationResult]:
-        """One character with all the moves of a genre, plus its enemies, effects, items and scenery."""
+        """One character with all the moves of a genre, plus its effects, items and scenery.
+
+        With `foes` the enemies and animals of the genre come along, each saved as its own character.
+        They get the basic clips only: a zombie neither farms nor plays ball."""
         game = get_genre(genre)
         ident = None
         if game.has_character:
@@ -310,9 +292,15 @@ class SpriteForge:
         wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
         if not extras and ident:
             wanted = wanted[:1]
-        elif ident:
-            wanted[1:1] = self.enemy_requests(
-                genre, ident, seed or 0, style, backend, size, overwrite)
+        for foe in game.foes if foes else ():
+            enemy, _ = self.create_character(
+                foe, character_id=f"{ident[:40]}_{slugify(foe)}"[:64] if ident else None, seed=seed,
+                width=size or game.size, height=size or game.size, style=style, view=game.view,
+                backend=backend, genre=genre if game.view == "side" else None,
+                directions=directions or list(game.directions), overwrite=overwrite)
+            wanted.append(GenerationRequest(
+                task="character_animation", character_id=enemy.id, animations=list(FOE_CLIPS),
+                backend=backend, seed=None))
         results = []
         for i, request in enumerate(wanted):
             progress(i / len(wanted), request.prompt or genre)

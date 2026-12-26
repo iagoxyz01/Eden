@@ -136,7 +136,7 @@ function applyGenre() {
   $("#extras").hidden = !genre || items;
   form.extras.checked = Boolean(genre);
   $("#extras span").textContent = genre ? `Criar também ${genre.extras} itens, efeitos e cenário`
-    + (genre.enemies.length ? `, e ${genre.enemies.length} personagens: ${genre.enemies.join(", ")}` : "") : "";
+    + (genre.foes.length ? `, e ${genre.foes.length} personagens: ${genre.foes.join(", ")}` : "") : "";
   form.prompt.placeholder = genre && genre.example ? genre.example : "cavaleiro com capa vermelha e machado";
   $("#character .primary").textContent = items ? `Criar pacote (${genre.extras} itens)`
     : genre ? "Criar pacote do jogo" : "Criar personagem";
@@ -574,13 +574,13 @@ $("#character").onsubmit = (event) => {
       backend, genre: genre ? genre.name : null,
     });
     const others = [];
-    for (const enemy of !preview && genre && form.extras.checked ? genre.enemies : []) {
+    for (const enemy of !preview && genre && form.extras.checked ? genre.foes : []) {
       const made = await api("/api/v1/characters", {
         prompt: enemy, id: `${id.slice(0, 40)}_${enemy.replace(/\W+/g, "_")}`, width: size, height: size,
         view: form.view.value, style: form.style.value, seed, directions, backend,
       });
       others.push({ task: "character_animation", character_id: made.character.id, backend, view: form.view.value,
-        animations: ["idle", "walk", "run", "attack", "hurt", "death"] });
+        animations: ["idle", "walk", "attack", "hurt", "death"] });
     }
     await runAll([{ task: "character_animation", character_id: character.id, backend, view: form.view.value,
       animations: preview ? animations.slice(0, 1) : animations, profile: preview ? "fast" : "balanced" },
