@@ -107,6 +107,40 @@ PEOPLE: list[tuple[str, Changes]] = [
         "outfit": "coat", "headgear": "beanie", "hat": "#c8323a", "cloth": "#c8323a", "pants": "#c8323a",
         "inner": "#f0eef4", "hair_color": "#f0eef4", "gloves": "#f0eef4", "belly": 0.8, "bulk": 1.25,
         "weapon": "none", "off_hand": "sack", "beard": True}),
+    (r"\bswat\b", {
+        "outfit": "shirt", "headgear": "helmet", "cloth": "#34384a", "pants": "#2a2d3c",
+        "armor": "#3b4054", "gloves": "#2a2d3c", "weapon": "rifle"}),
+    (r"terrorist|assaltante|bandid[oa]|robber|bandit", {
+        "outfit": "shirt", "extras": ["mask"], "cloth": "#4a4550", "pants": "#34323f",
+        "mask": "#34323f"}),
+    (r"escoteir[oa]|\bscout\b", {
+        "outfit": "shirt", "headgear": "cowboy_hat", "extras": ["scarf"], "cloth": "#b59a63",
+        "hat": "#7d6a3f", "pants": "#6b5a3a", "scarf": "#c23b33", "weapon": "none"}),
+    (r"ciclista|cyclist", {
+        "outfit": "shirt", "headgear": "helmet", "cloth": "#e0b52e", "pants": "#34323f",
+        "armor": "#e9e6ee",
+        "weapon": "none"}),
+    (r"golfista|golfer", {
+        "outfit": "shirt", "headgear": "cap", "hat": "#eeeaf0", "cloth": "#5fa8d0", "pants": "#e4ddcb",
+        "gloves": "#eeeaf0"}),
+    (r"leiteir[oa]|milk ?maid", {
+        "outfit": "dress", "headgear": "bandana", "hat": "#f0eef4", "cloth": "#6f9ccc",
+        "extras": ["apron"], "off_hand": "bucket", "weapon": "none"}),
+    (r"tratorista", {"outfit": "overalls", "headgear": "cap", "cloth": "#4a68a8", "hat": "#4f8a46",
+                     "weapon": "none"}),
+    (r"trabalhador|worker\b", {"outfit": "overalls", "headgear": "bandana", "cloth": "#7a6248",
+                              "hat": "#c2a05a"}),
+    (r"vendedor[a]? de pocoes|alquimista|alchemist|potion seller", {
+        "outfit": "coat", "headgear": "goggles", "cloth": "#5d7d52", "off_hand": "potion",
+        "weapon": "none"}),
+    (r"vendedor|feirante|shopkeeper", {
+        "outfit": "tunic", "extras": ["apron"], "cloth": "#a8623c", "weapon": "none"}),
+    (r"dancarin[oa]|\bdancer", {
+        "outfit": "dress", "hair": "ponytail", "cloth": "#c2417a", "extras": ["mask"], "mask": "#f0c8dc",
+        "weapon": "none"}),
+    (r"mulher das cavernas|homem das cavernas|cavernicola|cave ?(?:wo)?man", {
+        "outfit": "tunic", "hair": "spiky", "weapon": "club", "cloth": "#b5803f",
+        "pants": "#7a5230"}),
     (r"mendig|\bbeggar|sem.teto", {"outfit": "coat", "cloth": "#7a6a55", "pants": "#5a5048",
                                   "weapon": "none", "beard": True}),
     (r"ciborgue|cyborg", {"headgear": "goggles", "hair": "short"}),
@@ -158,7 +192,8 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"professor|teacher|estudante|student|alun[oa]\b", {"outfit": "shirt", "weapon": "none"}),
     (r"\bbrux|\bwitch", {"hair": "long"}),
     (r"(?:soldad\w*|guerrilheir\w*|soldier).*"
-     r"(?:camufl|metralh|\brifle|fuzil|granada|mascara de gas|moderno|gun|lanca.chamas)", {
+     r"(?:camufl|metralh|\brifle|fuzil|granada|mascara de gas|moderno|gun|lanca.chamas|bazuca|bazooka)",
+     {
         "outfit": "shirt", "headgear": "helmet", "weapon": "rifle", "cloth": "#5d6b45",
         "pants": "#4d5640", "armor": "#56633f"}),
     (r"cacador|\bhunter", {"cloth": "#6d7450"}),
@@ -213,6 +248,9 @@ HATS = [
     (r"oculos de (?:aviador|protecao)|goggles", "goggles"),
 ]
 WEAPONS = [
+    (r"\bbazuca|bazooka|lanca.?(?:foguetes?|misseis|granadas?)|rocket launcher", "bazooka"),
+    (r"moto ?ss?erra|chain ?saw", "chainsaw"), (r"\balabardas?\b|halberd", "halberd"),
+    (r"\bbast(?:ao|oes)\b(?! de (?:beisebol|baseball))|\bbo staff", "staff"),
     (r"lanca.?chamas|flame ?thrower", "flamethrower"), (r"\braquetes?\b|\bracket\b", "racket"),
     (r"alaude|violao|\bviola\b|guitarra|\blute\b|guitar", "lute"), (r"\bcutelo|cleaver", "axe"),
     (r"bengala|walking stick", "scepter"),
@@ -227,7 +265,8 @@ WEAPONS = [
      r"(?:big|giant|huge) sword", "greatsword"),
     (r"\bfoice|scythe", "scythe"), (r"\bmaca (?:de guerra|com|de ferro)|\bmace\b", "mace"),
     (r"tridente|trident", "trident"), (r"porrete|\btacape|\bclava|\bclub\b", "club"),
-    (r"\btacos?\b|baseball bat", "bat"), (r"\bcanos?\b|(?:lead|iron) pipe", "pipe"),
+    (r"\btacos?\b|baseball bat|bastao de (?:beisebol|baseball)", "bat"),
+    (r"\bcanos?\b|(?:lead|iron) pipe", "pipe"),
     (r"\bchaves? (?:inglesas?|grifo|de cano)|\bwrench", "wrench"),
     (r"\bpes? de cabra|crowbar", "crowbar"), (r"\bgarrafas?\b|\bbottle", "bottle"),
 ]
@@ -241,6 +280,10 @@ HELD = [
     (r"lanterna|lampiao|lantern|flashlight", "lantern"), (r"\bcesta|\bbasket\b", "basket"),
     (r"ursinho|urso de pelucia|teddy", "teddy"), (r"\bflores\b|\bbuque|\bflowers|bouquet", "flowers"),
     (r"\bsac[oa]s?\b|\bsacola|money ?bag|\bsack\b", "sack"),
+    (r"\bbaldes?\b|\bbucket", "bucket"), (r"\bpoc(?:ao|oes)\b|\bpotions?\b", "potion"),
+    (r"\bgranadas?\b|\bgrenade", "grenade"),
+    (r"\b(?:com|with) (?:um|uma|a )? ?(?:caveira|skull)\b|caveira na mao", "skull"),
+    (r"\bcanecas?\b|\bmug\b|\btankard", "mug"),
     (r"\bmaletas?\b|kit medico|briefcase|med ?kit", "case"),
     (r"bola.*\bbasquete|basquete.*\bbola\b|\bbasketball\b(?! player)", "basketball"),
     (r"\bbola\b(?! de (?:fogo|cristal|gelo|energia|neve))|\bball\b", "ball"),
@@ -286,7 +329,7 @@ _COLOUR = r"(?: (?!com\b|sem\b)[a-z]+)?"
 _HOLDS = (r"(?:com|de|with) (?:\w+ )?(?:espad|katana|machado|martelo|adaga|lanca|cajado|arco|rifle|"
           r"fuzil|pistola|escudo|foice|taco|sword|axe|hammer|dagger|spear|staff|bow|gun|shield)")
 _MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants", "armor", "glow", "gloves",
-              "shield", "trim", "stripe", "visor"}
+              "shield", "trim", "stripe", "visor", "mask", "scarf"}
 
 
 def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
@@ -352,6 +395,14 @@ def unmounted(text: str) -> tuple[str, str]:
 
 
 def mount(text: str) -> str:
+    if re.search(r"ciclista|de bicicleta|andando de bike|na bicicleta|cyclist|on a (?:bike|bicycle)",
+                 text):
+        return "bicycle"
+    if re.search(r"motoqueir|motociclista|\b(?:de|na|numa) moto(?:cicleta)?\b|biker|on a motorcycle",
+                 text):
+        return "motorcycle"
+    if re.search(r"cadeirante|cadeira de rodas|wheel ?chair", text):
+        return "wheelchair"
     if re.search(r"(?:montad[oa]|voando) (?:em|n[oa]|numa?|com) (?:um |uma |seu |sua )?vassoura|"
                  r"vassoura voadora|(?:riding|flying on) a broom", text):
         return "broom"
@@ -398,6 +449,8 @@ def plain(text: str) -> str:
                   r"\1", text)  # what is hunted is not what is drawn
     text = re.sub(rf"(?<=\w\w) (?:com|e) (?:um |uma |o |a |seu |sua )?{_PETS}\b", "", text)
     text = re.sub(r"\bduendes? de natal|christmas elf", "elfo verde de gorro vermelho", text)
+    text = re.sub(r"\bcadeira de rodas\b|\bwheel ?chair", "cadeirante", text)
+    text = re.sub(r"\bcachorr[oa] pastor[a]?\b", "cachorro", text)
     text = re.sub(r"\bcapa (?:de camuflagem|camuflada)", "capa verde escuro", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
     text = skinned(text)

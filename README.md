@@ -392,11 +392,17 @@ avisa.
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, gorila, macaco, jacaré, coruja,
   águia, fênix, abelha, formiga, camelo, unicórnio, cabra, burro, pato, peru,
-  polvo, tubarão, boneco de neve, abóbora, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
+  cachorro, javali, esquilo, pavão, borboleta, lagarta, baú mímico, polvo, tubarão, boneco de neve, abóbora,
+  cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
-  minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes e o escorpião lança veneno. "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
+  minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes, o escorpião lança veneno,
+  o dragão cospe fogo e o golem faz saltar pedras do chão. Nos mapas jogáveis os chefes usam esses golpes.
+  "Chefe" deixa uma pessoa maior. `--foes` traz os inimigos e o chefe do jogo, num quadro com o dobro do lado.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
-  - Gente: capitão pirata, princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador,
+  - Sobre rodas: ciclista, motoqueiro e cadeirante ("menina de bicicleta", "velhinha em cadeira de rodas").
+  - Na mão: bazuca, motosserra, alabarda, balde, poção, granada, caveira e caneca.
+  - Gente: SWAT, escoteiro, leiteira, golfista, dançarina, vendedor de poções, tratorista, capitão pirata,
+    princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador,
     policial, bombeiro, enfermeira, padre, freira, druida, gladiador, romano, pescador, vaqueiro, construtor, piloto,
     apicultor, juiz, tenista, nadador, agente secreto, bardo, palhaço, múmia, espantalho, indígena, faraó, bailarina,
     alienígena, sereia, centauro.

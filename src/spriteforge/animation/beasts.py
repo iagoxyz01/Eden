@@ -42,13 +42,19 @@ SHAPES = {
                       (0.022, 0.034, 42)),
     "rat": Shape(0.18, 0.115, 0.110, 0.07, 0.030, (0.098, 0.090, 0.105), (0.04, 0.18), (0.15, 0.050)),
     "camel": Shape(0.24, 0.150, 0.140, 0.33, 0.044, (0.082, 0.082, 0.110), (0.27, 0.25), (0.14, 0.058)),
+    "dog": Shape(0.19, 0.108, 0.110, 0.19, 0.040, (0.118, 0.112, 0.110), (0.16, 0.17), (0.13, 0.062),
+                 (0.024, 0.038, 34)),
+    "squirrel": Shape(0.13, 0.088, 0.095, 0.08, 0.030, (0.104, 0.098, 0.100), (0.14, 0.12), (0.09,
+                                                                                             0.046),
+                      (0.026, 0.040, 40)),
     "deer": Shape(0.21, 0.105, 0.115, 0.32, 0.032, (0.090, 0.095, 0.100), (0.28, 0.16), (0.14, 0.050)),
 }
 
 
 def _walker(kind: str) -> Builder:
     k = SHAPES[kind]
-    pads = "hair" if kind in ("bear", "deer") else "belly" if kind in ("rat", "elephant") else "skin"
+    pads = "hair" if kind in ("bear", "deer") else "belly" if kind in ("dog", "rat",
+                                                                       "elephant") else "skin"
 
     def build(spec: CharacterSpec, p: Pose) -> Posed:
         s = Scene()
@@ -231,7 +237,42 @@ def _camel(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float
     _tail(s, p, mid + vec(0, deep * 0.2, -k.long), -0.18, 0.09, 0.018, "hair")
 
 
-_FEATURES = {"camel": _camel, "bear": _bear, "cat": _cat, "lion": _lion, "tiger": _tiger,
+def _dog(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
+    flop = 0.012 * np.sin(p["sway"] / 5) + 0.02 * abs(_stride(p))
+    for sign in (-1, 1):  # ears that hang
+        low = head + f @ vec(sign * 0.088, 0.070, -0.015)
+        s.tube(low, low + f @ vec(sign * (0.050 + flop), -0.120, 0.012), 0.046, 0.032, "hair", "head",
+               f"ear{sign}")
+    s.ellipsoid(mid + vec(0, deep * 0.35, -k.long * 0.25), (wide * 0.88, deep * 0.80, k.long * 0.46),
+                "hair", "body", group="trunk")
+    s.ellipsoid(mid + vec(0, -deep * 0.10, k.long * 0.95), (wide * 0.70, deep * 0.72, 0.070), "belly",
+                "body", group="trunk")
+    neck = mid + (head - mid) * 0.72
+    s.ellipsoid(neck + vec(0, 0.0, 0.02), (0.100, 0.030, 0.098), "scarf", "collar", f, "collar")
+    s.ellipsoid(neck + f @ vec(0, -0.040, 0.110), (0.022,) * 3, "gold", "collar", group="tag")
+    wag = 0.09 * np.sin(p["sway"] / 2.5) * (1 - _dead(p))
+    root = mid + vec(0, deep * 0.45, -k.long * 1.05)
+    s.tube(root, root + vec(wag, 0.150, -0.090), 0.036, 0.018, "skin", "tail", "tail")
+
+
+def _squirrel(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float,
+              deep: float) -> None:
+    for sign in (-1, 1):
+        low = head + f @ vec(sign * 0.058, 0.080, -0.01)
+        s.tube(low, low + f @ vec(sign * 0.020, 0.075, 0), 0.034, 0.008, "skin", "head", f"ear{sign}")
+    s.ellipsoid(mid + vec(0, -deep * 0.25, k.long * 0.6), (wide * 0.72, deep * 0.80, 0.075), "belly",
+                "body", group="trunk")
+    sway = 0.035 * np.sin(p["sway"] / 6) + 0.02 * _stride(p)
+    for t in np.linspace(0, 1, 15):  # a plume as big as the body, curled over the back
+        a = np.radians(-150 + 215 * t)
+        at = mid + vec(sway * t, 0.190 + 0.155 * np.sin(a), -k.long - 0.080 + 0.105 * np.cos(a) * (
+            1 if t > 0.5 else 0.6))
+        r = 0.045 + 0.052 * np.sin(np.pi * min(1, 0.15 + 0.8 * t))
+        s.ellipsoid(at, (r * 0.92, r, r), "hair", "tail", group="tail")
+
+
+_FEATURES = {"dog": _dog, "squirrel": _squirrel, "camel": _camel, "bear": _bear, "cat": _cat,
+             "lion": _lion, "tiger": _tiger,
              "elephant": _elephant,
              "rat": _rat, "deer": _deer}
 

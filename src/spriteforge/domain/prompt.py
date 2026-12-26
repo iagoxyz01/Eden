@@ -222,6 +222,20 @@ CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
         "skin": "#e58a34", "hair": "#3a2a30", "belly": "#f7ead6"}),
     (r"elefantes?|elephants?|mamutes?|mammoth", "elephant", 1.2, {
         "skin": "#8c93a6", "hair": "#5d6378", "belly": "#c4a3a8"}),
+    (r"cachorr(?:[oa]s?|inh[oa]s?)|caes|cao|filhotes? de cachorro|dogs?|pupp(?:y|ies)", "dog", 0.92, {
+        "skin": "#c08a52", "hair": "#7d4f30", "belly": "#f0dfc4"}),
+    (r"javal(?:i|is|ina)|wild boars?|boars?", "boar", 0.98, {
+        "skin": "#6b5044", "hair": "#3a2c2c", "belly": "#a8867a", "boots": "#2f2628"}),
+    (r"esquil[oa]s?|squirrels?", "squirrel", 0.85, {
+        "skin": "#b5662f", "hair": "#cf8242", "belly": "#f2e0c4"}),
+    (r"pav(?:ao|oes)|peacocks?", "peacock", 0.95, {
+        "skin": "#2f63c4", "hair": "#2f8f6a", "belly": "#e0d8c4", "wing": "#8a7a5c", "gold": "#e0b23a"}),
+    (r"borboletas?|mariposas?|butterfl(?:y|ies)|moths?", "butterfly", 0.9, {
+        "skin": "#e8812f", "hair": "#2f2a3a", "belly": "#ffe08a"}),
+    (r"lagartas?(?! humanoide)|centopeias?|caterpillars?", "caterpillar", 0.95, {
+        "skin": "#7fc04a", "hair": "#4f9440", "belly": "#c9803a", "gold": "#f0c23a"}),
+    (r"mimicos?|bau (?:monstro|vivo|mimico)|mimics?", "mimic", 1.0, {
+        "skin": "#8a5530", "gape": "#4a1830", "gold": "#d9a63a", "eye": "#ffd84a", "blush": "#d8486a"}),
     (r"cabras?|cabrit[oa]s?|bodes?|goats?", "goat", 0.88, {
         "skin": "#efeae0", "hair": "#a8957c", "belly": "#d3c8b8", "boots": "#4a4048"}),
     (r"burr[oa]s?|jument[oa]s?|jegues?|mulas?|donkeys?|mules?", "donkey", 0.95, {
@@ -627,7 +641,8 @@ def design_from_prompt(
             materials["skin"] = free
             if rig == "duck":
                 materials.update({"hair": free, "wing": ramp(free)[1]})
-            if rig in ("cat", "octopus", "bear", "rat", "frog", "rabbit", "elephant"):
+            if rig in ("dog", "squirrel", "caterpillar", "cat", "octopus", "bear", "rat", "frog",
+                       "rabbit", "elephant"):
                 materials["hair"] = ramp(free)[1]
         elif outfit == "armor":
             materials.update({"armor": free, "shield": bound.get("shield", free)})
@@ -706,7 +721,9 @@ def design_from_prompt(
         materials["mount"] = coat[0]
     if mount == "centaur":
         materials.setdefault("mount", "#8f5a36")
-    if mount != "none" and weapon in ("greatsword", "scythe"):
+    if mount in ("bicycle", "motorcycle", "wheelchair") and free and "cape" not in materials:
+        materials["frame"] = free
+    if mount != "none" and weapon in ("greatsword", "scythe", "halberd"):
         weapon = "sword"
     known_person = person and bool(re.search(
         r"\bavos?\b|\bvov[oa]\b|\bhome[mn]|\bmulher|\bmenin[oa]|\bgarot[oa]|\bmoc[oa]\b|\bvelh|\brapaz|\bman\b|\bwoman|\bboy|\bgirl",
