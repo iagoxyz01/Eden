@@ -588,6 +588,18 @@ def test_a_hat_is_whole_behind_a_raised_arm() -> None:
         assert (standing.pieces(pose).body == painted.pieces(pose).body).all(), pose
 
 
+def test_the_wings_of_a_demon_are_of_its_hide() -> None:
+    demon = kit.paint(COLOURS, "demonio", poses=["idle"])["idle"]
+    names, moves = ["asa_dragao"], {"fight_idle": clips.Clip([clips.Step("idle", 100)])}
+    for tint, purple in (("#6030a0", True), (None, False)):
+        drawings, _ = gear.dress({"idle": demon}, moves, names, PHYSIQUES["demonio"], tint=tint)
+        wing = next(iter(drawings.values()))
+        x = round(wing.ground[0]) - round(0.3 * wing.scale)  # behind the back there is nothing but wing
+        part = wing.image[: round(wing.ground[1] - 0.6 * wing.scale), :x]
+        red, _, blue = np.median(part[part[..., 3] > 200][:, :3], axis=0)
+        assert (blue > red) == purple
+
+
 def test_no_fist_floats_beside_its_forearm() -> None:
     """The arm of another pose can be drawn shorter than the arm it stands in for."""
     moves = {name: clips.moves_of("feminino")[name] for name in ("block_air", "high_knee")}
@@ -819,6 +831,7 @@ def test_a_robot_of_two_colours_has_the_second_on_its_arms() -> None:
     robot = PHYSIQUES["robo"]
     assert hide.asked("robô de batalha azul e dourado", robot) == "#3a68c4"
     assert hide.second("robô de batalha azul e dourado", robot) == "#e0ac35"
+    assert hide.second("robô azul e prata com punhos elétricos", robot) == "#b3bcca"
     assert hide.second("robô azul e gigante", robot) is None
     assert hide.second("robô azul de calça preta e branca", robot) is None
 

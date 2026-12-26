@@ -70,7 +70,7 @@ def second(prompt: str, physique: Physique) -> str | None:
         return None
     for match in re.finditer(rf"\b(?:{physique.asked_by})\b([^,.;]*)", plain(prompt)):
         both = re.match(r"(.*?\w+) e (\w+)", match[1])
-        if both and _after(f"robo {both[1]}", physique) and not read_colors(match[1])[0]:
+        if both and _after(f"robo {both[1]}", physique) and not read_colors(both[0])[0]:
             return read_colors(both[2])[1]
     return None
 

@@ -21,8 +21,8 @@ COLORS_PT = {
     "amarel": "#e3bd3a", "roxo": "#7d48b5", "roxa": "#7d48b5", "lilas": "#a583d6",
     "rosa": "#e07aa8", "laranja": "#e0802f", "pret": "#34323f", "negr": "#34323f",
     "branc": "#e4e4ea", "cinza": "#868a96", "marrom": "#80532f", "marrons": "#80532f",
-    "castanh": "#6d4527", "dourad": "#e0ac35", "pratead": "#b3bcca", "ciano": "#3fb9c6",
-    "turquesa": "#35b0a4", "bege": "#cfb48a", "loir": "#e8c65a", "ruiv": "#c2562a",
+    "castanh": "#6d4527", "dourad": "#e0ac35", "pratead": "#b3bcca", "prata": "#b3bcca",
+    "ciano": "#3fb9c6", "turquesa": "#35b0a4", "bege": "#cfb48a", "loir": "#e8c65a", "ruiv": "#c2562a",
 }
 COLORS_EN = {
     "red": "#c23b3b", "blue": "#3a68c4", "green": "#3f9a4a", "yellow": "#e3bd3a",

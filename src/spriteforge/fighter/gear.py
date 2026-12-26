@@ -216,10 +216,12 @@ def dress(
     ``cloths`` hang from the neck: a cloak or a scarf. ``only`` names the clips to make, and
     ``drawings`` then needs no more than ``poses_for`` them. ``pieces`` keeps the poses that were cut
     into parts, for the next call with the same fighter. ``tint`` is the colour of the hide, which the
-    wings and the tail that the body was born with share. ``colours`` are those that the text gives to
+    wings and the tail of a dragon or a demon share. ``colours`` are those that the text gives to
     the ``weapon``, the ``wings`` and the ``tail``.
     """
     born = _BORN.get(physique.name, ())
+    if born:  # a demon is born without wings, but they are of its hide too
+        born = (*born, "asa_dragao")
     gears = [replace(GEAR[n], tint=tint) if tint and n in born else GEAR[n] for n in names]
     own = colours or {}
     of_kind = {"wing": "wings", "tail": "tail"}
