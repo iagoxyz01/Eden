@@ -74,6 +74,8 @@ def tileset(meta: AssetMetadata, image_name: str) -> str:
     for tile, frame in zip(info["tiles"], meta.frames, strict=True):
         at = f"{frame.x // size}:{frame.y // size}/0"
         lines.append(f"{at} = 0")
+        if "variant_of" in tile:  # loose tiles of the same ground, placed by hand
+            continue
         if layout == "blob47":
             lines += [f"{at}/terrain_set = 0", f"{at}/terrain = 0"]
             lines += [f"{at}/terrains_peering_bit/{_SIDES[n]} = 0" for n in tile["neighbours"]]
