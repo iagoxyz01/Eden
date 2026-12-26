@@ -343,10 +343,10 @@ _add("taunt", "Provocar", _P, 8, 100, GUARD, [
     (0, {}), (0.25, _p(arm_l=86, elbow_l=10, lean=-4)), (0.45, _p(arm_l=86, elbow_l=80, lean=-4)),
     (0.65, _p(arm_l=86, elbow_l=10, lean=-4)), (0.8, _p(arm_l=86, elbow_l=80, lean=-4)), (1, {})])
 _add("victory", "Vitória", _P, 8, 110, _p(leg_out=9), [
-    (0, {}), (0.3, _p(knee_r=30, knee_l=30, leg_r=16, leg_l=16, arm_r=40, elbow_r=110)),
-    (0.6, _p(arm_r=176, elbow_r=4, head=-14, lean=-6, arm_l=10, elbow_l=100, arm_l_out=34,
-             wrist=0)),
-    (1, _p(arm_r=172, elbow_r=8, head=-12, lean=-5, arm_l=10, elbow_l=100, arm_l_out=34, wrist=0))])
+    (0, {}), (0.3, _p(knee_r=30, knee_l=30, leg_r=16, leg_l=16, arm_r=40, elbow_r=110, wrist=10)),
+    (0.6, _p(arm_r=122, elbow_r=4, head=-10, lean=-6, arm_l=10, elbow_l=100, arm_l_out=34,
+             wrist=40)),
+    (1, _p(arm_r=118, elbow_r=8, head=-8, lean=-5, arm_l=10, elbow_l=100, arm_l_out=34, wrist=40))])
 _add("victory_pose", "Braços cruzados", _P, 6, 130, _p(stow=1), [
     (0, {}), (0.5, _p(arm_r=36, arm_l=42, elbow_r=108, elbow_l=108, arm_r_out=-24, arm_l_out=-24)),
     (1, _p(arm_r=36, arm_l=42, elbow_r=108, elbow_l=108, arm_r_out=-24, arm_l_out=-24, lean=-6,

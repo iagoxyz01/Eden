@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
+from spriteforge.animation.poses import BOW_SHOT, BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style, Weapon
@@ -98,12 +98,26 @@ def with_tool(spec: CharacterSpec, clip: str) -> CharacterSpec:
     return spec.model_copy(update={"equipment": held})
 
 
+_BARE_HANDS = {"attack": "heavy_punch", "combo_1": "medium_punch", "combo_2": "hook_punch",
+               "combo_3": "heavy_punch"}
+
+
+def _in_hand(weapon: Weapon, clip: AnimationSpec) -> AnimationSpec:
+    """The same attack as somebody with this weapon would do it, or with none: a punch."""
+    if weapon == "none":
+        return BUILTIN[_BARE_HANDS[clip.name]] if clip.name in _BARE_HANDS else clip
+    if clip.name == "attack" and weapon in GUNS:
+        return BUILTIN["shoot"]  # nobody swings a rifle like a sword
+    if clip.name == "attack" and weapon == "bow":
+        return BOW_SHOT
+    return clip
+
+
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
     spec = with_tool(spec, animation.name)
     t = animation.time(index)
-    armed = spec.appearance.rig == "humanoid" and spec.equipment.weapon in GUNS
-    if armed and animation.name == "attack":
-        animation = BUILTIN["shoot"]  # nobody swings a rifle like a sword
+    if spec.appearance.rig == "humanoid":
+        animation = _in_hand(spec.equipment.weapon, animation)
     return pose_character(spec, sample_pose(animation, t), spec.view.yaw(direction))
 
 
