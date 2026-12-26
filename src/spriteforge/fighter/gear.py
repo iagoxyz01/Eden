@@ -22,7 +22,7 @@ from PIL import Image
 from spriteforge.fighter import bow, cloak, hide
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
-from spriteforge.fighter.clips import Clip, Step, fluid, in_stance, stance_of, with_stand_ins
+from spriteforge.fighter.clips import APART, Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part
 from spriteforge.fighter.physique import Physique, plain
 from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
@@ -172,7 +172,7 @@ def timed(
         stance = STYLES[weapon].stance
     elif stance:
         clips = {name: in_stance(clip, stance) for name, clip in clips.items()}
-    return {name: fluid(clip, stance) for name, clip in clips.items()}
+    return {name: fluid(clip, stance, APART.get(physique.name, ())) for name, clip in clips.items()}
 
 
 def poses_for(clips: Iterable[Clip]) -> set[str]:

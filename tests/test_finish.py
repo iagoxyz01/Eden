@@ -8,7 +8,9 @@ from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
 from spriteforge.fighter import armour, boxing, kit
+from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.finish import finish
+from spriteforge.fighter.gear import timed
 from spriteforge.fighter.hybrid import without_arms
 from spriteforge.fighter.physique import PHYSIQUES
 
@@ -73,3 +75,12 @@ def test_a_breastplate_goes_on_behind_an_arm_in_its_own_metal() -> None:
     chest = (up > 0.35) & (up < 0.7) & (np.abs(side) < 0.03) & (body[..., 3] > 200)
     red, blue = body[chest][:, 0].astype(int), body[chest][:, 2].astype(int)
     assert (red > blue).mean() > 0.9  # gold everywhere, not a mix with the blue trousers
+
+
+def test_a_wolf_reaches_its_high_kick_without_a_torn_drawing_between() -> None:
+    clips = timed(moves_of("lobo"), [], PHYSIQUES["lobo"], kit.poses_of("lobo", {}))
+    steps = [s for clip in clips.values() for s in clip.steps]
+    assert any(s.pose == "high_kick" for s in steps)
+    assert not any(s.into and "high_kick" in (s.pose, s.into) for s in steps)
+    person = timed(moves_of("atletico"), [], PHYSIQUES["atletico"], kit.poses_of("atletico", {}))
+    assert any(s.into == "high_kick" for s in person["heavy_kick"].steps)

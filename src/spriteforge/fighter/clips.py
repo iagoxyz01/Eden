@@ -622,16 +622,18 @@ def in_tempo(clip: Clip, tempo: float) -> Clip:
 # --- in-between drawings ------------------------------------------------------------------------
 # These turn or roll instead; in "win" the back shows and the arm goes up past the face.
 _ROUND = {"spin_1", "spin_2", "spin_3", "spin_4", "tuck", "lying", "win"}
+APART = {"lobo": ("high_kick",), "gorila": ("high_kick",)}  # the arm crosses the hip
 _FROM_STAND = {"strong_1", "fierce_1", "upper_1", "chamber", "ball_1", "dash", "hit_high"}
 _SHARES: dict[str, tuple[tuple[float, int], ...]] = {
     "start": ((0.5, 24),), "hit": ((0.55, 20),), "next": ((0.5, 20),), "back": ((0.4, 26), (0.78, 28)),
     "calm": ((0.5, 26),)}
 
 
-def fluid(clip: Clip, carry: Hold | None = None) -> Clip:
+def fluid(clip: Clip, carry: Hold | None = None, apart: Collection[str] = ()) -> Clip:
     """Add the drawings between the key poses. They take their time from the poses, so nothing slows.
 
-    ``carry`` is how a fighter who stands still holds a weapon.
+    ``carry`` is how a fighter who stands still holds a weapon. A pose in ``apart`` is reached at once,
+    because this body looks torn on the way to it.
     """
     if clip.loop:
         return clip
@@ -646,7 +648,7 @@ def fluid(clip: Clip, carry: Hold | None = None) -> Clip:
     for i, step in enumerate(steps):
         last = steps[i - 1] if i else None
         spare = step.ms
-        if last and _bends(last, step):
+        if last and _bends(last, step) and not {last.pose, step.pose} & set(apart):
             kind = ("calm" if step.phase is None else "back" if step.phase == "recovery"
                     else "start" if step.phase == "startup"
                     else "hit" if last.phase == "startup" else "next")
