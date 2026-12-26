@@ -212,7 +212,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             "floor": f"floor_{floor}",
             "layers": layers, "painted": painted, "side": side, "size": size, "land": land,
             "role": meta.request.get("role") or "hero",
-            "villager": spec.painted in ("aldeao", "aldea", "mercador", "crianca", "rei"),
+            "villager": spec.painted in ("aldeao", "aldea", "mercador", "crianca", "menina", "rei"),
             "arrow": "arco" in (
                 meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",

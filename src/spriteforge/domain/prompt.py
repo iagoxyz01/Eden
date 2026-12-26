@@ -57,6 +57,7 @@ SLOTS = {
     "bota": "boots", "boots": "boots", "sapat": "boots", "coturno": "boots",
     "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
+    "turbante": "hat", "turban": "hat",
     "elmo": "hat", "capacete": "hat", "helmet": "hat", "bone": "hat",
     "prancha": "board", "surfboard": "board", "bola": "ball", "ball": "ball",
     "gorro": "hat", "touca": "hat", "beanie": "hat", "quepe": "hat",

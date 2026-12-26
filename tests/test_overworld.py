@@ -67,3 +67,28 @@ def test_an_enemy_is_drawn_with_the_moves_of_an_enemy(forge: SpriteForge) -> Non
     assert any(f.hitbox for f in frames if f.animation == "attack")
     page = forge.playtest([made.asset_id])
     assert '"kind":"rpg"' in page and '"role":"enemy"' in page and "thing_arvore" in page
+
+
+@pytest.mark.parametrize("prompt", [
+    "ladino de capuz verde e roupa preta", "maga de chapéu verde e roupa preta",
+    "mercador de turbante verde e roupa preta"])
+def test_a_hood_or_hat_takes_its_own_colour(prompt: str) -> None:
+    name = cast.choose(prompt).name
+    colour = cast.hat_of(name, prompt)
+    assert colour
+    plain = (("cloth", "#34323f"),)
+    before, after = skin.load(name, plain), skin.load(name, (*plain, ("hat", colour)))
+    for side, view in after.views.items():
+        head = view.layers["head"].pixels.astype(int)
+        green = (head[..., 1] > head[..., 0] + 30) & (head[..., 1] > head[..., 2] + 30)
+        assert green.sum() > 500, side
+        assert np.array_equal(view.layers["body"].pixels, before.views[side].layers["body"].pixels)
+    assert cast.hat_of("heroi", "herói de chapéu verde") is None
+
+
+@pytest.mark.parametrize(("prompt", "name"), [
+    ("menina de vestido vermelho", "menina"), ("criança de vestido azul", "menina"),
+    ("a girl", "menina"), ("menino de camisa verde", "crianca"), ("criança", "crianca"),
+    ("garota maga de chapéu azul", "maga")])
+def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> None:
+    assert cast.choose(prompt).name == name

@@ -1,5 +1,12 @@
 # Novidades
 
+## Em andamento, depois da 0.2.0
+
+- Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
+- Profissões, montarias, dez animais e armas de rua em pixel art.
+- Crianças lutadoras com pescoço e braços de criança.
+- Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
+
 ## 0.2.0
 
 **Lutadores anime**
@@ -32,7 +39,7 @@
 - Os personagens anime são montados a partir de poses já pintadas. O texto escolhe corpo, partes, cabelo,
   roupa, cores e armas; ele não pinta um personagem totalmente novo num PC sem placa de vídeo.
 - Vistos de cima, os personagens anime são as figuras já pintadas, em quatro direções.
-- Anéis ainda não são desenhados e as crianças têm braços fortes demais.
+- Anéis ainda não são desenhados.
 - As exportações têm testes automáticos de formato, mas não foram abertas em todos os motores.
 
 ## 0.1.0

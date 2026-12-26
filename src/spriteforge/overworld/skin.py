@@ -84,7 +84,13 @@ def _rim(alpha: np.ndarray) -> tuple[tuple[float, float], ...]:
 def load(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
     note = json.loads((FOLDER / f"{name}.json").read_text("utf-8"))
     with Image.open(FOLDER / f"{name}.webp") as image, Image.open(FOLDER / f"{name}.png") as map_:
-        sheet = dye(np.asarray(image.convert("RGBA")), np.asarray(map_), dict(colours))
+        painted, stuff, wanted = np.asarray(image.convert("RGBA")), np.asarray(map_), dict(colours)
+        sheet = dye(painted, stuff, wanted)
+    if "hat" in wanted:  # the cloth on the head has a colour of its own
+        for view in note["views"].values():
+            x, y, w, h = view["layers"]["head"]["box"]
+            there = slice(y, y + h), slice(x, x + w)
+            sheet[there] = dye(painted[there], stuff[there], {**wanted, "cloth": wanted["hat"]})
     sheet = np.asarray(Image.fromarray(sheet).convert("RGBa"))
     views = {}
     for key, view in note["views"].items():
