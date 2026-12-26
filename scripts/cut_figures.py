@@ -217,7 +217,8 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
             reach["leg_r_1"], reach["leg_r_2"]) > float(note.get("leg", 1.0)))  # type: ignore[arg-type]
         owner = np.where(astray, "", owner)
     if view == "E":  # the whole hand and its cuff go along with the arm
-        by_hand = (np.abs(ys - at["wrist_r"][1] - .02 * BODY) < .1 * BODY) & (owner == "body")
+        by_hand = (np.abs(ys - at["wrist_r"][1] - .02 * BODY) < .1 * BODY) & (owner == "body") & (
+            "hand_end" not in note)
         cuff = (reach["arm_r_2"] < 1.7) & (stuff == STUFF.index("leather")) & ("over" not in note)
         owner = np.where(by_hand & (cuff | (
             (reach["arm_r_2"] < 3.5) & (stuff == STUFF.index("skin")))), "arm_r_2", owner)
@@ -317,6 +318,8 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
                 materials(figure[..., :3], note) == STUFF.index("cloth"), iterations=2)
             stray[int(foot[1] - float(note["fringe"]) * BODY):] = False  # type: ignore[arg-type]
             figure = _filled(figure, stray & (figure[..., 3] > 0))
+        for eye in note.get("eyes", {}).get(view, []):  # type: ignore[attr-defined]
+            iris(figure, foot, eye, "#a3201c")
         made, at = layers(view, figure, foot, note)
         own = {}
         for part, layer in made.items():

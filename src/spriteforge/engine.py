@@ -362,8 +362,14 @@ class SpriteForge:
         """A painted character of a game seen from above, with every move of that kind of game."""
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
         side = 384 if request.definition == "hd" else overworld.SIZE
+        prompt = request.prompt
+        if request.gear is not None:  # chosen from the list instead of written
+            held = [GEAR[n].label.lower() for n in request.gear if n in GEAR and GEAR[n].weapon]
+            weapon = r"espada|machado|martelo|lança|adaga|cajado|arco|pistola|fuzil"
+            prompt = re.sub(rf"\s+com (?:uma? )?(?:{weapon})\w*", "", prompt, flags=re.I)
+            prompt += f" com {held[0]}" if held else " sem arma"
         spec, _ = self.create_character(
-            request.prompt, character_id=ident, seed=request.seed, width=side, height=side,
+            prompt, character_id=ident, seed=request.seed, width=side, height=side,
             backend="kit", overwrite=True, genre=request.genre)
         moves = list(get_genre(request.genre).animations)
         if request.role != "hero":  # who only fights does not open chests

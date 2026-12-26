@@ -110,8 +110,9 @@ function applyBackend() {
   if (fighterBackend(select.value) && !allowed) select.value = "auto";
   const fighter = allowed && fighterBackend(select.value);
   $("#body").hidden = !fighter;
-  if ($("#role")) $("#role").parentElement.hidden = genre?.name === "luta" || genre?.view === "topdown";
-  if ($("#cast")) $("#cast").hidden = genre?.name === "luta";
+  if ($("#role")) $("#role").parentElement.hidden = genre?.name === "luta";
+  bodyPicker?.fromAbove(genre?.view === "topdown");
+  if ($("#cast")) $("#cast").hidden = !genre?.painted || genre.name === "luta";
   $("#preview-mode").hidden = fighter || Boolean(genre && !genre.animations.length) ||
     !state.capabilities.backends.some(b => b.name === "procedural" && b.ready);
   $("#character-style").hidden = fighter;
@@ -542,6 +543,18 @@ async function remove(ids) {
   }
 }
 
+/** Varied enemies and a boss, with the character of the description in front when there is one. */
+const makeCast = () => guarded(async () => {
+  const form = $("#character"), genre = genreOf(form), hero = form.prompt.value.trim();
+  const seed = form.seed.value === "" ? Date.now() % 4294967296 : Number(form.seed.value);
+  const cast = await api(`/genres/${genre.name}/cast?size=${Number($("#cast-size").value) || 6}&seed=${seed}`);
+  await runAll([...(hero ? [{ task: "fighter", prompt: hero, seed, genre: genre.name, role: "hero", backend: "kit" }] : []),
+    ...cast.map((member) => member.request)]);
+  if (state.made.length > 1) { // the page that is played gets everybody
+    $("#arena").href = `/v1/assets/${state.made[0]}/play?${state.made.slice(1).map((id) => `com=${id}`).join("&")}`;
+  }
+});
+
 $("#character").onsubmit = (event) => {
   event.preventDefault();
   const form = event.target;
@@ -554,17 +567,6 @@ $("#character").onsubmit = (event) => {
       ? await api(`/genres/${genre.name}/requests?seed=${seed}`) : [];
     if (genre && !genre.animations.length) {
       await runAll(jobs.map(job => ({ ...job, style: form.style.value, backend })));
-      return;
-    }
-    if (event.submitter?.id === "make-cast") {
-      const cast = await api(`/genres/${genre.name}/cast?size=${Number($("#cast-size").value)}&seed=${seed}`);
-      const hero = form.prompt.value.trim();
-      const requests = [...hero ? [{ task: "fighter", prompt: hero, seed, genre: genre.name, role: "hero",
-        backend: "kit" }] : [], ...cast.map((member) => member.request)];
-      await runAll(requests);
-      if (state.made.length > 1) { // the page that is played gets everybody
-        $("#arena").href = `/v1/assets/${state.made[0]}/play?${state.made.slice(1).map((id) => `com=${id}`).join("&")}`;
-      }
       return;
     }
     if (["anime", "kit"].includes($("#backend").value)) {
@@ -793,7 +795,7 @@ window.addEventListener("resize", draw);
       ...bodyPicker.fields,
       el("div.row", { id: "cast" }, el("label", {}, "Quantos personagens no elenco",
         el("input", { id: "cast-size", type: "number", min: 1, max: 24, value: 6 })),
-        el("button", { id: "make-cast", type: "submit", formNoValidate: true }, "Criar elenco variado com chefe")));
+        el("button", { id: "make-cast", type: "button", onclick: makeCast }, "Criar elenco variado com chefe")));
     $("#backend").onchange = applyBackend;
     applyBackend();
     $("#engine").textContent = ready.some((b) => b.neural)
