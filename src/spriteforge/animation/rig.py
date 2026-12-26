@@ -369,11 +369,51 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         shift = root @ vec(0, -0.24, 0) * abs(np.sin(np.radians(p["fall"])))
         posed.move(np.eye(3), vec(0, 0, shift[2]))
         posed.anchors["feet"] = vec(0, 0, 0)
+        if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and gear.weapon != "none" and not stowed:
+            _drop_weapon(posed)
         for prim in posed.scene.prims:  # nothing may go below the floor
             low = Scene([prim]).min_y()
             if low < 0:
                 prim.center = prim.center - vec(0, low, 0)
     return posed
+
+
+def _drop_weapon(posed: Posed) -> None:
+    """Whoever lies there lifeless no longer holds the weapon up: it lies along the body."""
+    held = [prim for prim in posed.scene.prims if prim.layer == "weapon"]
+    if not held:
+        return
+    centers = np.array([prim.center for prim in held])
+    middle = centers.mean(axis=0)
+    long = np.linalg.svd(centers - middle)[2][0]  # the way the weapon is longest
+    if "weapon_tip" in posed.anchors:
+        long = posed.anchors["weapon_tip"] - posed.anchors["hand_r"]
+        long = long / np.linalg.norm(long)
+        middle = posed.anchors["hand_r"]
+    down = (posed.anchors["chest"] - posed.anchors["head"]) * vec(1, 0, 1)
+    turn = _turn_onto(long, down / np.linalg.norm(down))
+    for prim in held:
+        prim.center = middle + turn @ (prim.center - middle)
+        prim.rot = turn @ prim.rot
+    fallen = vec(0, -Scene(held).min_y(), 0)
+    for prim in held:
+        prim.center = prim.center + fallen
+    if "weapon_tip" in posed.anchors:
+        posed.anchors["weapon_tip"] = middle + turn @ (posed.anchors["weapon_tip"] - middle) + fallen
+
+
+def _turn_onto(a: Vec, b: Vec) -> Vec:
+    """The shortest rotation that takes one unit vector to another."""
+    axis, cos = np.cross(a, b), float(a @ b)
+    if cos < -0.9999:  # half a turn about any axis across it
+        side = np.cross(a, vec(0, 1, 0) if abs(a[1]) < 0.9 else vec(1, 0, 0))
+        side = side / np.linalg.norm(side)
+        half: Vec = 2 * np.outer(side, side) - np.eye(3)
+        return half
+    x, y, z = axis
+    k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    turned: Vec = np.eye(3) + k + k @ k / (1 + cos)
+    return turned
 
 
 def _keep_above_floor(posed: Posed, low: float) -> None:
