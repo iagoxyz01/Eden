@@ -33,6 +33,7 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m = dict(spec.appearance.materials)
     skin = ramp(m["skin"])
     m.setdefault("belly", skin[3])
+    m.setdefault("trim", ramp(m["cloth"])[3] if "cloth" in m else "#e4e4ea")
     m.setdefault("wing", skin[1])
     m.setdefault("flame", "#e8702a")
     m.setdefault("flame_core", "#ffd75a")

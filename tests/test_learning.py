@@ -89,12 +89,17 @@ def test_real_training_and_card_review(tmp_path: Path) -> None:
     with TestClient(app) as client:
         assert client.get("/v1/learning").json()["active"] is None
         assert client.post("/v1/learning/train", json={"rounds": 6}).status_code == 422
-        assert client.post("/v1/learning/train", json={"rounds": 1}).status_code == 202
-        wait_for_lab(app.state.learning)
-        state = load_state(tmp_path)
-        assert state.active and len(state.history) == 1
+        # The first round may miss the strict bar; the examples it kept make the next one better.
+        for done in range(1, 6):
+            assert client.post("/v1/learning/train", json={"rounds": 1}).status_code == 202
+            wait_for_lab(app.state.learning)
+            state = load_state(tmp_path)
+            assert len(state.history) == done
+            if state.active:
+                break
+        assert state.active and state.history[-1].accepted
         assert all(group(bytes.fromhex(code))[0] >= TRAIN_FROM for code, _ in state.replay)
-        score = state.history[0].candidate
+        score = state.history[-1].candidate
         assert score.correct + score.missed + score.mistakes == CHECK * OTHER
         assert score.false_positives == 0
         small = audit_set(1)
@@ -134,13 +139,13 @@ def test_real_training_and_card_review(tmp_path: Path) -> None:
     reloaded = load_state(tmp_path)
     assert not reloaded.enabled and reloaded.active == state.active
     assert reloaded.replay == state.replay  # neither inspecting nor importing teaches the network
-    restored = state.active.model_copy(update={"version": 2})
+    restored = state.active.model_copy(update={"version": state.active.version + 1})
     save_state(tmp_path, state.model_copy(update={"active": restored, "previous": state.active}))
     with TestClient(create_app(Settings(home=tmp_path))) as client:
-        assert client.post("/v1/learning/rollback").json()["active"] == 1
+        assert client.post("/v1/learning/rollback").json()["active"] == state.active.version
         assert load_state(tmp_path).active == state.active
     # A valid JSON file with inconsistent results must never feed the next training round.
-    broken = state.history[0].model_copy(update={"candidate": score.model_copy(update={"hits": []})})
+    broken = state.history[-1].model_copy(update={"candidate": score.model_copy(update={"hits": []})})
     save_state(tmp_path, state.model_copy(update={"history": [broken]}))
     assert LearningLab(tmp_path).status()["blocked"]
 

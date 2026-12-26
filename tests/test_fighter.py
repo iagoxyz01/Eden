@@ -1473,6 +1473,7 @@ def test_the_sash_stays_on_in_every_painted_pose() -> None:
     """A pose without the sash makes it vanish for a frame. An arm or a knee may cover it."""
     covered = {
         ("baixinho", "axe_1"),
+        ("crianca", "axe_1"),  # the same painted body
         ("gorila", "run5"),
         ("pesado", "low_jab"),
         ("gigante", "thai_knee"),

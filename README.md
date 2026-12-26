@@ -112,7 +112,7 @@ spriteforge game corrida                                       # carros, motos e
 | `estrategia` | isométrica | 12 | 268 em 4 direções |
 | `defesa_de_torre` | de cima | 5 | 112 em 4 direções |
 | `esportes` | de cima | 13 | 648 em 8 direções |
-| `corrida`, `nave`, `quebra_cabeca` | do alto ou de lado | só itens | veículos, naves, peças e efeitos |
+| `corrida`, `nave`, `nave_lateral`, `quebra_cabeca` | do alto ou de lado | só itens | veículos, naves, peças e efeitos |
 
 **Jogos de luta.** O pacote traz guarda, pulos, socos e chutes fracos, médios e fortes, golpes abaixados e
 no ar, rasteira, especiais, agarrões, defesas, danos, queda, nocaute, provocação e vitória. Cada quadro de
@@ -345,14 +345,15 @@ avisa.
 - **Personagens:** cavaleiro, guerreiro, viking, mago, arqueiro, ladrão, ferreiro, minerador, anão,
   fazendeiro, rei, mercador, aldeão, esqueleto, zumbi, goblin, orc, demônio, elfo, lutador de karatê, samurai, boxeador,
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
-  morcego, lobo.
+  morcego, lobo, cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Detalhes:** cores ("capa vermelha", "cabelo azul"), cabelo, barba, capa, mochila, armas brancas, pistola, fuzil, duas espadas, duas adagas, escudo, tocha,
   elmo, capuz, coroa, chifres, "sem escudo".
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
   arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,
   disco voador, avião, barco, míssil, canhão, asteroide, bolas, cone, troféu, espinhos, bandeira, torre, granada.
+  Com "girando", "flutuando", "pulsando", "tremulando" ou "animada" o objeto vem em 8 quadros que se repetem.
 - **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
-- **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol.
+- **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço.
 
 No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o
 mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em
