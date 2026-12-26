@@ -1349,18 +1349,18 @@ def test_a_dragon_that_moves_its_arm_has_a_whole_waist() -> None:
 
 @pytest.mark.parametrize("body", ["atletico", "feminino", "pesado", "baixinho", "alto"])
 def test_no_leg_blinks_from_one_pose_to_the_next(body: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    white = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#f0f0f0", "cape": "#222222",
-             "pants": "#f0f0f0"}
+    grey = {"skin": "#e0a070", "hair": "#a03020", "cloth": "#808080", "cape": "#222222",
+            "pants": "#808080"}
 
     def dark() -> int:
         """Broad dark patches on the legs. Folds and lines vanish when they shrink."""
         count = 0
-        for drawing in kit.paint(white, body).values():
+        for drawing in kit.paint(grey, body).values():
             assert drawing.limbs is not None and drawing.stuff is not None
             legs = (drawing.limbs == 1 + kit.LIMBS.index("legs")) & (
                 drawing.stuff == MADE_OF.index("cloth"))
             side = round(0.045 * drawing.scale) | 1
-            count += int(kit.shrink(legs & (drawing.image[..., 0] < 0.6 * 240), side).sum())
+            count += int(kit.shrink(legs & (drawing.image[..., 0] < 0.6 * 128), side).sum())
         return count
 
     evened = dark()
@@ -1425,7 +1425,7 @@ def test_every_weapon_asks_only_for_poses_that_the_body_has(body: str) -> None:
 def test_a_fist_on_the_hip_hides_trousers() -> None:
     from spriteforge.fighter.hybrid import without_arms
 
-    wolf = kit.paint(COLOURS, "lobo", poses=["taunt"])["taunt"]
+    wolf = kit.paint(COLOURS, "lobo", poses=["fierce_3"])["fierce_3"]
     x, y = wolf.joints["wrist_l"][:2] * wolf.scale
     x, y = round(wolf.ground[0] + x), round(wolf.ground[1] - y)
     whole = without_arms(wolf, PHYSIQUES["lobo"])
