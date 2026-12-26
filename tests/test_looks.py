@@ -113,7 +113,7 @@ def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> Non
 
 @pytest.mark.parametrize("prompt", ["raposa", "cachorro marrom", "lobo cinza", "gato de olhos verdes"])
 def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
-    assert design_from_prompt(prompt, 1).appearance.rig in ("quadruped", "cat")
+    assert design_from_prompt(prompt, 1).appearance.rig in ("quadruped", "cat", "dog")
 
 
 def test_the_words_choose_the_build() -> None:
@@ -205,6 +205,14 @@ def test_a_black_knight_wears_black() -> None:
 @pytest.mark.parametrize(("text", "slot", "value"), [
     ("tenista com raquete", "weapon", "racket"), ("soldado com lança-chamas", "weapon", "flamethrower"),
     ("jogador de basquete com a bola", "off_hand", "basketball"),
+    ("soldado com bazuca", "weapon", "bazooka"), ("sobrevivente com motosserra", "weapon", "chainsaw"),
+    ("guarda real com alabarda", "weapon", "halberd"), ("monge com bastão", "weapon", "staff"),
+    ("jogador com bastão de beisebol", "weapon", "bat"), ("leiteira com balde", "off_hand", "bucket"),
+    ("terrorista com granada", "off_hand", "grenade"), ("necromante com caveira", "off_hand", "skull"),
+    ("vendedor de poções", "off_hand", "potion"), ("anão com caneca", "off_hand", "mug"),
+    ("ciclista", "mount", "bicycle"), ("menina de bicicleta", "mount", "bicycle"),
+    ("motoqueiro barbudo", "mount", "motorcycle"), ("velhinha em cadeira de rodas", "mount",
+                                                    "wheelchair"),
     ("médica com maleta", "off_hand", "case"),
     ("bruxa montada em vassoura", "mount", "broom"), ("bruxo voando numa vassoura", "mount", "broom"),
     ("cavaleiro montado com lança", "mount", "horse"), ("faxineira com vassoura", "weapon", "broom"),

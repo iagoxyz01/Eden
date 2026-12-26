@@ -7,6 +7,8 @@
 - Crianças lutadoras com pescoço e braços de criança.
 - O lugar das fases sai do texto (floresta, deserto, neve, caverna, vulcão, noite ou cidade), e a semente remonta o caminho.
 - Corrida vista de cima contra quatro rivais, com o veículo do pedido, e mais doze criaturas em pixel art.
+- Cachorro, javali, esquilo, pavão, borboleta, lagarta e baú mímico; bicicleta, moto e cadeira de rodas; bazuca,
+  motosserra e alabarda em pixel art. Nos mapas vistos de cima, cada chefe usa o seu golpe próprio.
 - Oito cabeças novas para o lutador baixinho, com pescoço desenhado em todas as poses.
 - Kunai, escudo no braço, armas com fogo, gelo ou raio, ciborgue com braço de metal, e tom de pele e cor dos olhos
   pelo texto nos lutadores anime.

@@ -359,7 +359,7 @@ def _kingdom(w: World) -> None:
     w.put("minério", 44, 27.4, 15, 0.45)
     w.start = (14.5, 12)
     w.herds += [Herd("goblin verde", 4, (15, 15, 27, 18.6), 60, True),
-                Herd("dragão vermelho", 1, (9, 14, 14, 18), 128, True),
+                Herd("dragão vermelho", 1, (9, 14, 14, 18), 168, True),
                 Herd("minotauro com machado", 1, (21, 14.8, 27, 18.4), 128, True)]
     w.sprinkle(22, ("árvore", 88, 0.4), ("pinheiro", 88, 0.4), ("pedra", 44, 0.45))
 
@@ -570,6 +570,22 @@ class Step:
     loop: bool
     body: tuple[int, int, int, int]
     active: bool  # this drawing of the attack hits
+
+
+# What the own attack of a boss throws: a breath, or a wave that breaks the ground.
+_POWERS = {"dragon": "fogo", "hydra": "veneno", "scorpion": "veneno", "treant": "terra",
+           "golem": "terra"}
+BOSS_SIZE = 80
+
+
+def own_attack(herd: Herd) -> tuple[str, str] | None:
+    """The clip of the attack that only this boss has, and what it throws, if anything."""
+    if not herd.hostile or herd.count > 1 or herd.size < BOSS_SIZE:
+        return None
+    rig = design_from_prompt(herd.prompt, 1).appearance.rig
+    if rig == "humanoid":
+        return "spin_attack", ""
+    return ("cast", _POWERS[rig]) if rig in _POWERS else None
 
 
 @lru_cache(maxsize=32)

@@ -41,6 +41,7 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.creatures import CREATURES
     from spriteforge.animation.critters import CRITTERS
     from spriteforge.animation.flock import FLOCK
+    from spriteforge.animation.garden import GARDEN
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.mount import ride
     from spriteforge.animation.sidefoes import SIDE_FOES
@@ -48,7 +49,7 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
-        **BOSSES, **GIANTS,
+        **GARDEN, **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -267,6 +268,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     hand_r, frame_r = hands["r"]
     hand_l, frame_l = hands["l"]
     held_from = len(s.prims)
+    upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
+        abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
     stowed = p["stow"] > 0.5 and gear.weapon != "none"
     if stowed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
@@ -284,10 +287,13 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     elif gear.weapon != "none":
         # The wrist tilts items outwards so that they stay readable from the front.
         grip = frame_r @ rot_z(-16) @ rot_x(-p["wrist"])
-        if gear.weapon in ("axe", "hammer", "pickaxe", "scythe", "hoe", "racket"):
+        if upright:
+            grip = chest_frame @ rot_z(5) @ rot_x(184)  # at rest it stands beside its guard
+        if gear.weapon in ("halberd", "axe", "hammer", "pickaxe", "scythe", "hoe", "racket"):
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
         add_weapon(s, gear.weapon, hand_r, grip)
-    if b.weapon_length < 1 and not stowed and gear.weapon not in ("none", "bow", "watering_can",
+    length = min(1.0, b.weapon_length * (1.25 if upright else 1))
+    if length < 1 and not stowed and gear.weapon not in ("none", "bow", "watering_can",
                                                                  "lute"):
         # Shorter, but as thick as before.
         held = frame_r if gear.weapon in GUNS else grip
@@ -295,9 +301,9 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         for prim in s.prims[held_from:]:
             if prim.layer in ("weapon", "line", "flash"):
                 prim.center = prim.center - along * float((prim.center - hand_r) @ along) * (
-                    1 - b.weapon_length)
+                    1 - length)
                 if prim.layer != "flash" and abs(float(prim.rot[:, 1] @ along)) > 0.9:
-                    prim.radii = prim.radii * vec(1, b.weapon_length, 1)
+                    prim.radii = prim.radii * vec(1, length, 1)
     if gear.off_hand in ("sword", "dagger"):  # the second blade stays parallel to the first
         level = p["arm_r"] + p["elbow_r"] + p["wrist"] - p["arm_l"] - p["elbow_l"]
         add_weapon(s, gear.off_hand, hand_l, frame_l @ rot_z(16) @ rot_x(-level), layer="off_hand")

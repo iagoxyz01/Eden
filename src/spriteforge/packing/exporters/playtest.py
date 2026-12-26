@@ -137,7 +137,11 @@ def _land(images: dict[str, str], genre: str) -> dict[str, Any] | None:
                        "px": px, "py": py, "r": round(t.solid * world.TILE)})
     herds = []
     for n, herd in enumerate(plan.herds):
-        moves = ("idle", "walk", "attack", "hurt", "death") if herd.hostile else ("idle", "walk")
+        moves: tuple[str, ...] = ("idle", "walk", "attack", "hurt",
+                                  "death") if herd.hostile else ("idle", "walk")
+        own = world.own_attack(herd)
+        if own:
+            moves = (*moves, own[0])
         steps = world.draw_creature(herd.prompt, herd.size, moves)
         size, across = herd.size, 12
         sheet = Image.new("RGBA", (size * across, size * math.ceil(len(steps) / across)))
@@ -153,7 +157,7 @@ def _land(images: dict[str, str], genre: str) -> dict[str, Any] | None:
         key = f"herd_{genre}_{n}"
         images[key] = _data_url(png_bytes(np.asarray(sheet)))
         herds.append({"title": herd.prompt, "sheet": key, "size": size, "side": False, "smooth": False,
-                      "frames": frames, "count": herd.count, "hostile": herd.hostile,
+                      "frames": frames, "count": herd.count, "hostile": herd.hostile, "own": own,
                       "area": [round(v * world.TILE) for v in herd.area]})
     return {"title": plan.title, "ground": f"land_{genre}", "water": water, "tile": world.TILE,
             "w": plan.cols * world.TILE, "h": plan.rows * world.TILE, "things": things, "herds": herds,

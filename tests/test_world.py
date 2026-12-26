@@ -85,6 +85,19 @@ def test_the_command_writes_a_picture_and_a_plan(tmp_path: Path) -> None:
     assert (tmp_path / "fazenda.png").stat().st_size > 10_000
 
 
+def test_every_boss_of_a_map_has_an_attack_of_its_own() -> None:
+    own = {}
+    for genre in world.PLANS:
+        plan = world.plan_world(genre)
+        assert plan
+        own.update({h.prompt: world.own_attack(h) for h in plan.herds})
+    assert own["dragão vermelho"] == ("cast", "fogo")
+    assert own["escorpião gigante"] == ("cast", "veneno")
+    assert own["treant"] == own["golem de pedra"] == ("cast", "terra")
+    assert own["minotauro com machado"] == ("spin_attack", "")
+    assert own["vaca"] is None and own["zumbi"] is None
+
+
 def test_the_page_carries_the_map_and_its_creatures(forge: SpriteForge) -> None:
     forge.create_character("fazendeira", character_id="ana", seed=1, width=48, height=48,
                            genre="fazenda", directions=[Direction.S])

@@ -60,6 +60,7 @@ SHAPES = {
     "pig": Grazer(0.21, 0.185, 0.165, 0.13, 0.050, (0.145, 0.138, 0.125), 0.12, (0.10, 0.17)),
     "sheep": Grazer(0.21, 0.200, 0.180, 0.17, 0.040, (0.105, 0.118, 0.108), 0.09, (0.14, 0.18)),
     "horse": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
+    "boar": Grazer(0.23, 0.165, 0.175, 0.16, 0.044, (0.122, 0.128, 0.130), 0.17, (0.05, 0.19)),
     "goat": Grazer(0.19, 0.135, 0.130, 0.22, 0.034, (0.082, 0.098, 0.100), 0.14, (0.21, 0.16)),
     "donkey": Grazer(0.23, 0.150, 0.150, 0.26, 0.042, (0.104, 0.112, 0.118), 0.17, (0.22, 0.17)),
     "unicorn": Grazer(0.27, 0.140, 0.145, 0.34, 0.044, (0.094, 0.104, 0.118), 0.17, (0.30, 0.17)),
@@ -101,7 +102,7 @@ def _grazer(kind: str) -> Callable[[CharacterSpec, Pose], Posed]:
         nose = head + nod @ vec(0, -k.head[1] * 0.34, k.muzzle)
         size = k.head[0]
         s.tube(head + nod @ vec(0, -k.head[1] * 0.2, k.head[2] * 0.4), nose, size * 0.82,
-               size * (0.72 if kind != "pig" else 0.52), "belly" if kind in ("cow", "pig") else
+               size * (0.72 if kind != "pig" else 0.52), "belly" if kind in ("cow", "pig", "boar") else
                "hair" if kind == "sheep" else "skin", "head", "muzzle")
         for sign in (-1, 1):
             s.ellipsoid(nose + nod @ vec(sign * size * 0.3, size * 0.1, size * 0.62),
@@ -244,7 +245,24 @@ def _donkey(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: flo
     _tail(s, p, mid + vec(0, deep * 0.5, -k.long * 1.05), 0.22, "hair")
 
 
-_FEATURES = {"goat": _goat, "donkey": _donkey, "cow": _cow, "pig": _pig, "sheep": _sheep,
+def _boar(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Grazer, wide: float, deep: float) -> None:
+    for sign in (-1, 1):
+        a = head + f @ vec(sign * 0.075, 0.085, -0.01)
+        s.tube(a, a + f @ vec(sign * 0.040, 0.085, 0.0), 0.042, 0.010, "skin", "head", f"ear{sign}")
+        tusk = head + f @ vec(sign * 0.072, -0.075, 0.150)
+        bend = tusk + f @ vec(sign * 0.034, 0.012, 0.030)
+        s.tube(tusk, bend, 0.022, 0.018, "bone", "horns", f"tusk{sign}")
+        s.tube(bend, bend + f @ vec(sign * 0.006, 0.075, 0.012), 0.018, 0.005, "bone", "horns",
+               f"tusk{sign}")
+    for i, t in enumerate(np.linspace(0, 1, 9)):  # bristles from the brow to the rump
+        at = head + f @ vec(0, 0.110, -0.02) + (mid + vec(0, deep * 0.95, -k.long * 0.7) - head
+                                               - f @ vec(0, 0.110, -0.02)) * t
+        s.tube(at - vec(0, 0.03, 0), at + vec(0, 0.055 * (1 - 0.5 * t), -0.035), 0.036, 0.010, "hair",
+               "mane", f"bristle{i % 3}")
+    _tail(s, p, mid + vec(0, deep * 0.4, -k.long * 1.05), 0.13, "hair")
+
+
+_FEATURES = {"boar": _boar, "goat": _goat, "donkey": _donkey, "cow": _cow, "pig": _pig, "sheep": _sheep,
              "horse": _horse, "unicorn": _unicorn}
 
 
@@ -478,6 +496,20 @@ def _plant(spec: CharacterSpec, p: Pose) -> Posed:
     return _end(s, p, c, mid, tip=0)
 
 
+def _rubble(s: Scene, power: float) -> None:
+    """Rocks that jump out of the ground in front of a golem that strikes it."""
+    if power < 0.3:
+        return
+    for i, turn in enumerate((-50, -25, 0, 25, 50)):
+        way = rot_y(turn) @ vec(0, 0, 1)
+        r = 0.062 - 0.012 * (i % 2)
+        foot = way * (0.40 + 0.06 * (i % 2))
+        s.box(foot + vec(0, r + power * (0.10 + 0.09 * (i % 2)), 0), (r, r * 0.9, r), "skin", "flash",
+              rot_y(34 * i) @ rot_z(20 + 15 * i), f"rock{i}")
+        s.box(foot + vec(0, 0.018, 0), (r * 1.3, 0.020, r * 1.1), "skin", "flash", rot_y(turn),
+              f"crack{i}")
+
+
 def _golem(spec: CharacterSpec, p: Pose) -> Posed:
     s = Scene()
     lean = rot_x(p["lean"] * 0.7) @ rot_y(p["twist"] * 0.7)
@@ -528,6 +560,7 @@ def _golem(spec: CharacterSpec, p: Pose) -> Posed:
               fore @ rot_y(14), f"fore_{side}")
         s.box(fist, (0.10, 0.075, 0.10), "skin", f"arm_{side}", fore @ rot_y(-8), f"fist_{side}")
         joints.update({f"shoulder_{side}": sh, f"elbow_{side}": elbow, f"wrist_{side}": fist})
+    _rubble(s, min(p["charge"], 1.0) * (1 - _dead(p)))
     return _end(s, {**p, "draw": 0}, head, chest, tip=-86, joints=joints)
 
 
@@ -579,9 +612,11 @@ def _dragon(spec: CharacterSpec, p: Pose) -> Posed:
         s.tube(root + f @ vec(sign * 0.045, 0.085, -0.075), root + f @ vec(sign * 0.05, 0.16, -0.09),
                0.02, 0.006, "bone", "head", f"horn{sign}")
     _creature_eyes(s, head, f, (0.093, 0.086, 0.103), p, 0.020, 0.030, 40, 22)
-    if strike > 0.85 and not _dead(p):
-        for i, t in enumerate(np.linspace(0, 1, 7)):
-            at = head + f @ vec(0.02 * np.sin(i * 2.4), -0.05 - 0.10 * t, 0.23 + 0.18 * t)
+    breath = p["charge"] > 0.3
+    if (strike > 0.85 or breath) and not _dead(p):
+        long = 0.18 + (0.16 * p["charge"] if breath else 0)  # its own attack reaches further
+        for i, t in enumerate(np.linspace(0, 1, 10 if breath else 7)):
+            at = head + f @ vec(0.02 * np.sin(i * 2.4), -0.05 - 0.10 * t, 0.23 + long * t)
             s.ellipsoid(at, (0.035 + 0.055 * t,) * 3, "flame", "flash", group="flash")
             s.ellipsoid(at + vec(0, 0.012, 0.025), (0.016 + 0.034 * t,) * 3, "flame_core", "flash",
                         group="core")

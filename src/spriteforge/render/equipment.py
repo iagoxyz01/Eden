@@ -8,8 +8,9 @@ import numpy as np
 
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
-GUNS = frozenset({"pistol", "rifle", "flamethrower"})
-WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "racket": 0.46,
+GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka"})
+WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 0.40, "chainsaw": 0.40,
+                "halberd": 0.56, "racket": 0.46,
                 "greatsword": 0.62, "trident": 0.56, "katana": 0.50,
                 "fishing_rod": 0.46, "scepter": 0.30,
                 "bat": 0.44, "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
@@ -180,6 +181,35 @@ def add_weapon(
             side, half = 0.130 * t, 0.094 * (1 - t * t) ** 0.5
             s.tube(at(-half, 0.300 + side), at(half, 0.300 + side), 0.007, 0.007, "eye_white", layer,
                    "strings")
+    elif kind == "bazooka":
+        tip = WEAPON_REACH[kind]
+        s.tube(at(0, -0.24, 0.060), at(0, tip - 0.09, 0.060), 0.050, 0.050, "armyware", layer, "tube")
+        s.tube(at(0, -0.24, 0.060), at(0, -0.30, 0.060), 0.050, 0.068, "gunmetal", layer, "bell")
+        s.tube(at(0, tip - 0.12, 0.060), at(0, tip - 0.09, 0.060), 0.060, 0.060, "gunmetal", layer,
+               "muzzle")
+        s.tube(at(0, tip - 0.09, 0.060), at(0, tip, 0.060), 0.046, 0.008, "fuel", layer, "rocket")
+        s.box(at(0, 0.0, -0.01), (0.020, 0.022, 0.045), "gunmetal", layer, f, "grip")
+        if flash > 0.05:
+            add_flash(s, at(0, tip, 0.060), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.13 * flash)
+            add_flash(s, at(0, -0.30, 0.060), f @ vec(0, 1, 0), f @ vec(0, 0, 1), 0.08 * flash)
+    elif kind == "chainsaw":
+        s.box(at(0, 0.055), (0.050, 0.070, 0.044), "fuel", layer, f, "motor")
+        s.box(at(0.0, 0.03, 0.052), (0.014, 0.060, 0.012), "gunmetal", layer, f, "handle")
+        s.box(at(0, 0.25), (0.040, 0.140, 0.012), "metal", layer, f, "bar")
+        s.ellipsoid(at(0, 0.39), (0.040, 0.030, 0.012), "metal", layer, f, "bar")
+        for i in range(7):
+            for turn in (-1, 1):
+                s.box(at(turn * 0.046, 0.14 + 0.040 * i), (0.010, 0.012, 0.016), "gunmetal", layer, f,
+                      "chain")
+    elif kind == "halberd":
+        shaft(-0.34, 0.42, 0.020)
+        s.tube(at(0, 0.44), at(0, 0.58), 0.030, 0.004, "metal", layer, "tip", flat=0.5, rot=f)
+        for y in np.linspace(0.31, 0.45, 6):  # an axe on one side, a hook on the other
+            s.box(at(0.030 + 0.034 * (1 - abs(y - 0.38) * 5), y), (0.050, 0.015, 0.011), "metal", layer,
+                  f,
+                  "blade")
+        s.tube(at(-0.02, 0.38), at(-0.105, 0.35), 0.026, 0.006, "metal", layer, "hook")
+        s.ellipsoid(at(0, 0.29), (0.032, 0.022, 0.032), "cape", layer, f, "tassel")
     elif kind == "flamethrower":
         tip = WEAPON_REACH[kind]
         s.tube(at(0, -0.06, 0.035), at(0, tip, 0.035), 0.030, 0.024, "gunmetal", layer, "barrel")
@@ -346,6 +376,36 @@ def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
             s.box(c + chest @ vec(0, 0, z), (0.037, 0.069, 0.010), "gold", layer, chest, "strap")
         s.tube(c + chest @ vec(0, 0.070, -0.035), hand, 0.012, 0.012, "outline", layer, "handle")
         s.tube(c + chest @ vec(0, 0.070, 0.035), hand, 0.012, 0.012, "outline", layer, "handle")
+    elif kind == "bucket":
+        c = hand - vec(0, 0.135, 0) + chest @ vec(0.02, 0, 0.03)
+        s.tube(c - vec(0, 0.055, 0), c + vec(0, 0.050, 0), 0.056, 0.076, "metal", layer, "pail")
+        s.ellipsoid(c + vec(0, 0.056, 0), (0.066, 0.014, 0.066), "eye_white", layer, group="milk")
+        for turn in (-1, 1):
+            s.tube(c + chest @ vec(turn * 0.070, 0.05, 0), hand, 0.009, 0.009, "gunmetal", layer, "arc")
+    elif kind == "potion":
+        c = hand + chest @ vec(0.01, 0.045, 0.045)
+        s.ellipsoid(c, (0.056, 0.054, 0.056), "potion", layer, group="flask")
+        s.tube(c + vec(0, 0.045, 0), c + vec(0, 0.090, 0), 0.022, 0.022, "eye_white", layer, "neck")
+        s.ellipsoid(c + vec(0, 0.100, 0), (0.024, 0.018, 0.024), "wood", layer, group="cork")
+        s.ellipsoid(c + chest @ vec(-0.018, 0.018, 0.044), (0.014, 0.018, 0.010), "eye_white", layer,
+                    group="flask")
+    elif kind == "grenade":
+        c = hand + chest @ vec(0.0, 0.025, 0.045)
+        s.ellipsoid(c, (0.046, 0.058, 0.046), "armyware", layer, group="shell")
+        s.box(c + chest @ vec(0, 0.062, 0), (0.020, 0.016, 0.020), "metal", layer, chest, "cap")
+        s.tube(c + chest @ vec(0.02, 0.07, 0), c + chest @ vec(0.055, 0.02, 0), 0.010, 0.010, "metal",
+               layer, "lever")
+    elif kind == "skull":
+        c = hand + chest @ vec(0.0, 0.055, 0.045)
+        s.ellipsoid(c, (0.062, 0.060, 0.062), "bone", layer, chest, "skull")
+        s.box(c + chest @ vec(0, -0.052, 0.020), (0.034, 0.022, 0.034), "bone", layer, chest, "jaw")
+        for turn in (-1, 1):
+            s.ellipsoid(c + chest @ vec(turn * 0.026, -0.006, 0.054), (0.018, 0.020, 0.014), "outline",
+                        layer, chest, "skull")
+    elif kind == "mug":
+        c = hand + chest @ vec(0.0, 0.020, 0.050)
+        s.tube(c - vec(0, 0.045, 0), c + vec(0, 0.040, 0), 0.044, 0.044, "wood", layer, "mug")
+        s.ellipsoid(c + vec(0, 0.052, 0), (0.050, 0.024, 0.050), "eye_white", layer, group="foam")
     elif kind == "surfboard":  # upright under the arm
         c = hand + chest @ vec(0.075, 0.03, -0.02)
         for t in np.linspace(-1, 1, 13):

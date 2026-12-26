@@ -1,4 +1,4 @@
-"""A duck, a turkey and an octopus, moved by the same poses as the other animals."""
+"""A duck, a turkey, a peacock and an octopus, moved by the same poses as the other animals."""
 
 from __future__ import annotations
 
@@ -56,6 +56,41 @@ def _duck(spec: CharacterSpec, p: Pose) -> Posed:
     _creature_eyes(s, head, f, (0.108, 0.104, 0.108), p, 0.020, 0.032, 46, 16)
     _wings(s, p, c, f, 0.135 * bulk, (0.034, 0.082, 0.150))
     _legs(s, p, c, 0.070, 0.095, 0.095, True)
+    return _end(s, p, head, c, tip=-88)
+
+
+def _peacock(spec: CharacterSpec, p: Pose) -> Posed:
+    s = Scene()
+    bulk = b_bulk(spec)
+    f = rot_x(p["lean"] * 0.8 + 18 * p["draw"])
+    c = vec(0, 0.255 + p["bob"], 0.05)
+    root = c + f @ vec(0, 0.02, -0.12)
+    spread = 1 - 0.7 * _dead(p)
+    sway = 2.0 * np.sin(p["sway"] / 7)
+    for long, count, wide in ((0.40, 11, 0.058), (0.28, 9, 0.050)):  # two rows of eyes on the fan
+        for i in range(count):
+            a = np.radians((-84 + 168 * i / (count - 1)) * spread + sway)
+            way = f @ vec(np.sin(a), np.cos(a), -0.24 if long > 0.3 else -0.16)
+            end, group = root + way * long, f"plume{long}{i}"
+            s.tube(root, end, 0.020, wide, "hair", "tail", group)
+            s.ellipsoid(end, (wide, wide, 0.026), "hair", "tail", group=group)
+            s.ellipsoid(end + vec(0, 0, 0.016), (wide * 0.62, wide * 0.62, 0.024), "gold", "tail",
+                        group=group)
+            s.ellipsoid(end + vec(0, 0, 0.026), (wide * 0.34, wide * 0.34, 0.022), "skin", "tail",
+                        group=group)
+    s.ellipsoid(c, (0.120 * bulk, 0.125, 0.165), "skin", "body", f, "trunk")
+    head = c + f @ vec(0, 0.300 + 2.0 * p["bob"], 0.150 + 0.03 * _stride(p))
+    s.tube(c + f @ vec(0, 0.05, 0.09), head, 0.080, 0.046, "skin", "body", "trunk")
+    s.ellipsoid(head, (0.070, 0.068, 0.072), "skin", "head", f, "skull")
+    for sign in (-1, 0, 1):
+        tip = head + f @ vec(sign * 0.040, 0.145, -0.015)
+        s.tube(head + f @ vec(0, 0.05, 0), tip, 0.008, 0.008, "hair", "head", f"crest{sign}")
+        s.ellipsoid(tip, (0.018,) * 3, "hair", "head", group=f"crest{sign}")
+    s.tube(head + f @ vec(0, -0.01, 0.055), head + f @ vec(0, -0.03, 0.125), 0.026, 0.007, "belly",
+           "head", "beak")
+    _creature_eyes(s, head, f, (0.071, 0.069, 0.073), p, 0.017, 0.024, 46, 14)
+    _wings(s, p, c, f, 0.112 * bulk, (0.030, 0.078, 0.125))
+    _legs(s, p, c, 0.055, 0.105, 0.150, False)
     return _end(s, p, head, c, tip=-88)
 
 
@@ -132,4 +167,4 @@ def _octopus(spec: CharacterSpec, p: Pose) -> Posed:
     return _end(s, p, dome, c, tip=180)
 
 
-FLOCK: dict[str, Builder] = {"duck": _duck, "turkey": _turkey, "octopus": _octopus}
+FLOCK: dict[str, Builder] = {"duck": _duck, "turkey": _turkey, "peacock": _peacock, "octopus": _octopus}

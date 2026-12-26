@@ -16,6 +16,7 @@ RigKind = Literal[
     "bear", "cat", "lion", "tiger", "elephant", "rat", "deer", "rabbit", "frog", "penguin",
     "camel", "unicorn", "gorilla", "monkey", "crocodile", "owl", "eagle", "phoenix", "bee", "ant",
     "snowman", "pumpkin", "goat", "donkey", "duck", "turkey", "octopus",
+    "boar", "dog", "squirrel", "peacock", "butterfly", "caterpillar", "mimic",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
@@ -36,12 +37,15 @@ Weapon = Literal[
     "katana", "greatsword", "scythe", "mace", "trident", "club",
     "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
     "bat", "pipe", "wrench", "crowbar", "bottle", "racket", "flamethrower",
+    "bazooka", "chainsaw", "halberd",
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
-    "teddy", "flowers", "sack", "ball", "surfboard", "basketball", "case",
+    "teddy", "flowers", "sack", "ball", "surfboard", "basketball", "case", "bucket", "potion",
+    "grenade", "skull",
+    "mug",
 ]
-Mount = Literal["none", "horse", "wolf", "centaur", "broom"]
+Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair"]
 
 
 class BodyProportions(SpecModel):
