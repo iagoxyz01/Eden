@@ -72,8 +72,9 @@ export async function levels(view) {
       frame.onload = () => frame.focus();
       stage.replaceChildren(frame, el("div.bar", {},
         el("a.button", { href: address, download: `fase-${last.genre}.html` }, "Baixar a fase"),
+        el("a.button", { href: url.replace("level.html", "level.zip") + query, download: `fase-${last.genre}.zip` }, "Baixar para o seu motor"),
         el("a.button", { href: address, target: "_blank", rel: "noopener" }, "Abrir em outra aba"),
-        el("span.soft", {}, "O arquivo funciona sem internet.")));
+        el("span.soft", {}, "A fase funciona sem internet. O pacote para o motor traz as imagens e o mapa em JSON.")));
     } catch (error) {
       status.textContent = "A fase não foi montada.";
       say(error.message, true);
