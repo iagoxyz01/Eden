@@ -427,6 +427,18 @@ avisa.
 - **Objetos:** baú, barril, caixa, poção, árvore, pinheiro, pedra, moeda, gema, chave, fogueira, cogumelo,
   arbusto, placa, tocha, casa, coração, bomba, armas, escudo, elmo, carro, moto, caminhão, tanque, nave,
   disco voador, avião, barco, míssil, canhão, asteroide, bolas, cone, troféu, espinhos, bandeira, torre, granada.
+  - **Comida:** pão, carne, maçã, banana, laranja, morango, uva, cereja, melancia, queijo, ovo, bolo, pizza,
+    hambúrguer, leite, sorvete, rosquinha, café.
+  - **Casa:** mesa, cadeira, sofá, cama, estante, guarda-roupa, fogão, geladeira, pia, banheira, vaso sanitário,
+    televisão, computador, rádio, piano, relógio, quadro, espelho, janela, lareira, tapete, cofre, fliperama.
+  - **Cidade e construções:** igreja, templo, pirâmide, iglu, muralha, prédio, hospital, escola, loja, moinho, farol,
+    ponte, fonte, barraca de feira, banco, poste, lixeira, hidrante, semáforo, barreira, caixa de correio,
+    bomba de gasolina, carroça, jangada, painel solar, turbina eólica, drone, satélite.
+  - **Aventura e trabalho:** livro, pergaminho, mapa, anel, colar, coroa, cálice, barra de ouro, saco de moedas,
+    medalha, bola de cristal, bússola, ampulheta, armadura, botas, luvas, chapéu, boné, mochila, lanterna, bigorna,
+    fornalha, caldeirão, balista, armadilha, gaiola, caixão, trono, corda, escada, vara de pescar, peixe, engrenagem.
+  - **Brinquedos e natureza:** pipa, skate, balão, presente, dado, peão, cartas, pião, violão, tambor, trompete,
+    trigo, girassol, bambu, lenha, ninho, colmeia, vulcão, nuvem, sol, lua.
   Com "girando", "flutuando", "pulsando", "tremulando" ou "animada" o objeto vem em 8 quadros que se repetem.
 - **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço.

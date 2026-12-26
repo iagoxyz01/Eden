@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -14,14 +15,19 @@ from spriteforge.animation.poses import BUILTIN, JOINTS, describe
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
 from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
-from spriteforge.domain.prompt import design_from_prompt, normalise
+from spriteforge.domain.prompt import DEFAULT_MATERIALS, design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.packing.atlas import SpriteFrame, pack
 from spriteforge.render.effects import find_effect
+from spriteforge.render.goods import GOODS
+from spriteforge.render.items import ITEMS
+from spriteforge.render.places import PLACES
 from spriteforge.render.props import PROPS, build_prop, turns
+from spriteforge.render.raster import Scene
 from spriteforge.render.ui import find_ui
 from spriteforge.standalone import find_theme
+from spriteforge.world import Thing, draw_thing
 
 PLAYABLE = [g for g in GENRES.values() if g.has_character]
 
@@ -117,6 +123,39 @@ def test_guns_flash_and_special_moves_glow_inside_the_locked_palette(forge: Spri
     ("bandeira quadriculada", "checkered_flag"), ("carro vermelho", "car"), ("casa", "house")])
 def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     assert next(n for n, words, _ in PROPS if re.search(words, normalise(text))) == name
+
+
+@pytest.mark.parametrize("text, name", [
+    ("pão", "bread"), ("coxa de frango", "meat"), ("ovo de dragão", "egg"), ("mesa de madeira", "table"),
+    ("estante de livros", "shelf"), ("moinho de vento", "windmill"), ("barraca de feira", "stall"),
+    ("bigorna", "anvil"), ("caldeirão", "cauldron"), ("balista", "ballista"), ("mapa do tesouro", "map"),
+    ("saco de moedas", "money_bag"), ("laranja", "orange"), ("bola de cristal", "crystal_ball"),
+    ("vara de pescar", "fishing_rod"), ("dado", "die"), ("cadeira de rodas", "wheelchair"),
+    ("árvore de natal", "xmas_tree"), ("vaso sanitário", "toilet"), ("vaso de flores", "flowers"),
+    ("botão vermelho", "push_button"), ("carrinho de compras", "shopping_cart"), ("sol", "sun"),
+    ("escudo com sol", "shield"), ("escudo laranja", "shield"), ("capacete com pena", "helmet"),
+    ("armadilha de espinhos", "spikes"), ("caixa laranja", "crate"), ("bola laranja", "ball"),
+    ("barco a vela", "boat"), ("torre de canhão", "cannon_tower"), ("bota de couro", "boots"),
+    ("boné azul", "cap"),
+    ("osso", "bone")])
+def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
+    assert build_prop(text, 1)[2] == name
+
+
+@pytest.mark.parametrize("name, words, build", [*PLACES, *ITEMS, *GOODS],
+                         ids=[n for n, _, _ in (*PLACES, *ITEMS, *GOODS)])
+def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None:  # type: ignore[no-untyped-def]
+    """Readable at 32 pixels: its own colours, standing on the ground and not a speck."""
+    drawn = Scene()
+    materials = {**DEFAULT_MATERIALS, "flame": "", "flame_core": "", "stone": "", **build(drawn,
+                                                                                          random.Random(1))}
+    assert "main" in materials and {p.material for p in drawn.prims} <= set(materials)
+    asks = [*re.findall(r"[a-z]{3,}(?: [a-z]{3,})*", words.replace(r"\b", "|")), "saco de moedas",
+            "posto de gasolina"]
+    text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
+    assert abs(build_prop(text, 1)[0].min_y()) < 0.001
+    image, _ = draw_thing(Thing(text, 32, 32, 0, 0))
+    assert (image[..., 3] > 0).sum() > 90
 
 
 def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:

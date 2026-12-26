@@ -10,6 +10,9 @@ import numpy as np
 
 from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise, read_colors
 from spriteforge.render.equipment import add_weapon
+from spriteforge.render.goods import GOODS
+from spriteforge.render.items import ITEMS
+from spriteforge.render.places import PLACES
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
 from spriteforge.render.vehicles import VEHICLES
@@ -84,12 +87,16 @@ def _pine(s: Scene, r: random.Random) -> dict[str, str]:
 
 
 def _coin(s: Scene, r: random.Random) -> dict[str, str]:
-    c, f = vec(0, 0.34, 0), rot_y(-22) @ rot_x(90)
+    c, turn = vec(0, 0.34, 0), rot_y(-24)
+    f = turn @ rot_x(90)
     for t in np.linspace(-0.035, 0.035, 5):
         s.ellipsoid(c + f @ vec(0, t, 0), (0.30, 0.03, 0.30), "main", "body", f, "rim")
-    s.ellipsoid(c + f @ vec(0, 0.05, 0), (0.22, 0.03, 0.22), "main", "body", f, "face")
-    s.box(c + f @ vec(0, 0.085, 0), (0.045, 0.02, 0.12), "gold", "body", f, "mark")
-    return {"main": "#e8b838"}
+    s.ellipsoid(c + f @ vec(0, 0.050, 0), (0.225, 0.028, 0.225), "flame_core", "body", f, "face")
+    for a in range(0, 360, 72):  # a star stamped on the face
+        s.tube(c + turn @ vec(0, 0, 0.085), c + turn @ rot_z(a) @ vec(0, 0.140, 0.085), 0.050, 0.008,
+               "main",
+               "body", "mark")
+    return {"main": "#e8a828"}
 
 
 def _gem(s: Scene, r: random.Random) -> dict[str, str]:
@@ -399,7 +406,7 @@ def _generic(s: Scene, r: random.Random) -> dict[str, str]:
 
 
 PROPS: list[tuple[str, str, Builder]] = [
-    *VEHICLES, *THINGS,
+    *PLACES, *ITEMS, *GOODS, *VEHICLES, *THINGS,
     ("spaceship", r"\bnaves?\b|spaceship|starship|foguete|\brocket", _spaceship),
     ("ufo", r"\bovni|\bufo\b|disco voador|flying saucer", _ufo),
     ("tank", r"\btanque|\btank\b", _tank),
@@ -428,13 +435,20 @@ PROPS: list[tuple[str, str, Builder]] = [
 
 TURNING = frozenset({
     "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
+    "ballista", "cart",
     *(name for name, _, _ in VEHICLES)})
+
+
+GROUNDED = frozenset(name for name, _, _ in (*PLACES, *ITEMS, *GOODS))
+# Drawn inside ``build_prop``; named here so that "escudo com sol" is a shield and not the sun.
+WORN: list[tuple[str, str]] = [("shield", r"escudo|shield"), ("helmet", r"\belmo|capacete|helmet")]
 
 
 def find_prop(text: str) -> str | None:
     """The object named first wins, so 'espada com rubi' is a sword and not a gem."""
     rules = [(name, pattern) for name, pattern, _ in PROPS]
     rules += [(name, pattern) for pattern, name in WEAPON_WORDS]
+    rules += WORN
     found = [(m.start(), i, name) for i, (name, pattern) in enumerate(rules)
              if (m := re.search(pattern, text))]
     return min(found)[2] if found else None
@@ -459,8 +473,10 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
     if builder:
         kind = named
         materials.update(builder(scene, rng))
+        if named in GROUNDED:
+            scene.transform(np.eye(3), vec(0, -scene.min_y(), 0))
     else:
-        weapon = named
+        weapon = named if named not in {name for name, _ in WORN} else None
         if weapon:
             kind = weapon
             add_weapon(scene, weapon, vec(0, 0, 0), rot_y(20) @ rot_z(145))
@@ -469,7 +485,7 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
             materials.setdefault("main", materials[target])
             if free:
                 materials[target] = free
-        elif re.search(r"escudo|shield", text):
+        elif named == "shield":
             kind = "shield"
             c = vec(0, 0.36, 0)
             scene.ellipsoid(c, (0.30, 0.35, 0.07), "metal", "rim")
@@ -477,12 +493,24 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
             scene.box(c + vec(0, 0, 0.095), (0.035, 0.21, 0.02), "gold", "emblem")
             scene.box(c + vec(0, 0.05, 0.095), (0.15, 0.035, 0.02), "gold", "emblem")
             materials["main"] = bound.get("shield", "#3a68c4")
-        elif re.search(r"\belmo|capacete|helmet", text):
+        elif named == "helmet":
             kind = "helmet"
-            scene.ellipsoid(vec(0, 0.32, 0), (0.29, 0.29, 0.28), "armor", "body")
-            scene.ellipsoid(vec(0, 0.24, 0.13), (0.24, 0.065, 0.17), "outline", "visor")
-            scene.box(vec(0, 0.12, 0.25), (0.02, 0.09, 0.035), "gold", "trim")
-            scene.tube(vec(0, 0.62, 0.08), vec(0, 0.50, -0.27), 0.05, 0.07, "cape", "plume")
+            turn = rot_y(24)
+            for t in np.linspace(0, 1, 20):  # straight cheeks under a round crown
+                size = 0.225 if t < 0.5 else 0.225 * (1 - (1.96 * (t - 0.5)) ** 2.4) ** 0.5
+                scene.ellipsoid(turn @ vec(0, 0.03 + 0.50 * t, 0), (size, 0.024, size * 1.12), "armor",
+                                "body", turn,
+                                "shell")
+            scene.box(turn @ vec(0, 0.285, 0.225), (0.150, 0.028, 0.050), "outline", "visor", turn)
+            scene.box(turn @ vec(0, 0.300, 0.262), (0.022, 0.230, 0.016), "gold", "trim", turn)
+            scene.box(turn @ vec(0, 0.335, 0.240), (0.170, 0.018, 0.030), "gold", "trim", turn)
+            for x in (-0.095, 0.095):
+                for y in (0.100, 0.165):
+                    scene.ellipsoid(turn @ vec(x, y, 0.232), (0.016, 0.016, 0.020), "outline", "visor")
+            for t in np.linspace(0, 1, 14):
+                a = np.radians(-35 + 150 * t)
+                scene.ellipsoid(turn @ vec(0, 0.36 + 0.26 * np.cos(a), -0.27 * np.sin(a)),
+                                (0.030, 0.062 + 0.03 * t, 0.062), "cape", "plume", group="plume")
             materials["armor"] = free or bound.get("hat", materials["armor"])
         else:
             materials.update(_generic(scene, rng))

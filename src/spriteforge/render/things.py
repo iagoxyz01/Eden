@@ -387,13 +387,14 @@ def tent(s: Scene, r: random.Random) -> Colours:
 
 
 def bed(s: Scene, r: random.Random) -> Colours:
-    s.box(vec(0, 0.10, 0), (0.24, 0.05, 0.40), "wood", "frame")
-    s.box(vec(0, 0.22, -0.40), (0.25, 0.20, 0.03), "wood", "frame", group="head")
-    s.box(vec(0, 0.13, 0.40), (0.25, 0.10, 0.03), "wood", "frame", group="foot")
-    s.box(vec(0, 0.18, 0), (0.225, 0.05, 0.37), "eye_white", "sheet")
-    s.box(vec(0, 0.20, 0.10), (0.235, 0.055, 0.27), "main", "blanket")
-    s.box(vec(0, 0.215, -0.15), (0.237, 0.045, 0.035), "eye_white", "blanket", group="fold")
-    s.ellipsoid(vec(0, 0.25, -0.28), (0.16, 0.055, 0.085), "eye_white", "pillow")
+    turn = rot_y(-34)
+    s.box(turn @ vec(0, 0.10, 0), (0.24, 0.05, 0.40), "wood", "frame", turn)
+    s.box(turn @ vec(0, 0.22, -0.40), (0.25, 0.20, 0.03), "wood", "frame", turn, group="head")
+    s.box(turn @ vec(0, 0.13, 0.40), (0.25, 0.10, 0.03), "wood", "frame", turn, group="foot")
+    s.box(turn @ vec(0, 0.18, 0), (0.225, 0.05, 0.37), "eye_white", "sheet", turn)
+    s.box(turn @ vec(0, 0.20, 0.10), (0.235, 0.055, 0.27), "main", "blanket", turn)
+    s.box(turn @ vec(0, 0.215, -0.15), (0.237, 0.045, 0.035), "eye_white", "blanket", turn, group="fold")
+    s.ellipsoid(turn @ vec(0, 0.25, -0.28), (0.16, 0.055, 0.085), "eye_white", "pillow", turn)
     return {"main": "#3f74bd"}
 
 
@@ -648,12 +649,16 @@ def magic_tower(s: Scene, r: random.Random) -> Colours:
 def cannon_tower(s: Scene, r: random.Random) -> Colours:
     _tower_base(s, 0.46)
     s.ellipsoid(vec(0, 0.53, 0), (0.17, 0.07, 0.17), "gunmetal", "mount")
-    s.tube(vec(0, 0.62, -0.14), vec(0, 0.66, 0.26), 0.115, 0.088, "main", "barrel")
-    s.tube(vec(0, 0.655, 0.22), vec(0, 0.665, 0.285), 0.108, 0.108, "main", "barrel", "ring")
-    s.ellipsoid(vec(0, 0.667, 0.30), (0.066, 0.066, 0.012), "outline", "barrel", group="mouth")
-    s.ellipsoid(vec(0, 0.61, -0.20), (0.045,) * 3, "main", "barrel", group="knob")
+    turn = rot_y(62)  # seen from the side, the barrel is long and not a ball
+    s.tube(turn @ vec(0, 0.62, -0.12), turn @ vec(0, 0.66, 0.34), 0.105, 0.068, "main", "barrel")
+    s.tube(turn @ vec(0, 0.655, 0.33), turn @ vec(0, 0.665, 0.390), 0.092, 0.092, "main", "barrel",
+           "ring")
+    s.ellipsoid(turn @ vec(0, 0.667, 0.395), (0.058, 0.058, 0.012), "outline", "barrel", turn,
+                group="mouth")
+    s.ellipsoid(turn @ vec(0, 0.61, -0.20), (0.045,) * 3, "main", "barrel", group="knob")
     for sign in (-1, 1):
-        s.box(vec(sign * 0.13, 0.57, 0), (0.024, 0.075, 0.09), "wood", "mount", group=f"m{sign}")
+        s.box(turn @ vec(sign * 0.13, 0.57, 0), (0.024, 0.075, 0.09), "wood", "mount", turn,
+              group=f"m{sign}")
     return {"main": "#565d72", "stone": "#8f95a8"}
 
 
