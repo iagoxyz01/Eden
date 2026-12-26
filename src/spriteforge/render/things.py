@@ -95,6 +95,21 @@ def fruit_tree(s: Scene, r: random.Random) -> Colours:
     return {**out, "fruit": "#e2493f"}
 
 
+def cactus(s: Scene, r: random.Random) -> Colours:
+    s.tube(vec(0, 0, 0), vec(0, 0.62, 0), 0.115, 0.105, "main", "stem", "stem")
+    for side, low, high in ((-1, 0.26, 0.56), (1, 0.36, 0.70)):
+        s.tube(vec(0, low, 0), vec(0.23 * side, low + 0.03, 0), 0.065, 0.065, "main", "arm",
+               f"arm{side}")
+        s.tube(vec(0.23 * side, low + 0.03, 0), vec(0.23 * side, high, 0), 0.068, 0.058, "main", "arm",
+               f"arm{side}")
+    for i in range(22):
+        a = 47.0 * i
+        d = rot_y(a) @ vec(0, 0, 0.108)
+        s.ellipsoid(vec(d[0], 0.07 + 0.026 * i, d[2]), (0.010, 0.016, 0.010), "thorn", "thorn")
+    s.ellipsoid(vec(0.02, 0.74, 0), (0.055, 0.04, 0.055), "bloom", "bloom")
+    return {"main": "#3f9a55", "thorn": "#d8f0b0", "bloom": "#f0609a"}
+
+
 def dead_tree(s: Scene, r: random.Random) -> Colours:
     def branch(a: Vec, way: Vec, long: float, thick: float, left: int, name: str) -> None:
         b = a + way * long
@@ -783,6 +798,7 @@ THINGS: list[tuple[str, str, Builder]] = [
      checkered_flag),
     ("fruit_tree", r"macieira|laranjeira|arvore (?:de frut\w+|frutifera)|(?:apple|fruit) tree",
      fruit_tree),
+    ("cactus", r"\bcacto|\bcactus|\bcacti", cactus),
     ("dead_tree", r"arvore (?:mort|sec)a|dead tree", dead_tree),
     ("palm", r"palmeira|coqueiro|\bpalm\b", palm), ("tree", r"arvore|\btree|carvalho", tree),
     ("stump", r"\btoco\b|tronco cortado|\bstump", stump),
