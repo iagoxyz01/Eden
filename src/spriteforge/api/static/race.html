@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDEN — Pista de teste</title>
+<style>
+:root { color-scheme: dark; --ground: #101014; --panel: #19181e; --line: #38343c; --text: #f0e7e1; --soft: #b3a9b0;
+  --accent: #ee7783; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--ground); color: var(--text);
+  font: 16px/1.45 system-ui, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; }
+header { width: 100%; max-width: 1344px; display: flex; align-items: center; gap: .5rem; padding: .5rem 16px; }
+h1 { font-size: 1.1rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: .4rem .8rem; min-height: 44px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage { position: relative; width: min(100%, 1344px, (100dvh - 130px) * 1.75); overflow: hidden; }
+canvas { width: 100%; display: block; image-rendering: pixelated; background: #000; }
+#hud { position: absolute; inset: 2.5% 2.5% auto; display: flex; justify-content: space-between; gap: 1em;
+  font-weight: 700; font-size: clamp(.85rem, 2.2vw, 1.5rem); line-height: 1.2; text-shadow: 0 2px 0 #000, 0 0 5px #000;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+#say { position: absolute; inset: 24% 0 auto; text-align: center; font-weight: 800; font-size: clamp(1.6rem, 6vw, 4rem);
+  line-height: 1.1; text-shadow: 0 3px 0 #000, 0 0 8px #000; pointer-events: none; }
+#card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .7rem; padding: 1rem;
+  text-align: center; background: rgba(12, 11, 15, .72); }
+#card h2 { font-size: clamp(1.4rem, 4.5vw, 2.8rem); line-height: 1.1; margin: 0; }
+#card p { margin: 0; max-width: 46ch; }
+#card button { background: var(--accent); border-color: var(--accent); color: #17090c; font-weight: 700; padding-inline: 1.6rem; }
+#keys { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1.2rem; margin: 0; padding: .7rem 16px;
+  list-style: none; color: var(--soft); font-size: .92rem; }
+kbd { font: 600 .82rem/1 ui-monospace, Consolas, monospace; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 4px; padding: .3em .5em; margin-right: .3em; }
+#pad { display: none; width: 100%; justify-content: space-between; gap: 1rem; padding: .7rem 16px; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pad div { display: flex; gap: .4rem; }
+#pad button { min-width: 54px; min-height: 58px; padding: 0 .5rem; touch-action: none; }
+#pad button.held { background: var(--accent); color: #17090c; }
+@media (pointer: coarse) { #pad { display: flex; } #keys { display: none; } }
+@media (pointer: coarse) and (orientation: landscape) { header { display: none; }
+  #stage { width: min(100%, 100dvh * 1.75); } #pad { position: fixed; inset: auto 0 0; } #pad button { opacity: .75; } }
+</style>
+</head>
+<body>
+<header><h1 id="name"></h1><button id="sound" type="button">Desligar som</button><button id="pause" type="button">Pausar</button></header>
+<div id="stage">
+  <canvas id="view" aria-label="Pista de corrida jogável"></canvas>
+  <div id="hud"><span id="place"></span><span id="clock"></span><span id="speed"></span></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="card" role="dialog" aria-live="polite"><h2></h2><p></p><button type="button"></button></div>
+</div>
+<ul id="keys"></ul>
+<div id="pad"><div id="way"></div><div id="act"></div></div>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const { route: ROUTE, tile: T, laps: LAPS, headings: TURNS } = DATA, N = ROUTE.length;
+const W = 504, H = 288, STEP = 1 / 60, TOP = 270, RADIUS = 17, TAU = Math.PI * 2;
+const find = id => document.getElementById(id);
+const canvas = find("view"), ctx = canvas.getContext("2d");
+canvas.width = W; canvas.height = H;
+const PICTURES = {};
+const skids = document.createElement("canvas"), rubber = skids.getContext("2d");
+skids.width = DATA.w; skids.height = DATA.h;
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+const around = i => ((i % N) + N) % N;
+/* The shortest way from one angle to the other. */
+const bend = (from, to) => { const d = (to - from) % TAU; return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d; };
+const ROAD = ROUTE.map(([x, y], i) => { const [a, b] = ROUTE[around(i + 1)]; return Math.atan2(b - y, a - x); });
+
+/* ---- sound ---- */
+let audio = null, quiet = false, motor = null;
+function beep(from, to, seconds, type = "square", loud = .05) {
+  if (quiet || !audio) return;
+  const now = audio.currentTime, tone = audio.createOscillator(), gain = audio.createGain();
+  tone.type = type;
+  tone.frequency.setValueAtTime(from, now);
+  tone.frequency.exponentialRampToValueAtTime(to, now + seconds);
+  gain.gain.setValueAtTime(loud, now);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + seconds);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(now); tone.stop(now + seconds);
+}
+function hum() {
+  if (!audio) return;
+  if (!motor) {
+    const tone = audio.createOscillator(), soft = audio.createBiquadFilter(), gain = audio.createGain();
+    tone.type = "sawtooth"; soft.type = "lowpass"; soft.frequency.value = 520; gain.gain.value = 0;
+    tone.connect(soft).connect(gain).connect(audio.destination); tone.start();
+    motor = { tone, gain };
+  }
+  const run = !quiet && g.state === "play", fast = Math.hypot(g.me.vx, g.me.vy) / TOP;
+  /* The pitch climbs and falls back at each gear. */
+  const gear = Math.min(3, Math.floor(fast * 4)), rev = fast * 4 - gear;
+  motor.tone.frequency.setTargetAtTime(48 + gear * 16 + rev * 46, audio.currentTime, .05);
+  motor.gain.gain.setTargetAtTime(run ? .022 : 0, audio.currentTime, .08);
+}
+
+/* ---- the race ---- */
+let g; // everything that changes during a race
+const held = new Set();
+function car(image, name, slot, skill) {
+  const back = 5 + slot * 3, i = around(-back), [x, y] = ROUTE[i], a = ROAD[i], off = (slot % 2 ? 1 : -1) * DATA.lane * .42;
+  return { image, name, size: PICTURES[image].height, x: x - Math.sin(a) * off, y: y + Math.cos(a) * off, a, vx: 0, vy: 0,
+    at: i, done: i - N, skill, off, lost: 0, end: 0, bump: 0 };
+}
+function begin() {
+  rubber.clearRect(0, 0, skids.width, skids.height);
+  const rivals = DATA.rivals.map((name, n) => car("rival" + n, name, n, .97 - n * .035));
+  const me = car("hero", DATA.hero, rivals.length, 1);
+  g = { state: "ready", time: -3, lap: 1, from: 0, best: 0, me, cars: [...rivals, me], smoke: [], say: "", until: 0 };
+  look(1);
+}
+const wet = (x, y) => DATA.wet[Math.floor(y / T)]?.[Math.floor(x / T)] === "1";
+const off = c => { const [x, y] = ROUTE[c.at]; return Math.hypot(c.x - x, c.y - y) - DATA.lane; };
+/* Where the car is on the route. It looks only nearby, so nobody gains by cutting across the grass. */
+function follow(c) {
+  let best = c.at, least = Infinity;
+  for (let k = -6; k <= 8; k++) {
+    const i = around(c.at + k), d = (ROUTE[i][0] - c.x) ** 2 + (ROUTE[i][1] - c.y) ** 2;
+    if (d < least) { least = d; best = i; }
+  }
+  const moved = around(best - c.at + N / 2 | 0) - (N / 2 | 0);
+  c.done += moved; c.at = best;
+}
+function back(c) {
+  [c.x, c.y] = ROUTE[c.at]; c.a = ROAD[c.at]; c.vx = c.vy = 0; c.lost = 0;
+}
+function drive(c, gas, brake, wheel, slide, dt) {
+  const cos = Math.cos(c.a), sin = Math.sin(c.a), grass = off(c) > 8;
+  let ahead = c.vx * cos + c.vy * sin, aside = -c.vx * sin + c.vy * cos;
+  const top = TOP * c.skill * (grass ? .42 : 1), pull = grass ? 130 : 175;
+  if (gas) ahead += pull * dt * Math.max(0, 1 - (ahead / top) ** 2);
+  if (brake) ahead -= (ahead > 5 ? 330 : 120) * dt;
+  if (ahead > top) ahead -= (ahead - top) * Math.min(1, 3.2 * dt);
+  ahead = Math.max(-70, ahead - ahead * (gas ? .06 : .55) * dt);
+  /* The tyres hold the car on its line; the hand brake lets the back slide out. */
+  aside *= Math.exp(-(slide ? 1.5 : grass ? 4 : 7.5) * dt);
+  const turn = clamp(ahead / 70, -1, 1) * (slide ? 3.5 : 2.75 - .65 * Math.min(1, ahead / TOP));
+  if (slide && ahead > 60) ahead -= 60 * dt;
+  c.vx = ahead * cos - aside * sin; c.vy = ahead * sin + aside * cos;
+  c.a += wheel * turn * dt;
+  c.x += c.vx * dt; c.y += c.vy * dt;
+  c.bump = Math.max(0, c.bump - dt);
+  const sliding = Math.abs(aside) > 42;
+  if (sliding || (grass && ahead > 60)) trail(c, sliding && !grass);
+  if (c.x < 20 || c.x > DATA.w - 20) { c.x = clamp(c.x, 20, DATA.w - 20); c.vx *= -.3; }
+  if (c.y < 20 || c.y > DATA.h - 20) { c.y = clamp(c.y, 20, DATA.h - 20); c.vy *= -.3; }
+  if (wet(c.x, c.y)) back(c);
+  for (const t of DATA.things) if (t.r) push(c, t.x, t.y - t.r * .4, t.r + RADIUS * .8);
+  follow(c);
+  c.lost = off(c) > T * 5 ? c.lost + dt : 0;
+  if (c.lost > 2.5) back(c);
+}
+function push(c, x, y, reach) {
+  const dx = c.x - x, dy = c.y - y, d = Math.hypot(dx, dy);
+  if (d >= reach || !d) return;
+  const nx = dx / d, ny = dy / d, into = c.vx * nx + c.vy * ny;
+  c.x = x + nx * reach; c.y = y + ny * reach;
+  if (into < 0) { c.vx -= 1.35 * into * nx; c.vy -= 1.35 * into * ny; knock(c, -into); }
+}
+function knock(c, hard) {
+  if (c === g.me && hard > 40 && !c.bump) { c.bump = .3; beep(150, 45, .16, "sawtooth", .07); }
+}
+function trail(c, dark) {
+  const cos = Math.cos(c.a), sin = Math.sin(c.a), rear = c.size * .27, wide = c.size * .15;
+  rubber.fillStyle = dark ? "rgba(24, 23, 32, .4)" : "rgba(92, 74, 48, .35)";
+  for (const s of [-1, 1]) rubber.fillRect(Math.round(c.x - cos * rear - sin * wide * s) - 1, Math.round(c.y - sin * rear + cos * wide * s) - 1, 3, 3);
+  if (g.smoke.length < 40 && Math.random() < .22) g.smoke.push({ x: c.x - cos * rear * 1.3, y: c.y - sin * rear * 1.3, t: 0 });
+}
+function rival(c, dt) {
+  /* It aims at a point ahead, and brakes when the road there points elsewhere. */
+  const fast = Math.hypot(c.vx, c.vy), far = around(c.at + 5 + Math.round(fast / 45)), [x, y] = ROUTE[far];
+  const side = c.off * .6, aim = Math.atan2(y + Math.cos(ROAD[far]) * side - c.y, x - Math.sin(ROAD[far]) * side - c.x);
+  const wheel = clamp(bend(c.a, aim) * 3.2, -1, 1);
+  const curve = Math.abs(bend(c.a, ROAD[around(c.at + 6 + Math.round(fast / 22))]));
+  const wish = TOP * c.skill * (1 - .42 * clamp(curve / 1.5, 0, 1)) * clamp(1 + (g.me.done - c.done) / 700, .93, 1.06);
+  drive(c, fast < wish, fast > wish + 25, wheel, false, dt);
+}
+function step(dt) {
+  const before = g.time;
+  g.time += dt;
+  if (g.time < 0) {
+    const n = Math.ceil(-g.time);
+    if (n !== Math.ceil(-before) || before === -3) { tell(String(n), 1.1); beep(440, 440, .12); }
+    return;
+  }
+  if (before < 0) { tell("Já!", .8); beep(880, 880, .35); }
+  const me = g.me, over = me.done >= LAPS * N;
+  if (over) rival(me, dt);
+  else drive(me, held.has("up"), held.has("down"), (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0), held.has("slide"), dt);
+  for (const c of g.cars) if (c !== me) rival(c, dt);
+  for (let i = 0; i < g.cars.length; i++) for (let j = i + 1; j < g.cars.length; j++) touch(g.cars[i], g.cars[j]);
+  for (const c of g.cars) if (!c.end && c.done >= LAPS * N) { c.end = g.time; if (c === me) finish(); }
+  const lap = Math.floor(me.done / N) + 1;
+  if (lap > g.lap && lap <= LAPS) { closed(); g.lap = lap; tell(lap === LAPS ? "Última volta!" : `Volta ${lap}`, 1.4); beep(660, 990, .18); }
+  if (Math.abs(bend(Math.atan2(me.vy, me.vx), ROAD[me.at])) > 2.2 && Math.hypot(me.vx, me.vy) > 80) tell("Contramão!", .3);
+  for (const s of g.smoke) s.t += dt;
+  g.smoke = g.smoke.filter(s => s.t < .5);
+}
+function closed() { const took = g.time - g.from; g.from = g.time; g.best = g.best ? Math.min(g.best, took) : took; }
+function touch(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), reach = RADIUS * 1.7;
+  if (d >= reach || !d) return;
+  const nx = dx / d, ny = dy / d, deep = (reach - d) / 2, into = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  a.x -= nx * deep; a.y -= ny * deep; b.x += nx * deep; b.y += ny * deep;
+  if (into > 0) {
+    a.vx -= into * nx * .6; a.vy -= into * ny * .6; b.vx += into * nx * .6; b.vy += into * ny * .6;
+    knock(a, into); knock(b, into);
+  }
+}
+const place = () => 1 + g.cars.filter(c => c !== g.me && (c.end && g.me.end ? c.end < g.me.end : c.end || (!g.me.end && c.done > g.me.done))).length;
+function finish() {
+  closed(); g.place = place();
+  if (g.place === 1) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, f, .22), i * 130));
+  setTimeout(() => { if (g.me.end) { g.state = "over"; show(); } }, 1800);
+  tell(`${g.place}º lugar`, 3);
+}
+function tell(words, seconds) { g.say = words; g.until = g.time + seconds; }
+const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+/* ---- drawing ---- */
+function look(ease) {
+  const c = g.me, x = clamp(c.x + c.vx * .32 - W / 2, 0, DATA.w - W), y = clamp(c.y + c.vy * .26 - H / 2, 0, DATA.h - H);
+  g.cx = ease === 1 ? x : g.cx + (x - g.cx) * ease; g.cy = ease === 1 ? y : g.cy + (y - g.cy) * ease;
+}
+function draw(now) {
+  const cx = Math.round(g.cx), cy = Math.round(g.cy);
+  ctx.drawImage(PICTURES.ground, cx, cy, W, H, 0, 0, W, H);
+  const wave = Math.floor(now / 260) % (DATA.water.length + 1);
+  if (wave) ctx.drawImage(PICTURES[DATA.water[wave - 1]], cx, cy, W, H, 0, 0, W, H);
+  ctx.drawImage(skids, cx, cy, W, H, 0, 0, W, H);
+  for (const c of g.cars) {
+    const s = c.size, i = ((Math.round(c.a / TAU * TURNS) % TURNS) + TURNS) % TURNS, x = Math.round(c.x) - cx - s / 2, y = Math.round(c.y) - cy - s / 2;
+    ctx.fillStyle = "rgba(14, 12, 24, .28)";
+    ctx.beginPath(); ctx.ellipse(x + s / 2 + 2, y + s / 2 + 4, s * .42, s * .2, i / TURNS * TAU, 0, TAU); ctx.fill();
+    ctx.drawImage(PICTURES[c.image], i * s, 0, s, s, x, y, s, s);
+  }
+  const puff = PICTURES.smoke.height;
+  for (const s of g.smoke) ctx.drawImage(PICTURES.smoke, Math.min(DATA.smoke - 1, Math.floor(s.t * 2 * DATA.smoke)) * puff, 0, puff, puff, Math.round(s.x - cx - puff / 2), Math.round(s.y - cy - puff / 2), puff, puff);
+  for (const t of DATA.things) {
+    const p = PICTURES[t.image], x = t.x - t.px - cx, y = t.y - t.py - cy;
+    if (x < W && y < H && x + p.width > 0 && y + p.height > 0) ctx.drawImage(p, x, y);
+  }
+  chart();
+  text("place", `${g.me.end ? g.place : place()}º de ${g.cars.length} · volta ${Math.min(g.lap, LAPS)}/${LAPS}`);
+  text("clock", clock(g.me.end || Math.max(0, g.time)) + (g.best ? ` · melhor ${clock(g.best)}` : ""));
+  text("speed", `${Math.round(Math.hypot(g.me.vx, g.me.vy) * .8)} km/h`);
+  text("say", g.state === "play" && g.time < g.until ? g.say : "");
+}
+/* A small map in the corner. */
+function chart() {
+  const k = 78 / DATA.w, left = W - 86, top = H - 8 - DATA.h * k;
+  ctx.lineJoin = "round";
+  for (const [wide, colour] of [[5, "rgba(12, 11, 18, .75)"], [2.5, "#e9e4da"]]) {
+    ctx.lineWidth = wide; ctx.strokeStyle = colour; ctx.beginPath();
+    for (const [x, y] of ROUTE) ctx.lineTo(left + x * k, top + y * k);
+    ctx.closePath(); ctx.stroke();
+  }
+  for (const c of g.cars) {
+    ctx.fillStyle = "#14121a"; ctx.fillRect(Math.round(left + c.x * k) - 3, Math.round(top + c.y * k) - 3, 6, 6);
+    ctx.fillStyle = c === g.me ? "#ff5a68" : "#6fb7ff"; ctx.fillRect(Math.round(left + c.x * k) - 2, Math.round(top + c.y * k) - 2, 4, 4);
+  }
+}
+function text(id, words) { const node = find(id); if (node.textContent !== words) node.textContent = words; }
+const title = words => words.charAt(0).toUpperCase() + words.slice(1);
+
+/* ---- screens and controls ---- */
+for (const [key, does] of [["W ou ↑", "acelerar"], ["S ou ↓", "frear e dar ré"], ["A D ou ← →", "virar"], ["Espaço", "derrapar"],
+  ["R", "voltar à pista"], ["P", "pausar"], ["M", "som"]]) {
+  const li = document.createElement("li"), k = document.createElement("kbd");
+  k.textContent = key; li.append(k, does); find("keys").append(li);
+}
+function show() {
+  const [big, words, press] = {
+    ready: [DATA.title, `${title(DATA.hero)}. Dê ${LAPS} voltas e chegue na frente. A grama segura o carro.`, "Correr"],
+    paused: ["Pausa", `Volta ${g.lap} de ${LAPS}.`, "Continuar"],
+    over: [g.place === 1 ? "Você venceu!" : `${g.place}º lugar`, `Tempo ${clock(g.me.end)}, melhor volta ${clock(g.best)}.`, "Correr de novo"],
+  }[g.state] ?? [];
+  const card = find("card");
+  card.hidden = !big;
+  if (!big) return;
+  card.querySelector("h2").textContent = big; card.querySelector("p").textContent = words; card.querySelector("button").textContent = press;
+  if (g.state === "ready") card.querySelector("button").focus({ preventScroll: true });
+}
+function go() {
+  audio ??= window.AudioContext ? new AudioContext() : null;
+  audio?.resume();
+  if (g.state === "over") begin();
+  g.state = "play"; show(); held.clear(); document.activeElement?.blur();
+}
+function pause() { if (g.state === "play") { g.state = "paused"; show(); } else if (g.state === "paused") go(); }
+function mute() { quiet = !quiet; find("sound").textContent = quiet ? "Ligar som" : "Desligar som"; }
+const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down",
+  KeyS: "down", Space: "slide" };
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "KeyP" || e.code === "Escape") return pause();
+  if (e.code === "KeyM") return mute();
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (g?.state !== "play") { if (e.code === "Enter") go(); return; }
+  if (e.code === "KeyR" && !e.repeat && g.time > 0 && !g.me.end) back(g.me);
+  if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); }
+});
+addEventListener("keyup", e => held.delete(KEYS[e.code]));
+addEventListener("blur", () => { held.clear(); if (g?.state === "play") pause(); });
+function pad(where, what, label) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label;
+  const set = down => { b.classList.toggle("held", down); down ? held.add(what) : held.delete(what); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); set(true); });
+  for (const end of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(end, () => set(false));
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  find(where).append(b);
+}
+pad("way", "left", "◀"); pad("way", "right", "▶");
+pad("act", "slide", "Derrapar"); pad("act", "down", "Frear"); pad("act", "up", "Acelerar");
+find("card").querySelector("button").onclick = go;
+find("pause").onclick = pause;
+find("sound").onclick = mute;
+find("name").textContent = DATA.title;
+
+let before = 0, left = 0;
+function loop(now) {
+  left = Math.min(.1, left + (now - before) / 1000); before = now;
+  for (; left >= STEP; left -= STEP) if (g.state === "play" || g.state === "over") { step(STEP); look(.09); }
+  draw(now); hum();
+  requestAnimationFrame(loop);
+}
+Promise.all(Object.entries(DATA.images).map(async ([name, url]) => {
+  const picture = new Image(); picture.src = url; await picture.decode(); PICTURES[name] = picture;
+})).then(() => { begin(); show(); draw(0); document.body.dataset.ready = "yes"; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

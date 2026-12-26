@@ -33,6 +33,7 @@ from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
 from spriteforge.overworld.cast import games
 from spriteforge.production import Production
+from spriteforge.race import GENRE as RACE
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import png_bytes, read_image
 from spriteforge.world import PLANS, draw_world, plan_world
@@ -327,18 +328,18 @@ def make_map(
 @app.command("level")
 def make_level(
     genre: Annotated[str, typer.Argument(
-        help="plataforma, tiro, corrida_infinita ou nave_lateral.")] = "",
-    hero: Annotated[str, typer.Argument(help="Descrição do herói (ou da nave).")] = "",
+        help="plataforma, tiro, corrida_infinita, nave_lateral ou corrida.")] = "",
+    hero: Annotated[str, typer.Argument(help="Descrição do herói (ou da nave, ou do carro).")] = "",
     character: Annotated[str | None, typer.Option(help="Usar um personagem salvo.")] = None,
     out: Annotated[Path, typer.Option(help="Página HTML de saída.")] = Path("fase.html"),
     open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Abrir agora.")] = True,
 ) -> None:
-    """Criar uma fase jogável vista de lado, com inimigos, itens e chefe, numa página só."""
+    """Criar uma fase jogável numa página só: vista de lado, com chefe, ou uma corrida vista de cima."""
     import webbrowser
 
     name = _genre(genre) if genre else ""
-    if name and name not in LEVELS:
-        raise typer.BadParameter(f"há fases para: {', '.join(LEVELS)}")
+    if name and name not in (*LEVELS, RACE):
+        raise typer.BadParameter(f"há fases para: {', '.join((*LEVELS, RACE))}")
     forge = _forge()
     spec = forge.workspace.load_character(character) if character else None
     out.write_text(forge.level(name, hero, spec), "utf-8")

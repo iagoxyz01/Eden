@@ -129,7 +129,7 @@ def _land(images: dict[str, str], genre: str) -> dict[str, Any] | None:
     things = []
     for t in plan.things:
         look = (t.prompt, t.width, t.height, t.facing)
-        picture, (px, py) = world.draw_thing(t)
+        picture, (px, py) = world.draw_thing(t, plan.view)
         if look not in known:
             known[look] = f"thing_{genre}_{len(known)}"
             images[known[look]] = _data_url(png_bytes(picture))
