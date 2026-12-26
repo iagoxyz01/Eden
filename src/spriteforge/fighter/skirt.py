@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.domain.prompt import read_colors
 from spriteforge.fighter.armour import chest_frame
@@ -27,8 +27,9 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LONG = r"long[ao]s?|compridos?|compridas?|long"
 _SHORT = r"curt[ao]s?|mini|short"
 LEGGINGS = "#2a2a34"  # what one sees of the legs below it, when the text names no trousers
-_FOLDS = np.array([0, 0.13, 0.32, 0.45, 0.66, 0.8, 1.0])  # where each fold begins, as a share of the hem
-_STARTS = np.array([0.5, 0.34, 0.58, 0.36, 0.52, 0.4])
+_FOLDS = np.array([0, 0.1, 0.31, 0.42, 0.67, 0.79, 1.0])  # where each fold begins, as a share of the hem
+_STARTS = np.array([0.56, 0.3, 0.64, 0.4, 0.6, 0.34])
+_LIT = np.array([0.0, 0.92, 0.0, 1.0, 0.0, 0.78])  # how far down the light on a fold goes: broad ones only
 _SCALE = 2  # drawn larger, then shrunk
 
 
@@ -188,7 +189,9 @@ def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
 
     big = Image.new("L", (w * _SCALE, h * _SCALE))
     ImageDraw.Draw(big).polygon([(x * _SCALE, y * _SCALE) for x, y in edge], fill=1)
-    solid = np.asarray(big) > 0
+    # Cloth has no corners: the band around the legs is rounded off.
+    big = big.point([0, 255] + [0] * 254).filter(ImageFilter.GaussianBlur(0.014 * scale * _SCALE))
+    solid = np.asarray(big) > 118
     y, x = np.mgrid[:h * _SCALE, :w * _SCALE].astype(np.float32) / _SCALE
     down = -_spine(drawing) * np.array([1, -1])  # in pixels, away from the head
     top = waist - down * 0.05 * scale
@@ -208,22 +211,30 @@ def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
     first, last = (float(v) for v in np.quantile(turn[below], (0.01, 0.99)))
     u = np.clip((turn - first) / max(last - first, 1e-3), 0, 1)
     # The folds are the same in every frame, but no two of them are alike, as in cloth that hangs.
-    fold = np.clip(np.searchsorted(_FOLDS, u, "right") - 1, 0, len(_FOLDS) - 2)
+    hang = u + 0.022 * np.sin(part * 5.2 + u * 9) * np.clip(part - 0.3, 0, 1) * (1 - np.abs(2 * u - 1))
+    fold = np.clip(np.searchsorted(_FOLDS, hang, "right") - 1, 0, len(_FOLDS) - 2)
     first_, wide = _FOLDS[fold], np.diff(_FOLDS)[fold]
-    across = (u - first_) / wide
-    solid &= (part < 0.965 + 0.035 * np.sin(across * math.pi)) | (np.abs(u - 0.5) > 0.4)
+    across = (hang - first_) / wide
+    solid &= (part < 0.97 + 0.03 * np.sin(across * math.pi)) | (np.abs(u - 0.5) > 0.4)
 
     base = np.array([int(skirt.colour[i:i + 2], 16) for i in (1, 3, 5)], float)
     tone = np.ones(solid.shape, np.float32)
     start = _STARTS[fold]  # how far below the sash a fold begins
     open_ = np.clip((part - start) / (1 - start), 0, 1)
-    tone[(across > 0.46) & (across < 0.46 + 0.26 * open_)] = 1.13  # the crest that takes the light
-    tone[(across < 0.42 * open_ ** 0.8) & (part > start)] = 0.74
-    tone[(across < 0.2 * open_ ** 1.4) & (part > start + 0.12)] = 0.56
+    lit = _LIT[fold]
+    crest = np.clip((part - start) / 0.12, 0, 1) * np.clip((lit - part) / 0.16, 0, 1)
+    tone[(np.abs(across - 0.62) < 0.15 * crest)] = 1.14
+    tone[(across < 0.4 * open_ ** 0.8) & (part > start)] = 0.76
+    tone[(across < 0.2 * open_ ** 1.3) & (part > start + 0.1)] = 0.58
+    # The ink of a fold: thin where the cloth begins to give, thicker towards the hem.
+    line = (0.0016 + 0.0052 * open_) * scale / np.maximum(reach * max(last - first, 0.3) * wide, 1)
+    tone[(across < line) & (part > start - 0.04) & (fold > 0)] = 0.24
     tone[(part < 0.42 + 0.03 * np.sin(u * 23)) & (u > 0.02)] *= 0.86  # below the sash lies its shade
-    thick = odd(0.0045 * scale * _SCALE)
+    thick = odd(0.0034 * scale * _SCALE)
     tone[solid & ~shrink(np.pad(solid, 9), 2 * thick + 1)[9:-9, 9:-9]] = 0.16
-    rgb = np.clip(base * tone[..., None], 0, 255).astype(np.uint8)
+    # Shade leans to blue and light to yellow, as in the painted clothes.
+    lean = np.clip(1 - tone, -0.2, 0.5)[..., None] * np.array([-0.16, -0.06, 0.2])
+    rgb = np.clip(base * tone[..., None] * (1 + lean), 0, 255).astype(np.uint8)
     picture = Image.fromarray(np.dstack([rgb, np.where(grow(solid, 3), 255, 0).astype(np.uint8)]))
     return np.asarray(picture.resize((w, h), Image.Resampling.BOX)).copy()
 

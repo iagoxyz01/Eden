@@ -1499,3 +1499,21 @@ def test_no_hide_shows_on_the_trousers_under_a_lifted_arm() -> None:
     seen = hip[hip[..., 3] > 0]
     assert len(seen) > 200
     assert not (seen[:, 0] > seen[:, 1] + 30).any()
+
+
+def test_the_body_under_a_borrowed_arm_is_the_painted_one() -> None:
+    """A lion with the arm of a gorilla had a smear of sash and a notch at the hip in the kick."""
+    dyes = {"skin": "#c89a70", "hair": "#8a4a20",
+            "cloth": "#2b6a4a", "pants": "#2b6a4a", "cape": "#d03030"}
+    lion = kit.paint(dyes, "leao", poses=["side_kick"])["side_kick"]
+    ape = kit.paint(dyes, "gorila", poses=["side_kick"])["side_kick"]
+    mixed = graft(lion, PHYSIQUES["leao"], {"arm_near": (ape, PHYSIQUES["gorila"])})
+    assert mixed.bare is not None
+    own, under = without_arms(lion, PHYSIQUES["leao"]), without_arms(mixed, PHYSIQUES["leao"])
+    dx, dy = (round(a - b) for a, b in zip(mixed.ground, lion.ground, strict=True))
+    y, x = np.nonzero(own[..., 3] > 200)
+    y, x = y + dy, x + dx
+    inside = (y >= 0) & (x >= 0) & (y < under.shape[0]) & (x < under.shape[1])
+    seen = under[y[inside], x[inside]].astype(int)
+    same = np.abs(seen - own[y[inside] - dy, x[inside] - dx]).max(axis=-1) < 24
+    assert same.mean() > 0.97
