@@ -524,8 +524,8 @@ _STYLE_OF = {"feminino": "quick", "baixinho": "quick", "esqueleto": "quick", "gi
 # The usual moves that these styles do in another way.
 _OWN: dict[str, dict[str, str]] = {
     "quick": {"heavy_kick": "spin_heel", "hook_punch": "backfist"},
-    "heavy": {"heavy_punch": "hammer_fist", "heavy_kick": "giant_stomp",
-              "special_rush": "shoulder_charge", "special_spin_kick": "ground_slam",
+    "heavy": {"heavy_punch": "hammer_fist", "special_rush": "shoulder_charge",
+              "special_spin_kick": "ground_slam",
               "special_barrage": "lariat"},
     "ape": {"heavy_punch": "hammer_fist", "hook_punch": "clap", "special_rush": "rolling_attack",
             "special_spin_kick": "ground_slam", "special_barrage": "hundred_fists"},

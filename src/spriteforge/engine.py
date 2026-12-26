@@ -469,6 +469,12 @@ class SpriteForge:
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
             below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
+            # A hand that holds a weapon has to close around it, so it keeps the thin glove.
+            boxer = (not physique.creature and boxing.asked(text)
+                     and not any(GEAR[g].weapon for g in gear))
+            if boxer:  # the arm above the cuff is bare
+                pieces.pop("gloves", None)
+                colours["gloves"] = colours["skin"]
             painted = drawings = kit.paint(colours, drawn, parts, below, poses, head)
             drawings = hide.wear(drawings, scales, parts)
             if shirtless:
@@ -476,8 +482,7 @@ class SpriteForge:
             if armoured:
                 pieces.setdefault("shoes", spec.appearance.materials["armor"])
             drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
-            # A hand that holds a weapon has to close around it, so it keeps the thin glove.
-            if not physique.creature and not any(GEAR[g].weapon for g in gear) and boxing.asked(text):
+            if boxer:
                 drawings = boxing.wear(drawings, named.get("gloves", boxing.RED), drawn)
             if bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
@@ -509,8 +514,8 @@ class SpriteForge:
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, spec.appearance.materials["leather"], drawn, quiver)
-            if any((pieces, worn.label, worn.front, worn.necklace, on_head, cloths, armoured, shirtless,
-                    bare_shins, drawn_on, dress_or_skirt, packed)):
+            if any((pieces, boxer, worn.label, worn.front, worn.necklace, on_head, cloths, armoured,
+                    shirtless, bare_shins, drawn_on, dress_or_skirt, packed)):
                 warnings.append("Vestido com: " + ", ".join(
                     ["armadura"] * armoured + [worn.label] * bool(worn.label)
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
@@ -518,7 +523,7 @@ class SpriteForge:
                     + ["short"] * (bare_shins and not dress_or_skirt)
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]
-                    + [PIECES[p][0].lower() for p in pieces]
+                    + ["luvas de boxe"] * boxer + [PIECES[p][0].lower() for p in pieces]
                     + [marks.MARKS[m][0].lower() for m in drawn_on]
                     + ["aljava" if quiver else "mochila"] * packed
                     + [headgear.GEAR[n][0].lower() for n in on_head]) + ".")

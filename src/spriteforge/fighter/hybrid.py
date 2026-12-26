@@ -342,6 +342,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if part != "legs" and physique.red:  # nor do teeth, a throat or orange lights
             scales = source & (drawing.image[..., 0] > 2.2 * drawing.image[..., 1])
             source = scales if scales.sum() >= 200 else source
+        if part == TORSO and drawing.relief:
+            source &= _above_waist(drawing)
         if not hidden.any() or source.sum() < 200:
             continue
         source &= light > 0.7 * float(np.median(light[source]))  # nor does ink
@@ -350,6 +352,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         filled = _fill(own, hidden, drawing)
         if part == TORSO and drawing.stuff is not None and not physique.creature:
             same = (drawing.stuff == _mostly(drawing.stuff[source])) & (labels != names.index("legs"))
+            if drawing.relief:
+                same &= _above_waist(drawing)
             cloth = drawing.image[same & (light > 40)][:, :3]
             if len(cloth):
                 tone = cloth.max(-1)
@@ -410,6 +414,16 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     return out
 
 
+def _above_waist(drawing: Drawing) -> np.ndarray:
+    """A bare or plated chest has another colour than the trousers, though both are marked as cloth."""
+    y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
+    neck, right, left = (np.array(_spot(drawing, drawing.joints[n])) for n in ("neck", "hip_r", "hip_l"))
+    hips = (right + left) / 2
+    way = neck - hips
+    share = ((x - hips[0]) * way[0] + (y - hips[1]) * way[1]) / max(float(way @ way), 1.0)
+    return np.asarray(share > 0.28)
+
+
 def _mostly(stuff: np.ndarray) -> int:
     """What most of a part is made of, however wide its sash is."""
     counts = np.bincount(stuff, minlength=len(MADE_OF))
@@ -463,7 +477,10 @@ def _close_shoulders(drawing: Drawing, physique: Physique, labels: np.ndarray, b
     done = np.zeros(labels.shape, bool)
     solid = drawing.image[..., 3] > 200
     light = drawing.image[..., :3].max(-1)
-    parts = [((np.asarray(trunk) > 0) | closed, (labels == 0) & solid, "most")]
+    chest = (labels == 0) & solid
+    if drawing.relief:
+        chest &= _above_waist(drawing)
+    parts = [((np.asarray(trunk) > 0) | closed, chest, "most")]
     if drawing.stuff is not None and not physique.creature:
         skin = drawing.stuff == MADE_OF.index("skin")
         parts.insert(0, ((np.asarray(throat) > 0) & (np.asarray(trunk) == 0), skin & solid, "skin"))

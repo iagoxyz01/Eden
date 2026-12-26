@@ -184,6 +184,8 @@ girada ou espelhada.
 - **Saia e vestido:** curtos, médios ou longos, da cor pedida. O tecido sai da faixa, estica em volta das coxas e acompanha
   as pernas. Por baixo aparece a canela, ou a calça e a meia-calça se o pedido falar delas. A túnica longa do mago vai até o tornozelo.
 - **Mochila:** fica presa nas costas, com alça no peito, também quando o lutador cai ou gira.
+- **Luvas de boxe:** "boxeador", "lutador de boxe" ou "luvas de boxe". Vermelhas, ou da cor pedida ("luvas azuis").
+  Com uma arma na mão ele fica com a luva fina, porque a mão precisa fechar no cabo.
 - **Armadura:** peitoral, ombreiras, braçadeiras, caneleiras e botas de metal, de qualquer cor ("armadura dourada"). "Cavaleiro"
   e "gladiador" já vêm com ela e com o elmo.
 - **Capa e cachecol:** a capa pende do pescoço, cai no chão quando o lutador se abaixa e voa para trás na corrida, no salto e nos
@@ -214,6 +216,7 @@ O texto escolhe tudo, e o estúdio, a API e o terminal também deixam escolher �
 ```bash
 spriteforge fighter "corpo de leão, um braço de gorila e o outro de crocodilo"
 spriteforge fighter "gigante com martelo e calça preta" --altura 1.4
+spriteforge fighter "cavaleiro de armadura dourada" --hd    # quadros até 50% maiores, com mais detalhe
 spriteforge fighter "leão com asas de dragão, cauda e quatro braços"
 spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar machado
 ```
