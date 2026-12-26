@@ -389,7 +389,9 @@ avisa.
   capoeirista, lutador de rua, soldado moderno, astronauta, robô, cowboy, pirata, jogador, sobrevivente, slime, fantasma,
   morcego, lobo, urso, gato, leão, tigre, elefante, cervo, rato, coelho, sapo, pinguim, gorila, macaco, jacaré, coruja,
   águia, fênix, abelha, formiga, camelo, unicórnio, cabra, burro, pato, peru,
-  cachorro, javali, esquilo, pavão, borboleta, lagarta, baú mímico, polvo, tubarão, boneco de neve, abóbora,
+  cachorro, javali, esquilo, pavão, borboleta, lagarta, baú mímico, onça,
+  panda, rinoceronte, hipopótamo, girafa, zebra, capivara, canguru, flamingo, arara, caracol, tiranossauro,
+  triceratops, elementais (fogo, água, terra, vento), polvo, tubarão, boneco de neve, abóbora,
   cogumelo, tartaruga, ouriço, torreta, drone, peixe.
 - **Chefes:** mecha, encouraçado espacial, rei cogumelo, rei dos slimes, hidra, treant (árvore viva), escorpião gigante,
   minotauro; vistos de cima, a hidra cospe veneno, o treant levanta raízes, o escorpião lança veneno,
@@ -398,7 +400,7 @@ avisa.
 - **Só fora do tipo `luta`** (os lutadores pintados têm peças próprias):
   - Sobre rodas: ciclista, motoqueiro e cadeirante ("menina de bicicleta", "velhinha em cadeira de rodas").
   - Na mão: bazuca, motosserra, alabarda, balde, poção, granada, caveira e caneca.
-  - Gente: SWAT, escoteiro, leiteira, golfista, dançarina, vendedor de poções, tratorista, capitão pirata,
+  - Gente: medusa, ciclope, cavaleiro sem cabeça, súcubo, esgrimista, esquiador, padeiro, mergulhador, hacker, SWAT, escoteiro, leiteira, golfista, dançarina, vendedor de poções, tratorista, capitão pirata,
     princesa, médico, cientista, mecânico, cozinheiro, vampiro, anjo, fada, ninja, ceifador,
     policial, bombeiro, enfermeira, padre, freira, druida, gladiador, romano, pescador, vaqueiro, construtor, piloto,
     apicultor, juiz, tenista, nadador, agente secreto, bardo, palhaço, múmia, espantalho, indígena, faraó, bailarina,

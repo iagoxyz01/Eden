@@ -25,6 +25,22 @@ def add_hair(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose, hat: bool) 
             tall = 0.30 + 0.24 * np.sin(np.radians((a + 48) / 176 * 180))
             s.ellipsoid(at(0, 0.02 + (0.92 + tall * 0.6) * y, (0.92 + tall * 0.6) * z),
                         (r * 0.17, r * tall, r * 0.26), "hair", "hair", f @ rot_x(-a), "mohawk")
+    elif kind == "snakes":
+        for i, turn in enumerate(np.linspace(0, 360, 11, endpoint=False)):
+            a, high = np.radians(turn), 0.75 + 0.35 * (i % 2)
+            x, z = np.sin(a), np.cos(a)
+            if z > 0.55:
+                x, high = 1.3 * x, 1.05  # the brow stays free
+            wave = 0.14 * np.sin(p["sway"] / 5 + 2 * i)
+            low, bend = at(0.62 * x, 0.55, 0.55 * z - 0.15), at(1.22 * x + wave, high + 0.15,
+                                                                1.1 * z - 0.2)
+            tip = at(1.62 * x - wave, high - 0.12, 1.45 * z - 0.05)
+            s.tube(low, bend, r * 0.20, r * 0.17, "hair", "hair", f"snake{i}")
+            s.tube(bend, tip, r * 0.17, r * 0.15, "hair", "hair", f"snake{i}")
+            s.ellipsoid(tip, (r * 0.22, r * 0.18, r * 0.22), "hair", "hair", f, f"snake{i}")
+            s.ellipsoid(tip + f @ vec(0.05 * r * x, 0.13 * r, 0.15 * r), (r * 0.07,) * 3, "eye", "hair",
+                        f,
+                        f"snake{i}")
     elif kind == "afro" and not hat:
         s.ellipsoid(at(0, 0.52, -0.36), (r * 1.42, r * 1.18, r * 1.24), "hair", "hair", f, "afro")
         for i in range(22):
@@ -241,6 +257,17 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
                         f"ear{sign}")
         s.tube(at(0, 0.95, -0.1), at(0, 1.42, -0.1), r * 0.09, r * 0.07, "gunmetal", "head", "antenna")
         s.ellipsoid(at(0, 1.52, -0.1), (r * 0.17,) * 3, "cape", "head", f, "tip")
+    elif kind == "cyclops":
+        s.ellipsoid(at(0, 0.02, 1.02), (r * 0.42, r * 0.40, r * 0.22), "eye_white", "face", f, "eye")
+        if p["eyes"] > 0.5:
+            s.ellipsoid(at(0, 0.0, 1.20), (r * 0.20, r * 0.24, r * 0.12), "eye", "face", f, "eye")
+        s.ellipsoid(at(0, 0.52, 0.72), (r * 0.62, r * 0.16, r * 0.28), "skin", "head", f, "brow")
+        s.tube(at(0, 0.62, 0.55), at(0, 1.25, 0.95), r * 0.20, r * 0.04, "bone", "head", "horn")
+        for sign in (-1, 1):
+            s.tube(at(sign * 0.88, 0, 0), at(sign * 1.42, 0.22, -0.25), r * 0.22, r * 0.06, "skin",
+                   "head", f"ear{sign}")
+            s.tube(at(sign * 0.26, -0.70, 0.76), at(sign * 0.28, -0.42, 0.92), r * 0.09, r * 0.03,
+                   "bone", "head", f"tusk{sign}")
     elif kind == "alien":
         s.ellipsoid(at(0, 0.36, -0.08), (r * 1.16, r * 1.08, r * 1.12), "skin", "head", f, "skull")
         for sign in (-1, 1):

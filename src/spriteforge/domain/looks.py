@@ -141,6 +141,34 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"mulher das cavernas|homem das cavernas|cavernicola|cave ?(?:wo)?man", {
         "outfit": "tunic", "hair": "spiky", "weapon": "club", "cloth": "#b5803f",
         "pants": "#7a5230"}),
+    (r"esgrimist|\bfencer", {
+        "outfit": "gi", "headgear": "space_helmet", "cloth": "#eeecf2", "pants": "#e2dfe8",
+        "armor": "#e9e6ee", "visor": "#5a5f74", "weapon": "sword"}),
+    (r"esquiador|snowboard|\bskier", {
+        "outfit": "coat", "headgear": "beanie", "extras": ["scarf"], "cloth": "#d8483c",
+        "inner": "#eeeaf0", "hat": "#3f74bd", "scarf": "#f0c23a", "pants": "#34405e", "weapon": "none"}),
+    (r"padeir[oa]|confeiteir[oa]|\bbaker", {
+        "outfit": "shirt", "headgear": "chef_hat", "extras": ["apron"], "cloth": "#d9b184",
+        "weapon": "none"}),
+    (r"mergulhador|scuba|\bdiver\b", {
+        "outfit": "shirt", "headgear": "goggles", "cloth": "#2c3550", "pants": "#2c3550",
+        "gloves": "#2c3550", "leather": "#e0b52e", "boots": "#e0b52e", "backpack": True,
+        "weapon": "none"}),
+    (r"\bhacker", {
+        "outfit": "coat", "headgear": "hood", "extras": ["glasses"], "cloth": "#34384a",
+        "hat": "#2b2e3e",
+        "inner": "#4fbf6a", "weapon": "none"}),
+    (r"sucub[oa]|incubo|succubus", {
+        "outfit": "dress", "headgear": "horns", "wings": "bat", "tail": True, "hair": "long",
+        "hair_color": "#3a2038", "cloth": "#5a2446", "wing": "#8c2f4a", "skin": "#e0a0a8",
+        "weapon": "none"}),
+    (r"\bmedusa|gorgona|gorgon\b", {
+        "outfit": "dress", "hair": "snakes", "hair_color": "#4f9a4a", "skin": "#b9d69a",
+        "cloth": "#7a4a9c", "eye": "#c33025", "weapon": "none"}),
+    (r"ciclopes?|cyclops", {
+        "face": "cyclops", "outfit": "bare", "hair": "none", "weapon": "club", "bulk": 1.5,
+        "height": 1.12, "skin": "#7f8fb8", "pants": "#6a4a34"}),
+    (r"sem cabeca|headless", {"extras": ["headless"]}),
     (r"mendig|\bbeggar|sem.teto", {"outfit": "coat", "cloth": "#7a6a55", "pants": "#5a5048",
                                   "weapon": "none", "beard": True}),
     (r"ciborgue|cyborg", {"headgear": "goggles", "hair": "short"}),

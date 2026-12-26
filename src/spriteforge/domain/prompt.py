@@ -184,6 +184,38 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"rinocerontes?|rhinos?|rhinoceros", "rhino", 1.15, {
+        "skin": "#8b8d9a", "hair": "#666878", "belly": "#a9a5ac"}),
+    (r"hipopotamos?|hippos?|hippopotamus", "hippo", 1.1, {
+        "skin": "#8a7488", "hair": "#5f4c62", "belly": "#c99aa0"}),
+    (r"girafas?|giraffes?", "giraffe", 1.2, {
+        "skin": "#ecc06a", "hair": "#a05c2c", "belly": "#f6e0b0"}),
+    (r"zebras?", "zebra", 1.05, {"skin": "#f0eeea", "hair": "#322e3c", "belly": "#f0eeea"}),
+    (r"capivaras?|capybaras?", "capybara", 0.95, {
+        "skin": "#a8703c", "hair": "#8a5730", "belly": "#7a4c30"}),
+    (r"oncas?(?: pintadas?)?|jaguar(?:es|s)?|leopardos?|leopards?|guepardos?|cheetahs?", "jaguar", 1.0, {
+        "skin": "#e2a544", "hair": "#4a3028", "belly": "#f6e8cc"}),
+    (r"(?:ursos? )?pandas?", "panda", 1.05, {"skin": "#f2f0ec", "hair": "#322e3c", "belly": "#e2dfdc"}),
+    (r"triceratops|tricerat[oa]pos?", "triceratops", 1.15, {
+        "skin": "#6f9a5c", "hair": "#c8743c", "belly": "#d6cf9a"}),
+    (r"(?:dinossauros? )?(?:t.?rex|tiranossauros?)(?: rex)?|tyrannosaurus|dinossauros?|dinosaurs?|"
+     r"velociraptor(?:es|s)?|raptor(?:es|s)?", "trex", 1.15, {
+        "skin": "#6d8f42", "hair": "#a8502e", "belly": "#d9cf94", "eye": "#f0b82a"}),
+    (r"cangurus?|kangaroos?", "kangaroo", 1.05, {
+        "skin": "#bf7d48", "hair": "#6e4430", "belly": "#efd3a8"}),
+    (r"carac(?:ol|ois)|lesmas?|snails?", "snail", 0.9, {
+        "skin": "#d9b878", "hair": "#a8583a", "belly": "#e8a45c"}),
+    (r"flamingos?", "flamingo", 1.05, {"skin": "#f08a9c", "hair": "#d85a78", "belly": "#f4c0a8"}),
+    (r"elementa(?:l|is) d[eo] (?:fogo|lava|magma)|fire elementals?", "elemental", 1.1, {
+        "skin": "#e2562a", "hair": "#f09a2e", "belly": "#ffe88a"}),
+    (r"elementa(?:l|is) d[ea] (?:agua|gelo)|(?:water|ice) elementals?", "elemental", 1.1, {
+        "skin": "#3a86d0", "hair": "#74bdec", "belly": "#e2f6ff"}),
+    (r"elementa(?:l|is) d[ea] (?:terra|pedra|natureza)|earth elementals?", "elemental", 1.1, {
+        "skin": "#8a6444", "hair": "#6a9a48", "belly": "#d8c07a"}),
+    (r"elementa(?:l|is)(?: d[eo] (?:ar|vento|raio))?|(?:air|wind )?elementals?", "elemental", 1.1, {
+        "skin": "#a8b8d8", "hair": "#dce6f4", "belly": "#8a6ae0"}),
+    (r"araras?|tucanos?|macaws?|toucans?", "eagle", 0.95, {
+        "skin": "#2f6fce", "hair": "#2f6fce", "belly": "#f0b62e", "wing": "#2456a8", "gold": "#3a3444"}),
     (r"gorilas?|king kong|gorillas?", "gorilla", 1.1, {
         "skin": "#4a4757", "hair": "#34313f", "belly": "#8a7f88"}),
     (r"macac[oa]s?|macaquinh[oa]s?|chimpanzes?|mic[oa]s?|monkeys?|chimp", "monkey", 0.9, {
@@ -212,13 +244,13 @@ CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
         "skin": "#cf9c5c", "hair": "#8a5c36", "belly": "#e8c890"}),
     (r"vacas?|bois?|touros?|cows?|bull", "cow", 0.95, {
         "skin": "#efe9e2", "hair": "#3d3340", "belly": "#e8a69c", "boots": "#4a3b40"}),
-    (r"urs[oa]s?|bears?|panda", "bear", 1.05, {
+    (r"urs[oa]s?|bears?", "bear", 1.05, {
         "skin": "#7a4f35", "hair": "#4d3026", "belly": "#c79a70"}),
     (r"gat[oa]s?|gatinh[oa]s?|cats?|kitten", "cat", 0.95, {
         "skin": "#e08f3e", "hair": "#a85a28", "belly": "#f6e4cc", "eye": "#2f6b3c"}),
     (r"le(?:ao|oes|oas?)|lions?", "lion", 1.0, {
         "skin": "#d99f52", "hair": "#8a4a26", "belly": "#f3dcb4"}),
-    (r"tigres?|tigresas?|tigers?|onca|leopardo", "tiger", 1.0, {
+    (r"tigres?|tigresas?|tigers?", "tiger", 1.0, {
         "skin": "#e58a34", "hair": "#3a2a30", "belly": "#f7ead6"}),
     (r"elefantes?|elephants?|mamutes?|mammoth", "elephant", 1.2, {
         "skin": "#8c93a6", "hair": "#5d6378", "belly": "#c4a3a8"}),
@@ -534,7 +566,7 @@ def design_from_prompt(
     creature = find_creature(text) if creatures else None
     if creature:
         matched = True
-        white = {"urso polar": "#eef0f2", "polar bear": "#eef0f2", "panda": "#f2f0ec"}
+        white = {"urso polar": "#eef0f2", "polar bear": "#eef0f2"}
         for words, colour in white.items():
             if words in text:
                 creature[2].update({"skin": colour, "belly": "#d9dbe2", "hair": "#2f2d38"})
