@@ -264,12 +264,14 @@ class Assembler:
         elements.bits(layer, element, path, 0.05 * unit, unit, beat)
         return layer
 
-    def _energy(self, placed: Placed, size: float, beat: int = 0) -> Image.Image:
-        """Cel-shaded energy between the hands."""
+    def _energy(
+        self, placed: Placed, size: float, beat: int = 0, tip: str | None = None
+    ) -> Image.Image:
+        """Cel-shaded energy between the hands, or at the ``tip`` of a staff."""
         layer = Image.new("RGBA", placed.image.size)
         pen = ImageDraw.Draw(layer)
         hands = np.array([placed.points["wrist_r"], placed.points["wrist_l"]])
-        x, y = hands.mean(0)
+        x, y = placed.points[tip] if tip in placed.points else hands.mean(0)
         r = 0.075 * size * self.body * SOFT
         if self.element:
             return elements.flare(
@@ -388,7 +390,8 @@ class Assembler:
             if step.shot and not step.into and "aim_r" in placed.points:
                 effects.append(_overlay("muzzle", self._muzzle(placed, step, i), False))
             if step.glow:
-                effects.append(_overlay("energy", self._energy(placed, step.glow, i), False))
+                effects.append(_overlay("energy", self._energy(
+                    placed, step.glow, i, step.strike), False))
             elif self.element and step.phase == "active" and strike and STRONG.search(name):
                 effects.append(_overlay("element", self._burning(placed, strike, i), False))
             canvas = _shrink(placed.image)

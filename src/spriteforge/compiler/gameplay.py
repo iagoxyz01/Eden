@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 
 from spriteforge.contracts.models import FPS, BoxTrack, Feel, Gameplay, Window
 from spriteforge.domain.base import SpecModel
-from spriteforge.fighter import arms, clips
+from spriteforge.fighter import arms, books, clips
 
 # Clip names of this project -> names that any fighting game knows.
 ROLES = {
@@ -35,10 +35,10 @@ SPEED = {
     "special_uppercut": 0.6, "thrust": 0.9, "heavy_punch": 0.4, "knockdown": -1.1, "ko": -1.0,
     "thrown": -1.6, "super_combo": 0.7,
     "hit_heavy": -0.7, "tech_roll": 1.8, "fight_jump_forward": 1.15, "fight_jump_back": -1.15,
-    **clips.TRAVEL, **arms.TRAVEL,
+    **clips.TRAVEL, **arms.TRAVEL, **books.TRAVEL,
 }
 HOP = {"fight_jump": 0.62, "fight_jump_forward": 0.62, "fight_jump_back": 0.62, "jump": 0.62,
-       "special_uppercut": 0.75, "special_spin_kick": 0.2, **clips.LEAP}
+       "special_uppercut": 0.75, "special_spin_kick": 0.2, **clips.LEAP, **books.LEAP}
 _HEAVY = re.compile(r"heavy|uppercut|special|super|sweep|smash|combo_3|spin|axe|throw|slam|hammer|"
                     r"stomp|clap|quake|leaping|reap|torpedo|charge|pounce|flip|knee|rush|roll|hundred|dance|wheel")
 # Every drawing of these that hits is a hit of its own.

@@ -17,9 +17,9 @@ from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.domain.base import canonical_json
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.metadata import AssetMetadata, FrameMetadata
-from spriteforge.fighter import arms, clips
+from spriteforge.fighter import arms, books, clips
 from spriteforge.fighter.elements import icon, impact
-from spriteforge.fighter.gear import gear_of
+from spriteforge.fighter.gear import GEAR, gear_of
 from spriteforge.fighter.talents import Talents, told
 from spriteforge.render.background import background_layers, find_theme
 from spriteforge.scenery import scene as scenery
@@ -81,7 +81,8 @@ def _compact(
         name: places[i] for name, i in zip(effects, same[len(frames):], strict=True)}
 
 
-TRAVEL = {k: round(v / 1.3, 2) for k, v in {**clips.TRAVEL, **arms.TRAVEL}.items()}  # in arena sizes
+TRAVEL = {k: round(v / 1.3, 2) for k, v in {  # in arena sizes
+    **clips.TRAVEL, **arms.TRAVEL, **books.TRAVEL}.items()}
 # Where painted fighters can meet, made by the generator of scenery: (name in the list, text).
 ARENAS = (("Cidade com chuva", "cidade à noite com chuva"), ("Templo", "templo japonês ao entardecer"),
           ("Floresta", "floresta ao amanhecer com névoa"), ("Deserto", "deserto ao entardecer"),
@@ -95,7 +96,12 @@ def move_label(name: str, own: dict[str, str]) -> list[str]:
         return [own[name], "Golpes do personagem"]
     if name in OWN_MOVES:
         return list(OWN_MOVES[name])
+    if name in books.LABELS:
+        return list(books.LABELS[name])
     if name not in BUILTIN:
+        move, item = books.item_of(name)
+        if item:
+            return [f"{move_label(move, own)[0]} ({GEAR[item].label.lower()})", "Com arma do chão"]
         return [name.replace("_", " "), "Próprias"]
     info = describe(name)
     return [info["label"], info["category"]]
@@ -168,7 +174,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
     arenas = _arenas(images) if any(c["painted"] for c in characters) else []
     data = canonical_json({"characters": characters, "images": images, "arenas": arenas,
                            "own": sorted(OWN_MOVES),
-                           "push": TRAVEL, "hop": clips.LEAP}).replace("<", "\\u003c")
+                           "push": TRAVEL, "hop": {**clips.LEAP, **books.LEAP}}).replace("<", "\\u003c")
     return TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)
 
 

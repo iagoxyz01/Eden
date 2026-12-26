@@ -65,6 +65,12 @@ class GenerationRequest(SpecModel):
     talents: str = Field(
         default="", max_length=4000,
         description="Powers, abilities, moves and fighting style of a painted fighter, as text")
+    genre: str = Field(default="luta", max_length=40, description=(
+        "Kind of game of a painted fighter, which decides its moves: luta, briga_de_rua, rpg_turnos"))
+    role: Literal["hero", "enemy", "boss"] = Field(
+        default="hero", description="An enemy has fewer moves than a hero, so it is made sooner")
+    pickups: list[str] | None = Field(default=None, max_length=4, description=(
+        "Weapons that the fighter can take from the floor; none: those that the game usually has"))
     tileset: TilesetSpec | None = None
     output: OutputOptions = Field(default_factory=OutputOptions)
 

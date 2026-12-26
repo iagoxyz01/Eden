@@ -8,7 +8,7 @@ import re
 import shutil
 import time
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -53,14 +53,17 @@ from spriteforge.fighter import (
     skirt,
     torso,
 )
+from spriteforge.fighter.arms import STYLES
 from spriteforge.fighter.assemble import LARGEST, Assembler, Drawing
-from spriteforge.fighter.clips import CLAWED, moves_of
+from spriteforge.fighter.books import BOOKS, PAINTED
+from spriteforge.fighter.clips import CLAWED, EXTRA_CLIPS, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for, timed
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
 from spriteforge.fighter.puppet import Pieces
+from spriteforge.fighter.roles import Cast, Picked, special_moves
 from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
@@ -356,6 +359,12 @@ class SpriteForge:
         before = before or Painted()
         if {request.physique or DEFAULT, *request.parts.values()} - set(PHYSIQUES):
             raise ValueError(f"físico desconhecido; use um destes: {', '.join(PHYSIQUES)}")
+        if request.genre not in PAINTED:
+            raise ValueError(f"os lutadores pintados servem para: {', '.join(PAINTED)}")
+        book = BOOKS.get(request.genre)
+        if any(n not in GEAR or not GEAR[n].weapon for n in request.pickups or ()):
+            raise ValueError("só dá para pegar armas do chão; use algumas destas: "
+                             + ", ".join(g.name for g in GEAR.values() if g.weapon and g.ready))
         if set(request.gear or ()) - set(GEAR):
             raise ValueError(f"equipamento desconhecido; use um destes: {', '.join(GEAR)}")
         name = request.backend
@@ -378,7 +387,7 @@ class SpriteForge:
                       "lobisomem", text, flags=re.IGNORECASE)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
-            style="anime", view="side", backend=name, overwrite=True, genre="luta",
+            style="anime", view="side", backend=name, overwrite=True, genre=request.genre,
             fit=False)
         spec.prompt = request.prompt
         if spec.appearance.rig != "humanoid":
@@ -419,6 +428,16 @@ class SpriteForge:
         school = talents.school
         moves = moves_of(physique.name, school.moves if school else (),
                          school.instead if school else None, talents.names)
+        cast = None
+        items: list[str] = []
+        if book:
+            weapon = next((n for n in gear if GEAR[n].weapon), None)
+            cast = Cast(book, request.role, special_moves(
+                moves, EXTRA_CLIPS, talents.names, STYLES[weapon].extras if weapon else ()))
+            moves = {**moves, **book.own}
+            if book.with_item and not weapon and (request.pickups is not None or request.role == "hero"):
+                items = list(dict.fromkeys(
+                    request.pickups if request.pickups is not None else book.pickups))
         if only is not None and name != "kit":
             raise ValueError("só o motor kit faz alguns golpes de cada vez")
         torch_based = not backend.model_id.startswith("spriteforge/")
@@ -435,7 +454,11 @@ class SpriteForge:
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
             poses = None
             if only is not None:
-                plan = timed(moves, gear, physique, kit.poses_of(drawn, parts))
+                plan = timed(moves, gear, physique, kit.poses_of(drawn, parts), cast)
+                for item in items:
+                    assert book
+                    plan |= timed(moves, [*gear, item], physique,
+                                  kit.poses_of(drawn, parts), Picked(book))
                 if set(only) - set(plan) or not only:
                     raise ValueError(f"golpe desconhecido; use alguns destes: {', '.join(plan)}")
                 poses = poses_for(plan[n] for n in only) - set(before.poses)
@@ -567,11 +590,20 @@ class SpriteForge:
         step(0.88, "Montando as animações")
         tall = round(FIGHTER_BODY * stature)
         drawings = {**before.poses, **drawings}
-        names = list(timed(moves, gear, physique, drawings))
+        names = list(timed(moves, gear, physique, drawings, cast))
         sofar = Painted(drawings, before.pieces)
+        base, own_colours = drawings, read_colors(text)[0]
         drawings, clips = dress(
-            drawings, moves, gear, physique, parts, cloths, only, sofar.pieces, scales,
-            read_colors(text)[0])
+            base, moves, gear, physique, parts, cloths, only, sofar.pieces, scales, own_colours, cast)
+        for item in items:  # the same body again, with a thing from the floor in its hand
+            assert book
+            taken = Picked(book)
+            names += timed(moves, [*gear, item], physique, base, taken)
+            held, more = dress(base, moves, [*gear, item], physique, parts, cloths, only,
+                               sofar.pieces, scales, own_colours, taken)
+            drawings |= {f"{key}~{item}": drawing for key, drawing in held.items()}
+            clips |= {name: replace(clip, steps=[
+                replace(s, pose=f"{s.pose}~{item}") for s in clip.steps]) for name, clip in more.items()}
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         own = spec.appearance.materials
