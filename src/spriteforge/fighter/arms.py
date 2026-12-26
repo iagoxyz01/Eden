@@ -492,6 +492,40 @@ def _heavy() -> dict[str, Clip]:
     }
 
 
+# --- chainsaws ------------------------------------------------------------------------------------
+_SAW = 0.24  # the far hand holds the handle on top of the engine
+
+
+def _saw() -> dict[str, Clip]:
+    """Swings with both hands on the engine, and a blade that stays in and shakes as it grinds."""
+    both = {name: replace(clip, steps=[
+        replace(s, hold=replace(s.hold, two=_SAW, far=None)) if s.hold else s for s in clip.steps])
+        for name, clip in _heavy().items()}
+    back = _s("idle3", 60)
+    pull = _h(-92, 0.5, 12, _SAW)
+
+    def grind(pose: str, times: int, blade: float, dx: float, last: int = 60) -> list[Step]:
+        return [_s(pose, last if i == times - 1 else 34, dx + 0.012 * i,
+                   hold=_h(blade - 72 + 4 * (i % 2), 0.6 + 0.03 * (i % 2), blade + 5 * (i % 2), _SAW),
+                   strike=_BLADE) for i in range(times)]
+
+    return both | {
+        "light_punch": _swing([_s("strong_1", 44, hold=pull)], grind("strong_2", 2, 4, 0.04), [back]),
+        "crouch_light_punch": _swing([_s("crouch", 40, hold=pull)], grind("low_jab", 2, 0, 0.03),
+                                     [_s("crouch", 50)]),
+        "special_barrage": _swing(
+            [_s("strong_1", 60, -0.02, hold=_h(-100, 0.5, 40, _SAW))],
+            [*grind("strong_2", 6, 8, 0.05), *grind("lunge", 4, 18, 0.14, 90)],
+            [_s("strong_2", 50, 0.08), back],
+        ),
+        "special_rush": _swing(
+            [_s("crouch", 60, -0.03, hold=pull), _s("dash", 45, 0.04, hold=pull)],
+            [_s("dash", 45, 0.1, hold=pull, sx=1.04), *grind("lunge", 5, 6, 0.16, 90)],
+            [_s("strong_2", 50, 0.1), back],
+        ),
+    }
+
+
 # --- scythes --------------------------------------------------------------------------------------
 def _scythe() -> dict[str, Clip]:
     out = _heavy()
@@ -972,6 +1006,16 @@ _SCYTHE = replace(
     extras=("reap", "blade_dance", "leaping_cut"),
     tempo=1.0,
 )
+_CHAINSAW = replace(
+    _HEAVY,
+    stance=_h(-88, 0.45, 24, _SAW),
+    guard=_h(-40, 0.5, 78, _SAW),
+    low=_h(-84, 0.45, 20, _SAW),
+    show=_h(70, 0.92, 88),
+    rest=_h(-70, 0.6, 60),
+    clips=_saw,
+    tempo=1.08,
+)
 _DAGGER = Style(
     stance=_h(-46, 0.5, 30, None, (-8, 0.62)),
     kick=_h(-120, 0.7, 200, None, (-12, 0.62)),
@@ -1089,6 +1133,8 @@ STYLES = {
     "cano": _CLUB,
     "chave": _CLUB,
     "pe_de_cabra": _CLUB,
+    "motosserra": _CHAINSAW,
+    "guarda_chuva": _SWORD,
     "garrafa": _DAGGER,
     "kunai": _DAGGER,
     "kunais": _TWINS,

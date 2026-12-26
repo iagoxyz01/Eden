@@ -40,7 +40,7 @@ from spriteforge.fighter import (
 )
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
-from spriteforge.fighter.gear import gear_of
+from spriteforge.fighter.gear import GEAR, gear_of
 from spriteforge.fighter.hybrid import (
     _capsules,
     _spot,
@@ -1570,6 +1570,25 @@ def test_kunai_and_shield_come_from_the_text(prompt: str, names: list[str]) -> N
 ])
 def test_only_the_weapon_named_burns(prompt: str, name: str, element: str) -> None:
     assert gear.element_of(prompt, name) == element
+
+
+@pytest.mark.parametrize(("prompt", "name"), [
+    ("lenhador com motosserra", "motosserra"), ("sobrevivente com moto serra", "motosserra"),
+    ("palhaço com guarda-chuva", "guarda_chuva"), ("lady with an umbrella", "guarda_chuva"),
+])
+def test_chainsaw_and_umbrella_are_weapons(prompt: str, name: str) -> None:
+    assert gear_of(prompt) == [name]
+    assert GEAR[name].ready
+    assert not clothes.not_drawn(prompt)
+
+
+def test_the_colour_of_a_chainsaw_goes_on_its_case() -> None:
+    assert read_colors("lenhador com moto serra verde")[0] == {"weapon": "#3f9a4a"}
+    assert read_colors("palhaço com guarda-chuva vermelho")[0] == {"weapon": "#c23b3b"}
+    plain_one, green = (gear._art("motosserra", "", c)[..., :3].astype(int) for c in ("", "#3f9a4a"))
+    changed = (plain_one != green).any(-1)
+    assert 0.1 < changed.mean() < 0.5  # the case, and neither the blade nor the handles
+    assert (green[changed][:, 1] >= green[changed][:, 0]).all()
 
 
 def test_a_cyborg_is_a_person_with_a_metal_arm() -> None:

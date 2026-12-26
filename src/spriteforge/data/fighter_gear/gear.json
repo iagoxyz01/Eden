@@ -85,5 +85,11 @@
  },
  "escudo": {
   "y": 0.5
+ },
+ "motosserra": {
+  "y": 0.418
+ },
+ "guarda_chuva": {
+  "y": 0.351
  }
 }

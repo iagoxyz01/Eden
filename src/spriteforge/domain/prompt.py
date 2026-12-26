@@ -88,6 +88,7 @@ THINGS = {
     "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
     "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
     "taco": "weapon", "cano": "weapon", "garrafa": "weapon", "bottle": "weapon",
+    "motosserra": "weapon", "sombrinha": "weapon", "umbrella": "weapon",
     "foice": "weapon", "scythe": "weapon", "lamina": "weapon", "blade": "weapon",
     "pistola": "weapon", "pistol": "weapon", "arma": "weapon", "weapon": "weapon",
 }
@@ -471,6 +472,8 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
     text = re.sub(r"black[ -]?power", "afro", normalise(text))  # a haircut, not a colour
     text = re.sub(r"pele (?:negra|preta)|black skin", "", text)  # brown, see design_from_prompt
     text = re.sub(r"rabo de cavalo|pony ?tail", "cabelo", text)
+    text = re.sub(r"guarda.?chuvas?", "sombrinha", text)
+    text = re.sub(r"moto.?ss?erras?|chain.?saws?", "motosserra", text)
     words = re.findall(r"[a-z]+", text)
     over = any(w.startswith(_OVER_A_SHIRT) for w in words)
     bound: dict[str, str] = {}

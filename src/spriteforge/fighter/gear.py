@@ -95,6 +95,9 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("chave", "Chave inglesa", "smash", .46, .12,
          r"chaves? (?:inglesas?|grifo|de cano)|grifo de encanador|wrench"),
     Gear("pe_de_cabra", "Pé de cabra", "smash", .52, .12, r"pes? de cabra|crowbar"),
+    Gear("motosserra", "Motosserra", "smash", .62, .13, r"moto.?ss?erras?|chain.?saws?"),
+    Gear("guarda_chuva", "Guarda-chuva", "slash", .54, .1,
+         r"guarda.?chuvas?|sombrinhas?|umbrellas?"),
     Gear("garrafa", "Garrafa quebrada", "slash", .28, .16, r"garrafas?(?: quebradas?)?|broken bottle"),
     Gear("pistola", "Pistola", "thrust", .24, .15,
          r"pistola|revolver|pistol|handgun|gun|pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger",
@@ -179,19 +182,24 @@ def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
     return [*out, *own]
 
 
+# The part of a thing that takes the colour of the text, where that is not its metal: the painted
+# field of a shield, the case of a chainsaw, the cloth of an umbrella.
+_FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "guarda_chuva": (2, 0)}
+
+
 @lru_cache(maxsize=32)
 def _art(name: str, tint: str = "", colour: str = "") -> Rgba:
     with Image.open(FOLDER / f"{name}.webp") as image:
         art = np.asarray(image.convert("RGBA"))
     if colour:
-        return _coloured(art, colour, field=name == "escudo")
+        return _coloured(art, colour, _FIELD.get(name))
     return hide.dyed(art, tint) if tint else art
 
 
-def _coloured(art: Rgba, colour: str, field: bool = False) -> Rgba:
+def _coloured(art: Rgba, colour: str, field: tuple[int, int] | None = None) -> Rgba:
     """The metal of a weapon in another colour, or all of a thing that has none, such as a wing.
 
-    Of a shield it is the ``field`` inside the rim.
+    Of some it is a ``field``: where one channel, counted from red, is well above another.
     """
     rgb = art[..., :3].astype(np.float32)
     light, dull = rgb.max(-1), rgb.max(-1) - rgb.min(-1)
@@ -201,7 +209,8 @@ def _coloured(art: Rgba, colour: str, field: bool = False) -> Rgba:
     gem = drawn & (rgb[..., 2] > 1.3 * rgb[..., 0]) & (dull > 0.4 * light)
     part = metal if metal.sum() > 0.25 * drawn.sum() else drawn & ~gem
     if field:
-        part = gem
+        more, less = field
+        part = drawn & (rgb[..., more] > 1.3 * rgb[..., less]) & (dull > 0.4 * light)
     if not part.any():
         return art
     shade = light / max(float(np.percentile(light[part], 70)), 1.0)
