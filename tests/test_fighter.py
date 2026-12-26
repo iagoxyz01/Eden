@@ -1456,3 +1456,14 @@ def test_the_sash_of_a_creature_goes_on_where_a_hand_lay_on_it() -> None:
     rows = np.flatnonzero(sash.any(1))
     widest = max((np.ptp(np.flatnonzero(sash[r])) + 1) / np.ptp(np.flatnonzero(full[r])) for r in rows)
     assert widest > 0.8  # from the back to the front, not only beside the hand
+
+
+@pytest.mark.parametrize("pose", ["run3", "box_dip"])
+def test_the_far_arm_of_another_creature_hangs_from_the_shoulder(pose: str) -> None:
+    arms = {"arm_near": "gorila", "arm_far": "crocodilo"}
+    mixed = kit.paint(COLOURS, "leao", arms, poses=[pose])[pose]
+    solid = mixed.image[..., 3] > 128
+    assert solid[~largest(solid, 0.9)].sum() < 0.002 * solid.sum()
+    far = {"r": "l", "l": "r"}[near_side(mixed.joints)]
+    x, y = _spot(mixed, (mixed.joints[f"shoulder_{far}"] + mixed.joints[f"elbow_{far}"]) / 2)
+    assert solid[round(y) - 4: round(y) + 5, round(x) - 4: round(x) + 5].mean() > 0.9

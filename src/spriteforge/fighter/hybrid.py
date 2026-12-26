@@ -243,6 +243,14 @@ def graft(
         layer = Image.new("RGBA", size)
         layer.paste(Image.fromarray(own), (margin, margin))
         layers[part] = layer
+    if "arm_far" in donors:
+        far = {"r": "l", "l": "r"}[near_side(base.joints)]
+        points = [np.array(ground) + joints[f"{n}_{far}"][:2] * (base.scale, -base.scale)
+                  for n in ("shoulder", "elbow", "wrist")]
+        front = np.zeros((size[1], size[0]), bool)
+        for part in order[order.index("arm_far") + 1:]:
+            front |= np.asarray(layers[part].getchannel("A")) > 128
+        layers["arm_far"] = _hung(layers["arm_far"], points, base.scale, front)
     canvas = Image.new("RGBA", size)
     map_ = np.zeros((size[1], size[0]), np.uint8)
     for part in order:
@@ -745,6 +753,45 @@ def _donated(
     a = np.asarray(moved, np.float32)
     a = np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0), a[..., 3]])
     return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+
+
+def _hung(arm: Image.Image, points: list[np.ndarray], scale: float, front: np.ndarray) -> Image.Image:
+    """The far arm with its upper half, which the wider chest of its owner was hiding.
+
+    ``front`` is what goes before it. An arm that comes out from there needs nothing.
+    """
+    art = np.array(arm)
+    art[~largest(art[..., 3] > 0, 0.1)] = 0
+    shoulder, elbow, wrist = points
+    there = art[..., 3] > 128
+    y, x = np.mgrid[: there.shape[0], : there.shape[1]]
+
+    def at(point: np.ndarray, reach: float) -> bool:
+        return bool((there & (np.hypot(x - point[0], y - point[1]) < reach)).any())
+
+    bare = [t for t in np.linspace(0.1, 1, 10)
+            if not at(shoulder + (elbow - shoulder) * t, 0.012 * scale)]
+    tucked = (there & front).sum() > (0.05 * scale) ** 2
+    if not bare or not at(wrist, 0.05 * scale) or tucked:
+        return Image.fromarray(art)
+    # It goes only to where the drawn part begins.
+    start = np.where(there, np.hypot(x - shoulder[0], y - shoulder[1]), np.inf)
+    first = np.unravel_index(int(start.argmin()), start.shape)
+    begin = there & (np.hypot(x - first[1], y - first[0]) < 0.06 * scale)
+    end = np.array([x[begin].mean(), y[begin].mean()])
+    lower = there & (_along(x, y, elbow, wrist) < 0.12 * scale)
+    length = max(float(np.hypot(*(wrist - elbow))), 1.0)
+    thick = float(np.clip(lower.sum() / length / 2, 0.03 * scale, 0.055 * scale))
+    tones = art[there][:, :3]
+    light = tones.max(-1)
+    tone = np.median(tones[light >= np.quantile(light, 0.4)], 0)
+    away = _along(x, y, shoulder, end)
+    ink = max(0.005 * scale, 1.5)
+    new = (away < thick * 1.05) & (art[..., 3] < 128)
+    art[new, :3] = tone * 0.9
+    art[new & (away > thick * 1.05 - ink), :3] = tone * 0.2
+    art[new, 3] = 255
+    return Image.fromarray(art)
 
 
 def _nape(donor: Drawing, physique: Physique, size: tuple[int, int]) -> np.ndarray:
