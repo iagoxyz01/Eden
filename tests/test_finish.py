@@ -7,11 +7,11 @@ from PIL import Image, ImageDraw
 from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import armour, boxing, kit
+from spriteforge.fighter import armour, boxing, kit, puppet
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.finish import finish
 from spriteforge.fighter.gear import timed
-from spriteforge.fighter.hybrid import without_arms
+from spriteforge.fighter.hybrid import largest, without_arms
 from spriteforge.fighter.physique import PHYSIQUES
 
 UNIT = 400.0
@@ -84,3 +84,15 @@ def test_a_wolf_reaches_its_high_kick_without_a_torn_drawing_between() -> None:
     assert not any(s.into and "high_kick" in (s.pose, s.into) for s in steps)
     person = timed(moves_of("atletico"), [], PHYSIQUES["atletico"], kit.poses_of("atletico", {}))
     assert any(s.into == "high_kick" for s in person["heavy_kick"].steps)
+
+
+def test_an_arm_that_unfolds_shows_no_part_of_itself_twice():
+    art = Image.new("RGBA", (240, 240))
+    draw = ImageDraw.Draw(art)
+    draw.line([(60, 60), (60, 160)], fill=(200, 150, 90, 255), width=36)
+    draw.line([(60, 160), (100, 60)], fill=(200, 150, 90, 255), width=36)
+    old = [np.array(p, float) for p in ((60, 60), (60, 160), (100, 60))]
+    new = [np.array(p, float) for p in ((60, 60), (130, 130), (180, 190))]
+    solid = puppet.chain(np.array(art), old, new).pixels[..., 3] > 60
+    assert solid.sum() > 3000
+    assert not (solid & ~largest(solid)).any()

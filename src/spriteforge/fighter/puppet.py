@@ -47,6 +47,8 @@ _LEAN = 0.1  # how far a shoulder goes with its arm, in body heights
 _FIST = 0.03  # from a wrist to the middle of its fist
 _HAND = 0.06  # from a wrist to the knuckles
 _SWAY = 0.05  # joints that move less than this take the whole drawing along, uncut
+_NO_HAND, _FIST_DRAWN = 12, 0.12  # what a missing hand counts for, and the share that must show
+_MOSTLY = 0.88  # of a borrowed arm stays when it is cleaned
 _HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
 _COVERED = 0.15  # the share of a head behind an arm from which the head of the stance replaces it
 _FAR_LIGHT = 0.78  # the far side lies in the shade
@@ -475,10 +477,14 @@ class Puppet:
         source = _spots(drawing.ground, drawing.scale, bones(best))
         source[2] = _drawn_wrist(art, source[1], source[2], drawing.scale)
         art = _slim(art, source, 0.075 * self.physique.body.bulk * drawing.scale)
-        if tidy:
-            art = _without_slivers(art, round(0.014 * drawing.scale))
+        if tidy or self.twins:
+            clean = _without_slivers(art, round(0.014 * drawing.scale))
+            # the bones of a skeleton are as thin as a scrap
+            if tidy or (clean[..., 3] > 128).sum() > _MOSTLY * (art[..., 3] > 128).sum():
+                art = clean
         if not hand or self.twins:
             art = _cut_beyond(art, source, 0.012 * drawing.scale)
+        art[~largest(art[..., 3] > 60)] = 0  # what was cut off along the way does not fly beside it
         spots = _spots(ground, scale, goal)
         layer = chain(art, source, spots, flip=bend * _bend(bones(best)) < 0)
         if hand and self.twins:  # drawn hands lie before a chin or a chest; this one is always whole
@@ -512,6 +518,13 @@ class Puppet:
                         missing += 4 * int((~drawn[:6]).sum())
                     elif not off:  # and the hand floats beside an arm that ends too soon
                         missing += 6 * int((~drawn[14:]).sum())
+            knuckles = wrist + (wrist - elbow) / max(float(np.hypot(*(wrist - elbow))), 1e-6) * (
+                0.5 * _HAND * drawing.scale)
+            x, y = np.round(knuckles).astype(int)
+            r = round(0.5 * _HAND * drawing.scale)
+            fist = art[max(y - r, 0):max(y + r, 0), max(x - r, 0):max(x + r, 0), 3] > 128
+            if fist.sum() < _FIST_DRAWN * (2 * r) ** 2:  # the other arm or the chin took the hand
+                missing += _NO_HAND
             strange = 0.0
             if self.physique.creature:  # one hide all over; people have sleeves and bandages
                 hide = art[::4, ::4][art[::4, ::4, 3] > 200][:, :3].astype(float)
@@ -791,8 +804,10 @@ def chain(art: Rgba, old: Sequence[Vec], new: Sequence[Vec], flip: bool = False)
     soft = 0.09 * float(np.hypot(*(old[1] - old[0]))) + 6
     share = np.clip(((x - new[1][0]) * middle[0] + (y - new[1][1]) * middle[1]) / soft * 0.5 + 0.5, 0, 1)
     share = share * share * (3 - 2 * share)
-    return Layer(sample(art, found[0][0] * (1 - share) + found[1][0] * share,
-                        found[0][1] * (1 - share) + found[1][1] * share), x0, y0)
+    made = sample(art, found[0][0] * (1 - share) + found[1][0] * share,
+                  found[0][1] * (1 - share) + found[1][1] * share)
+    made[~grow(largest(made[..., 3] > 60), 5)] = 0  # an arm that unfolds shows bits of itself twice
+    return Layer(made, x0, y0)
 
 
 def _over(below: Layer, above: Layer) -> Layer:

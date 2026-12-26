@@ -375,6 +375,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         shown = (made | gap) & (painted[..., 3] > 200)
         out[shown] = painted[shown]
         made |= shown
+    if physique.creature:
         pin = _pinholes(out[..., 3] > 0, 2 * round(0.02 * drawing.scale) + 1)
         hips = [_spot(drawing, drawing.joints[f"hip_{side}"]) for side in "rl"]
         near_hips = np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hips)) < 0.15 * drawing.scale
@@ -383,6 +384,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if pin.any():  # at the hip, where the hand hid both the sash and the trousers
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
+    if drawing.chest is not None and physique.creature:
         # Half clear marks where the painter saw nothing, but an arm needs its shoulder to hang from.
         empty = made & (painted[..., 3] > 60) & (painted[..., 3] < 140)
         for side in "rl":
