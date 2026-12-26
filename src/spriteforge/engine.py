@@ -1112,12 +1112,13 @@ class SpriteForge:
                 for f in meta.frames for e in f.effects}))
         return playtest_page(items)
 
-    def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None) -> str:
+    def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None,
+              scene: str = "", seed: int = 1) -> str:
         """An HTML page with a level to play. A character plays the one of its own kind of game."""
         genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
         if genre not in LEVELS:
             raise NotFound(f"no level for {genre!r}; there are levels for: {', '.join(LEVELS)}")
-        return level_page(genre, hero, spec)
+        return level_page(genre, hero, spec, scene, seed)
 
     def summary(
         self, asset_id: str, *, metadata: AssetMetadata | None = None, compact: bool = False

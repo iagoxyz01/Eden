@@ -17,7 +17,18 @@ from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.engine import SpriteForge
-from spriteforge.level import LEVELS, ROWS, SIGNS, Level, character_for, level_page, saved_character
+from spriteforge.level import (
+    LEVELS,
+    ROWS,
+    SCENES,
+    SIGNS,
+    Level,
+    character_for,
+    find_scene,
+    level_page,
+    plan_level,
+    saved_character,
+)
 
 GENRE_NAMES = list(LEVELS)
 
@@ -42,8 +53,10 @@ def test_a_plan_is_complete(level: Level) -> None:
 
 
 @pytest.mark.parametrize("genre", [g for g in GENRE_NAMES if LEVELS[g].mode != "fly"])
-def test_no_hole_is_wider_than_a_jump_and_no_step_is_too_high(genre: str) -> None:
-    rows = LEVELS[genre].rows
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_no_hole_is_wider_than_a_jump_and_no_step_is_too_high(genre: str, seed: int) -> None:
+    rows = plan_level(genre, seed=seed).rows
+    assert all(rows[6][x] == "#" for x, c in enumerate(rows[5]) if c in "tch^F")  # nothing floats
     walk = rows[6] * 2 if LEVELS[genre].mode == "run" else rows[6]  # the race starts over at the end
     assert max(map(len, re.findall(" +", walk)), default=0) <= 3
     for x in range(len(rows[0])):
@@ -88,8 +101,39 @@ def test_an_unknown_ship_is_refused() -> None:
         level_page("nave_lateral", spec=character_for("ninja", 64, "luta", ("idle",)))
 
 
+def test_every_seed_is_a_way_of_its_own_with_the_same_length() -> None:
+    for genre in LEVELS:
+        ways = [plan_level(genre, seed=n).rows for n in range(1, 7)]
+        assert ways[1] == plan_level(genre, seed=2).rows
+        assert len({tuple(w) for w in ways}) >= 5
+        assert plan_level(genre).rows == LEVELS[genre].rows
+        assert all(w[y][:8] == ways[0][y][:8] for w in ways for y in range(ROWS))  # the same start
+        for sign in "BF":
+            assert len({"".join(w).count(sign) for w in ways}) == 1
+
+
+@pytest.mark.parametrize(("text", "scene"), [
+    ("raposa ninja no deserto", "deserto"), ("cavaleiro na neve", "neve"),
+    ("fox in the cave", "caverna"),
+    ("mago em um vulcão", "vulcao"), ("golem de gelo", ""), ("ninja da noite", "")])
+def test_the_text_names_the_place(text: str, scene: str) -> None:
+    assert find_scene(text) == scene
+
+
+def test_a_place_changes_what_one_sees_and_meets() -> None:
+    plain, snow = plan_level("plataforma"), plan_level("plataforma", "neve")
+    assert snow.rows == plain.rows and snow.boss != plain.boss
+    assert snow.background == "neve"
+    assert not {f.prompt for f in snow.foes} & {f.prompt for f in plain.foes}
+    assert "deserto" in carried(level_page("corrida_infinita", "ninja no deserto"))["level"]["title"]
+    for genre, place in (("plataforma", "xyzzy"), ("nave_lateral", "neve")):
+        with pytest.raises(ValueError):
+            plan_level(genre, place)
+
+
 def test_every_enemy_is_known() -> None:
-    for level in LEVELS.values():
+    places = [plan_level(g, s) for g in LEVELS if LEVELS[g].mode != "fly" for s in SCENES]
+    for level in (*LEVELS.values(), *places):
         if level.mode != "fly":
             for foe in (*level.foes, *([level.boss] if level.boss else [])):
                 assert not design_from_prompt(foe.prompt, 1).unmatched, foe.prompt
@@ -110,6 +154,9 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
     with TestClient(create_app(settings)) as client:
         plan = client.get("/v1/genres/plataforma/level").json()
         assert plan["schema"] == "eden/level@1" and len(plan["cells"]) == ROWS
+        other = client.get("/v1/genres/plataforma/level?scene=neve&seed=3").json()
+        assert other["cells"] != plan["cells"] and other["boss"] != plan["boss"]
+        assert client.get("/v1/genres/plataforma/level?scene=xyzzy").status_code == 422
         assert client.get("/v1/genres/fazenda/level").status_code == 404
         assert client.get("/v1/genres/fazenda/level.html").status_code == 404
         page = client.get("/v1/genres/corrida_infinita/level.html", params={"hero": "robô vermelho"})

@@ -20,7 +20,7 @@ from spriteforge.fighter import heads, kit
 from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
-from spriteforge.level import LEVELS
+from spriteforge.level import LEVELS, plan_level
 from spriteforge.licenses import load_registry
 from spriteforge.overworld.cast import games
 from spriteforge.pixel.grid import GRID_SIZES
@@ -108,21 +108,22 @@ def genre_cast(
 
 
 @router.get("/genres/{name}/level")
-def genre_level(name: str) -> dict[str, Any]:
+def genre_level(name: str, scene: str = "", seed: int = Query(default=1, ge=0)) -> dict[str, Any]:
     """The plan of a level seen from the side: ground, items, enemies and boss, as rows of signs."""
     get_genre(name)
     if name not in LEVELS:
         raise NotFound(f"no level for {name!r}; there are levels for: {', '.join(LEVELS)}")
-    return LEVELS[name].data()
+    return plan_level(name, scene, seed).data()
 
 
 @router.get("/genres/{name}/level.html", response_class=HTMLResponse)
 def genre_level_page(
-    name: str, forge: Forge, hero: str = Query(default="", max_length=2000)
+    name: str, forge: Forge, hero: str = Query(default="", max_length=2000), scene: str = "",
+    seed: int = Query(default=1, ge=0),
 ) -> HTMLResponse:
     """The same level, ready to play. ``hero`` describes who plays it."""
     get_genre(name)
-    return HTMLResponse(forge.level(name, hero))
+    return HTMLResponse(forge.level(name, hero, scene=scene, seed=seed))
 
 
 @router.get("/models")

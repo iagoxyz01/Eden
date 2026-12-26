@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import base64
 import math
-from dataclasses import dataclass
+import random
+import re
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -21,7 +23,7 @@ from spriteforge.domain.base import canonical_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
-from spriteforge.domain.prompt import design_from_prompt
+from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.render.character import fit_body_scale, render_character
@@ -117,9 +119,27 @@ _CAVES = (
     "   oo     3    oo   ",
     "  ####        ####  ",
     "                    ",
-    "1     0  t   1    h ",
+    "1  t  0      1    h ",
     "########   #########",
     "########   #########")
+_STAIRS = (
+    "                    ",
+    "              o     ",
+    "             ###    ",
+    "        oo          ",
+    "       ####     2   ",
+    "  0  t          1   ",
+    "############  ######",
+    "############  ######")
+_WALL = (
+    "                    ",
+    "                    ",
+    "         g          ",
+    "    3               ",
+    "        ###    o    ",
+    "  1     ###  ^^   0 ",
+    "####################",
+    "####################")
 _THRONE = (
     "                        ",
     "                        ",
@@ -202,6 +222,9 @@ _SPACE = (
     "                      3           4        0               2       3                ",
     "                                                                                    ")
 
+# What fills the middle of a level when another seed asks for another way through it.
+_POOLS = {"plataforma": (_PITS, _THORNS, _CAVES, _STAIRS, _WALL), "tiro": (_STREET, _ROOFS, _NEST),
+          "corrida_infinita": (_HURDLES, _LEAPS, _FLOCK)}
 _JUMPER = ("idle", "run", "jump", "fall", "double_jump", "attack", "hurt", "death", "victory")
 _SOLDIER = ("idle", "run", "jump", "fall", "shoot", "run_shoot", "jump_shoot", "crouch_shoot",
             "shoot_up", "hurt", "death", "victory")
@@ -229,6 +252,122 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
               Foe("asteroide girando", "fly", 40, 3), Foe("missil", "fly", 36)),
           Foe("encouraçado espacial", "fly", 160, 40, shoots=True)),
 )}
+
+
+@dataclass(frozen=True)
+class Scene:
+    """A place: what one sees, walks on and meets there."""
+
+    name: str
+    words: str
+    title: str  # as in "Reino da neve"
+    background: str
+    ground: str
+    decor: tuple[str, int, int]
+    walker: str
+    spiked: str
+    slow: str
+    flyer: str
+    boss: str
+    soldier: str  # the one on foot in the shooter
+
+
+SCENES = {s.name: s for s in (
+    Scene("floresta", r"florestas?|bosques?|forest|campos?",
+          "da floresta", "floresta", "grama sobre terra",
+          ("arvore", 72, 80), "cogumelo", "tartaruga", "slime verde", "morcego", "rei cogumelo",
+          "goblin"),
+    Scene("deserto", r"desertos?|desert|dunas?|praias?",
+          "do deserto", "deserto", "areia sobre terra",
+          ("cacto", 56, 64), "escorpião", "ouriço", "cobra", "olho voador", "escorpião gigante",
+          "múmia"),
+    Scene("neve", r"neves?|nevad[oa]|gelo|inverno|snow|ice|winter",
+          "da neve", "neve", "neve sobre terra",
+          ("pinheiro", 60, 80), "pinguim", "ouriço azul", "slime azul", "morcego branco",
+          "golem de gelo", "esqueleto sem arma"),
+    Scene("caverna", r"cavernas?|masmorras?|cave|dungeon",
+          "da caverna", "caverna", "pedra",
+          ("tocha", 32, 56), "aranha", "tartaruga cinza", "slime roxo", "morcego", "golem de pedra",
+          "esqueleto sem arma"),
+    Scene("vulcao", r"vulc(?:ao|oes)|lava|magma|inferno|volcano|hell",
+          "do vulcão", "vulcão", "pedra escura",
+          ("arvore seca", 72, 80), "caranguejo", "ouriço vermelho", "slime vermelho", "morcego vermelho",
+          "dragão vermelho", "demônio sem arma"),
+    Scene("noite", r"noites?|night|cemiterios?|graveyard",
+          "da noite", "noite", "grama sobre terra",
+          ("arvore seca", 72, 80), "zumbi sem arma", "tartaruga roxa", "aranha", "fantasma",
+          "fantasma gigante", "zumbi sem arma"),
+    Scene("cidade", r"cidades?|city|metropole",
+          "da cidade", "cidade", "tijolo",
+          ("barril", 36, 40), "zumbi sem arma", "ouriço cinza", "slime roxo", "drone vermelho",
+          "robô gigante", "zumbi sem arma"),
+)}
+
+
+def find_scene(text: str) -> str:
+    """The place that a text names after "no", "na", "em"...: "raposa ninja na neve"."""
+    for scene in SCENES.values():
+        if re.search(rf"\b(?:no|na|nos|nas|em|numa?|in|on|at)(?: the| an?| uma?)? (?:{scene.words})\b",
+                     normalise(text)):
+            return scene.name
+    return ""
+
+
+def _mirrored(section: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(row[::-1] for row in section)
+
+
+def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
+    """The same number of sections in another order, some of them turned around."""
+    rng = random.Random(seed)
+    if level.mode == "fly":  # the waves between the empty start and the boss
+        rows = level.rows
+        waves = [tuple(row[x:x + 11] for row in rows) for x in range(8, 74, 11)]
+        rng.shuffle(waves)
+        flipped = [wave if rng.random() < 0.5 else (wave[0], *wave[:0:-1]) for wave in waves]
+        return (tuple(row[:8] for row in rows), *flipped, tuple(row[74:] for row in rows))
+    last = 1 if level.boss else 0
+    middle = len(level.sections) - 1 - last
+    pool: list[tuple[str, ...]] = []
+    while len(pool) < middle:
+        more = list(_POOLS[level.genre])
+        rng.shuffle(more)
+        if pool and more[0] is pool[-1]:
+            more.reverse()
+        pool += more
+    chosen = [s if rng.random() < 0.5 else _mirrored(s) for s in pool[:middle]]
+    return (level.sections[0], *chosen, *level.sections[len(level.sections) - last:])
+
+
+def plan_level(genre: str, scene: str = "", seed: int = 1) -> Level:
+    """The level of a kind of game, in the place asked for. Seed 1 is the one drawn by hand."""
+    level = LEVELS[genre]
+    if seed != 1:
+        level = replace(level, sections=_another_way(level, seed))
+    if not scene:
+        return level
+    if level.mode == "fly":
+        raise ValueError("a fase de nave só existe no espaço")
+    text = normalise(scene)
+    place = SCENES.get(text) or next(
+        (s for s in SCENES.values() if re.search(rf"\b(?:{s.words})\b", text)), None)
+    if place is None:
+        raise ValueError(f"não conheço o cenário {scene!r}; há: {', '.join(SCENES)}")
+    foes, boss, kind = level.foes, level.boss, {"jump": "Reino", "run": "Corrida"}[level.mode]
+    if genre == "plataforma":
+        people = {"zumbi sem arma": 64}
+        foes = (Foe(place.walker, "walk", people.get(place.walker, 56)),
+                Foe(place.spiked, "walk", 56, 2, spiked=True), Foe(place.slow, "walk", 56),
+                Foe(place.flyer, "fly", 56))
+        boss = Foe(place.boss, "walk", 128, 14)
+    elif genre == "tiro":
+        kind = "Combate"
+        foes = (foes[0], replace(foes[1], prompt=place.soldier), foes[2])
+    else:
+        foes = (Foe(place.spiked, "walk", 56, spiked=True), Foe(place.flyer, "fly", 56), foes[2])
+    title = f"{kind} {place.title}" if kind == "Reino" else f"{kind} {'n' + place.title[1:]}"
+    return replace(level, title=title, background=place.background, ground=place.ground,
+                   decor=place.decor, foes=foes, boss=boss)
 
 
 def _made(task: str, prompt: str, w: int, h: int, facing: Direction | None = None) -> StandaloneResult:
@@ -315,10 +454,10 @@ def _foe_frames(foe: Foe, genre: str) -> list[SpriteFrame]:
     return _cast(character_for(foe.prompt, foe.size, genre, clips), clips)
 
 
-@lru_cache(maxsize=4)
-def _stage(genre: str) -> tuple[dict[str, str], dict[str, Any]]:
+@lru_cache(maxsize=8)
+def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
     """Everything but the hero. It does not change, so it is drawn once."""
-    level = LEVELS[genre]
+    genre = level.genre
     images: dict[str, str] = {}
     layers = _made("background", level.background, *VIEW).frames[:-1]  # the last joins them
     for i, layer in enumerate(layers):
@@ -361,9 +500,16 @@ def saved_character(spec: CharacterSpec, level: Level) -> CharacterSpec:
     return out
 
 
-def level_page(genre: str, hero: str = "", spec: CharacterSpec | None = None) -> str:
-    """A game in one HTML file. The hero comes from the text, or from a saved character."""
-    level = LEVELS[genre]
+def level_page(
+    genre: str, hero: str = "", spec: CharacterSpec | None = None, scene: str = "", seed: int = 1
+) -> str:
+    """A game in one HTML file. The hero comes from the text, or from a saved character.
+
+    The place comes from ``scene``, or from the text of the hero: "raposa ninja no deserto".
+    """
+    if not scene and LEVELS[genre].mode != "fly":
+        scene = find_scene(hero)
+    level = plan_level(genre, scene, seed)
     if level.mode == "fly":
         if spec is not None:
             raise ValueError("the hero of this level is a ship: describe it in the text")
@@ -375,7 +521,7 @@ def level_page(genre: str, hero: str = "", spec: CharacterSpec | None = None) ->
         who = saved_character(spec, level) if spec else character_for(
             hero or level.hero, level.size, genre, level.clips)
         frames, title = _cast(who, level.clips), who.prompt or (spec.id if spec else "")
-    images, stage = _stage(genre)
+    images, stage = _stage(level)
     images = dict(images)
     data = {**stage, "hero": {"title": title, **_sheet(images, "hero", frames)}, "images": images}
     return TEMPLATE.read_text("utf-8").replace(

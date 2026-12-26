@@ -22,6 +22,8 @@ THEMES: list[tuple[str, str, Theme]] = [
      (["#2a2350", "#5a3a72", "#b8587a", "#f2a07a"], ["#6b4a7c", "#463560", "#2a2140"], "towers")),
     ("desert", r"deserto|desert|\bduna|\bdune",
      (["#5fa8d8", "#93c8e0", "#d8e0c4", "#f4dfa8"], ["#d99a6a", "#dcae6e", "#c98f50"], "mesas")),
+    ("volcano", r"vulca|\blava|magma|inferno|volcan",
+     (["#1c0f1e", "#4a1a2a", "#96322c", "#e8783a"], ["#6a2c34", "#48202c", "#2c1622"], "mesas")),
     ("cave", r"caverna|\bcave|masmorra|dungeon",
      (["#14121f", "#1b1830", "#252140", "#2e294e"], ["#3f386c", "#2e2a54", "#1d1a36"], "spikes")),
     ("snow", r"\bneve|nevad|\bgelo|snow|\bice\b|inverno|winter",

@@ -119,6 +119,11 @@ botão "Jogar uma fase". O personagem salvo é redesenhado em pixel art no taman
 um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{tipo}/level` e as páginas em
 `/v1/genres/{tipo}/level.html?hero=...` e `/v1/characters/{id}/level.html?genre=...`.
 
+O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no deserto"`, ou `--scene` (na API,
+`scene=`) com `floresta`, `deserto`, `neve`, `caverna`, `vulcao`, `noite` ou `cidade`. Cada um troca chão, fundo,
+inimigos e, na plataforma, o chefe. `--seed` com outro número remonta o caminho com trechos feitos à mão em outra
+ordem e espelhados. A nave aceita só `seed`.
+
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|
 | `luta` | de lado | 64 | 435 em 1 direção |
