@@ -161,7 +161,7 @@ function named(text, x, y, align = "left", size = 24) {
   pen.font = `700 ${size}px system-ui`; pen.textAlign = align; pen.lineWidth = 5; pen.strokeStyle = "#120c10"; pen.fillStyle = "#ece4d6";
   pen.strokeText(text, x, y); pen.fillText(text, x, y);
 }
-const short = (c) => (c.name || c.title).split(" ").slice(0, 3).join(" ");
+const short = (c) => (c.name || c.title.split(/ (?:de|do|da|com|e) |,/)[0]).replace(/^./, (l) => l.toUpperCase());
 function finish(text) { game.done = true; $("#verdict").textContent = text; $("#end").hidden = false; }
 function backdrop(camera, top, ground) { // the painted layers, with their ground line at ``ground``
   const k = ground / (place.ground * 540), h = 540 * k;
@@ -197,7 +197,7 @@ function brawl() {
     const f = from.frame;
     if (f.s !== "active" || !from.busy) return;
     const k = size(from.y) / from.c.size;
-    const reach = Math.max(70, f.hit ? (from.c.side ? f.hit.x + f.hit.w - f.px : 0) * k : 0) + 22;
+    const reach = Math.max(70, f.hit ? (from.c.side ? f.hit[2] - f.px : 0) * k : 0) + 22;
     for (const to of people) {
       if (to.side === from.side || !to.alive || from.struck.has(to) || to.gone || to.anim === "knockdown" || to.anim === "lying"
         || to.anim === "get_up" || to.anim === "roll") continue;
@@ -437,7 +437,7 @@ function battle() {
 
 // --- a village seen from above --------------------------------------------------------------
 function village() {
-  const world = [2600, 1900], tall = 128, hero = new Actor(chosen(), "hero", 1000, 950);
+  const world = [2600, 1900], tall = 148, hero = new Actor(chosen(), "hero", 1000, 950);
   hero.full = hero.health = 100;
   const things = [], people = [hero];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -511,7 +511,7 @@ function village() {
     if (pressed.has("jump")) { hero.play(["roll", "run"], true); return; }
     if (pressed.has("e")) { say(""); hero.play(["interact", "idle"], true);
       const near = people.filter((p) => p.side === "friend").sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y))[0];
-      if (near && Math.hypot(near.x - hero.x, near.y - hero.y) < 130) { turn(near, hero.x - near.x, hero.y - near.y); near.play(["talk", "idle"]); near.wait = 4; say(`${short(near.c)}: ${near.line}`); return; }
+      if (near && Math.hypot(near.x - hero.x, near.y - hero.y) < 170) { turn(near, hero.x - near.x, hero.y - near.y); near.play(["talk", "idle"]); near.wait = 4; say(`${short(near.c)}: ${near.line}`); return; }
       const chest = things.find((t) => t.name === "bau" && Math.hypot(t.x - hero.x, t.y - hero.y) < 120);
       if (chest) { things.splice(things.indexOf(chest), 1); coins += 50; hero.dir = "S"; hero.play(["item_get", "pick_up"], true); say("Você achou 50 moedas!"); }
       return; }
@@ -524,7 +524,7 @@ function village() {
     p.wait -= dt;
     const dx = hero.x - p.x, dy = hero.y - p.y, far = Math.hypot(dx, dy * 1.2);
     if (p.side === "friend") {
-      if (p.anim === "talk") { if (p.wait <= 0 || far > 190) { p.play("idle"); say(""); p.wait = 2; } return; }
+      if (p.anim === "talk") { if (p.wait <= 0 || far > 230) { p.play("idle"); say(""); p.wait = 2; } return; }
       if (p.wait <= 0) { p.goal = Math.random() < .5 ? pickOne(["N", "S", "E", "W"]) : null; p.wait = 1 + Math.random() * 1.6; }
       if (p.goal) { p.dir = p.goal; p.play("walk"); go(p, ...WAY[p.goal], 70, dt); } else p.play("idle"); return;
     }
@@ -562,7 +562,7 @@ function village() {
       for (const { t, p } of order) {
         if (p) { p.draw(p.x - ox, p.y - oy, tall * (p.c.role === "boss" ? 1.25 : 1));
           if (p.side === "enemy" && p.alive && p.health < p.full) bar(p.x - ox - 34, p.y - oy - tall * 1.2, 68, 7, p.health / p.full, "#c3202f");
-          if (p.side === "friend" && Math.hypot(p.x - hero.x, p.y - hero.y) < 130 && p.anim !== "talk") named("E", p.x - ox, p.y - oy - tall * 1.15, "center", 24);
+          if (p.side === "friend" && Math.hypot(p.x - hero.x, p.y - hero.y) < 170 && p.anim !== "talk") named("E", p.x - ox, p.y - oy - tall * 1.15, "center", 24);
         } else if (t.x - ox > -t.w && t.x - ox < W + t.w && t.y - oy > 0 && t.y - oy < H + t.h) {
           const covers = t.h > 200 && hero.y < t.y && hero.y > t.y - t.h * .8 && Math.abs(hero.x - t.x) < t.w * .4;
           pen.fillStyle = "rgba(20, 50, 20, .28)"; pen.beginPath(); pen.ellipse(t.x - ox, t.y - oy - 3, t.w * .42, Math.min(26, t.h * .1), 0, 0, 7); pen.fill();

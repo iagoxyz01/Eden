@@ -365,9 +365,12 @@ class SpriteForge:
         spec, _ = self.create_character(
             request.prompt, character_id=ident, seed=request.seed, width=side, height=side,
             backend="kit", overwrite=True, genre=request.genre)
+        moves = list(get_genre(request.genre).animations)
+        if request.role != "hero":  # who only fights does not open chests
+            moves = [m for m in moves if m in overworld.FOE_MOVES] or moves
         return GenerationRequest(
             task="character_animation", character_id=spec.id, backend="kit", genre=request.genre,
-            animations=list(get_genre(request.genre).animations))
+            role=request.role, animations=moves)
 
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""

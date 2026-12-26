@@ -55,6 +55,8 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
         tinted = (hue >= low) & (hue < high) & (rich > .5) & (light > .05)
         out[tinted] = STUFF.index(name)
         out[seen & (hue >= low) & (hue < high) & (rich > least)] = STUFF.index(name)
+    if "hide" in note:  # a green creature: what is painted like hair is its skin
+        out[out == STUFF.index("hair")] = STUFF.index("skin")
     if "hair_light" in note:  # trimmings in the green of the hair, only darker
         dull = (out == STUFF.index("hair")) & (light < float(note["hair_light"]))  # type: ignore[arg-type]
         out[dull] = STUFF.index(str(note.get("green", "leather")))
@@ -197,13 +199,17 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         def near(names_: object) -> np.ndarray:
             same = np.isin(stuff, [STUFF.index(m) for m in names_])  # type: ignore[attr-defined]
             return np.asarray(ndimage.binary_dilation(
-                ndimage.binary_opening(same, iterations=2), iterations=5))
+                ndimage.binary_opening(same, iterations=2),
+                iterations=int(note.get("rim", 5))))  # type: ignore[call-overload]
 
         fore = np.char.startswith(owner, "arm") & np.char.endswith(owner, "_2")
         strange = np.char.startswith(owner, "arm") & ~near(note["arm_of"]) & (
             (reach["body"] < 1.1) | (view == "E"))
         if "fore" in note:
             strange |= fore & ~near(note["fore"]) & ((reach["body"] < 1.7) | (view == "E"))
+        if view == "E" and "hand_end" in note:
+            under = at["wrist_r"][1] + float(note["hand_end"]) * BODY  # type: ignore[arg-type]
+            strange |= fore & (ys > under)
         behind_it = np.where((view != "E") | (ys < hem), "body", "leg_r_1")
         owner = np.where(strange, behind_it, owner)
     if view == "E":  # one painted leg serves for both, so the other one goes
@@ -352,6 +358,8 @@ def cut(sheet: Path, name: str, note: dict[str, object]) -> None:
             if part == "head":
                 face = made_of[y:y + layer.height, x:x + layer.width]
                 face[face == STUFF.index("grey")] = 0
+                if "hide" in note:
+                    face[face == STUFF.index("leather")] = 0
     Image.fromarray(made_of.astype(np.uint8)).save(FOLDER / f"{name}.png", optimize=True)
     (FOLDER / f"{name}.json").write_text(json.dumps(
         {"scale": BODY * KEPT, "robe": bool(note.get("robe")), "views": saved}), "utf-8")

@@ -23,7 +23,7 @@ from spriteforge.domain.character_spec import Anchor, CharacterSpec
 from spriteforge.domain.view_spec import Direction
 from spriteforge.fighter.gear import FOLDER as GEAR_FOLDER
 from spriteforge.fighter.gear import GEAR
-from spriteforge.overworld import skin
+from spriteforge.overworld import cast, skin
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Camera, Prim, Rendered, Scene, Vec, render
@@ -131,6 +131,10 @@ def _colours(spec: CharacterSpec) -> tuple[tuple[str, str], ...]:
     grey = "armor" if spec.appearance.outfit == "armor" else "pants"
     wanted = {"skin": "skin", "hair": "hair", "cloth": "cloth", "accent": "cape",
               "leather": "leather", "grey": grey}
+    if cast.is_creature(spec.painted):  # it keeps the hide that it was painted with
+        hide = cast.hide_of(spec.painted, spec.prompt)
+        return (*((stuff, m[name]) for stuff, name in wanted.items() if name in m and stuff != "skin"),
+                *((("skin", hide),) if hide else ()))
     return tuple((stuff, m[name]) for stuff, name in wanted.items() if name in m)
 
 

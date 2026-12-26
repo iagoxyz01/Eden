@@ -8,10 +8,13 @@ from dataclasses import dataclass
 from spriteforge.domain.base import strip_accents
 from spriteforge.domain.character_spec import BodyProportions
 from spriteforge.domain.genres import GENRES, Genre
+from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import FOUR_DIRECTIONS, Direction
 from spriteforge.overworld import skin
 
 SIZE = 256  # pixels of a frame, unless the request gives another size
+FOE_MOVES = frozenset({"idle", "walk", "run", "attack", "spin_attack", "block", "cast", "shoot", "hurt",
+                       "death", "sleep", "roll", "dash"})  # of enemies and bosses
 SMALLEST = 96  # below this a painted face is only a smudge
 
 
@@ -79,6 +82,20 @@ def choose(prompt: str, wanted: str | None = None) -> Figure:
         if figure.name in known and re.search(figure.words, text):
             return figure
     return known["heroina" if _WOMAN.search(text) and "heroina" in known else "heroi"]
+
+
+def is_creature(name: str | None) -> bool:
+    return any(f.name == name and f.creature for f in FIGURES)
+
+
+def hide_of(name: str | None, prompt: str) -> str | None:
+    """The colour right after the creature, as in "goblin azul"."""
+    for figure in FIGURES:
+        found = figure.name == name and re.search(
+            rf"(?:{figure.words})\s+(\w+)", strip_accents(prompt).lower())
+        if found:
+            return read_colors(found[0].split()[-1])[1]
+    return None
 
 
 def body(figure: Figure) -> BodyProportions:

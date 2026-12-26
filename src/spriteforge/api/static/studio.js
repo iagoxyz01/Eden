@@ -558,7 +558,13 @@ $("#character").onsubmit = (event) => {
     }
     if (event.submitter?.id === "make-cast") {
       const cast = await api(`/genres/${genre.name}/cast?size=${Number($("#cast-size").value)}&seed=${seed}`);
-      await runAll(cast.map((member) => member.request));
+      const hero = form.prompt.value.trim();
+      const requests = [...hero ? [{ task: "fighter", prompt: hero, seed, genre: genre.name, role: "hero",
+        backend: "kit" }] : [], ...cast.map((member) => member.request)];
+      await runAll(requests);
+      if (state.made.length > 1) { // the page that is played gets everybody
+        $("#arena").href = `/v1/assets/${state.made[0]}/play?${state.made.slice(1).map((id) => `com=${id}`).join("&")}`;
+      }
       return;
     }
     if (["anime", "kit"].includes($("#backend").value)) {
