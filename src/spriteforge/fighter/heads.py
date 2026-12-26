@@ -18,7 +18,7 @@ from PIL import Image
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS, turned_head
-from spriteforge.fighter.masks import grow
+from spriteforge.fighter.masks import closed, grow, shrink
 from spriteforge.fighter.physique import Physique, plain
 
 FOLDER = Path(__file__).parent.parent / "data" / "fighter_heads"
@@ -131,6 +131,23 @@ def _mirrored(head: Drawing) -> Drawing:
                    joints={k: v * np.array([-1, 1, 1][:len(v)]) for k, v in head.joints.items()})
 
 
+def _nape(drawing: Drawing, ground: tuple[float, float], x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The back of the neck, under the ear: it belongs to the body and stays when the head goes."""
+    at, scale = drawing.joints, drawing.scale
+    ears = [k for k in ("ear_r", "ear_l") if k in at]
+    if not ears:
+        return np.zeros(x.shape, dtype=bool)
+    ear = np.mean([at[k][:2] for k in ears], axis=0)
+    ahead = at["nose"][:2] - ear
+    ahead = ahead / max(float(np.hypot(*ahead)), 1e-6)
+    down = np.array([ahead[1], -ahead[0]])
+    if down @ (at["neck"][:2] - ear) < 0:
+        down = -down
+    away = np.dstack([(x - ground[0]) / scale - ear[0], (ground[1] - y) / scale - ear[1]])
+    return np.asarray((away @ down > 0.01) & (away @ down < 0.14)
+                      & (away @ ahead < 0.03) & (away @ ahead > -0.14))
+
+
 def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -> Drawing:
     margin = round(0.35 * drawing.scale)
     pad = ((margin, margin), (margin, margin))
@@ -147,11 +164,16 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     y, x = np.mgrid[: size[1], : size[0]]
     neck = drawing.joints["neck"]
     throat = np.hypot(x - ground[0] - neck[0] * drawing.scale, y - ground[1] + neck[1] * drawing.scale)
-    old &= ~((stuff == MADE_OF.index("skin")) & (throat < 0.04 * drawing.scale))
+    skin = stuff == MADE_OF.index("skin")
+    old &= ~(skin & ((throat < 0.04 * drawing.scale) | _nape(drawing, ground, x, y)))
     # the ink around the old hair goes with it, unless it also draws the body
     ink = (stuff == 0) & ~arms & _near(stuff == MADE_OF.index("hair"), 8)
     old |= ink & ~_near((stuff > 0) & ~old, 2)
     image = image.copy()
+    image[old] = 0
+    # so do the specks that were left around it
+    left = image[..., 3] > 0
+    old |= left & ~grow(shrink(left, 5), 9) & _near(old, 6)
     image[old] = 0
     limbs[old] = stuff[old] = 0
     alpha = face[..., 3:].astype(np.float32) / 255 * ~arms[..., None]
@@ -161,6 +183,14 @@ def _worn(drawing: Drawing, physique: Physique, head: Drawing, kinds: Drawing) -
     image = np.dstack([rgb, total * 255]).round().astype(np.uint8)
     new = alpha[..., 0] > 0.5
     limbs, stuff = np.where(new, HEAD, limbs), np.where(new, _stuff_of(kind), stuff)
+    # the slit that the old jaw leaves between the new one and the collar is throat, in shade
+    solid = image[..., 3] > 127
+    slit = closed(solid, 2 * round(0.007 * drawing.scale) + 1) & ~solid
+    slit &= (throat < 0.12 * drawing.scale) & _near(new, round(0.025 * drawing.scale))
+    lit = new & (stuff == MADE_OF.index("skin"))
+    if slit.any() and lit.any():
+        image[slit] = (*(np.median(image[lit][:, :3], axis=0) * 0.78).round().astype(np.uint8), 255)
+        limbs[slit], stuff[slit] = HEAD, MADE_OF.index("skin")
     ys, xs = np.nonzero(image[..., 3])
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     return Drawing(image[y0:y1, x0:x1], (ground[0] - x0, ground[1] - y0), drawing.scale,

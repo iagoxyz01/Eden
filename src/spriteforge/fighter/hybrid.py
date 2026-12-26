@@ -23,6 +23,7 @@ from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Vec
 from spriteforge.storage.images import Rgba
+from spriteforge.validation.defects import pieces
 
 Part = Literal["head", "arm_near", "arm_far", "legs"]
 PARTS: tuple[Part, ...] = get_args(Part)
@@ -315,6 +316,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     out = drawing.image.copy()
     out[arms] = 0
     made = np.zeros_like(solid)
+    jacket_tone: np.ndarray | None = None
     for part in ("legs", TORSO, "head") if face is None else ("legs", TORSO):
         value = names.index(part)
         hidden = wide & solid & (under == value + 1)
@@ -359,15 +361,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
                 tone = cloth.max(-1)
                 plain = np.median(cloth[tone >= np.median(tone)], 0)  # cloth without smears of shadow
                 filled[hidden, :3] = (filled[hidden, :3] * 0.3 + plain * 0.7).astype(np.uint8)
+                jacket_tone = plain
         out[hidden] = filled[hidden]
         made |= hidden
     made |= _close_shoulders(drawing, physique, labels, out)
     if drawing.chest is not None and physique.creature:
-        chest, painted = drawing.chest[0], np.zeros_like(out)
-        dx, dy = (round(g - c) for g, c in zip(drawing.ground, drawing.chest[1], strict=True))
-        top, left = max(dy, 0), max(dx, 0)
-        part_ = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
-        painted[top: top + part_.shape[0], left: left + part_.shape[1]] = part_
+        painted = _painted_chest(drawing)
         painted[under == names.index("legs") + 1] = 0  # trousers take the colours of the character
         # The painter also closed the gap between a bent arm and the back, which was backdrop before.
         there = out[..., 3] > 0
@@ -375,6 +374,13 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         shown = (made | gap) & (painted[..., 3] > 200)
         out[shown] = painted[shown]
         made |= shown
+    elif drawing.chest is not None and jacket_tone is not None and not drawing.relief:
+        folds = _painted_chest(drawing)
+        shown = made & (folds[..., 3] > 200) & (under != names.index("legs") + 1)
+        if shown.sum() >= 200:  # only its folds: the jacket may have been dyed
+            level = folds[shown][:, :3].max(-1).astype(np.float32)
+            level = (level / max(float(np.quantile(level, 0.7)), 1.0)).clip(0.1, 1.2) ** 0.8
+            out[shown, :3] = (jacket_tone * level[:, None]).clip(0, 255).astype(np.uint8)
     if physique.creature:
         pin = _pinholes(out[..., 3] > 0, 2 * round(0.02 * drawing.scale) + 1)
         hips = [_spot(drawing, drawing.joints[f"hip_{side}"]) for side in "rl"]
@@ -382,6 +388,15 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         full = out[..., 3] > 0
         pin |= closed(full, 2 * round(0.05 * drawing.scale) + 1) & ~full & arms & near_hips
         if pin.any():  # at the hip, where the hand hid both the sash and the trousers
+            out[pin] = _fill(out, pin, drawing)[pin]
+            made |= pin
+    else:  # a jacket has no window where an arm was, nor a step in its side
+        full = out[..., 3] > 0
+        open_ = ~full
+        pin = arms & _enclosed(full)
+        notch = closed(full, 2 * round(0.025 * drawing.scale) + 1) & open_ & arms
+        pin |= notch & (under == names.index(TORSO) + 1)
+        if pin.any():
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
     if drawing.chest is not None and physique.creature:
@@ -413,6 +428,17 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
+    return out
+
+
+def _painted_chest(drawing: Drawing) -> Rgba:
+    """The chest that was painted without the arms, laid out on a picture of the size of the pose."""
+    assert drawing.chest is not None
+    chest, out = drawing.chest[0], np.zeros_like(drawing.image)
+    dx, dy = (round(g - c) for g, c in zip(drawing.ground, drawing.chest[1], strict=True))
+    top, left = max(dy, 0), max(dx, 0)
+    part = chest[max(-dy, 0):, max(-dx, 0):][: out.shape[0] - top, : out.shape[1] - left]
+    out[top: top + part.shape[0], left: left + part.shape[1]] = part
     return out
 
 
@@ -706,29 +732,23 @@ def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
 
 def _pinholes(mask: np.ndarray, side: int) -> np.ndarray:
     """The holes with the body all around them that are narrower than ``side``."""
-    sea = Image.fromarray(np.pad(mask, 1).astype(np.uint8) * 255).copy()  # else it is read-only
-    ImageDraw.floodfill(sea, (0, 0), 128)
-    inside: np.ndarray = np.asarray(sea)[1:-1, 1:-1] == 0
-    return np.asarray(closed(mask, side) & inside)
+    return np.asarray(closed(mask, side) & _enclosed(mask))
+
+
+def _enclosed(mask: np.ndarray) -> np.ndarray:
+    """What the mask goes all the way around."""
+    marks, _ = pieces(~np.pad(mask, 1))
+    return np.asarray((marks > 0) & (marks != marks[0, 0]))[1:-1, 1:-1]
 
 
 def largest(mask: np.ndarray, least: float = 1.0) -> np.ndarray:
     """The biggest piece of a mask, or all that have at least a share of its size. Needs no scipy."""
     small = Image.fromarray(mask.astype(np.uint8) * 255).reduce(3).point(lambda a: 255 if a > 60 else 0)
-    sizes: dict[int, int] = {}
-    pixels = np.asarray(small).copy()
-    for tag in range(1, 9):  # the first few pieces are enough
-        left = np.argwhere(pixels == 255)
-        if not len(left):
-            break
-        y, x = left[len(left) // 2]
-        ImageDraw.floodfill(small, (int(x), int(y)), tag)
-        pixels = np.asarray(small).copy()
-        sizes[tag] = int((pixels == tag).sum())
-    if not sizes:
+    marks, sizes = pieces(np.asarray(small) == 255)
+    if not len(sizes):
         return mask
-    kept = [tag for tag, size in sizes.items() if size >= least * max(sizes.values())]
-    keep = Image.fromarray(np.isin(pixels, kept).astype(np.uint8) * 255).resize(
+    kept = np.concatenate([[False], sizes >= least * sizes.max()])
+    keep = Image.fromarray(kept[marks].astype(np.uint8) * 255).resize(
         (small.width * 3, small.height * 3), Image.Resampling.NEAREST)
     wide = np.asarray(keep.filter(ImageFilter.BoxBlur(1)))[: mask.shape[0], : mask.shape[1]] > 0
     return np.asarray(mask & wide)

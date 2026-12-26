@@ -27,7 +27,8 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LONG = r"long[ao]s?|compridos?|compridas?|long"
 _SHORT = r"curt[ao]s?|mini|short"
 LEGGINGS = "#2a2a34"  # what one sees of the legs below it, when the text names no trousers
-_PLEATS = 6
+_FOLDS = np.array([0, 0.13, 0.32, 0.45, 0.66, 0.8, 1.0])  # where each fold begins, as a share of the hem
+_STARTS = np.array([0.5, 0.34, 0.58, 0.36, 0.52, 0.4])
 _SCALE = 2  # drawn larger, then shrunk
 
 
@@ -149,7 +150,10 @@ def _covered(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> tuple[np.nda
     low = up < line + 0.02
     # Cloth marked as part of an arm at the height of the sash is a cuff and not the trousers.
     beside = np.isin(drawing.limbs, ARMS) & (up > line - 0.2)
-    legs = near & (drawing.image[..., 3] > 128) & (drawing.stuff != MADE_OF.index("skin")) & (
+    bare = drawing.stuff == MADE_OF.index("skin")
+    if skirt.long > 1:  # a long one also covers shins without trousers
+        bare &= drawing.limbs != LEGS
+    legs = near & (drawing.image[..., 3] > 128) & ~bare & (
         ((drawing.limbs == LEGS) & (low | lifted)) | (fabric & low & ~beside))
     chest = side[fabric & (up > line + 0.05) & (up < line + 0.35) & (drawing.limbs == 0)]
     if len(chest) > 60 and belt.sum() > 60:  # and up to the sash, but not to its loose ends
@@ -203,16 +207,20 @@ def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
         return empty
     first, last = (float(v) for v in np.quantile(turn[below], (0.01, 0.99)))
     u = np.clip((turn - first) / max(last - first, 1e-3), 0, 1)
-    wave = np.abs(np.sin(u * math.pi * _PLEATS))
-    solid &= (part < 0.975 + 0.025 * wave) | (np.abs(u - 0.5) > 0.4)  # a pleat is longest in its middle
+    # The folds are the same in every frame, but no two of them are alike, as in cloth that hangs.
+    fold = np.clip(np.searchsorted(_FOLDS, u, "right") - 1, 0, len(_FOLDS) - 2)
+    first_, wide = _FOLDS[fold], np.diff(_FOLDS)[fold]
+    across = (u - first_) / wide
+    solid &= (part < 0.965 + 0.035 * np.sin(across * math.pi)) | (np.abs(u - 0.5) > 0.4)
 
     base = np.array([int(skirt.colour[i:i + 2], 16) for i in (1, 3, 5)], float)
     tone = np.ones(solid.shape, np.float32)
-    fold = (u * _PLEATS) % 1
-    open_ = np.clip((part - 0.3) / 0.7, 0, 1)
-    tone[(fold < 0.06 + 0.3 * open_) & (part > 0.34)] = 0.76
-    tone[(fold < 0.02 + 0.05 * open_) & (part > 0.5)] = 0.5
-    tone[(part < 0.42) & (u > 0.02)] *= 0.86  # below the sash lies its shade
+    start = _STARTS[fold]  # how far below the sash a fold begins
+    open_ = np.clip((part - start) / (1 - start), 0, 1)
+    tone[(across > 0.46) & (across < 0.46 + 0.26 * open_)] = 1.13  # the crest that takes the light
+    tone[(across < 0.42 * open_ ** 0.8) & (part > start)] = 0.74
+    tone[(across < 0.2 * open_ ** 1.4) & (part > start + 0.12)] = 0.56
+    tone[(part < 0.42 + 0.03 * np.sin(u * 23)) & (u > 0.02)] *= 0.86  # below the sash lies its shade
     thick = odd(0.0045 * scale * _SCALE)
     tone[solid & ~shrink(np.pad(solid, 9), 2 * thick + 1)[9:-9, 9:-9]] = 0.16
     rgb = np.clip(base * tone[..., None], 0, 255).astype(np.uint8)

@@ -6,13 +6,16 @@ from PIL import Image, ImageDraw
 
 from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import DEFAULT_MATERIALS
 from spriteforge.engine import SpriteForge
-from spriteforge.fighter import armour, boxing, gear, kit, puppet
+from spriteforge.fighter import armour, boxing, gear, heads, kimono, kit, puppet
+from spriteforge.fighter.assemble import MADE_OF
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.finish import finish
 from spriteforge.fighter.gear import timed
 from spriteforge.fighter.hybrid import largest, without_arms
 from spriteforge.fighter.physique import PHYSIQUES
+from spriteforge.validation.defects import pieces
 
 UNIT = 400.0
 COLOURS = {"skin": "#e0a070", "hair": "#402010", "cloth": "#ffffff", "cape": "#c02020",
@@ -107,3 +110,44 @@ def test_a_weapon_takes_the_colour_that_the_text_gives_it():
     tone = np.median(after[changed][:, :3].astype(float), 0)
     assert np.abs(tone / tone.max() - np.array(gold) / max(gold)).max() < 0.2
     assert np.array_equal(before[..., 3], after[..., 3])
+
+
+def test_a_kimono_has_sleeves_unless_the_text_takes_them_off():
+    assert kimono.asked("karateca de quimono branco")
+    assert kimono.asked("samurai in a blue kimono")
+    assert not kimono.asked("lutador de quimono sem mangas")
+    assert not kimono.asked("lutador de jaqueta azul")
+
+
+@pytest.mark.parametrize("body", ["atletico", "feminino", "pesado"])
+def test_kimono_sleeves_cover_the_arm_and_leave_the_hand(body):
+    colours = {**DEFAULT_MATERIALS, "cloth": "#2050c0"}
+    drawings = kit.paint(colours, body, poses=["idle", "jab", "fierce_2"])
+    dressed = kimono.wear({p: drawings[p] for p in ("idle", "jab", "fierce_2")}, colours["cloth"], body)
+    for pose, drawing in dressed.items():
+        before, at = drawings[pose], drawing.joints
+        near = puppet.near_side(at)
+        x, y = (at[f"elbow_{near}"][:2] * 0.6 + at[f"shoulder_{near}"][:2] * 0.4) * drawing.scale
+        x, y = round(drawing.ground[0] + x), round(drawing.ground[1] - y)
+        upper = drawing.image[y - 3:y + 4, x - 3:x + 4].reshape(-1, 4).mean(0)
+        assert upper[2] > upper[0] + 25, (pose, upper)  # blue cloth and no more skin
+        skin = drawing.stuff == MADE_OF.index("skin")
+        hand = skin & (drawing.image[..., 0] > drawing.image[..., 2] + 25.0)
+        assert hand.sum() > 0.06 * (before.stuff == MADE_OF.index("skin")).sum(), pose
+
+
+def test_the_fat_and_the_tall_fighter_can_be_bald():
+    for body, text in (("pesado", "monge gordo careca"), ("alto", "lutador alto careca")):
+        assert heads.chosen(body, text) == "careca"
+        drawings = kit.paint(DEFAULT_MATERIALS, body, poses=["idle"], head="careca")
+        head = drawings["idle"].limbs == heads.HEAD
+        hair = head & (drawings["idle"].stuff == MADE_OF.index("hair"))
+        assert hair.sum() < 0.06 * head.sum()  # brows at most
+
+
+def test_a_shirt_has_no_window_where_the_arm_was():
+    drawings = kit.paint(DEFAULT_MATERIALS, "pesado", poses=["idle"])
+    body = without_arms(drawings["idle"], PHYSIQUES["pesado"])
+    solid = np.pad(body[..., 3] > 128, 1)
+    marks, sizes = pieces(~solid)
+    assert np.delete(sizes, marks[0, 0] - 1).max(initial=0) < 150

@@ -234,6 +234,9 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Partes:** cabeça, braço da frente, braço de trás e pernas podem vir de corpos diferentes.
 - **Cor de cada coisa:** "espada dourada", "asas negras" e "cachecol vermelho" pintam só a arma, as asas e o cachecol. A roupa fica
   com a cor dela.
+- **Quimono:** "quimono" e "kimono" ganham mangas largas até o meio do antebraço, com dobras, em todos os golpes. "Quimono sem
+  mangas" continua como antes.
+- **Cabeças do gordo e do alto:** careca, moicano, cabelo longo, topete e ninja no lutador gordo; careca, moicano, cabelo longo, topete, coque e ninja no alto.
 - **Equipamento:** 19 armas, 2 pares de asas, 4 caudas e quatro braços. A arma fica presa na mão em todos
   os quadros, com as duas mãos no cabo quando ela é de duas mãos.
 - **Golpes de cada arma:** katana e espada cortam em sequência, lança, bastão e tridente estocam e giram,
