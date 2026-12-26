@@ -423,8 +423,9 @@ def _head(
                         (r * w, r * 0.17, r * w), "hat", "headgear", f, "cone", (1, 0.15, 1))
         s.ellipsoid(at(0, 0.63, -0.03), (r * 1.0, r * 0.12, r * 0.99), "gold", "headgear", f, "band")
     elif head == "straw_hat":
-        s.ellipsoid(at(0, 0.45, 0), (r * 1.55, r * 0.12, r * 1.48), "hat", "headgear", f)
-        s.ellipsoid(at(0, 0.66, 0), (r * 0.95, r * 0.55, r * 0.93), "hat", "headgear", f, "crown")
+        back = f @ rot_x(-16)  # worn a little back, so that the eyes show from above
+        s.ellipsoid(at(0, 0.50, -0.12), (r * 1.50, r * 0.12, r * 1.36), "hat", "headgear", back)
+        s.ellipsoid(at(0, 0.68, -0.12), (r * 0.95, r * 0.55, r * 0.93), "hat", "headgear", back, "crown")
         s.ellipsoid(at(0, 0.58, 0), (r * 0.99, r * 0.10, r * 0.97), "cape", "headgear", f, "band")
     elif head == "hood":
         s.ellipsoid(at(0, 0.14, -0.20), (r * 1.15, r * 1.06, r * 1.04), "hat", "headgear", f)

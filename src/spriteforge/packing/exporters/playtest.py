@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngImageFile
 
+from spriteforge import world
 from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.domain.base import canonical_json
 from spriteforge.domain.character_spec import CharacterSpec
@@ -107,10 +108,57 @@ def _title(prompt: str, said: Talents) -> str:
     return f"{prompt}, poder de {said.element.label.lower()}"
 
 
+def _land(images: dict[str, str], genre: str) -> dict[str, Any] | None:
+    """The map of a game seen from above, with its objects and creatures, for the page."""
+    plan = world.plan_world(genre)
+    if plan is None:
+        return None
+    images[f"land_{genre}"] = _data_url(png_bytes(world.draw_ground(plan)))
+    water = []
+    for i, picture in enumerate(world.moving(plan)):
+        water.append(f"water_{genre}_{i}")
+        images[water[-1]] = _data_url(png_bytes(picture))
+    known: dict[Any, str] = {}
+    things = []
+    for t in plan.things:
+        look = (t.prompt, t.width, t.height, t.facing)
+        picture, (px, py) = world.draw_thing(t)
+        if look not in known:
+            known[look] = f"thing_{genre}_{len(known)}"
+            images[known[look]] = _data_url(png_bytes(picture))
+        things.append({"image": known[look], "x": round(t.x * world.TILE), "y": round(t.y * world.TILE),
+                       "px": px, "py": py, "r": round(t.solid * world.TILE)})
+    herds = []
+    for n, herd in enumerate(plan.herds):
+        moves = ("idle", "walk", "attack", "hurt", "death") if herd.hostile else ("idle", "walk")
+        steps = world.draw_creature(herd.prompt, herd.size, moves)
+        size, across = herd.size, 12
+        sheet = Image.new("RGBA", (size * across, size * math.ceil(len(steps) / across)))
+        frames: list[dict[str, Any]] = []
+        for i, s in enumerate(steps):
+            x, y = i % across * size, i // across * size
+            sheet.paste(Image.fromarray(s.image), (x, y))
+            frames.append({
+                "a": s.clip, "d": s.facing.value, "i": s.index, "at": (x, y, size, size, 0, 0),
+                "w": size, "h": size, "px": s.pivot[0], "py": s.pivot[1], "ms": s.ms, "loop": s.loop,
+                "s": "active" if s.active else None, "hurt": s.body, "hit": s.body if s.active else None,
+                "fx": [], "p": {}})
+        key = f"herd_{genre}_{n}"
+        images[key] = _data_url(png_bytes(np.asarray(sheet)))
+        herds.append({"title": herd.prompt, "sheet": key, "size": size, "side": False, "smooth": False,
+                      "frames": frames, "count": herd.count, "hostile": herd.hostile,
+                      "area": [round(v * world.TILE) for v in herd.area]})
+    return {"title": plan.title, "ground": f"land_{genre}", "water": water, "tile": world.TILE,
+            "w": plan.cols * world.TILE, "h": plan.rows * world.TILE, "things": things, "herds": herds,
+            "blocked": ["".join("1" if c else "0" for c in row) for row in plan.blocked()],
+            "start": [round(v * world.TILE) for v in plan.start]}
+
+
 def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[str, bytes]]]) -> str:
     """One page for one or more ``(metadata, spec, sheet PNG, effect PNGs)``, with every image inside."""
     images: dict[str, str] = {}
     characters: list[dict[str, Any]] = []
+    lands: dict[str, Any] = {}
     for n, (meta, spec, sheet, effects) in enumerate(items):
         if meta.task != "character_animation":
             raise ValueError("only a character animation can be played")
@@ -128,6 +176,10 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
             images[f"floor_{floor}"] = _data_url(png_bytes(np.concatenate([tile, opaque], -1)))
         # Painted canvases have room for the longest kick, so the scale comes from the body.
         size = round(spec.height * spec.body_scale * 1.3) if spec.style == "anime" else spec.height
+        land = None
+        if not side and spec.style == "pixel_art" and spec.genre in world.PLANS:
+            land = spec.genre
+            lands[land] = lands.get(land) or _land(images, land)
         layers = []
         if side:
             layers = _scene(images, theme, size)
@@ -151,7 +203,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
         characters.append({
             "title": _title(meta.prompt or spec.id, said), "sheet": f"sheet{n}",
             "floor": f"floor_{floor}",
-            "layers": layers, "painted": painted, "side": side, "size": size,
+            "layers": layers, "painted": painted, "side": side, "size": size, "land": land,
             "arrow": "arco" in (
                 meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
             "smooth": spec.style != "pixel_art",
@@ -166,7 +218,7 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                       if k in ("hand_r", "hand_l", "weapon_tip", "muzzle", "aim")},
             } for f, at in zip(meta.frames, places, strict=True)]})
     arenas = _arenas(images) if any(c["painted"] for c in characters) else []
-    data = canonical_json({"characters": characters, "images": images, "arenas": arenas,
+    data = canonical_json({"characters": characters, "images": images, "arenas": arenas, "lands": lands,
                            "own": sorted(OWN_MOVES),
                            "push": TRAVEL, "hop": clips.LEAP}).replace("<", "\\u003c")
     return TEMPLATE.read_text("utf-8").replace("/*DATA*/", data, 1)

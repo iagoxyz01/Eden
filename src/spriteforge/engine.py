@@ -185,6 +185,8 @@ class SpriteForge:
             view_spec.quarter = 24  # show some of the face and chest, as side-view games do
         if directions:
             view_spec.directions = directions
+        if view == "topdown":  # part of the face from the sides; less where diagonals show it already
+            view_spec.quarter = 12 if len(view_spec.directions) > 4 else 24
         if allow_mirroring:
             view_spec.allow_mirroring = True
             view_spec.light = (0.0, view_spec.light[1], view_spec.light[2])

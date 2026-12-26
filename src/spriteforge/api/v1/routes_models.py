@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Response
 
 from spriteforge import __version__
 from spriteforge.animation.poses import BUILTIN, describe
@@ -19,6 +19,9 @@ from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.licenses import load_registry
 from spriteforge.pixel.grid import GRID_SIZES
+from spriteforge.storage.artifacts import NotFound
+from spriteforge.storage.images import png_bytes
+from spriteforge.world import PLANS, World, draw_world, plan_world
 
 router = APIRouter(tags=["models"])
 
@@ -69,6 +72,26 @@ def genre_requests(
     get_genre(name)
     return [r.model_dump(mode="json", exclude_none=True)
             for r in forge.genre_requests(name, character_id, seed, backend)]
+
+
+def _plan(name: str, seed: int) -> World:
+    get_genre(name)
+    plan = plan_world(name, seed)
+    if plan is None:
+        raise NotFound(f"no map for {name!r}; there are maps for: {', '.join(PLANS)}")
+    return plan
+
+
+@router.get("/genres/{name}/map")
+def genre_map(name: str, seed: int = Query(default=1, ge=0)) -> dict[str, Any]:
+    """The plan of a map seen from above: ground of each cell, objects, creatures and closed cells."""
+    return _plan(name, seed).data()
+
+
+@router.get("/genres/{name}/map.png", response_class=Response)
+def genre_map_picture(name: str, seed: int = Query(default=1, ge=0)) -> Response:
+    """The same map as one picture, without the creatures."""
+    return Response(png_bytes(draw_world(_plan(name, seed))), media_type="image/png")
 
 
 @router.get("/models")

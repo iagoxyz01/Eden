@@ -94,7 +94,15 @@ spriteforge genres                                             # lista os tipos
 spriteforge moves                                              # lista as 130 animações
 spriteforge game luta "lutador de karatê com faixa vermelha" --id ken
 spriteforge game corrida                                       # carros, motos e caminhões em 8 direções
+spriteforge game fazenda "fazendeira de camisa vermelha"       # com vaca, porco, ovelha, galinha e cavalo
+spriteforge map fazenda --out mapa                             # mapa pronto: imagem e planta em JSON
 ```
+
+Os jogos vistos de cima (`fazenda`, `sobrevivencia`, `acao`, `tiro_topo`, `estrategia`,
+`defesa_de_torre` e `esportes`) têm um mapa feito com os mesmos terrenos e objetos do pacote. "Testar no
+teclado" abre esse mapa com o personagem: água e paredes seguram, animais passeiam e inimigos atacam. Uma
+engine lê a planta em `GET /v1/genres/{tipo}/map` (chão de cada célula, objetos com posição, criaturas e
+células fechadas) e a imagem em `/map.png`. O mapa é fixo por tipo; `seed` só muda árvores e pedras de lugar.
 
 | Tipo | Vista | Animações | Quadros do personagem |
 |---|---|---|---|

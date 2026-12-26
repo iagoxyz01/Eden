@@ -235,19 +235,19 @@ def _crypt(w: World) -> None:
     w.box("stone", 3, 2, 27, 18)
     w.pool("lava", 7, 14, 3.2, 2.3)
     w.pool("lava", 23.5, 5.5, 3, 2.2)
-    for x in (8, 13, 18, 23):
-        for y in (4, 9, 16):
-            if not w.blocked()[y - 1: y + 1, x - 1: x + 1].any():
-                w.put("pilar", (48, 72), x - 0.5, y, 0.4)
+    for col in (8, 13, 18, 23):
+        for row in (4, 9, 16):
+            if not w.blocked()[row - 1: row + 1, col - 1: col + 1].any():
+                w.put("pilar", (48, 72), col - 0.5, row, 0.4)
     w.put("portal", 104, 15.2, 4.4, 1.0)
     w.put("baú", 44, 25, 15.6, 0.45)
     w.put("baú", 44, 4.6, 4.4, 0.45)
     w.put("estátua", (52, 80), 10.4, 4.6, 0.45)
-    w.put("estátua", (52, 80), 20, 4.6, 0.45)
+    w.put("estátua", (52, 80), 20.0, 4.6, 0.45)
     for tx, ty in ((4, 9), (26, 9.5), (12, 17.2), (19, 17.2)):
         w.put("tocha", (28, 44), tx, ty, 0.2)
-    for tx in (20, 21.6, 23.2):
-        w.put("túmulo", 44, tx, 13.2, 0.4)
+    for grave in (20, 21.6, 23.2):
+        w.put("túmulo", 44, grave, 13.2, 0.4)
     w.put("cristal", 44, 4.4, 17, 0.4)
     w.start = (15, 11.5)
     w.herds += [Herd("esqueleto com espada", 3, (18, 11, 26, 16.5), 80, True),
@@ -432,6 +432,7 @@ def draw_creature(prompt: str, size: int, clips: tuple[str, ...], seed: int = 1)
     """The creature from the front, the side and the back; the other side is the mirror of this one."""
     design = design_from_prompt(prompt, seed)
     view = ViewSpec.preset("topdown")
+    view.quarter = 24
     view.directions = [Direction.S, Direction.E, Direction.N]
     spec = CharacterSpec(
         id=slugify(prompt, "creature"), prompt=prompt, seed=seed, backend="procedural",
@@ -450,7 +451,7 @@ def draw_creature(prompt: str, size: int, clips: tuple[str, ...], seed: int = 1)
                     name, facing, i, image, spec.pivot_point,
                     clip.duration(i), clip.loop,
                     (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1),
-                    name == "attack" and abs(i - clip.frames * 0.55) < 1))
+                    clip.phase(i) == "active" or (name == "attack" and abs(i - clip.frames * 0.55) < 1)))
     return tuple(out)
 
 
