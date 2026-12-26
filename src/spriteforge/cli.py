@@ -15,6 +15,7 @@ from spriteforge import __version__, cli_production
 from spriteforge.animation.poses import BUILTIN, CORE, describe
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.backends.registry import choose_backend, download_models, list_backends
+from spriteforge.casting import cast as cast_of
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import canonical_json
@@ -22,12 +23,14 @@ from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest, GenerationResult, ValidationReport
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.heads import STYLES
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.hardware import detect
 from spriteforge.licenses import LicenseError
 from spriteforge.observability import use_json_logs
+from spriteforge.overworld.cast import games
 from spriteforge.production import Production
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import png_bytes, read_image
@@ -238,11 +241,19 @@ def fighter(
     hd: Annotated[bool, typer.Option("--hd", help="Quadros maiores, com mais detalhe.")] = False,
     talents: Annotated[str, typer.Option(
         "--poderes", help='Ex.: "Estilo de luta: boxe. Poderes: fogo. Golpes: Bola de Fogo".')] = "",
+    genre: Annotated[str, typer.Option("--jogo", help=f"{', '.join((*PAINTED, *games()))}.")] = "luta",
+    role: Annotated[str, typer.Option(
+        "--papel", help="hero, enemy ou boss; muda os golpes fora do jogo de luta.")] = "hero",
+    pickups: Annotated[list[str] | None, typer.Option(
+        "--pegar", help="Arma que o personagem pode pegar do chão. Vazio: as do jogo.")] = None,
 ) -> None:
-    """Criar um lutador anime completo. Sem o modelo anime, usa o que vem pronto."""
+    """Criar um personagem anime completo, com os movimentos do tipo de jogo.
+
+    Sem o modelo anime, usa o que vem pronto."""
     request = GenerationRequest(task="fighter", prompt=prompt, seed=seed, backend=backend,
                                 physique=physique, stature=stature, gear=gear or None, talents=talents,
                                 head_style=head, definition="hd" if hd else "normal",
+                                genre=_genre(genre), role=cast(Any, role), pickups=pickups,
                                 parts=cast(Any, dict(p.split("=", 1) for p in parts or ())))
 
     def show(fraction: float, message: str) -> None:
@@ -257,6 +268,23 @@ def import_pack(files: Annotated[list[Path], typer.Argument(help="Pacotes .zip."
     workspace = _forge().workspace
     for path in files:
         typer.secho(f"OK  {workspace.import_zip(path.read_bytes())}", fg="green")
+
+
+@app.command("cast")
+def make_cast(
+    genre: Annotated[str, typer.Argument(help="briga_de_rua, rpg_turnos ou rpg.")],
+    size: Annotated[int, typer.Option("--quantos", help="De 1 a 24; o último é o chefe.")] = 6,
+    seed: Annotated[int, typer.Option(help="Mude para ter outro elenco.")] = 0,
+    boss: Annotated[bool, typer.Option("--chefe/--sem-chefe")] = True,
+    only_list: Annotated[bool, typer.Option(
+        "--so-lista", help="Mostrar o elenco sem desenhar.")] = False,
+) -> None:
+    """Criar inimigos variados, um chefe e, no RPG visto de cima, os moradores da vila."""
+    forge = _forge()
+    for member in cast_of(_genre(genre), size, seed, boss):
+        typer.echo(f"{member.name:18} {member.role:6} {member.request.prompt}")
+        if not only_list:
+            _show(forge.generate(member.request))
 
 
 @app.command("genres")

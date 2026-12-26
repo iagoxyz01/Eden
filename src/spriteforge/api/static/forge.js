@@ -292,7 +292,7 @@ function generator(self, done) {
   const games = caps.genres.filter((g) => g.animations.length);
   const neural = caps.backends.find((b) => b.name === "anime");
   const modes = [
-    ["CONSISTENT", "Lutador anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
+    ["CONSISTENT", "Personagem anime", neural?.ready ? "Pinta um desenho novo, pose por pose, com 53 movimentos de luta."
       : `Lutador já pintado, com 53 movimentos, em ${caps.physiques.filter((p) => p.ready).length} corpos que podem ser misturados e nas cores da sua ficha. A roupa é a do corpo; o cabelo pode mudar.`],
     ["PRODUCTION", "Desenho por esqueleto", "Personagens e objetos compatíveis com o motor de rig, em diversos gêneros e estilos."],
     ["FAST", "Prévia", "O mesmo do anterior, com menos passos nos modelos neurais."]];
@@ -320,7 +320,13 @@ function generator(self, done) {
     el("div.row", {}, el("label", {}, "Tipo de jogo", genre), el("label", {}, "Estilo", style), el("label", {}, "Tamanho", size)),
     el("details", {}, el("summary", {}, "Animações", count), boxes));
   const picker = physiquePicker(caps);
-  const looks = el("div", { hidden: true, style: "display:grid;gap:12px" }, picker.fields);
+  const stage = el("select", {}, games.filter((g) => g.painted).map((g) => new Option(g.title, g.name)));
+  stage.value = "luta";
+  const role = el("select", {}, new Option("Herói", "hero"), new Option("Inimigo comum", "enemy"), new Option("Chefe", "boss"));
+  const part = el("label", { hidden: true }, "Papel no jogo", role);
+  stage.onchange = () => { part.hidden = stage.value === "luta"; };
+  const looks = el("div", { hidden: true, style: "display:grid;gap:12px" },
+    el("div.row", {}, el("label", {}, "Jogo do personagem", stage), part), picker.fields);
   for (const radio of radios) radio.onchange = () => {
     options.hidden = $("input", radio).value === "CONSISTENT";
     looks.hidden = !options.hidden;
@@ -331,10 +337,10 @@ function generator(self, done) {
     if (mode !== "CONSISTENT" && !animations.length) throw new Error("Escolha pelo menos uma animação");
     await follow(await api(`/characters/${self.id}/animations`, {
       animations: mode === "CONSISTENT" ? null : animations, mode,
-      genre: mode === "CONSISTENT" ? "luta" : genre.value,
+      genre: mode === "CONSISTENT" ? stage.value : genre.value,
       style: mode === "CONSISTENT" ? "anime" : style.value,
       size: mode === "CONSISTENT" || !size.value ? null : Number(size.value),
-      ...(mode === "CONSISTENT" ? picker.values() : {}),
+      ...(mode === "CONSISTENT" ? { ...picker.values(), role: stage.value === "luta" ? "hero" : role.value } : {}),
     }), (job) => { node.textContent = `${Math.round(job.progress * 100)}% ${job.message || "Na fila"}`; });
     node.textContent = "Montando o pacote";
     await follow(await api(`/characters/${self.id}/compile`, {}));

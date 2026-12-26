@@ -15,7 +15,7 @@ class KitBackend(GenerationBackend):
     name: ClassVar[str] = "kit"
     neural: ClassVar[bool] = False
     default_model: ClassVar[str] = "spriteforge/fighter-kit"
-    capabilities: ClassVar[frozenset[str]] = frozenset({"fighter"})
+    capabilities: ClassVar[frozenset[str]] = frozenset({"fighter", "overworld"})
 
     def availability(self) -> tuple[bool, str]:
         return (FOLDER / DEFAULT / "poses.json").is_file(), "ready (painted fighters, any colours)"

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 from importlib import resources
@@ -31,6 +31,7 @@ from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(str(resources.files("spriteforge"))) / "data" / "fighter_gear"
+Casting = Callable[[Mapping[str, Clip], str | None], dict[str, Clip]]
 Kind = Literal["slash", "thrust", "smash", "wing", "tail", "arms"]
 
 
@@ -85,6 +86,12 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("katanas", "Duas katanas", "slash", .56, .07, rf"katanas|{_TWO} katanas", "katana"),
     Gear("tridente", "Tridente", "thrust", 1.1, .34, r"tridentes?|trident"),
     Gear("clava", "Clava", "smash", .66, .14, r"clavas?|porretes?|tacape|club|kanabo|mace"),
+    Gear("taco", "Taco de beisebol", "smash", .6, .1, r"tacos?(?: de beise?bol)?|baseball bat"),
+    Gear("cano", "Cano de ferro", "smash", .56, .1, r"canos?(?: de ferro)?|lead pipe|iron pipe"),
+    Gear("chave", "Chave inglesa", "smash", .46, .12,
+         r"chaves? (?:inglesas?|grifo|de cano)|grifo de encanador|wrench"),
+    Gear("pe_de_cabra", "Pé de cabra", "smash", .52, .12, r"pes? de cabra|crowbar"),
+    Gear("garrafa", "Garrafa quebrada", "slash", .28, .16, r"garrafas?(?: quebradas?)?|broken bottle"),
     Gear("pistola", "Pistola", "thrust", .24, .15,
          r"pistola|revolver|pistol|handgun|gun|pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger",
          muzzle=.058),
@@ -186,8 +193,12 @@ def _note(name: str) -> dict[str, float]:
 
 def timed(
     clips: dict[str, Clip], names: Sequence[str], physique: Physique, drawn: Collection[str],
+    cast: Casting | None = None,
 ) -> dict[str, Clip]:
-    """The clips as this fighter does them: with its weapon or its stance, and the steps in between."""
+    """The clips as this fighter does them: with its weapon or its stance, and the steps in between.
+
+    ``cast`` chooses and names them for a game that is not a fighting game, see ``roles``.
+    """
     clips = with_stand_ins(clips, drawn)
     weapon = next((n for n in names if GEAR[n].weapon), None)
     stance = stance_of(physique.name)
@@ -196,6 +207,8 @@ def timed(
         stance = STYLES[weapon].stance
     elif stance:
         clips = {name: in_stance(clip, stance) for name, clip in clips.items()}
+    if cast:
+        clips = cast(clips, weapon)
     return {name: fluid(clip, stance, APART.get(physique.name, ())) for name, clip in clips.items()}
 
 
@@ -209,7 +222,7 @@ def dress(
     drawings: dict[str, Drawing], clips: dict[str, Clip], names: Sequence[str], physique: Physique,
     parts: Mapping[Part, str] | None = None, cloths: Sequence[cloak.Cloth] = (),
     only: Collection[str] | None = None, pieces: dict[str, Pieces] | None = None,
-    tint: str | None = None, colours: Mapping[str, str] | None = None,
+    tint: str | None = None, colours: Mapping[str, str] | None = None, cast: Casting | None = None,
 ) -> tuple[dict[str, Drawing], dict[str, Clip]]:
     """Every drawing that the clips need, in-between ones too, with weapon, wings, tail and more arms.
 
@@ -238,7 +251,7 @@ def dress(
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
-    for name, clip in timed(clips, names, physique, drawings).items():
+    for name, clip in timed(clips, names, physique, drawings, cast).items():
         if only is not None and name not in only:
             continue
         steps = []

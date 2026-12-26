@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, get_args
+from typing import Annotated, Any, get_args
 
 from fastapi import APIRouter, Query, Response
 
@@ -9,15 +9,18 @@ from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.api.deps import Forge
 from spriteforge.api.v1.schemas import Capabilities
 from spriteforge.backends.registry import list_backends
+from spriteforge.casting import cast
 from spriteforge.domain.character_spec import Headgear, OffHand, Style, Weapon
 from spriteforge.domain.genres import GENRES, Genre, get_genre
 from spriteforge.domain.metadata import Task
 from spriteforge.domain.tileset_spec import Material, TileLayout
 from spriteforge.domain.view_spec import Direction, ViewKind
 from spriteforge.fighter import heads, kit
+from spriteforge.fighter.books import PAINTED
 from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.licenses import load_registry
+from spriteforge.overworld.cast import games
 from spriteforge.pixel.grid import GRID_SIZES
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import png_bytes
@@ -56,7 +59,7 @@ def genre_info(game: Genre) -> dict[str, Any]:
         "name": game.name, "title": game.title, "view": game.view, "size": game.size,
         "directions": [d.value for d in game.directions], "animations": list(game.animations),
         "example": game.example, "extras": len(game.extras), "foes": list(game.foes),
-        "boss": game.boss}
+        "boss": game.boss, "painted": game.name in (*PAINTED, *games())}
 
 
 @router.get("/genres")
@@ -92,6 +95,14 @@ def genre_map(name: str, seed: int = Query(default=1, ge=0)) -> dict[str, Any]:
 def genre_map_picture(name: str, seed: int = Query(default=1, ge=0)) -> Response:
     """The same map as one picture, without the creatures."""
     return Response(png_bytes(draw_world(_plan(name, seed))), media_type="image/png")
+
+
+@router.get("/genres/{name}/cast")
+def genre_cast(
+    name: str, size: Annotated[int, Query(ge=1, le=24)] = 6, seed: int = 0, boss: bool = True,
+) -> list[dict[str, Any]]:
+    """Enemies, a boss and villagers that differ from each other. Send each ``request`` to POST /jobs."""
+    return [m.to_json() for m in cast(name, size, seed, boss)]
 
 
 @router.get("/models")

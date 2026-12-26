@@ -125,6 +125,14 @@ export function physiquePicker({ physiques, gear }) {
     .map(([label, all]) => [label, el("select", {}, new Option("Pelo texto", ""), new Option("Sem", "-"),
       all.map((g) => new Option(g.label, g.name)))]);
   return {
+    /** The figures seen from above have a body of their own: only the weapon and the definition count. */
+    fromAbove(on) {
+      for (const field of [body, height, head, ...parts.map((p) => p[2]), ...wear.slice(1).map((w) => w[1])]) {
+        field.closest("label").hidden = on;
+        if (on) field.value = "";
+      }
+      parts[0][2].closest("details").hidden = on;
+    },
     fields: [
       el("div.row", {}, wear.map(([label, select]) => el("label", {}, label, select))),
       el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height), el("label", {}, "Cabelo", head),

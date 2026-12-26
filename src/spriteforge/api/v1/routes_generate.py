@@ -7,9 +7,9 @@ import binascii
 import io
 import zipfile
 from itertools import islice
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response, UploadFile, status
+from fastapi import APIRouter, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse, HTMLResponse
 
 from spriteforge.api.deps import Forge
@@ -122,9 +122,16 @@ def read_file(asset_id: str, path: str, forge: Forge) -> FileResponse:
 
 
 @router.get("/assets/{asset_id}/play", tags=["assets"])
-def play(asset_id: str, forge: Forge) -> HTMLResponse:
-    """The test arena: move the character with the keyboard."""
-    return HTMLResponse(forge.playtest([asset_id]))
+def play(
+    asset_id: str, forge: Forge,
+    others: Annotated[list[str] | None, Query(alias="com", max_length=24)] = None,
+) -> HTMLResponse:
+    """The test game: move the character with the keyboard. ``com`` brings enemies and friends along.
+
+    A street with depth for ``briga_de_rua``, a battle with commands for ``rpg_turnos``, a village for
+    painted characters seen from above and an arena for everything else.
+    """
+    return HTMLResponse(forge.playtest([asset_id, *(others or [])]))
 
 
 @router.get("/assets/{asset_id}/zip", tags=["assets"])

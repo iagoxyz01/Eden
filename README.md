@@ -133,6 +133,32 @@ ajuste-as no seu jogo. O personagem olha para a direita; vire a imagem no motor 
 Em cada pacote, o corpo é ajustado para todos os golpes caberem na tela. Por isso, crie o personagem já com
 o tipo de jogo certo.
 
+### RPG e briga de rua em anime
+
+Três jogos além da luta têm personagens anime pintados, com o motor `kit`, que roda sem GPU:
+
+| Tipo | O que sai |
+|---|---|
+| `briga_de_rua` | golpes em sequência, voadora correndo, chute para trás, agarrar, arremessar, bater no caído, pegar arma ou objeto do chão, comer |
+| `rpg_turnos` | correr até o alvo, golpe crítico e supremo, magia, invocação, defesa, poção, cura, veneno, sono, quase sem vida, fugir, reviver |
+| `rpg` e os outros vistos de cima | andar, correr, sequência de três golpes, giro, magia, rolar, defender, falar, empurrar, carregar, em 4 direções |
+
+```bash
+spriteforge fighter "punk de moicano verde" --jogo briga_de_rua --papel enemy   # inimigo: só os golpes que usa
+spriteforge fighter "herói de roupa azul com espada" --jogo rpg
+spriteforge cast briga_de_rua --quantos 6 --seed 3              # inimigos variados e um chefe
+spriteforge play ID1 ID2 ID3                                    # joga com todos eles
+```
+
+O elenco (`cast`, ou **Criar elenco variado com chefe** no estúdio) combina corpos, cores e armas sem repetir
+e sugere vida, força, velocidade e agressividade de cada um para o jogo. Na API é
+`GET /v1/genres/{tipo}/cast`; no cliente Python, `forge.cast("rpg", 6)` e `forge.draw(membro["request"])`.
+
+Os personagens vistos de cima são figuras pintadas de frente, de lado e de costas e cortadas em camadas, que
+seguem o mesmo esqueleto dos outros estilos. O texto escolhe a figura, as cores e a arma. Limites: a figura é uma
+das que já foram pintadas (`src/spriteforge/data/overworld`), o oeste é o leste espelhado e, em 8 direções,
+saem só as 4 retas. As notas para cortar uma figura nova ficam em `scripts/figures`.
+
 ## Lutador anime com IA
 
 Há dois caminhos, com os mesmos 53 movimentos de luta, rastros e energia:
@@ -377,6 +403,10 @@ spriteforge play ID_DO_ASSET
 
 A página mostra só as teclas que o personagem tem e um botão para cada movimento. O adversário pode ficar
 parado, defender ou atacar. Há câmera lenta, pausa, avanço quadro a quadro e a área de acerto de cada golpe.
+
+Os personagens anime de `briga_de_rua`, `rpg_turnos` e dos RPGs vistos de cima abrem um jogo próprio em vez da
+arena: uma rua com profundidade e ondas de inimigos, uma batalha com comandos ou uma vila com moradores, inimigos
+e baú. São jogos de teste, para ver os sprites em uso; as teclas aparecem embaixo da tela e há botões no celular.
 
 ## Linha de comando
 

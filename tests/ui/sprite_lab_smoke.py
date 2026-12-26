@@ -70,7 +70,7 @@ def main() -> None:
     }
     genres = [
         dict(name="luta", title="Luta", view="side", size=128, animations=["idle", "attack"],
-             directions=["E"], extras=1, example="lutador"),
+             directions=["E"], extras=1, example="lutador", painted=True),
         dict(name="rpg", title="RPG", view="topdown", size=64, animations=["idle", "walk"],
              directions=["S", "E", "N", "W"], extras=1, example="mago"),
         dict(name="corrida", title="Corrida", view="overhead", size=64, animations=[],

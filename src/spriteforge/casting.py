@@ -1,0 +1,134 @@
+"""A whole cast for a painted game: common enemies, a boss and, in a village, the people who live there.
+
+Every member is an ordinary request, so a game can ask for one more at any time and gets the same
+drawing again for the same seed. The numbers for the game are a starting point, not a rule.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from spriteforge.domain.genres import get_genre
+from spriteforge.domain.metadata import GenerationRequest, Role
+from spriteforge.overworld.cast import games
+
+
+@dataclass(frozen=True)
+class Stats:
+    health: int
+    power: int
+    speed: float  # 1 is the speed of the hero
+    nerve: float  # 0 waits for its turn, 1 attacks as soon as it can
+
+
+@dataclass(frozen=True)
+class Part:
+    name: str
+    role: Role
+    text: str  # {a} and {b} are colours
+    stats: Stats
+    weapons: tuple[str, ...] = ("",)  # one of them is added to the text
+
+
+@dataclass(frozen=True)
+class Member:
+    name: str
+    role: Role
+    stats: Stats
+    request: GenerationRequest
+
+    def to_json(self) -> dict[str, Any]:
+        return {"name": self.name, "role": self.role, "stats": asdict(self.stats),
+                "request": self.request.model_dump(mode="json", exclude_defaults=True)}
+
+
+_COLOURS = ("vermelho", "azul", "verde", "roxo", "amarelo", "preto", "laranja", "cinza", "marrom")
+_FEMININE = {"vermelho": "vermelha", "roxo": "roxa", "amarelo": "amarela", "preto": "preta"}
+
+_STREET = (
+    Part("Capanga", "enemy", "capanga de rua de jaqueta {a} e calça {b}, cabelo curto",
+         Stats(60, 6, .8, .4), ("", "", "com cano de ferro", "com taco de beisebol")),
+    Part("Punk", "enemy", "punk de moicano {b} e colete {a}", Stats(50, 7, 1.0, .7),
+         ("", "com garrafa", "com pé de cabra")),
+    Part("Briguenta", "enemy", "mulher de jaqueta {a} e cabelo {b} comprido", Stats(45, 6, 1.15, .7),
+         ("", "com adaga", "com chave inglesa")),
+    Part("Baixinho", "enemy", "ladrão baixinho de capuz {a}", Stats(35, 5, 1.25, .8), ("", "com adaga")),
+    Part("Magrelo", "enemy", "lutador alto e magro de camisa {a} e boné {b}", Stats(50, 6, 1.0, .5)),
+    Part("Brutamontes", "enemy", "gordo careca de regata {a}", Stats(110, 11, .6, .4)),
+    Part("Chefe da gangue", "boss", "gigante careca de barba, jaqueta {a}", Stats(320, 16, .8, .6),
+         ("", "com taco de beisebol")),
+)
+_BATTLE = (
+    Part("Lobo", "enemy", "lobisomem {a}", Stats(70, 12, 1.2, .8)),
+    Part("Esqueleto", "enemy", "esqueleto de calça {a}", Stats(55, 10, .9, .5),
+         ("com espada", "com lança", "")),
+    Part("Homem-lagarto", "enemy", "crocodilo de calça {a}", Stats(85, 13, .8, .5), ("", "com lança")),
+    Part("Golem", "enemy", "golem de pedra {a}", Stats(130, 15, .5, .3)),
+    Part("Bandida", "enemy", "ladina de roupa {a}, botas e capa {b}",
+         Stats(50, 11, 1.3, .7), ("com adaga", "com arco")),
+    Part("Mago sombrio", "enemy", "feiticeiro de túnica {a} com cajado e poder de fogo",
+         Stats(45, 17, .9, .5)),
+    Part("Senhor demônio", "boss", "demônio {a} com capa {b} e poder de trevas",
+         Stats(420, 24, 1.0, .7)),
+    Part("Dragão", "boss", "dragão {a} com asas e poder de fogo", Stats(500, 26, .8, .6)),
+)
+_VILLAGE = (
+    Part("Goblin", "enemy", "goblin de roupa {a}", Stats(30, 5, 1.1, .8), ("com adaga", "com lança")),
+    Part("Esqueleto", "enemy", "esqueleto de roupa {a}", Stats(45, 7, .8, .5),
+         ("com espada", "com arco")),
+    Part("Orc", "enemy", "orc de roupa {a}", Stats(90, 12, .7, .5), ("com machado", "com martelo")),
+    Part("Cavaleiro sombrio", "boss", "cavaleiro de armadura {a} e capa {b} com espada e escudo",
+         Stats(260, 18, .8, .6)),
+    Part("Aldeão", "hero", "aldeão de roupa {a}", Stats(20, 1, .7, 0)),
+    Part("Aldeã", "hero", "aldeã de roupa {a}", Stats(20, 1, .7, 0)),
+    Part("Mercador", "hero", "mercador de roupa {a}", Stats(20, 1, .6, 0)),
+    Part("Criança", "hero", "criança de roupa {a}", Stats(10, 1, 1.0, 0)),
+    Part("Rei", "hero", "rei de roupa {a}", Stats(40, 1, .6, 0)),
+)
+
+
+def parts_of(genre: str) -> tuple[Part, ...]:
+    name = get_genre(genre).name
+    if name in games():
+        return _VILLAGE
+    found = {"briga_de_rua": _STREET, "rpg_turnos": _BATTLE}.get(name)
+    if found is None:
+        raise ValueError("elenco pronto só para: "
+                         + ", ".join(("briga_de_rua", "rpg_turnos", *games())))
+    return found
+
+
+def cast(genre: str, size: int = 6, seed: int = 0, boss: bool = True) -> list[Member]:
+    """``size`` characters that differ in body, colours and weapon; the last one is a boss if asked."""
+    if not 1 <= size <= 24:
+        raise ValueError("o elenco tem de 1 a 24 personagens")
+    parts = parts_of(genre)
+    rng = random.Random(f"{genre}:{seed}")
+    bosses = [p for p in parts if p.role == "boss"]
+    others = [p for p in parts if p.role != "boss"]
+    order: list[Part] = []
+    while len(order) < size - boss:  # everybody once before anybody comes back in other colours
+        order += rng.sample(others, len(others))
+    chosen = order[:size - boss] + ([rng.choice(bosses)] if boss else [])
+    made: list[Member] = []
+    used: set[str] = set()
+    for i, part in enumerate(chosen):
+        for _ in range(20):
+            a, b = rng.sample(_COLOURS, 2)
+            told = " ".join(f"{part.text} {rng.choice(part.weapons)}".format(
+                a=_agree(part.text, "{a}", a), b=_agree(part.text, "{b}", b)).split())
+            if told not in used:
+                break
+        used.add(told)
+        made.append(Member(part.name, part.role, part.stats, GenerationRequest(
+            task="fighter", prompt=told, seed=rng.randrange(1, 2**31), backend="kit",
+            genre=get_genre(genre).name, role=part.role, character_id=f"{genre}_{seed}_{i + 1:02d}")))
+    return made
+
+
+def _agree(text: str, spot: str, colour: str) -> str:
+    """The colour in the gender of the noun before it."""
+    noun = text[:text.index(spot)].split()[-1] if spot in text else ""
+    return _FEMININE.get(colour, colour) if noun.endswith("a") else colour

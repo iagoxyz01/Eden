@@ -1083,7 +1083,13 @@ _ARCHER = replace(
     rest=_h(-60, 0.6, 40, None, (30, 0.8)),
     clips=_bow,
 )
+_CLUB = replace(_HEAVY, tempo=0.94)  # what lies in a street is lighter than a war hammer
 STYLES = {
+    "taco": _CLUB,
+    "cano": _CLUB,
+    "chave": _CLUB,
+    "pe_de_cabra": _CLUB,
+    "garrafa": _DAGGER,
     "arco": _ARCHER,
     "pistola": _PISTOL,
     "pistolas": _PISTOLS,
@@ -1137,4 +1143,5 @@ def armed_moves(weapon: str, clips: dict[str, Clip], big_head: bool = False) -> 
     return {name: replace(clip, steps=[held(s) for s in clip.steps]) for name, clip in out.items()}
 
 
-KEEP = {"special_projectile", "super_beam", "grab", "throw"}  # done with the far hand
+# done with the far hand
+KEEP = {"special_projectile", "super_beam", "grab", "throw", "cast", "throw_item"}

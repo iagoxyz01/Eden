@@ -1,4 +1,4 @@
-"""Draw the weapons, wings and tails that painted fighters use: `python scripts/draw_gear.py`.
+"""Draw the weapons, wings and tails that painted fighters use: `python scripts/draw_gear.py [names]`.
 
 Everything lies along the x axis: the handle or root on the left, the tip on the right, and the
 cutting edge at the bottom. Flat colours, one shadow, one light and a dark outline, as in the bodies.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import sys
 from collections.abc import Sequence
 
 import numpy as np
@@ -230,6 +231,70 @@ def clava() -> Sheet:
     return s
 
 
+def taco() -> Sheet:
+    s = Sheet(110, 6)
+    s.shape([*curve([(30, 46), (180, 44), (360, 32), (560, 18), (668, 22), (692, 55)], False),
+             *curve([(692, 55), (668, 88), (560, 92), (360, 78), (180, 66), (30, 64)], False)],
+            (206, 148, 82), 17, 8, lines=[
+                curve([(330, 58), (450, 54), (560, 60)], False), curve([(430, 70), (540, 74)], False)])
+    s.shape([(420, 30), (446, 27), (446, 83), (420, 80)], (190, 44, 52), 14, 6)
+    s.bar(30, 190, 55, 12, (44, 42, 56), 9)
+    s.ball(22, 55, 17, (150, 92, 48))
+    return s
+
+
+def cano() -> Sheet:
+    """A water pipe with its elbow still on."""
+    s = Sheet(150, 6)
+    iron = (134, 146, 166)
+    s.bar(10, 598, 55, 15, iron, 0)
+    s.shape([*curve([(576, 38), (636, 38), (676, 72), (678, 118)], False),
+             *curve([(636, 118), (632, 92), (614, 73), (576, 72)], False)], iron, 9, 6)
+    s.shape([(626, 106), (688, 106), (688, 136), (626, 136)], (110, 120, 142), 10, 5)
+    s.shape([(552, 30), (584, 30), (584, 80), (552, 80)], (110, 120, 142), 14, 7)
+    s.bar(10, 44, 55, 20, (110, 120, 142))
+    s.shape(curve([(300, 42), (340, 41), (352, 52), (330, 60), (306, 56)]), (164, 92, 58), 4)
+    s.shape(curve([(462, 52), (500, 50), (516, 60), (486, 68)]), (164, 92, 58), 4)
+    return s
+
+
+def chave() -> Sheet:
+    """A pipe wrench: red handle, steel jaws."""
+    s = Sheet(210, 6)
+    red = (204, 48, 46)
+    s.shape([(20, 88), (520, 78), (520, 126), (20, 116), (8, 102)], red, 13, 6,
+            marks=[([(70, 98), (440, 94), (440, 108), (70, 106)], (134, 28, 40))])
+    s.shape([(500, 70), (610, 62), (640, 96), (692, 104), (680, 142), (560, 150), (500, 130)],
+            (128, 140, 162), 16, 8)
+    s.shape([(556, 74), (560, 14), (690, 12), (694, 48), (612, 52), (608, 76)], STEEL, 12, 7)
+    s.shape([(540, 60), (626, 56), (626, 82), (540, 86)], (92, 102, 126), 8, 4,
+            lines=[[(x, 58), (x, 84)] for x in (558, 576, 594, 612)])
+    return s
+
+
+def pe_de_cabra() -> Sheet:
+    s = Sheet(160, 6)
+    s.shape(ribbon([(40, 100), (300, 98), (560, 96), (640, 80), (668, 40), (630, 18), (584, 34)],
+                   [12, 12, 12, 12, 11, 10, 3]), (58, 96, 156), 9, 5)
+    s.shape([(8, 104), (24, 90), (70, 86), (70, 114), (24, 114)], STEEL, 7, 4)
+    s.shape(curve([(640, 12), (596, 20), (572, 44), (596, 40), (634, 32)]), STEEL, 6)
+    return s
+
+
+def garrafa() -> Sheet:
+    """A bottle that broke: the neck is the handle."""
+    s = Sheet(220, 9)
+    s.shape([*curve([(40, 82), (220, 80), (320, 48), (400, 28), (520, 26)], False), (694, 40), (600, 74),
+             (668, 104), (584, 126), (690, 168), (540, 194),
+             *curve([(520, 194), (400, 192), (320, 172), (220, 140), (40, 138)], False)],
+            (54, 142, 88), 26, 12,
+            marks=[([(360, 62), (560, 56), (560, 74), (360, 82)], (178, 236, 194))])
+    s.shape([(360, 98), (520, 96), (520, 164), (360, 160)], (238, 226, 188), 12, 0,
+            lines=[[(384, 118), (496, 117)], [(384, 138), (470, 138)]])
+    s.shape([(14, 72), (62, 72), (62, 148), (14, 148)], (40, 112, 72), 22, 10)
+    return s
+
+
 def asa_dragao() -> Sheet:
     """The root is on the left. The fingers of the wing open towards the bottom."""
     s = Sheet(560, 6)
@@ -327,22 +392,24 @@ def cauda_escorpiao() -> Sheet:
     return s
 
 
-def main() -> None:
+def main(wanted: Sequence[str]) -> None:
+    """Draw the named things, or all of those that have a drawing here."""
     FOLDER.mkdir(parents=True, exist_ok=True)
-    notes = {}
-    for name, gear in GEAR.items():
+    book = FOLDER / "gear.json"
+    notes = json.loads(book.read_text("utf-8")) if book.is_file() else {}
+    for name in wanted or [n for n in GEAR if n in globals()]:
         art = globals()[name]().image
         left, top, right, bottom = art.getchannel("A").getbbox()
         art = art.crop((left, top, right, bottom))
         size = (WIDTH, max(1, round(art.height * WIDTH / art.width)))
         art = art.resize(size, Image.Resampling.LANCZOS)
         solid = np.asarray(art)[..., 3] > 128
-        x = int(np.clip(gear.hold * WIDTH, 10, WIDTH - 10))
+        x = int(np.clip(GEAR[name].hold * WIDTH, 10, WIDTH - 10))
         rows = np.nonzero(solid[:, x - 8: x + 8].any(1))[0]
         art.save(FOLDER / f"{name}.webp", quality=92, method=6)
         notes[name] = {"y": round(float(rows.min() + rows.max()) / 2 / art.height, 3)}
-    (FOLDER / "gear.json").write_text(json.dumps(notes, indent=1) + "\n", "utf-8")
+    book.write_text(json.dumps(notes, indent=1) + "\n", "utf-8")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

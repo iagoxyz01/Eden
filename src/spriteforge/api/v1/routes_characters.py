@@ -32,7 +32,7 @@ from spriteforge.contracts.models import (
 from spriteforge.contracts.schemas import CONTRACTS, json_schema
 from spriteforge.domain.base import SAFE_ID, sha256_bytes, sha256_json
 from spriteforge.domain.character_spec import Style
-from spriteforge.domain.metadata import Definition
+from spriteforge.domain.metadata import Definition, Role
 from spriteforge.hardware import detect
 from spriteforge.intelligence.canon import KNOWN, card_image
 from spriteforge.jobs.queue import CharacterTask, Job, JobQueue
@@ -131,6 +131,9 @@ class Animate(Look):
     gear: list[str] | None = Field(default=None, description="none: from the text")
     head_style: str | None = Field(default=None, max_length=20, description="none: from the text")
     definition: Definition = Field(default="normal", description="Only for CONSISTENT")
+    role: Role = Field(default="hero", description="Only for CONSISTENT, in games other than the fight")
+    pickups: list[str] | None = Field(
+        default=None, max_length=4, description="Only for CONSISTENT: weapons taken from the ground")
     parts: dict[Literal["head", "arm_near", "arm_far", "legs"], str] = Field(default_factory=dict)
 
 
@@ -267,7 +270,8 @@ def model_sheet(character_id: str, body: Look, factory: Factory, queue: Queue) -
 def animate(character_id: str, body: Animate, factory: Factory, queue: Queue) -> Job:
     draft, plan = prepare_render(factory, character_id)
     request = draft.animation_request(character_id, body.animations, body.mode, **body.model_dump(
-        include={"physique", "stature", "parts", "gear", "head_style", "definition"}), **body.options())
+        include={"physique", "stature", "parts", "gear", "head_style", "definition",
+                 "role", "pickups"}), **body.options())
     return queue.submit(
         request, priority=body.priority, timeout_s=body.timeout_s, reuse=body.reuse, plan=plan)
 

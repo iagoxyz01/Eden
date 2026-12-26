@@ -112,6 +112,8 @@ class CharacterSpec(SpecModel):
     body_scale: float = Field(default=0.66, gt=0.1, le=0.95, description="Height / canvas")
     bbox_policy: Literal["fixed_canvas"] = "fixed_canvas"
     alpha_policy: Literal["binary", "continuous"] = "binary"
+    painted: str | None = Field(default=None, max_length=40, description=(
+        "A painted figure of ``spriteforge.overworld`` instead of the modelled body"))
     lora_paths: list[str] = Field(default_factory=list, max_length=4)
     reference_hashes: list[str] = Field(default_factory=list)
 

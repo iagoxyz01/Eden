@@ -8,7 +8,7 @@ import re
 import shutil
 import time
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -53,16 +53,20 @@ from spriteforge.fighter import (
     skirt,
     torso,
 )
+from spriteforge.fighter.arms import STYLES
 from spriteforge.fighter.assemble import LARGEST, Assembler, Drawing
-from spriteforge.fighter.clips import CLAWED, moves_of
+from spriteforge.fighter.books import BOOKS, PAINTED
+from spriteforge.fighter.clips import CLAWED, EXTRA_CLIPS, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
 from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for, timed
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
 from spriteforge.fighter.physique import DEFAULT, PHYSIQUES, physique_of, stand_in, stature_of
 from spriteforge.fighter.puppet import Pieces
+from spriteforge.fighter.roles import Cast, Picked, special_moves
 from spriteforge.fighter.talents import told
 from spriteforge.licenses import check_license
+from spriteforge.overworld import cast as overworld
 from spriteforge.packing.atlas import Overlay, SpriteFrame, pack
 from spriteforge.packing.exporters import godot, unity
 from spriteforge.packing.exporters.generic import atlas_json, write_previews
@@ -165,12 +169,13 @@ class SpriteForge:
         width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
         directions: list[Direction] | None = None, backend: str = "auto",
         allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
-        fit: bool = True,
+        fit: bool = True, painted: str | None = None,
     ) -> tuple[CharacterSpec, list[str]]:
         """Turn a description into a saved spec. Returns it with any warnings.
 
         ``genre`` sizes the body so that every move of that kind of game fits the canvas. ``fit``
-        off skips that, for a painted fighter, whose canvas is made to measure afterwards.
+        off skips that, for a painted fighter, whose canvas is made to measure afterwards. ``painted``
+        names the painted figure of a game seen from above; without it the text decides.
         """
         game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
@@ -191,6 +196,12 @@ class SpriteForge:
             view_spec.allow_mirroring = True
             view_spec.light = (0.0, view_spec.light[1], view_spec.light[2])
         chosen = create_backend(backend, self.settings)
+        figure = None
+        if chosen.name == "kit" and view == "topdown":
+            figure = overworld.choose(prompt, painted)
+            design.body, style = overworld.body(figure), "anime"
+            view_spec.directions = overworld.directions(view_spec.directions)
+            width, height = (s if s >= overworld.SMALLEST else overworld.SIZE for s in (width, height))
         version = self.workspace.load_character(ident).version + 1 if (
             self.workspace.character_exists(ident)) else 1
         spec = CharacterSpec(
@@ -198,7 +209,7 @@ class SpriteForge:
             backend=chosen.name,
             model_id=chosen.model_id, model_revision=chosen.revision, style=style, width=width,
             height=height, appearance=design.appearance, equipment=design.equipment,
-            body=design.body, view=view_spec,
+            body=design.body, view=view_spec, painted=figure.name if figure else None,
             alpha_policy="binary" if style == "pixel_art" else "continuous")
         if fit:
             spec.body_scale = fit_body_scale(spec)
@@ -281,6 +292,10 @@ class SpriteForge:
         With `foes` the enemies and animals of the genre come along, each saved as its own character.
         They get the basic clips only: a zombie neither farms nor plays ball."""
         game = get_genre(genre)
+        painted = game.name in (*PAINTED, *overworld.games())
+        if painted and "fighter" in create_backend(backend, self.settings).capabilities:
+            return self._painted_game(
+                game.name, prompt or game.example, seed or 0, backend, extras, progress)
         ident = None
         if game.has_character:
             side = size or game.size
@@ -311,6 +326,19 @@ class SpriteForge:
             results.append(self.generate(request))
         return results
 
+    def _painted_game(
+        self, genre: str, prompt: str, seed: int, backend: str, extras: bool, progress: Progress,
+    ) -> list[GenerationResult]:
+        wanted = [GenerationRequest(
+            task="fighter", prompt=prompt, seed=seed, backend=backend, genre=genre)]
+        if extras:
+            wanted += self.genre_requests(genre, seed=seed, style="anime")
+        results = []
+        for i, request in enumerate(wanted):
+            progress(i / len(wanted), request.prompt or genre)
+            results.append(self.generate(request))
+        return results
+
     # --- generation -------------------------------------------------------------------
     def generate(
         self, request: GenerationRequest, progress: Progress = _silent,
@@ -325,6 +353,8 @@ class SpriteForge:
 
         step(0.0, "Preparando")
         if request.task == "fighter":
+            if request.genre in overworld.games():
+                return self.generate(self._walker(request), progress, cancelled)
             return self._fighter(request, step)
         spec = None
         name = request.backend
@@ -354,6 +384,26 @@ class SpriteForge:
         progress(1.0, "Pronto")
         return result
 
+    def _walker(self, request: GenerationRequest) -> GenerationRequest:
+        """A painted character of a game seen from above, with every move of that kind of game."""
+        ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
+        side = 384 if request.definition == "hd" else overworld.SIZE
+        prompt = request.prompt
+        if request.gear is not None:  # chosen from the list instead of written
+            held = [GEAR[n].label.lower() for n in request.gear if n in GEAR and GEAR[n].weapon]
+            weapon = r"espada|machado|martelo|lança|adaga|cajado|arco|pistola|fuzil"
+            prompt = re.sub(rf"\s+com (?:uma? )?(?:{weapon})\w*", "", prompt, flags=re.I)
+            prompt += f" com {held[0]}" if held else " sem arma"
+        spec, _ = self.create_character(
+            prompt, character_id=ident, seed=request.seed, width=side, height=side,
+            backend="kit", overwrite=True, genre=request.genre)
+        moves = list(get_genre(request.genre).animations)
+        if request.role != "hero":  # who only fights does not open chests
+            moves = [m for m in moves if m in overworld.FOE_MOVES] or moves
+        return GenerationRequest(
+            task="character_animation", character_id=spec.id, backend="kit", genre=request.genre,
+            role=request.role, animations=moves)
+
     def _fighter(self, request: GenerationRequest, step: Progress) -> GenerationResult:
         """Paint a new fighter's key poses with a neural model and time them into every move."""
         take = self.fighter_take(request, step)
@@ -382,6 +432,13 @@ class SpriteForge:
         before = before or Painted()
         if {request.physique or DEFAULT, *request.parts.values()} - set(PHYSIQUES):
             raise ValueError(f"físico desconhecido; use um destes: {', '.join(PHYSIQUES)}")
+        if request.genre not in PAINTED:
+            raise ValueError("os personagens pintados servem para: "
+                             + ", ".join((*PAINTED, *overworld.games())))
+        book = BOOKS.get(request.genre)
+        if any(n not in GEAR or not GEAR[n].weapon for n in request.pickups or ()):
+            raise ValueError("só dá para pegar armas do chão; use algumas destas: "
+                             + ", ".join(g.name for g in GEAR.values() if g.weapon and g.ready))
         if set(request.gear or ()) - set(GEAR):
             raise ValueError(f"equipamento desconhecido; use um destes: {', '.join(GEAR)}")
         name = request.backend
@@ -404,7 +461,7 @@ class SpriteForge:
                       "lobisomem", text, flags=re.IGNORECASE)
         spec, warnings = self.create_character(
             text, character_id=ident, seed=request.seed, width=128, height=128,
-            style="anime", view="side", backend=name, overwrite=True, genre="luta",
+            style="anime", view="side", backend=name, overwrite=True, genre=request.genre,
             fit=False)
         spec.prompt = request.prompt
         if spec.appearance.rig != "humanoid":
@@ -445,6 +502,16 @@ class SpriteForge:
         school = talents.school
         moves = moves_of(physique.name, school.moves if school else (),
                          school.instead if school else None, talents.names)
+        cast = None
+        items: list[str] = []
+        if book:
+            weapon = next((n for n in gear if GEAR[n].weapon), None)
+            cast = Cast(book, request.role, special_moves(
+                moves, EXTRA_CLIPS, talents.names, STYLES[weapon].extras if weapon else ()))
+            moves = {**moves, **book.own}
+            if book.with_item and not weapon and (request.pickups is not None or request.role == "hero"):
+                items = list(dict.fromkeys(
+                    request.pickups if request.pickups is not None else book.pickups))
         if only is not None and name != "kit":
             raise ValueError("só o motor kit faz alguns golpes de cada vez")
         torch_based = not backend.model_id.startswith("spriteforge/")
@@ -461,7 +528,11 @@ class SpriteForge:
                     f"ainda não há desenhos prontos de: {', '.join(sorted(missing))}; use o motor anime")
             poses = None
             if only is not None:
-                plan = timed(moves, gear, physique, kit.poses_of(drawn, parts))
+                plan = timed(moves, gear, physique, kit.poses_of(drawn, parts), cast)
+                for item in items:
+                    assert book
+                    plan |= timed(moves, [*gear, item], physique,
+                                  kit.poses_of(drawn, parts), Picked(book))
                 if set(only) - set(plan) or not only:
                     raise ValueError(f"golpe desconhecido; use alguns destes: {', '.join(plan)}")
                 poses = poses_for(plan[n] for n in only) - set(before.poses)
@@ -593,11 +664,20 @@ class SpriteForge:
         step(0.88, "Montando as animações")
         tall = round(FIGHTER_BODY * stature)
         drawings = {**before.poses, **drawings}
-        names = list(timed(moves, gear, physique, drawings))
+        names = list(timed(moves, gear, physique, drawings, cast))
         sofar = Painted(drawings, before.pieces)
+        base, own_colours = drawings, read_colors(text)[0]
         drawings, clips = dress(
-            drawings, moves, gear, physique, parts, cloths, only, sofar.pieces, scales,
-            read_colors(text)[0])
+            base, moves, gear, physique, parts, cloths, only, sofar.pieces, scales, own_colours, cast)
+        for item in items:  # the same body again, with a thing from the floor in its hand
+            assert book
+            taken = Picked(book)
+            names += timed(moves, [*gear, item], physique, base, taken)
+            held, more = dress(base, moves, [*gear, item], physique, parts, cloths, only,
+                               sofar.pieces, scales, own_colours, taken)
+            drawings |= {f"{key}~{item}": drawing for key, drawing in held.items()}
+            clips |= {name: replace(clip, steps=[
+                replace(s, pose=f"{s.pose}~{item}") for s in clip.steps]) for name, clip in more.items()}
         if talents.element:
             spec.appearance.materials["glow"] = talents.element.tones[1]
         own = spec.appearance.materials
@@ -719,7 +799,7 @@ class SpriteForge:
             name=f"{clip.name}_{direction.value}_{index:02d}", image=image,
             pivot=(float(px), float(py)), animation=clip.name, direction=direction.value,
             index=index, duration_ms=clip.duration(index), loop=clip.loop, anchors=drawn.anchors,
-            phase=phase, hurtbox=hurt, hitbox=hit,
+            phase=phase, hurtbox=hurt, hitbox=hit, effects=drawn.effects,
             seed=derive_seed(seed, spec.id, clip.name, direction.value, index))
 
     @staticmethod

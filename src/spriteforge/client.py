@@ -113,6 +113,16 @@ class SpriteForgeClient:
         return self._json("POST", f"/characters/{quote(character_id)}/repair", {
             "animation": animation, "frames": list(frames), "seed": seed})
 
+    def cast(self, genre: str, size: int = 6, seed: int = 0) -> list[Json]:
+        """Varied enemies and a boss for ``briga_de_rua``, ``rpg_turnos`` or ``rpg``, with numbers
+        for the game. Give the ``request`` of each one to ``draw``."""
+        return list(json.loads(self._send(
+            "GET", f"/genres/{quote(genre)}/cast?size={size}&seed={seed}")))
+
+    def draw(self, request: Json) -> Json:
+        """Any generation request, such as the ones of ``cast``. Returns a job."""
+        return self._json("POST", "/jobs", request)
+
     # --- jobs -----------------------------------------------------------------------------
     def job(self, job_id: str) -> Json:
         return self._json("GET", f"/jobs/{quote(job_id)}")
