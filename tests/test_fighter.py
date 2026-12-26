@@ -1467,3 +1467,21 @@ def test_the_far_arm_of_another_creature_hangs_from_the_shoulder(pose: str) -> N
     far = {"r": "l", "l": "r"}[near_side(mixed.joints)]
     x, y = _spot(mixed, (mixed.joints[f"shoulder_{far}"] + mixed.joints[f"elbow_{far}"]) / 2)
     assert solid[round(y) - 4: round(y) + 5, round(x) - 4: round(x) + 5].mean() > 0.9
+
+
+def test_the_sash_stays_on_in_every_painted_pose() -> None:
+    """A pose without the sash makes it vanish for a frame. An arm or a knee may cover it."""
+    covered = {
+        ("baixinho", "axe_1"),
+        ("gorila", "run5"),
+        ("pesado", "low_jab"),
+        *((body, "thai_knee") for body in ("gigante", "golem", "gorila", "leao", "robo")),
+    }
+    root = Path(kit.__file__).parents[1] / "data" / "fighter_kit"
+    bare = set()
+    for file in sorted(root.glob("*/poses.json")):
+        for pose in json.loads(file.read_text(encoding="utf-8")):
+            with Image.open(file.with_name(f"{pose}.png")) as drawn:
+                if not ((np.asarray(drawn) & 15) == 4).any():
+                    bare.add((file.parent.name, pose))
+    assert bare <= covered
