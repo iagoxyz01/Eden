@@ -29,7 +29,7 @@ _SHORT = r"curt[ao]s?|mini|short"
 LEGGINGS = "#2a2a34"  # what one sees of the legs below it, when the text names no trousers
 _FOLDS = np.array([0, 0.1, 0.31, 0.42, 0.67, 0.79, 1.0])  # where each fold begins, as a share of the hem
 _STARTS = np.array([0.56, 0.3, 0.64, 0.4, 0.6, 0.34])
-_LIT = np.array([0.0, 0.92, 0.0, 1.0, 0.0, 0.78])  # how far down the light on a fold goes: broad ones only
+_LIT = np.array([0.0, 0.92, 0.0, 1.0, 0.0, 0.78])  # how far down its light goes: broad folds only
 _SCALE = 2  # drawn larger, then shrunk
 
 
