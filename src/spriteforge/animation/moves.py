@@ -347,7 +347,7 @@ _add("victory", "Vitória", _P, 8, 110, _p(leg_out=9), [
     (0.6, _p(arm_r=176, elbow_r=4, head=-14, lean=-6, arm_l=10, elbow_l=100, arm_l_out=34,
              wrist=0)),
     (1, _p(arm_r=172, elbow_r=8, head=-12, lean=-5, arm_l=10, elbow_l=100, arm_l_out=34, wrist=0))])
-_add("victory_pose", "Braços cruzados", _P, 6, 130, {}, [
+_add("victory_pose", "Braços cruzados", _P, 6, 130, _p(stow=1), [
     (0, {}), (0.5, _p(arm_r=36, arm_l=42, elbow_r=108, elbow_l=108, arm_r_out=-24, arm_l_out=-24)),
     (1, _p(arm_r=36, arm_l=42, elbow_r=108, elbow_l=108, arm_r_out=-24, arm_l_out=-24, lean=-6,
            head=-8))])
@@ -360,17 +360,21 @@ _add("defeat", "Derrota", _P, 6, 130, {}, [
 _M = "Movimento"
 _TUCK = _p(leg_r=96, leg_l=100, knee_r=128, knee_l=128, arm_r=60, arm_l=60, elbow_r=80, elbow_l=80)
 _add("jump", "Pular", _M, 5, 70, {}, [
-    (0, _p(leg_r=40, leg_l=46, knee_r=82, knee_l=86, arm_r=-34, arm_l=-34, lean=14, squash=0.4)),
-    (0.35, _p(leg_r=-12, leg_l=10, knee_r=10, knee_l=20, arm_r=130, arm_l=120, squash=-0.4,
-              lift=0.06)),
-    (1, _p(leg_r=16, leg_l=56, knee_r=60, knee_l=80, arm_r=90, arm_l=84, lift=0.10, sway=20))])
-_add("fall", "Cair", _M, 4, 90, _p(leg_r=8, leg_l=34, knee_r=36, knee_l=40, lift=0.08, sway=-4), [
-    (0, _p(arm_r=120, arm_l=116, arm_r_out=40, arm_l_out=40)),
-    (0.5, _p(arm_r=140, arm_l=136, arm_r_out=46, arm_l_out=46, leg_r=2, leg_l=28))], loop=True)
+    (0, _p(leg_r=40, leg_l=46, knee_r=82, knee_l=86, arm_r=-34, arm_l=-34, lean=14, squash=0.4,
+           wrist=90)),
+    (0.35, _p(leg_r=-24, leg_l=26, knee_r=14, knee_l=30, arm_r=-40, elbow_r=40, arm_l=158,
+              elbow_l=8, wrist=60, squash=-0.4, lift=0.06, head=-10)),
+    (1, _p(leg_r=-8, leg_l=76, knee_r=72, knee_l=92, arm_r=-34, elbow_r=52, arm_l=122, elbow_l=24,
+           wrist=60, lift=0.10, sway=20, head=-6))])
+_add("fall", "Cair", _M, 4, 90, _p(leg_r=-10, leg_l=40, knee_r=44, knee_l=34, lift=0.08, sway=-4,
+                                  wrist=66, head=10, lean=4), [
+    (0, _p(arm_r=-52, elbow_r=34, arm_l=128, elbow_l=16, arm_r_out=30, arm_l_out=20)),
+    (0.5, _p(arm_r=-66, elbow_r=28, arm_l=146, elbow_l=10, arm_r_out=36, arm_l_out=26, leg_r=-16,
+             leg_l=32))], loop=True)
 _add("land", "Aterrissar", _M, 4, 60, {}, [
     (0, _p(leg_r=60, leg_l=66, knee_r=112, knee_l=116, lean=20, squash=0.8, arm_r=40, arm_l=40)),
     (0.5, _p(leg_r=40, leg_l=44, knee_r=76, knee_l=78, lean=14, squash=0.4)), (1, {})])
-_add("double_jump", "Pulo duplo", _M, 7, 55, {**_TUCK, "lift": 0.12}, [
+_add("double_jump", "Pulo duplo", _M, 7, 55, {**_TUCK, "lift": 0.12, "stow": 1}, [
     (0, _p(leg_r=10, leg_l=30, knee_r=30, knee_l=40)), (0.25, _p(fall=-90)), (0.7, _p(fall=-290)),
     (1, _p(fall=-360, leg_r=10, leg_l=34, knee_r=34, knee_l=44, arm_r=110, arm_l=110))])
 _add("crouch", "Abaixar", _M, 3, 70, {}, [
@@ -383,7 +387,7 @@ _add("sneak", "Andar abaixado", _M, 8, 110, _p(lean=28, arm_r=26, arm_l=30, elbo
 _add("crawl", "Rastejar", _M, 6, 120, _p(fall=-80, arm_r_out=30, arm_l_out=30, leg_out=14), [
     (0, _p(arm_r=170, elbow_r=0, arm_l=110, elbow_l=70, leg_l=40, knee_l=80)),
     (0.5, _p(arm_l=170, elbow_l=0, arm_r=110, elbow_r=70, leg_r=40, knee_r=80))], loop=True)
-_add("roll", "Rolar", _M, 8, 50, _TUCK, [
+_add("roll", "Rolar", _M, 8, 50, {**_TUCK, "stow": 1}, [
     (0, _p(fall=0, lean=30)), (0.9, _p(fall=-360, lean=30)),
     (1, _p(fall=-360, leg_r=50, leg_l=60, knee_r=90, knee_l=96, lean=20))])
 _add("dash", "Dash", _M, 4, 55, {}, [
@@ -394,34 +398,35 @@ _add("slide", "Deslizar", _M, 5, 70, {}, [
     (0, _p(lean=20, knee_l=40, leg_l=50)),
     (0.4, _p(fall=52, leg_r=66, knee_r=110, leg_l=36, knee_l=2, arm_r=-30, arm_l=60, head=20)),
     (1, _p(fall=54, leg_r=66, knee_r=110, leg_l=34, knee_l=0, arm_r=-34, arm_l=56, head=20))])
-_add("climb", "Escalar", _M, 6, 110, _p(arm_r_out=10, arm_l_out=10, lift=0.02), [
+_add("climb", "Escalar", _M, 6, 110, _p(arm_r_out=10, arm_l_out=10, lift=0.02, stow=1), [
     (0, _p(arm_r=170, elbow_r=0, arm_l=120, elbow_l=60, leg_l=76, knee_l=94, leg_r=10, knee_r=20)),
     (0.5, _p(arm_l=170, elbow_l=0, arm_r=120, elbow_r=60, leg_r=76, knee_r=94, leg_l=10,
              knee_l=20))], loop=True)
 _add("ledge_hang", "Pendurado", _M, 4, 160, _p(arm_r=176, arm_l=176, elbow_r=0, elbow_l=0, lift=0.05,
-                                             arm_r_out=6, arm_l_out=6), [
+                                             arm_r_out=6, arm_l_out=6, stow=1), [
     (0, _p(leg_r=8, leg_l=2, knee_r=14, knee_l=10)),
     (0.5, _p(leg_r=-2, leg_l=10, knee_r=10, knee_l=18))], loop=True)
-_add("ledge_climb", "Subir na borda", _M, 6, 80, {}, [
+_add("ledge_climb", "Subir na borda", _M, 6, 80, _p(stow=1), [
     (0, _p(arm_r=176, arm_l=176, elbow_r=0, elbow_l=0, lift=0.05)),
     (0.5, _p(arm_r=40, arm_l=40, elbow_r=40, elbow_l=40, leg_r=92, knee_r=110, lean=40, lift=0.05)),
     (1, {})])
 _add("wall_slide", "Escorregar na parede", _M, 3, 120, _p(
-    arm_l=150, elbow_l=10, arm_r=20, leg_r=50, knee_r=90, leg_l=30, knee_l=50, lift=0.05, lean=-6), [
+    arm_l=150, elbow_l=10, arm_r=20, leg_r=50, knee_r=90, leg_l=30, knee_l=50, lift=0.05, lean=-6,
+    stow=1), [
     (0, {}), (0.5, _p(arm_l=144, sway=14))], loop=True)
-_add("swim", "Nadar", _M, 8, 100, _p(fall=-74, head=-30, lift=0.16, leg_out=8), [
+_add("swim", "Nadar", _M, 8, 100, _p(fall=-74, head=-30, lift=0.16, leg_out=8, stow=1), [
     (0, _p(arm_r=176, arm_l=176, elbow_r=0, elbow_l=0, leg_r=14, leg_l=-14)),
     (0.35, _p(arm_r=100, arm_l=100, arm_r_out=60, arm_l_out=60, leg_r=-14, leg_l=14, knee_r=20)),
     (0.65, _p(arm_r=10, arm_l=10, leg_r=30, leg_l=30, knee_r=60, knee_l=60))], loop=True)
 _add("fly", "Voar", _M, 4, 120, _p(fall=-66, head=-34, lift=0.16, arm_r=176, elbow_r=0, arm_l=10,
-                                  sway=50), [
+                                  sway=50, stow=1), [
     (0, _p(leg_r=0, leg_l=-6)), (0.5, _p(leg_r=-6, leg_l=0, bob=0.01, sway=58))], loop=True)
-_add("push", "Empurrar", _M, 6, 120, {**BOTH_HANDS, "lean": 26, "elbow_r": 6, "elbow_l": 6}, [
+_add("push", "Empurrar", _M, 6, 120, {**BOTH_HANDS, "lean": 26, "elbow_r": 6, "elbow_l": 6, "stow": 1}, [
     (0, _p(leg_r=30, leg_l=-40, knee_r=30, knee_l=10)),
     (0.25, _p(leg_r=0, leg_l=-6, knee_r=20, knee_l=50)),
     (0.5, _p(leg_l=30, leg_r=-40, knee_l=30, knee_r=10)),
     (0.75, _p(leg_l=0, leg_r=-6, knee_l=20, knee_r=50))], loop=True)
-_add("pull", "Puxar", _M, 6, 120, {**BOTH_HANDS, "lean": -18, "arm_r": 66, "arm_l": 66}, [
+_add("pull", "Puxar", _M, 6, 120, {**BOTH_HANDS, "lean": -18, "arm_r": 66, "arm_l": 66, "stow": 1}, [
     (0, _p(leg_r=36, leg_l=-14, knee_r=30, knee_l=30)),
     (0.25, _p(leg_r=16, leg_l=10, knee_r=20, knee_l=50)),
     (0.5, _p(leg_l=36, leg_r=-14, knee_l=30, knee_r=30)),
@@ -518,30 +523,31 @@ _add("interact", "Interagir", _L, 5, 90, {}, [
 _add("pick_up", "Pegar do chão", _L, 6, 90, {}, [
     (0, {}), (0.5, _p(leg_r=60, leg_l=74, knee_r=110, knee_l=108, lean=44, arm_l=50, elbow_l=0,
                       arm_r=20)), (1, _p(arm_l=70, elbow_l=80))])
-_add("item_get", "Conseguiu um item", _L, 6, 110, {}, [
+_add("item_get", "Conseguiu um item", _L, 6, 110, _p(stow=1), [
     (0, _p(knee_r=30, knee_l=30, leg_r=16, leg_l=16)),
     (0.5, _p(arm_l=176, elbow_l=0, head=-16)), (1, _p(arm_l=176, elbow_l=0, head=-14))])
-_add("carry_walk", "Carregar andando", _L, 8, 105, _p(arm_r=168, arm_l=168, elbow_r=20, elbow_l=20), [
+_add("carry_walk", "Carregar andando", _L, 8, 105, _p(arm_r=168, arm_l=168, elbow_r=20, elbow_l=20,
+                                                   stow=1), [
     (0, _p(leg_r=28, leg_l=-28, knee_l=12)), (0.25, _p(leg_r=2, leg_l=8, knee_l=48, bob=0.01)),
     (0.5, _p(leg_l=28, leg_r=-28, knee_r=12)), (0.75, _p(leg_l=2, leg_r=8, knee_r=48, bob=0.01))],
     loop=True)
-_add("drink", "Beber", _L, 6, 120, {}, [
+_add("drink", "Beber", _L, 6, 120, _p(stow=1), [
     (0, {}), (0.4, _p(arm_l=70, elbow_l=128, arm_l_out=-14, head=-22, lean=-6)),
     (0.8, _p(arm_l=74, elbow_l=130, arm_l_out=-14, head=-28, lean=-8)), (1, {})])
-_add("talk", "Conversar", _L, 6, 140, {}, [
+_add("talk", "Conversar", _L, 6, 140, _p(stow=1), [
     (0, {}), (0.33, _p(arm_l=50, elbow_l=66, arm_l_out=26, head=6)),
     (0.66, _p(arm_l=34, elbow_l=80, head=-6))], loop=True)
-_add("wave", "Acenar", _L, 6, 110, _p(arm_l=160, elbow_l=20), [
+_add("wave", "Acenar", _L, 6, 110, _p(arm_l=160, elbow_l=20, stow=1), [
     (0, _p(arm_l_out=34)), (0.5, _p(arm_l_out=2))], loop=True)
-_add("cheer", "Comemorar", _L, 6, 100, {}, [
+_add("cheer", "Comemorar", _L, 6, 100, _p(stow=1), [
     (0, _p(arm_r=120, arm_l=120, elbow_r=60, elbow_l=60, knee_r=30, knee_l=30, leg_r=16, leg_l=16)),
     (0.5, _p(arm_r=172, arm_l=172, elbow_r=0, elbow_l=0, lift=0.07, head=-10, wrist=0))], loop=True)
-_add("dance", "Dançar", _L, 8, 110, _p(leg_out=10), [
+_add("dance", "Dançar", _L, 8, 110, _p(leg_out=10, stow=1), [
     (0, _p(arm_r=110, elbow_r=60, arm_l=10, elbow_l=80, twist=24, knee_r=34, leg_r=20)),
     (0.25, _p(arm_r=60, elbow_r=80, arm_l=60, elbow_l=80, bob=0.01)),
     (0.5, _p(arm_l=110, elbow_l=60, arm_r=10, elbow_r=80, twist=-24, knee_l=34, leg_l=20)),
     (0.75, _p(arm_r=60, elbow_r=80, arm_l=60, elbow_l=80, bob=0.01))], loop=True)
-_add("sit", "Sentar", _L, 4, 110, {}, [
+_add("sit", "Sentar", _L, 4, 110, _p(stow=1), [
     (0, {}), (1, _p(leg_r=86, leg_l=90, knee_r=6, knee_l=10, lean=-6, arm_r=20, arm_l=24, wrist=60))])
 _add("sleep", "Dormir", _L, 4, 350, DOWN, [
     (0, _p(arm_r=30, elbow_r=90, arm_r_out=10, arm_l_out=20)),

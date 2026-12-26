@@ -13,7 +13,7 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.pixel.color import parse_hex, ramp
+from spriteforge.pixel.color import oklab_to_rgb, parse_hex, ramp, rgb_to_oklab, to_hex
 
 Vec = NDArray[np.float64]
 Style = Literal["pixel_art", "flat", "anime", "painted"]
@@ -144,13 +144,14 @@ class Buffers:
     normal: NDArray[np.float64]
 
 
-def trace(scene: Scene, camera: Camera) -> Buffers:
+def trace(scene: Scene, camera: Camera, min_radius: float | None = None) -> Buffers:
     h, w = camera.height, camera.width
     depth = np.full((h, w), -np.inf)
     owner = np.full((h, w), -1, dtype=np.int32)
     normal = np.zeros((h, w, 3))
     view = camera.view_matrix()
-    min_r = 0.62 / camera.scale  # keep thin parts at least about one pixel wide
+    # Keep thin parts at least about one pixel wide.
+    min_r = 0.62 / camera.scale if min_radius is None else min_radius
     for index, p in enumerate(scene.prims):
         c = view @ p.center
         r = view @ p.rot
@@ -207,15 +208,22 @@ class Rendered:
 
 FLAT_MATERIALS = {"eye", "eye_white", "mouth", "glow"}
 METALS = {"metal", "gold", "armor", "blade"}
+LINE = 4
 
 
 def material_ramps(materials: dict[str, str]) -> dict[str, list[str]]:
+    """Four tones per material, dark to light, then the tone of its outline (``LINE``)."""
     out = {}
+    ink = rgb_to_oklab(np.array(parse_hex(materials.get(OUTLINE, "#1a1423"))))
     for name, base in materials.items():
         if name == OUTLINE or name in FLAT_MATERIALS:
-            out[name] = [base] * 4
+            tones = [base] * 4
         else:
-            out[name] = ramp(base, 4, 1.25 if name in METALS else 1.0)
+            tones = ramp(base, 4, 1.25 if name in METALS else 1.0)
+        own = rgb_to_oklab(np.array(parse_hex(tones[0])))
+        line = ink * 0.62 + own * 0.38
+        line[0] = min(line[0], 0.30)
+        out[name] = [*tones, to_hex(oklab_to_rgb(line))]
     return out
 
 
@@ -240,7 +248,9 @@ def render(
     outline: bool = True,
 ) -> Rendered:
     if style == "pixel_art":
-        return _shade(scene, camera, materials, style, light, outline, 1)
+        from spriteforge.render import pixelart  # it builds on this module
+
+        return pixelart.draw(scene, camera, materials, light, outline)
     factor = 3
     big = _shade(scene, camera.scaled(factor), materials, style, light, outline, factor)
     return _downsample(big, factor)

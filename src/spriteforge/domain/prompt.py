@@ -12,8 +12,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
+
 from spriteforge.domain.base import strip_accents
 from spriteforge.domain.character_spec import Appearance, BodyProportions, Equipment
+from spriteforge.pixel.color import parse_hex, ramp, rgb_to_oklab
 
 # colour word -> hex. Portuguese adjectives follow the noun, English ones precede it.
 COLORS_PT = {
@@ -326,6 +329,14 @@ def _denied(pattern: str, text: str) -> bool:
     return bool(re.search(rf"\b(sem|without|no) (?:\w+ )?(?:{pattern})", text))
 
 
+def _apart(cloth: str, cape: str) -> str:
+    """A cape in the colour of the shirt would swallow the body, so an unnamed shirt changes."""
+    a, b = (rgb_to_oklab(np.array(parse_hex(c))) for c in (cloth, cape))
+    if float(np.linalg.norm(a - b)) > 0.13:
+        return cloth
+    return "#d9d3c4" if b[0] < 0.75 else "#4b5a86"
+
+
 def design_from_prompt(
     prompt: str, seed: int = 0, *, tall: bool = False, weapon_hint: str | None = None
 ) -> Design:
@@ -351,7 +362,7 @@ def design_from_prompt(
         materials["hair"] = "#33262a"  # what one pictures, as for "pele escura"
     if not matched:
         materials["cloth"] = rng.choice(["#3f74bd", "#4f8f4d", "#a8473f", "#7b539e", "#c28a35"])
-    for key in ("skin", "cloth", "hat", "pants", "eye"):
+    for key in ("skin", "cloth", "hat", "pants", "eye", "armor"):
         if key in preset:
             materials[key] = preset[key]
     if "gloves" in preset:
@@ -381,6 +392,10 @@ def design_from_prompt(
             and "hair_color" not in preset:
         materials["hair"] = "#33262a"  # what one pictures, unless the text gives another colour
     materials.update(bound)
+    if "cape" in bound and not {"cloth"} & {*bound, *preset}:
+        materials["cloth"] = _apart(materials["cloth"], bound["cape"])
+    if free and preset.get("headgear") == "helmet" and outfit == "shirt" and "armor" not in bound:
+        materials["armor"] = ramp(free)[1]  # a soldier's helmet follows the uniform
     if free:
         if rig != "humanoid":
             materials["skin"] = free
@@ -419,8 +434,8 @@ def design_from_prompt(
     if (tall and not re.search(r"chibi|cabecud|\bfofo|\bcute", text)) or re.search(
             r"realist|proporcoes reais|\btall\b|\balto\b|\balta\b", text):
         body = body.model_copy(update={
-            "head": 0.22, "legs": 0.42, "shoulder_width": 0.26, "arm_length": 0.36,
-            "limb_radius": 0.042})
+            "head": 0.235, "legs": 0.41, "shoulder_width": 0.29, "arm_length": 0.35,
+            "limb_radius": 0.047})
     if re.search(r"crianca|\bchild|\bkid\b|menin[oa]", text):
         body = body.model_copy(update={"height": 0.8})
 

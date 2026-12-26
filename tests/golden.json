@@ -5,8 +5,8 @@
       32,
       4
     ],
-    164,
-    "788b06501e0ce380843574899453d82ad8fa3abed34047ff3aa847b089c90479"
+    166,
+    "efb7a9e6f15e51b73b8e51b207366ea9464e194730321f6562a3b9ab783f7490"
   ],
   "mago": [
     [
@@ -14,8 +14,8 @@
       32,
       4
     ],
-    178,
-    "021e0ee85d9a0843818aef6dbe41254383b5a6e281bc1f0f557a3661cae819c6"
+    175,
+    "9f5aa1857e691ca7e2401bf9f297fd6ed84bd667af6409692514c0b3ac39ab6e"
   ],
   "arqueira": [
     [
@@ -23,8 +23,8 @@
       32,
       4
     ],
-    221,
-    "a14606cba2f7aa023f5adfcb418f229908f9bf62a38c217d21940bec774d279a"
+    223,
+    "d292e1df24b84e86ca361190f114f6206366bd50e602eb621c9ad026c40d1bb9"
   ],
   "slime": [
     [
@@ -33,7 +33,7 @@
       4
     ],
     224,
-    "24cd98fac4a5a6939ecb28f4627e1f347554588d8c874f72de2d8032b2c25195"
+    "d446f649bf3c21e975190dafbcca63170b5866a73e4d32b610ee0c14af0b2a2b"
   ],
   "fantasma": [
     [
@@ -41,8 +41,8 @@
       32,
       4
     ],
-    163,
-    "01721c74efb0bda16a0a53937735c4d4b317b21cf489d0b1fceb440b2aee0164"
+    162,
+    "080433cdd054a75897ef0587140a1a759df7c640fdd79159cb8dc8588faae899"
   ],
   "morcego": [
     [
@@ -50,8 +50,8 @@
       32,
       4
     ],
-    168,
-    "2b06a560872b7ff7c1f72d9d6187acc52ddc80b8356c0754c6151794a0a801a2"
+    164,
+    "72dbe7113036dcf516da020a20bc96a4fc4944b2b3aad9dd84fc4e4fe4b26c9f"
   ],
   "lobo": [
     [
@@ -59,7 +59,7 @@
       32,
       4
     ],
-    77,
-    "2bc2baa232fa3fd9e9256cba7673a39a71830d2c1d1b43b11998ac5e7783146c"
+    74,
+    "39a6320105a9cdc80f0e65c68cdcd5afac74f2ec7346515b6ab71b9e2c90aeeb"
   ]
 }

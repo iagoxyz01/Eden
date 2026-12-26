@@ -57,7 +57,9 @@ class ViewSpec(SpecModel):
     @classmethod
     def preset(cls, kind: ViewKind) -> ViewSpec:
         if kind == "side":
-            return cls(kind=kind, camera_pitch=0, directions=[Direction.E, Direction.W])
+            # Light from almost ahead, so that faces are lit whichever way they look.
+            return cls(kind=kind, camera_pitch=0, directions=[Direction.E, Direction.W],
+                       light=(-0.22, 0.8, 0.7))
         if kind == "overhead":  # straight down, for racing and space games
             return cls(kind=kind, camera_pitch=78)
         if kind == "isometric":
