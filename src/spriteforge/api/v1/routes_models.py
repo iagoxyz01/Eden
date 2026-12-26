@@ -51,6 +51,7 @@ def capabilities(forge: Forge) -> Capabilities:
 def genre_info(game: Genre) -> dict[str, Any]:
     return {
         "name": game.name, "title": game.title, "view": game.view, "size": game.size,
+        "enemies": list(game.enemies),
         "directions": [d.value for d in game.directions], "animations": list(game.animations),
         "example": game.example, "extras": len(game.extras)}
 

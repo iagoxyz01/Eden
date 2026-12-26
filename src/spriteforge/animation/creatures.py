@@ -467,7 +467,8 @@ def _golem(spec: CharacterSpec, p: Pose) -> Posed:
                   turn, "eye")
     joints = {}
     for side, sign in (("r", -1), ("l", 1)):
-        frame = lean @ rot_z(sign * (10 + p[f"arm_{side}_out"] * 0.7 * (1 - _dead(p)))) @ rot_x(-p[f"arm_{side}"])
+        out = 10 + p[f"arm_{side}_out"] * 0.7 * (1 - _dead(p))
+        frame = lean @ rot_z(sign * out) @ rot_x(-p[f"arm_{side}"])
         sh = chest + lean @ vec(sign * 0.27, 0.08, 0)
         s.ellipsoid(sh, (0.095, 0.095, 0.10), "skin", f"arm_{side}", frame, f"ball_{side}")
         elbow = sh + frame @ vec(0, -0.18, 0)

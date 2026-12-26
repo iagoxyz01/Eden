@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -12,11 +14,12 @@ from spriteforge.animation.poses import BUILTIN, JOINTS, describe
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
 from spriteforge.domain.genres import GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.packing.atlas import SpriteFrame, pack
 from spriteforge.render.effects import find_effect
-from spriteforge.render.props import build_prop, turns
+from spriteforge.render.props import PROPS, build_prop, turns
 from spriteforge.render.ui import find_ui
 from spriteforge.standalone import find_theme
 
@@ -107,6 +110,15 @@ def test_guns_flash_and_special_moves_glow_inside_the_locked_palette(forge: Spri
     assert made.metadata.validation and made.metadata.validation.passed
 
 
+@pytest.mark.parametrize("text, name", [
+    ("celeiro vermelho", "barn"), ("torre de gelo", "ice_tower"), ("macieira", "fruit_tree"),
+    ("kit médico", "medkit"), ("mina de ouro", "gold_mine"), ("cesta de basquete", "hoop"),
+    ("carro de polícia", "police_car"), ("carro de corrida azul", "racer"), ("trator", "tractor"),
+    ("bandeira quadriculada", "checkered_flag"), ("carro vermelho", "car"), ("casa", "house")])
+def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
+    assert next(n for n, words, _ in PROPS if re.search(words, normalise(text))) == name
+
+
 def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:
     assert turns("carro vermelho") and not turns("moeda")
     made = forge.generate(GenerationRequest(
@@ -119,6 +131,26 @@ def test_vehicles_turn_with_one_pivot(forge: SpriteForge) -> None:
 def test_game_pack_without_a_character(forge: SpriteForge) -> None:
     made = forge.create_game("quebra_cabeca")
     assert len(made) == len(GENRES["quebra_cabeca"].extras)
+    assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
+
+
+@pytest.mark.parametrize("genre", [g for g in GENRES.values() if g.enemies], ids=lambda g: g.name)
+def test_enemies_of_a_genre_are_known_bodies(genre) -> None:  # type: ignore[no-untyped-def]
+    for prompt in genre.enemies:
+        design = design_from_prompt(prompt, 1)
+        people = prompt.startswith(("zumbi", "esqueleto", "goblin"))
+        assert (design.appearance.rig == "humanoid") == people
+        assert not design.unmatched, prompt
+
+
+def test_a_farm_comes_with_its_animals(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch) -> None:
+    farm = replace(GENRES["fazenda"], animations=("idle", "walk"), extras=(), size=48,
+                   directions=(Direction.S,), enemies=("vaca", "galinha"))
+    monkeypatch.setitem(GENRES, "fazenda", farm)
+    made = forge.create_game("fazenda", character_id="ana")
+    assert [r.metadata.character_id for r in made] == ["ana", "ana_vaca", "ana_galinha"]
+    assert {f.animation for f in made[1].metadata.frames} == {
+        "idle", "walk", "run", "attack", "hurt", "death"}
     assert all(r.metadata.validation and r.metadata.validation.passed for r in made)
 
 

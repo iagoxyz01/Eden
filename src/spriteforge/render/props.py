@@ -11,6 +11,8 @@ import numpy as np
 from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise, read_colors
 from spriteforge.render.equipment import add_weapon
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
+from spriteforge.render.things import THINGS
+from spriteforge.render.vehicles import VEHICLES
 
 Builder = Callable[[Scene, random.Random], dict[str, str]]
 
@@ -65,20 +67,6 @@ def _potion(s: Scene, r: random.Random) -> dict[str, str]:
     return {"main": r.choice(["#d23b4e", "#3a7fd0", "#4bb058", "#9a51c4"]), "glass": "#bcd8e2"}
 
 
-def _tree(s: Scene, r: random.Random) -> dict[str, str]:
-    s.tube(vec(0, 0, 0), vec(0, 0.42, 0), 0.085, 0.06, "wood", "trunk")
-    for turn in (40, 160, 280):
-        d = rot_y(turn) @ vec(0, 0, 1)
-        s.tube(vec(0, 0.05, 0), d * 0.15 + vec(0, 0.02, 0), 0.05, 0.02, "wood", "trunk")
-    for i in range(11):
-        a = i * 137.5 + r.uniform(-15, 15)
-        h = 0.40 + 0.40 * i / 10
-        d = rot_y(a) @ vec(0, 0, 0.23 * (1 - (i / 10) ** 2) + 0.03)
-        size = r.uniform(0.17, 0.21) * (1 - 0.15 * i / 10)
-        s.ellipsoid(d + vec(0, h, 0), (size, size * 0.85, size), "main", "leaves", group=f"l{i}")
-    return {"main": "#3f8f43"}
-
-
 def _pine(s: Scene, r: random.Random) -> dict[str, str]:
     s.tube(vec(0, 0, 0), vec(0, 0.25, 0), 0.06, 0.05, "wood", "trunk")
     for tier in range(4):
@@ -87,15 +75,6 @@ def _pine(s: Scene, r: random.Random) -> dict[str, str]:
             s.ellipsoid(vec(0, 0.18 + 0.18 * tier + 0.24 * t, 0), (w, 0.03, w), "main", "leaves",
                         group=f"tier{tier}", shade=(1, 0.25, 1))
     return {"main": "#2f7352"}
-
-
-def _rock(s: Scene, r: random.Random) -> dict[str, str]:
-    for _i in range(6):
-        x, z = r.uniform(-0.2, 0.2), r.uniform(-0.12, 0.12)
-        size = r.uniform(0.14, 0.23)
-        tilt = rot_y(r.uniform(0, 90)) @ rot_x(r.uniform(-25, 25)) @ rot_z(r.uniform(-25, 25))
-        s.box(vec(x, size * 0.62, z), (size, size * 0.72, size * 0.85), "main", "body", tilt, "rock")
-    return {"main": "#868b98"}
 
 
 def _coin(s: Scene, r: random.Random) -> dict[str, str]:
@@ -177,22 +156,6 @@ def _torch(s: Scene, r: random.Random) -> dict[str, str]:
     return {"main": "#e8702a"}
 
 
-def _house(s: Scene, r: random.Random) -> dict[str, str]:
-    turn = rot_y(24)
-    s.box(vec(0, 0.17, 0), (0.29, 0.17, 0.23), "bone", "walls", turn)
-    for sign in (-1, 1):
-        s.box(turn @ vec(0, 0.45, sign * 0.13), (0.34, 0.025, 0.205), "main", "roof",
-              turn @ rot_x(sign * 42), f"roof{sign}")
-        s.box(turn @ vec(sign * 0.28, 0.17, 0.225), (0.025, 0.17, 0.02), "wood", "walls", turn, "beam")
-    for t in np.linspace(0, 1, 9):
-        s.box(turn @ vec(0, 0.34 + 0.21 * t, 0), (0.285, 0.016, 0.235 * (1 - t)), "bone", "walls", turn)
-    s.box(turn @ vec(0.02, 0.12, 0.235), (0.07, 0.125, 0.012), "wood", "door", turn)
-    s.box(turn @ vec(-0.17, 0.19, 0.235), (0.05, 0.05, 0.01), "glow", "window", turn)
-    s.box(turn @ vec(0.19, 0.19, 0.235), (0.05, 0.05, 0.01), "glow", "window", turn)
-    s.box(turn @ vec(0.17, 0.62, -0.08), (0.045, 0.10, 0.045), "stone", "chimney", turn)
-    return {"main": "#b5483c", "stone": "#7d8291", "glow": "#ffd97a"}
-
-
 def _heart(s: Scene, r: random.Random) -> dict[str, str]:
     for sign in (-1, 1):
         s.ellipsoid(vec(sign * 0.13, 0.46, 0), (0.17, 0.17, 0.12), "main", "body")
@@ -218,31 +181,6 @@ def _wheels(s: Scene, x: float, r: float, *at: float) -> None:
 
 
 # Vehicles point towards +z, so rotating them by a direction's yaw faces them that way.
-def _car(s: Scene, r: random.Random) -> dict[str, str]:
-    _wheels(s, 0.20, 0.085, -0.27, 0.27)
-    s.box(vec(0, 0.15, 0), (0.20, 0.07, 0.44), "main", "body")
-    s.ellipsoid(vec(0, 0.17, 0.40), (0.195, 0.07, 0.10), "main", "body", group="nose")
-    s.box(vec(0, 0.215, -0.06), (0.165, 0.055, 0.20), "glass", "cabin")
-    s.box(vec(0, 0.275, -0.07), (0.15, 0.014, 0.15), "main", "cabin", group="roof")
-    s.box(vec(0, 0.225, 0.29), (0.045, 0.006, 0.14), "eye_white", "body", group="stripe")
-    s.box(vec(0, 0.292, -0.07), (0.045, 0.006, 0.14), "eye_white", "body", group="stripe")
-    s.box(vec(0, 0.27, -0.42), (0.19, 0.012, 0.045), "main", "body", group="wing")
-    for sign in (-1, 1):
-        s.ellipsoid(vec(sign * 0.13, 0.18, 0.475), (0.04, 0.03, 0.025), "gold", "lights")
-        s.box(vec(sign * 0.13, 0.18, -0.445), (0.04, 0.02, 0.01), "flame", "lights")
-    return {"main": "#d23b3b", "glass": "#7fb4d8"}
-
-
-def _truck(s: Scene, r: random.Random) -> dict[str, str]:
-    _wheels(s, 0.20, 0.09, -0.36, -0.14, 0.32)
-    s.box(vec(0, 0.13, 0), (0.17, 0.03, 0.46), "gunmetal", "frame")
-    s.box(vec(0, 0.33, -0.15), (0.21, 0.18, 0.32), "bone", "cargo")
-    s.box(vec(0, 0.27, 0.33), (0.20, 0.13, 0.13), "main", "cabin")
-    s.box(vec(0, 0.32, 0.45), (0.17, 0.06, 0.02), "glass", "cabin", rot_x(-12), "window")
-    s.box(vec(0, 0.17, 0.46), (0.19, 0.03, 0.02), "metal", "cabin", group="bumper")
-    return {"main": "#d9a52e", "glass": "#7fb4d8"}
-
-
 def _motorcycle(s: Scene, r: random.Random) -> dict[str, str]:
     for z in (-0.28, 0.28):
         s.ellipsoid(vec(0, 0.13, z), (0.045, 0.13, 0.13), "tyre", "wheels", group=f"w{z}")
@@ -455,11 +393,11 @@ def _generic(s: Scene, r: random.Random) -> dict[str, str]:
 
 
 PROPS: list[tuple[str, str, Builder]] = [
+    *VEHICLES, *THINGS,
     ("spaceship", r"\bnaves?\b|spaceship|starship|foguete|\brocket", _spaceship),
     ("ufo", r"\bovni|\bufo\b|disco voador|flying saucer", _ufo),
-    ("tank", r"\btanque|\btank\b", _tank), ("truck", r"caminhao|caminhoes|\btruck", _truck),
+    ("tank", r"\btanque|\btank\b", _tank),
     ("motorcycle", r"\bmotos?\b|motocicleta|motorcycle|motorbike", _motorcycle),
-    ("car", r"\bcarros?\b|\bcar\b|\bkart|automovel", _car),
     ("plane", r"\baviao|avioes|airplane|\bplane\b|\bcaca\b", _plane),
     ("boat", r"\bbarco|\bnavio|veleiro|\bboat|\bship\b", _boat),
     ("asteroid", r"asteroid|meteor", _asteroid),
@@ -473,19 +411,18 @@ PROPS: list[tuple[str, str, Builder]] = [
     ("chest", r"\bbau\b|bau do|arca\b|\bchest\b|tesouro|treasure", _chest),
     ("barrel", r"barril|barris|barrel", _barrel), ("crate", r"caixa|caixote|crate|\bbox\b", _crate),
     ("potion", r"pocao|pocoes|frasco|potion|flask|elixir", _potion),
-    ("pine", r"pinheiro|\bpine", _pine), ("tree", r"arvore|\btree|carvalho", _tree),
-    ("rock", r"\bpedra|rocha|\brock|\bstone|minerio", _rock), ("coin", r"moeda|\bcoin", _coin),
-    ("gem", r"\bgema|joia|cristal|diamante|rubi|esmeralda|\bgem|crystal|diamond", _gem),
+    ("pine", r"pinheiro|\bpine", _pine), ("coin", r"moeda|\bcoin", _coin),
+    ("gem", r"\bgema|joia|diamante|rubi|esmeralda|\bgem|diamond", _gem),
     ("key", r"\bchave|\bkey", _key), ("campfire", r"fogueira|campfire", _campfire),
     ("mushroom", r"cogumelo|mushroom", _mushroom), ("bush", r"arbusto|moita|\bbush", _bush),
     ("sign", r"\bplaca|\bsign", _sign), ("torch", r"\btocha|\btorch", _torch),
-    ("house", r"\bcasa|cabana|\bhouse|\bhut\b|cottage", _house),
     ("heart", r"coracao|\bheart|\bvida\b", _heart), ("bomb", r"\bbomba|\bbomb", _bomb),
 ]
 
 
 TURNING = frozenset({
-    "spaceship", "ufo", "tank", "truck", "motorcycle", "car", "plane", "boat", "missile", "cannon"})
+    "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
+    *(name for name, _, _ in VEHICLES)})
 
 
 def find_prop(text: str) -> str | None:

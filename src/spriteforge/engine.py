@@ -15,7 +15,7 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BUILTIN, get_animation
+from spriteforge.animation.poses import BUILTIN, CORE, get_animation
 from spriteforge.backends.base import BackendUnavailable, GenerationBackend
 from spriteforge.backends.registry import create_backend
 from spriteforge.config import Settings
@@ -268,13 +268,34 @@ class SpriteForge:
                 and turns(prompt) else None))
         return made
 
+    def enemy_requests(
+        self, genre: str, owner: str, seed: int = 0, style: Style = "pixel_art", backend: str = "auto",
+        size: int | None = None, overwrite: bool = False,
+    ) -> list[GenerationRequest]:
+        """Save the monsters and animals of a genre beside its main character, and ask for their clips.
+
+        They get the six basic clips and no genre of their own: a zombie neither farms nor plays ball.
+        """
+        game = get_genre(genre)
+        side = size or game.size
+        made = []
+        for prompt in game.enemies:
+            spec, _ = self.create_character(
+                prompt, character_id=f"{owner[:40]}_{slugify(prompt, 'enemy')}"[:64], seed=seed,
+                width=side, height=side, style=style, view=game.view, backend=backend,
+                directions=list(game.directions), overwrite=overwrite)
+            made.append(GenerationRequest(
+                task="character_animation", character_id=spec.id, animations=list(CORE),
+                backend=backend, seed=None))
+        return made
+
     def create_game(
         self, genre: str, prompt: str = "", *, character_id: str | None = None,
         seed: int | None = None, size: int | None = None, style: Style = "pixel_art",
         backend: str = "auto", directions: list[Direction] | None = None, extras: bool = True,
         overwrite: bool = False, progress: Progress = _silent,
     ) -> list[GenerationResult]:
-        """One character with all the moves of a genre, plus its effects, items and scenery."""
+        """One character with all the moves of a genre, plus its enemies, effects, items and scenery."""
         game = get_genre(genre)
         ident = None
         if game.has_character:
@@ -287,6 +308,9 @@ class SpriteForge:
         wanted = self.genre_requests(genre, ident, seed or 0, backend, style)
         if not extras and ident:
             wanted = wanted[:1]
+        elif ident:
+            wanted[1:1] = self.enemy_requests(
+                genre, ident, seed or 0, style, backend, size, overwrite)
         results = []
         for i, request in enumerate(wanted):
             progress(i / len(wanted), request.prompt or genre)

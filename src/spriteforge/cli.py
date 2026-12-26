@@ -262,7 +262,8 @@ def list_genres() -> None:
     """Listar os tipos de jogo prontos."""
     for g in GENRES.values():
         typer.echo(f"{g.name:18} {g.title:36} {len(g.animations):3} animações  "
-                   f"{len(g.extras):2} itens e efeitos")
+                   f"{len(g.extras):2} itens e efeitos  "
+                   f"{len(g.enemies)} inimigos ou animais")
 
 
 @app.command("moves")
@@ -283,10 +284,10 @@ def make_game(
     ident: Annotated[str | None, typer.Option("--id", help="Identificador do personagem.")] = None,
     size: Annotated[int | None, typer.Option(help="Lado do quadro; vazio = o do gênero.")] = None,
     style: Style = "pixel_art", directions: Dirs = None, seed: Seed = None, backend: Backend = "auto",
-    extras: Annotated[bool, typer.Option(help="Incluir efeitos, itens, interface e cenário.")] = True,
+    extras: Annotated[bool, typer.Option(help="Incluir inimigos, efeitos, itens e cenário.")] = True,
     overwrite: Annotated[bool, typer.Option(help="Substituir se já existir.")] = False,
 ) -> None:
-    """Criar o pacote completo de um tipo de jogo: personagem com todos os golpes e o resto."""
+    """Criar o pacote completo de um tipo de jogo: personagem com todos os golpes, inimigos e o resto."""
     for result in _forge().create_game(
             _genre(genre), prompt, character_id=ident, seed=seed, size=size,
             style=style, backend=backend, directions=_directions(directions),  # type: ignore[arg-type]
