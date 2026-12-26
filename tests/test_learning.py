@@ -19,9 +19,9 @@ from spriteforge.intelligence.canon import Canon
 from spriteforge.intelligence.ocr import Line, TextReader
 from spriteforge.jobs.queue import LocalJobQueue
 from spriteforge.learning.audit import audit_set, report
-from spriteforge.learning.examples import CHECK, TRAIN_FROM, group, render_sample
+from spriteforge.learning.examples import CHECK, TRAIN_FROM, group, render_sample, reserved_set
 from spriteforge.learning.lab import TRIGGER, LearningLab, suggest
-from spriteforge.learning.practice import Progress, Score, State, decide, load_state, save_state
+from spriteforge.learning.practice import Progress, Score, State, confirm, decide, load_state, save_state
 from spriteforge.learning.vision import LABELS, OTHER, WORDS, mirror, silhouette
 from spriteforge.storage.artifacts import Workspace
 from spriteforge.storage.images import Rgba, png_bytes
@@ -65,6 +65,22 @@ def test_training_rejects_regressions_and_objects() -> None:
     lost = good.model_copy(update={"hits": [16, 19, 18, 17, 17], "missed": 13})
     assert not decide(lost, good)[0]
     assert decide(good.model_copy(update={"hits": [18] * OTHER, "missed": 10}), good)[0]
+
+
+def test_second_comparison_rejects_a_lucky_promotion() -> None:
+    first = reserved_set(1, 10, 0, 64, [], lambda _: None)
+    # Same seed and mirrored exclusions must force six new silhouettes.
+    second = reserved_set(1, 10, 0, 64, [(mirror(d), k) for d, k in first], lambda _: None)
+    assert len({group(d) for d, _ in first + second}) == 2 * len(LABELS)
+    assert all(group(d)[0] < 64 for d, _ in second)
+    old = Score(hits=[34] * OTHER, mistakes=1, missed=29, false_positives=1)
+    improved = Score(hits=[35] * OTHER, mistakes=1, missed=24, false_positives=0)
+    assert confirm(improved, old)[0]
+    assert not confirm(old, improved)[0]
+    assert not confirm(improved.model_copy(update={"mistakes": 2, "missed": 23}), old)[0]
+    assert not confirm(improved.model_copy(update={"false_positives": 2}), old)[0]
+    lucky = Score(hits=[33, 37, 37, 23, 37], mistakes=2, missed=31, false_positives=0)
+    assert not confirm(lucky, old)[0]
 
 
 def test_real_training_and_card_review(tmp_path: Path) -> None:

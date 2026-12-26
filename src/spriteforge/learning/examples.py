@@ -90,3 +90,32 @@ def make_batch(
         training.extend((old + fresh)[-PER_CLASS:])
         checks.extend(holdout)
     return training, checks
+
+
+def reserved_set(
+    count: int, seed: int, low: int, high: int, exclude: list[Example], tick: Callable[[float], None],
+) -> list[Example]:
+    """Sample a balanced evaluation set without reusing a primary test or its reflection."""
+    if not 1 <= count <= 100 or not 0 <= low < high <= TRAIN_FROM:
+        raise ValueError("invalid evaluation size or partition")
+    rng = random.Random(seed)
+    result: list[Example] = []
+    seen = {group(data) for data, _ in exclude}
+    for label in range(len(LABELS)):
+        added = 0
+        for _ in range(100 * count):
+            tick((label + added / count) / len(LABELS))
+            data = silhouette(render_sample(label, rng.getrandbits(32)))
+            if data is None:
+                continue
+            token = group(data)
+            if token in seen or not low <= token[0] < high:
+                continue
+            seen.add(token)
+            result.append((data, label))
+            added += 1
+            if added == count:
+                break
+        else:
+            raise ValueError(f"insufficient distinct silhouettes for {WORDS[label]}")
+    return result

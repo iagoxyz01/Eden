@@ -48,7 +48,14 @@ a candidata deve acertar pelo menos 70 dos 100 personagens, acertar 10 ou mais p
 no máximo duas respostas erradas e recusar todos os 20 objetos. Com uma versão ativa, também
 precisa melhorar alguma métrica sem perder acertos em nenhuma classe nem aumentar os erros.
 Empates preservam a versão ativa. A rejeição de uma candidata não descarta os exemplos da rodada.
-O painel identifica a versão ativa e, separadamente, a pontuação da última candidata.
+
+Para substituir um modelo existente, quem passa pela primeira avaliação enfrenta mais 200 personagens
+e 40 objetos da partição de validação. A segunda comparação exclui as 120 silhuetas da primeira e
+seus reflexos. Ela exige pelo menos 70% de acertos no total e metade por classe, sem queda no total
+de acertos nem aumento de erros ou de falsos positivos frente ao modelo em uso. Essa confirmação
+leva mais tempo e só roda se a candidata puder substituir a rede atual. O painel mostra a pontuação
+da primeira avaliação e inclui o resultado da confirmação no motivo da decisão. Os exemplos de
+auditoria ficam fora das duas comparações.
 
 ## Medição e limites
 

@@ -10,11 +10,12 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from spriteforge.domain.base import SpecModel
-from spriteforge.learning.examples import CHECK, PER_CLASS, TRAIN_FROM, group, make_batch
+from spriteforge.learning.examples import CHECK, PER_CLASS, TRAIN_FROM, group, make_batch, reserved_set
 from spriteforge.learning.vision import EPOCHS, LABELS, OTHER, PIXELS, WORDS, Example, Network, fit
 from spriteforge.storage.artifacts import write_text_atomic
 
 Progress = Callable[[float, str], None]
+CONFIRM = CHECK * 2
 
 
 class Score(SpecModel):
@@ -124,6 +125,21 @@ def decide(score: Score, old: Score | None) -> tuple[bool, str]:
     return True, "Aprovado na comparação com imagens reservadas."
 
 
+def confirm(score: Score, old: Score) -> tuple[bool, str]:
+    """A good first draw is insufficient. Check total hits and both error counts again."""
+    accepted = (
+        score.correct >= old.correct and score.mistakes <= old.mistakes
+        and score.false_positives <= old.false_positives
+        and min(score.hits) >= CONFIRM / 2 and score.correct >= 0.7 * CONFIRM * OTHER
+    )
+    reason = "Troca confirmada." if accepted else "Troca recusada na segunda comparação."
+    return accepted, (
+        f"{reason} Em mais {CONFIRM * OTHER} personagens e {CONFIRM} objetos, candidata e ativa "
+        f"tiveram {score.correct} e {old.correct} acertos, {score.mistakes} e {old.mistakes} erros "
+        f"de corpo, {score.false_positives} e {old.false_positives} falsos positivos."
+    )
+
+
 def practice(state: State, progress: Progress) -> State:
     """Build a replacement in memory. The caller owns cancellation and publication."""
     last = state.history[-1] if state.history else None
@@ -134,14 +150,20 @@ def practice(state: State, progress: Progress) -> State:
         if last.candidate.false_positives:
             weak.append(OTHER)
     memory = [(bytes.fromhex(code), label) for code, label in state.replay]
+    share = 0.5 if state.active else 1.0
     samples, tests = make_batch(
-        version, memory, weak, lambda f: progress(0.72 * f, "Desenhando exemplos"))
+        version, memory, weak, lambda f: progress(share * 0.72 * f, "Desenhando exemplos"))
     network = fit(samples, version,
-                  lambda i: progress(0.72 + 0.23 * i / EPOCHS, "Treinando a rede na CPU"))
-    progress(0.96, "Comparando com a versão ativa")
+                  lambda i: progress(share * (0.72 + 0.23 * i / EPOCHS), "Treinando a rede na CPU"))
+    progress(share * 0.96, "Comparando com a versão ativa")
     candidate = measure(network, tests)
     previous = measure(state.active, tests) if state.active else None
     accepted, reason = decide(candidate, previous)
+    if accepted and state.active:
+        extra = reserved_set(
+            CONFIRM, 279103 + version, 0, 64, tests,
+            lambda f: progress(0.5 + 0.48 * f, "Conferindo em outras silhuetas"))
+        accepted, reason = confirm(measure(network, extra), measure(state.active, extra))
     report = Round(version=version, date=datetime.now(UTC).isoformat(), samples=len(samples),
                    focus=[WORDS[i] for i in weak], candidate=candidate, previous=previous,
                    accepted=accepted, reason=reason)
