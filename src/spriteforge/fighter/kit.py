@@ -236,7 +236,8 @@ def _pale(level: np.ndarray, mask: np.ndarray, bright: float) -> np.ndarray:
     grain = level / shade
     calm = np.asarray(even, np.float32)[inside] / 255 / shade
     grain = np.where(np.abs(grain - calm) < 0.3, calm, grain)
-    lifted = np.interp(shade, (0, 0.15, 0.4, 0.75, 1), (0.6, 0.62, 0.74, 0.92, 1)) * np.minimum(grain, 1.15)
+    lifted = np.interp(shade, (0, 0.15, 0.4, 0.75, 1), (0.6, 0.62, 0.74, 0.92, 1))
+    lifted = lifted * np.minimum(grain, 1.15)
     return np.asarray(level * (1 - share) + np.minimum(lifted, np.maximum(level, 1)) * share)
 
 
