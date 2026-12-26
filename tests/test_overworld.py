@@ -87,7 +87,8 @@ def test_a_hood_or_hat_takes_its_own_colour(prompt: str) -> None:
 
 
 @pytest.mark.parametrize(("prompt", "name"), [
-    ("menina de vestido vermelho", "menina"), ("criança de vestido azul", "menina"), ("a girl", "menina"),
-    ("menino de camisa verde", "crianca"), ("criança", "crianca"), ("garota maga de chapéu azul", "maga")])
+    ("menina de vestido vermelho", "menina"), ("criança de vestido azul", "menina"),
+    ("a girl", "menina"), ("menino de camisa verde", "crianca"), ("criança", "crianca"),
+    ("garota maga de chapéu azul", "maga")])
 def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
