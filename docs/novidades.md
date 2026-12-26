@@ -23,6 +23,8 @@
   corpo; pernas de metal inteiras à mostra; calção em todas as criaturas.
 - Roupa rasgada e calça jeans azul pelo texto nos lutadores anime.
 - Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
+- Atrás de um braço que se mexe, a calça sai na cor da calça e não na da jaqueta. O pulso do braço de trás não tem
+  mais buraco na pose parada e no andar. Anéis e chapéu de cozinheiro nos lutadores anime.
 - Múmia enfaixada da cabeça aos pés, astronauta com traje e capacete, bombeiro de capacete e policial de quepe nos
   lutadores anime. A arma apoiada no ombro passa sempre por trás do rosto, e nenhum pedaço de mão sobra no ar.
 - Motosserra e guarda-chuva como armas dos lutadores anime, com golpes próprios da motosserra e na cor do texto.

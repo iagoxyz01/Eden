@@ -31,6 +31,7 @@ from spriteforge.fighter import (
     headgear,
     heads,
     hide,
+    jewels,
     kit,
     marks,
     outfit,
@@ -54,6 +55,7 @@ from spriteforge.fighter.hybrid import (
     without_arms,
 )
 from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, joints_of
+from spriteforge.fighter.masks import closed
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
@@ -727,7 +729,7 @@ def test_clothes_come_from_the_words(text, pieces):
 
 
 def test_what_cannot_be_drawn_is_told():
-    assert clothes.not_drawn("rei de capa vermelha e anel de ouro") == ["anéis ou joias"]
+    assert clothes.not_drawn("rei de capa vermelha e tornozeleira") == ["tornozeleiras"]
     assert clothes.not_drawn("rei de capa vermelha e brincos") == []
     assert clothes.not_drawn("lutador de quimono azul") == []
 
@@ -1791,6 +1793,7 @@ def test_mummy_astronaut_and_uniforms_come_dressed() -> None:
     assert space == ["capacete_espacial"]
     assert headgear.gear_of("bombeiro com machado") == ["capacete_bombeiro"]
     assert headgear.gear_of("policial") == ["quepe"]
+    assert headgear.gear_of("cozinheira") == ["chapeu_cozinheiro"]
     assert headgear.gear_of("policial de boné") == ["bone"]
     assert headgear.gear_of("soldado de capacete") == ["elmo"]
 
@@ -1830,3 +1833,35 @@ def test_a_weapon_on_the_shoulder_never_blinks_over_the_face(tmp_path: Path) -> 
     ("policial feminina", "feminino"), ("lutador com mão mecânica", "atletico")])
 def test_a_trade_tells_who_is_a_woman(text: str, body: str) -> None:
     assert physique_of(text).name == body
+
+
+@pytest.mark.parametrize(("body", "pose"), [
+    ("atletico", "dash"), ("feminino", "dash"), ("alto", "short")])
+def test_what_an_arm_hid_below_the_sash_is_trousers(body: str, pose: str) -> None:
+    colours = {"cloth": "#e04040", "pants": "#4060d0"}
+    drawing = kit.paint(COLOURS | colours, body, trousers="#4060d0", poses=[pose])[pose]
+    bare = without_arms(drawing, PHYSIQUES[body]).astype(int)
+    hips = [_spot(drawing, drawing.joints[f"hip_{s}"]) for s in "rl"]
+    low = int(max(h[1] for h in hips) + 0.02 * drawing.scale)
+    red = (bare[low:, :, 0] > bare[low:, :, 2] + 60) & (bare[low:, :, 1] < 90) & (bare[low:, :, 3] > 200)
+    assert red.sum() < 0.0004 * drawing.scale**2
+
+
+def test_a_wrist_has_no_hole_between_bandage_and_hand() -> None:
+    painted = kit.paint(COLOURS, "atletico", poses=["idle", "idle2", "walk1", "walk5"])
+    for pose, drawing in painted.items():
+        side = max("rl", key=lambda s: drawing.joints[f"wrist_{s}"][0])
+        x, y = (int(v) for v in _spot(drawing, drawing.joints[f"wrist_{side}"]))
+        near = int(0.04 * drawing.scale)
+        solid = drawing.image[y - near:y + near, x - near:x + near, 3] > 60
+        inside = closed(solid, 11) & ~solid
+        assert inside.sum() < 0.0003 * drawing.scale**2, pose
+
+
+def test_rings_are_drawn_on_the_hand_and_nowhere_else() -> None:
+    assert jewels.asked("rei com anéis de ouro", {}) == {"rings": jewels.GOLD}
+    whole = kit.paint(COLOURS, "atletico", poses=["idle", "jab"])
+    for pose, drawing in jewels.wear(whole, {"rings": "#00ff00"}).items():
+        new = (drawing.image != whole[pose].image).any(-1)
+        assert 20 < new.sum() < 0.002 * drawing.scale**2, pose
+        assert np.isin(whole[pose].limbs[new], (2, 3)).all(), pose  # type: ignore[index]
