@@ -594,7 +594,8 @@ class SpriteForge:
                 shorts.asked(text) if not dress_or_skirt else skirt.shows_legs(text))
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
-            below = named.get("pants") or (skirt.LEGGINGS if dress_or_skirt else worn.trousers)
+            under = dress_or_skirt.colour if dress_or_skirt and bare_shins else skirt.LEGGINGS
+            below = named.get("pants") or (under if dress_or_skirt else worn.trousers)
             # A hand that holds a weapon has to close around it, so it keeps the thin glove.
             boxer = (not physique.creature and boxing.asked(text)
                      and not any(GEAR[g].weapon for g in gear))
