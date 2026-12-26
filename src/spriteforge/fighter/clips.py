@@ -39,6 +39,7 @@ class Hold:
     behind: bool = False  # the weapon passes behind the body
     lean: float = 0  # degrees that the back bends forwards more than in the drawing
     nocked: bool = False  # an arrow lies on the string of the bow
+    look: float = 0  # degrees that the head turns up, for a body that flies face down
 
     def towards(self, other: Hold, t: float) -> Hold:
         last = self if t < 0.5 else other
@@ -46,7 +47,8 @@ class Hold:
         two = (self.two + (other.two - self.two) * t
                if self.two is not None and other.two is not None else last.two)
         return Hold(self.near.towards(other.near, t), self.blade + (other.blade - self.blade) * t,
-                    two, far, last.behind, self.lean + (other.lean - self.lean) * t, last.nocked)
+                    two, far, last.behind, self.lean + (other.lean - self.lean) * t, last.nocked,
+                    self.look + (other.look - self.look) * t)
 
 
 @dataclass(frozen=True)
@@ -300,8 +302,8 @@ FIGHT_CLIPS["super_combo"] = supreme(FIGHT_CLIPS)
 
 
 # --- attacks that only some bodies have ---------------------------------------------------------
-def _arms(near: tuple[float, float], far: tuple[float, float] | None = None) -> Hold:
-    return Hold(Reach(*near), far=Reach(*far) if far else None)
+def _arms(near: tuple[float, float], far: tuple[float, float] | None = None, look: float = 0) -> Hold:
+    return Hold(Reach(*near), far=Reach(*far) if far else None, look=look)
 
 
 _TURN = [_s("spin_2", 40), _s("spin_3", 40), _s("spin_4", 40)]
@@ -428,10 +430,10 @@ EXTRA_CLIPS: dict[str, Clip] = {
          _s("throw", 90, .12)], [_s("throw", 45, .07), _BACK], "shoulder_l", False),
     "torpedo": _strike(
         [_s("crouch", 60, -.03, sy=.92), _s("jump_up", 40, .02, .08, rot=20)],
-        [_s("fierce_2", 45, .06, .24, rot=42, sx=1.05, hold=_arms((36, .97), (40, .92))),
-         _s("fierce_2", 60, .08, .26, rot=46, hold=_arms((40, .98), (44, .94))),
-         _s("fierce_2", 60, .08, .25, rot=44, hold=_arms((38, .98), (42, .94))),
-         _s("fierce_2", 60, .08, .22, rot=42, hold=_arms((36, .98), (40, .94)))],
+        [_s("fierce_2", 45, .06, .24, rot=42, sx=1.05, hold=_arms((36, .97), (40, .92), 34)),
+         _s("fierce_2", 60, .08, .26, rot=46, hold=_arms((40, .98), (44, .94), 34)),
+         _s("fierce_2", 60, .08, .25, rot=44, hold=_arms((38, .98), (42, .94), 34)),
+         _s("fierce_2", 60, .08, .22, rot=42, hold=_arms((36, .98), (40, .94), 34))],
         [_s("jump_down", 50, .06, .08), _s("crouch", 45, .03), _BACK], _FIST),
     "rolling_attack": _strike(
         [_s("crouch", 55, -.02, sy=.92)],

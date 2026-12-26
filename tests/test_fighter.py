@@ -53,7 +53,7 @@ from spriteforge.fighter.keyposes import KEY_POSES, SHEETS, STAND_INS, WORDS, jo
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
-from spriteforge.fighter.puppet import Puppet
+from spriteforge.fighter.puppet import Puppet, _leaning
 from spriteforge.fighter.talents import (
     _MOVES,
     ELEMENTS,
@@ -1529,3 +1529,12 @@ def test_a_child_has_its_own_body_and_young_heads() -> None:
     assert heads.chosen("crianca", "menina lutadora") == "chanel"
     assert heads.chosen("crianca", "menina de maria-chiquinha") == "chiquinhas"
     assert set(kit.poses_of("crianca", {})) == set(kit.poses_of("baixinho", {}))
+
+
+def test_a_body_that_flies_face_down_looks_ahead() -> None:
+    drawing = kit.paint(COLOURS, "robo", poses=["fierce_2"])["fierce_2"]
+    turned = _leaning(drawing.joints, 0, look=34)
+    nose, neck = turned["nose"], turned["neck"]
+    assert np.allclose(neck, drawing.joints["neck"])
+    assert nose[1] > drawing.joints["nose"][1] + 0.02
+    assert np.isclose(np.hypot(*(nose - neck)[:2]), np.hypot(*(drawing.joints["nose"] - neck)[:2]))
