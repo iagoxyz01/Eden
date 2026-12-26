@@ -221,6 +221,16 @@ def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> No
     assert getattr(design_from_prompt(text).equipment, slot) == value
 
 
+@pytest.mark.parametrize(("text", "slot", "value"), [
+    ("medusa", "hair", "snakes"), ("ciclope com porrete", "face", "cyclops"),
+    ("cavaleiro sem cabeça", "extras", ["headless"]),
+    ("pirata com papagaio no ombro", "rig", "humanoid"), ("elemental de gelo", "rig", "elemental"),
+    ("urso pardo", "rig", "bear"), ("tigre", "rig", "tiger"), ("onça pintada", "rig", "jaguar"),
+])
+def test_the_look_that_the_words_ask_for(text: str, slot: str, value: object) -> None:
+    assert getattr(design_from_prompt(text).appearance, slot) == value
+
+
 def test_a_lantern_does_not_bring_the_axe_of_the_game() -> None:
     made = design_from_prompt("menino com lanterna", weapon_hint="axe").equipment
     assert (made.weapon, made.off_hand) == ("none", "lantern")

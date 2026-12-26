@@ -17,16 +17,18 @@ RigKind = Literal[
     "camel", "unicorn", "gorilla", "monkey", "crocodile", "owl", "eagle", "phoenix", "bee", "ant",
     "snowman", "pumpkin", "goat", "donkey", "duck", "turkey", "octopus",
     "boar", "dog", "squirrel", "peacock", "butterfly", "caterpillar", "mimic",
+    "rhino", "hippo", "giraffe", "zebra", "capybara", "jaguar", "panda", "triceratops", "trex",
+    "kangaroo", "snail", "flamingo", "elemental",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
-    "braid",
+    "braid", "snakes",
 ]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
                  "fishtail"]
-Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien"]
+Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
-                "parrot"]
+                "parrot", "headless"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",

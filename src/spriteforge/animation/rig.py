@@ -45,11 +45,12 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.mount import ride
     from spriteforge.animation.sidefoes import SIDE_FOES
+    from spriteforge.animation.wild import WILD
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
-        **GARDEN, **BOSSES, **GIANTS,
+        **GARDEN, **WILD, **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -444,6 +445,16 @@ def _head(
     s: Scene, spec: CharacterSpec, c: Vec, f: Vec, r: float, p: Pose, skin: str
 ) -> None:
     look, gear = spec.appearance, spec.equipment
+    if "headless" in look.extras:  # a cold flame burns where the head was
+        for i in range(7):
+            t = i / 6
+            low = c + f @ vec(r * 0.22 * np.sin(p["sway"] / 4 + 3 * t), r * (-0.75 + 1.35 * t), 0)
+            thick = r * (0.46 - 0.38 * t)
+            s.ellipsoid(low, (thick, r * 0.26, thick), "glow", "head", f, "flame")
+            s.ellipsoid(low + f @ vec(0, -0.1 * r, 0.6 * thick), (thick * 0.5,) * 3, "eye_white",
+                        "head", f,
+                        "flame")
+        return
     s.ellipsoid(c, (r, r * 0.95, r * 0.94), skin, "head", f, "skull")
     helmet = gear.headgear == "helmet"
     animal = look.face != "human"
@@ -454,6 +465,8 @@ def _head(
 
     for sign in (-1, 1):
         eye = _face_point(c, f, r * 0.99, sign * (24 + _profile(p)), -9)
+        if look.face == "cyclops":
+            break
         if p["eyes"] > 0.5 and dark:  # dark eyes need a white to show on dark skin
             s.ellipsoid(_face_point(c, f, r * 0.97, sign * (24 + _profile(p)), -8),
                         (r * 0.21, r * 0.25, r * 0.08), "eye_white", "face", f, "skull")

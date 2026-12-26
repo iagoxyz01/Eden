@@ -44,23 +44,26 @@ SHAPES = {
     "camel": Shape(0.24, 0.150, 0.140, 0.33, 0.044, (0.082, 0.082, 0.110), (0.27, 0.25), (0.14, 0.058)),
     "dog": Shape(0.19, 0.108, 0.110, 0.19, 0.040, (0.118, 0.112, 0.110), (0.16, 0.17), (0.13, 0.062),
                  (0.024, 0.038, 34)),
-    "squirrel": Shape(0.13, 0.088, 0.095, 0.08, 0.030, (0.104, 0.098, 0.100), (0.14, 0.12), (0.09,
-                                                                                             0.046),
-                      (0.026, 0.040, 40)),
+    "squirrel": Shape(0.13, 0.088, 0.095, 0.08, 0.030, (0.104, 0.098, 0.100), (0.14, 0.12),
+                      (0.09, 0.046), (0.026, 0.040, 40)),
     "deer": Shape(0.21, 0.105, 0.115, 0.32, 0.032, (0.090, 0.095, 0.100), (0.28, 0.16), (0.14, 0.050)),
 }
 
 
-def _walker(kind: str) -> Builder:
-    k = SHAPES[kind]
+PLAIN_NOSES = ("rat", "deer", "rhino", "hippo", "triceratops", "zebra", "giraffe")  # one colour
+GRAZERS = ("deer", "rhino", "zebra", "giraffe", "triceratops", "capybara")  # these do not bite
+
+
+def walker(kind: str, shape: Shape | None = None) -> Builder:
+    k = shape or SHAPES[kind]
     pads = "hair" if kind in ("bear", "deer") else "belly" if kind in ("dog", "rat",
-                                                                       "elephant") else "skin"
+                                                                       "elephant", "rhino") else "skin"
 
     def build(spec: CharacterSpec, p: Pose) -> Posed:
         s = Scene()
         bulk = b_bulk(spec)
         wide, deep = k.wide * bulk, k.deep * (0.5 + 0.5 * bulk)
-        crouch = 0.03 * abs(_stride(p)) if kind in ("cat", "tiger", "lion") else 0.0
+        crouch = 0.03 * abs(_stride(p)) if kind in ("cat", "tiger", "lion", "jaguar") else 0.0
         mid = vec(0, k.leg + deep * 0.75 + p["bob"] - crouch, 0)
         for t in np.linspace(-1, 1, 7):
             hump = 0.10 * np.cos(np.pi * t / 1.4) if kind in ("bear", "elephant", "rat") else 0.05 * t
@@ -71,7 +74,7 @@ def _walker(kind: str) -> Builder:
                 (0.72, -1, "r"), (0.72, 1, "l"), (-0.76, -1, "l"), (-0.76, 1, "r"))):
             top = mid + vec(sign * wide * 0.55, -deep * 0.45, k.long * at)
             swipe = 55 * max(p["draw"], 0) if index == 0 and kind in ("bear", "lion", "tiger",
-                                                                      "cat") else 0
+                                                                      "cat", "jaguar", "panda") else 0
             _, foot, shin = _limb(
                 s, top, ONE, p[f"leg_{phase}"] * 0.8 + swipe, -p[f"knee_{phase}"] * 0.6, 0,
                 k.leg + deep * 0.12, (k.thick * 1.25, k.thick, k.thick * 0.88), ("skin", "skin"),
@@ -90,25 +93,26 @@ def _walker(kind: str) -> Builder:
         if size:
             nose = head + nod @ vec(0, -k.head[1] * 0.32, far)
             s.tube(head + nod @ vec(0, -k.head[1] * 0.26, k.head[2] * 0.4), nose, size,
-                   size * (0.8 if kind != "rat" else 0.45), "skin" if kind in ("rat",
-                                                                               "deer") else "belly",
+                   size * (0.8 if kind != "rat" else 0.45), "skin" if kind in PLAIN_NOSES else "belly",
                    "head", "muzzle")
             s.ellipsoid(nose + nod @ vec(0, size * 0.35, size * 0.72), (size * 0.42, size * 0.32, 0.018),
-                        "belly" if kind == "rat" else "eye", "face", nod, "muzzle")
-            if strike > 0.3 and kind != "deer":  # the open mouth, with teeth
+                        "belly" if kind == "rat" else "hair" if kind in PLAIN_NOSES[2:] else "eye",
+                        "face", nod,
+                        "muzzle")
+            if strike > 0.3 and kind not in GRAZERS:  # the open mouth, with teeth
                 s.ellipsoid(nose + nod @ vec(0, -size * 0.75, size * 0.25),
                             (size * 0.72, size * 0.55 * strike, size * 0.60), "gape", "face", nod,
                             "gape")
         wide_eye, tall_eye, angle = k.eyes
         _creature_eyes(s, head, nod, (k.head[0] * 1.02, k.head[1], k.head[2] * 1.02), p, wide_eye,
                        tall_eye, angle, 16)
-        _FEATURES[kind](s, p, mid, head, nod, k, wide, deep)
+        FEATURES[kind](s, p, mid, head, nod, k, wide, deep)
         return _end(s, p, head, mid, tip=-84)
 
     return build
 
 
-def _round_ears(s: Scene, head: Vec, f: Vec, k: Shape, size: float, out: float = 0.80) -> None:
+def round_ears(s: Scene, head: Vec, f: Vec, k: Shape, size: float, out: float = 0.80) -> None:
     for sign in (-1, 1):
         at = head + f @ vec(sign * k.head[0] * out, k.head[1] * 0.80, -0.02)
         s.ellipsoid(at, (size, size, size * 0.5), "skin", "head", f, f"ear{sign}")
@@ -116,8 +120,8 @@ def _round_ears(s: Scene, head: Vec, f: Vec, k: Shape, size: float, out: float =
                     "belly", "head", f, f"ear{sign}")
 
 
-def _tail(s: Scene, p: Pose, root: Vec, rise: float, back: float, size: float,
-          tip: str = "skin") -> None:
+def thin_tail(s: Scene, p: Pose, root: Vec, rise: float, back: float, size: float,
+              tip: str = "skin") -> None:
     """A long thin tail that hangs, then curls up, and swings with the gait."""
     wave = 0.05 * np.sin(p["sway"] / 7) + 0.04 * _stride(p)
     for t in np.linspace(0, 1, 12):
@@ -127,7 +131,7 @@ def _tail(s: Scene, p: Pose, root: Vec, rise: float, back: float, size: float,
 
 
 def _bear(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
-    _round_ears(s, head, f, k, 0.055)
+    round_ears(s, head, f, k, 0.055)
     s.ellipsoid(mid + vec(0, 0.03, -k.long * 1.02), (0.05, 0.05, 0.045), "skin", "tail")
 
 
@@ -140,7 +144,7 @@ def _cat(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, 
     for t in (-0.6, 0.0, 0.6):  # stripes over the back
         s.ellipsoid(mid + vec(0, deep * 0.34, k.long * t), (wide * 0.92, deep * 0.80, 0.020), "hair",
                     "body", group="trunk")
-    _tail(s, p, mid + vec(0, deep * 0.4, -k.long), 0.24, 0.16, 0.030, "hair")
+    thin_tail(s, p, mid + vec(0, deep * 0.4, -k.long), 0.24, 0.16, 0.030, "hair")
 
 
 def _lion(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
@@ -149,14 +153,14 @@ def _lion(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float,
         at = head + f @ vec(0.155 * np.sin(a), 0.150 * np.cos(a) - 0.01, -0.055)
         s.ellipsoid(at, (0.062, 0.062, 0.075), "hair", "mane", f, f"lock{i % 3}")
     s.ellipsoid(head + f @ vec(0, -0.03, -0.12), (0.165, 0.175, 0.10), "hair", "mane", f, "back")
-    _round_ears(s, head, f, k, 0.040, 0.72)
-    _tail(s, p, mid + vec(0, deep * 0.4, -k.long), -0.10, 0.18, 0.026)
+    round_ears(s, head, f, k, 0.040, 0.72)
+    thin_tail(s, p, mid + vec(0, deep * 0.4, -k.long), -0.10, 0.18, 0.026)
     end = mid + vec(0.05 * np.sin(p["sway"] / 7) * 1.6, deep * 0.4 - 0.12, -k.long - 0.19)
     s.ellipsoid(end, (0.050, 0.058, 0.050), "hair", "tail", group="tuft")
 
 
 def _tiger(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
-    _round_ears(s, head, f, k, 0.046, 0.76)
+    round_ears(s, head, f, k, 0.046, 0.76)
     for t in (-0.95, -0.55, -0.15, 0.25, 0.65):
         for sign in (-1, 1):
             s.ellipsoid(mid + vec(sign * wide * 0.40, deep * 0.24, k.long * t),
@@ -164,7 +168,7 @@ def _tiger(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float
     for y in (0.62, 0.86):
         s.ellipsoid(head + f @ vec(0, k.head[1] * y, 0.03), (0.055, 0.016, k.head[2] * 0.72), "hair",
                     "head", f, "skull")
-    _tail(s, p, mid + vec(0, deep * 0.4, -k.long), 0.10, 0.22, 0.034, "hair")
+    thin_tail(s, p, mid + vec(0, deep * 0.4, -k.long), 0.10, 0.22, 0.034, "hair")
 
 
 def _elephant(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float,
@@ -189,11 +193,11 @@ def _elephant(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: fl
         s.ellipsoid(at, (0.062 - 0.028 * t,) * 3, "skin", "nose", group="nose")
         a = np.radians(-72 + 34 * t + raised * (70 + 45 * t))
         at = at + f @ vec(swing * t * 0.4, 0.034 * np.sin(a), 0.034 * np.cos(a))
-    _tail(s, p, mid + vec(0, deep * 0.3, -k.long), -0.16, 0.10, 0.018, "hair")
+    thin_tail(s, p, mid + vec(0, deep * 0.3, -k.long), -0.16, 0.10, 0.018, "hair")
 
 
 def _rat(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
-    _round_ears(s, head, f, k, 0.058, 0.85)
+    round_ears(s, head, f, k, 0.058, 0.85)
     for sign in (-1, 1):
         s.ellipsoid(head + f @ vec(sign * 0.012, -0.085, 0.165), (0.012, 0.024, 0.010), "eye_white",
                     "face",
@@ -233,8 +237,8 @@ def _camel(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float
                     group=f"hump{z}")
         s.ellipsoid(mid + vec(0, deep * 1.05 + 0.075, z), (0.052, 0.050, 0.052), "hair", "body",
                     group=f"tuft{z}")
-    _round_ears(s, head, f, k, 0.028, 0.85)
-    _tail(s, p, mid + vec(0, deep * 0.2, -k.long), -0.18, 0.09, 0.018, "hair")
+    round_ears(s, head, f, k, 0.028, 0.85)
+    thin_tail(s, p, mid + vec(0, deep * 0.2, -k.long), -0.18, 0.09, 0.018, "hair")
 
 
 def _dog(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: float, deep: float) -> None:
@@ -271,7 +275,7 @@ def _squirrel(s: Scene, p: Pose, mid: Vec, head: Vec, f: Vec, k: Shape, wide: fl
         s.ellipsoid(at, (r * 0.92, r, r), "hair", "tail", group="tail")
 
 
-_FEATURES = {"dog": _dog, "squirrel": _squirrel, "camel": _camel, "bear": _bear, "cat": _cat,
+FEATURES = {"dog": _dog, "squirrel": _squirrel, "camel": _camel, "bear": _bear, "cat": _cat,
              "lion": _lion, "tiger": _tiger,
              "elephant": _elephant,
              "rat": _rat, "deer": _deer}
@@ -396,5 +400,5 @@ def _penguin(spec: CharacterSpec, p: Pose) -> Posed:
 
 
 BEASTS: dict[str, Builder] = {
-    **{kind: _walker(kind) for kind in SHAPES}, "rabbit": _rabbit, "frog": _frog, "penguin": _penguin,
+    **{kind: walker(kind) for kind in SHAPES}, "rabbit": _rabbit, "frog": _frog, "penguin": _penguin,
 }
