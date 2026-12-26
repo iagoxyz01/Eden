@@ -18,10 +18,18 @@ Progress = Callable[[float, str], None]
 
 
 class Score(SpecModel):
-    hits: list[int]
-    missed: int
-    mistakes: int
-    false_positives: int
+    hits: list[int] = Field(min_length=OTHER, max_length=OTHER)
+    missed: int = Field(ge=0)
+    mistakes: int = Field(ge=0)
+    false_positives: int = Field(ge=0, le=CHECK)
+
+    @model_validator(mode="after")
+    def check_counts(self) -> Self:
+        if min(self.hits) < 0 or max(self.hits) > CHECK:
+            raise ValueError("invalid class scores")
+        if self.correct + self.missed + self.mistakes != CHECK * OTHER:
+            raise ValueError("invalid character count")
+        return self
 
     @property
     def correct(self) -> int:
@@ -29,7 +37,7 @@ class Score(SpecModel):
 
 
 class Round(SpecModel):
-    version: int
+    version: int = Field(ge=1)
     date: str
     samples: int
     focus: list[str]
@@ -50,10 +58,21 @@ class State(SpecModel):
 
     @model_validator(mode="after")
     def validate_replay(self) -> Self:
+        seen: set[bytes] = set()
+        counts = [0] * len(LABELS)
         for code, label in self.replay:
             data = bytes.fromhex(code)
-            if len(data) != PIXELS or not 0 <= label <= OTHER or group(data)[0] < TRAIN_FROM:
+            if len(data) != PIXELS or not 0 <= label <= OTHER:
                 raise ValueError("invalid training memory")
+            token = group(data)
+            counts[label] += 1
+            if counts[label] > PER_CLASS or token[0] < TRAIN_FROM or token in seen:
+                raise ValueError("invalid training group")
+            seen.add(token)
+        for network in (self.active, self.previous):
+            if network and any(group(bytes.fromhex(code))[0] < TRAIN_FROM
+                               for row in network.anchors for code in row):
+                raise ValueError("invalid classifier references")
         return self
 
 

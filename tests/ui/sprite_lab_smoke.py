@@ -128,7 +128,9 @@ def main() -> None:
                 result_id = "fighter"
             data = dict(id="test", status="succeeded", asset_id=result_id)
         elif path == "/v1/learning/inspect":
-            data = dict(version=2, body="slime", pixels=[0] * 256, side=16)
+            pixels = [255 if (x - 7.5) ** 2 + (y - 9) ** 2 <= 36 and y < 13 else 0
+                      for y in range(16) for x in range(16)]
+            data = dict(version=2, body="slime", pixels=pixels, side=16)
         elif path.startswith("/v1/learning"):
             history = []
             if path == "/v1/learning/train":
@@ -254,9 +256,14 @@ def main() -> None:
             page.locator("#learn-start").click()
             page.get_by_text("86 de 100 personagens reconhecidos").wait_for()
             assert requests[-1] == {"rounds": 2}
+            panel = page.locator(".practice")
+            assert "null" not in panel.inner_text()
+            assert "1 erro · 13 sem resposta" in panel.inner_text()
             page.locator("#learn-image").set_input_files(
                 {"name": "sprite.png", "mimeType": "image/png", "buffer": image})
             page.get_by_text("v2 sugere slime.").wait_for()
+            assert panel.locator("canvas").evaluate(
+                'c => c.getContext("2d").getImageData(8, 8, 1, 1).data[3] === 255')
             if os.environ.get("EDEN_SCREENSHOT"):
                 page.screenshot(path="sprite-lab-learning.png", full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})

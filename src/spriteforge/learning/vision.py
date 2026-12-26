@@ -77,7 +77,8 @@ def _forward(x: Matrix, weights: list[Matrix]) -> tuple[Matrix, Matrix]:
     hidden = np.tanh(_dot(x, w) + b)
     logits = _dot(hidden, v) + c
     exp = np.exp(logits - logits.max(axis=1, keepdims=True))
-    return hidden, exp / exp.sum(axis=1, keepdims=True)
+    probs = exp / exp.sum(axis=1, keepdims=True)
+    return np.asarray(hidden, dtype=np.float32), np.asarray(probs, dtype=np.float32)
 
 
 @dataclass(frozen=True)

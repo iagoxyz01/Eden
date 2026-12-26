@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from pathlib import Path
@@ -60,10 +61,10 @@ def test_training_rejects_regressions_and_objects() -> None:
     assert decide(good, None)[0]
     assert not decide(good, good)[0]
     assert not decide(good.model_copy(update={"false_positives": 1}), None)[0]
-    assert not decide(good.model_copy(update={"mistakes": 1}), good)[0]
-    lost = good.model_copy(update={"hits": [16, 19, 18, 17, 17]})
+    assert not decide(good.model_copy(update={"mistakes": 1, "missed": 14}), good)[0]
+    lost = good.model_copy(update={"hits": [16, 19, 18, 17, 17], "missed": 13})
     assert not decide(lost, good)[0]
-    assert decide(good.model_copy(update={"hits": [18] * OTHER}), good)[0]
+    assert decide(good.model_copy(update={"hits": [18] * OTHER, "missed": 10}), good)[0]
 
 
 def test_real_training_and_card_review(tmp_path: Path) -> None:
@@ -117,6 +118,10 @@ def test_real_training_and_card_review(tmp_path: Path) -> None:
     with TestClient(create_app(Settings(home=tmp_path))) as client:
         assert client.post("/v1/learning/rollback").json()["active"] == 1
         assert load_state(tmp_path).active == state.active
+    # A valid JSON file with inconsistent results must never feed the next training round.
+    broken = state.history[0].model_copy(update={"candidate": score.model_copy(update={"hits": []})})
+    save_state(tmp_path, state.model_copy(update={"history": [broken]}))
+    assert LearningLab(tmp_path).status()["blocked"]
 
 
 def test_automatic_session_and_cancel(tmp_path: Path) -> None:
@@ -153,6 +158,35 @@ def test_automatic_session_and_cancel(tmp_path: Path) -> None:
         resume.set()
         lab.close()
         queue.close()
+
+
+def test_real_queue_triggers_one_round_without_modifying_assets(tmp_path: Path) -> None:
+    def snapshots() -> dict[Path, bytes]:
+        return {p: hashlib.sha256(p.read_bytes()).digest()
+                for p in (tmp_path / "artifacts").rglob("*.png")}
+
+    app = create_app(Settings(home=tmp_path))
+    with TestClient(app) as client:
+        options = {"enabled": True, "automatic": True}
+        assert client.post("/v1/learning/options", json=options).json()["automatic"]
+        for seed in range(TRIGGER):
+            data = dict(task="object", backend="procedural", prompt="gema", seed=seed)
+            job = client.post("/v1/jobs", json=data).json()
+            until = time.monotonic() + 60
+            while not job["finished_at"] and time.monotonic() < until:
+                time.sleep(0.02)
+                job = client.get("/v1/jobs/" + job["id"]).json()
+            assert job["status"] == "succeeded"
+        before = snapshots()
+        assert len(before) >= TRIGGER
+        until = time.monotonic() + 120
+        lab = app.state.learning
+        while not lab.status()["history"] and not lab.status()["error"] and time.monotonic() < until:
+            time.sleep(0.05)
+        wait_for_lab(lab)
+        result = lab.status()
+        assert len(result["history"]) == 1 and result["seen"] == 0
+        assert snapshots() == before
 
 
 def test_failure_never_replaces_a_checkpoint(tmp_path: Path) -> None:

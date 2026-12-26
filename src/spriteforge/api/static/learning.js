@@ -27,6 +27,8 @@ export async function learning(view) {
   const test = el("section.plate", {}, el("h2", {}, "Testar uma imagem"),
     el("div.l-test", {}, canvas, guess), el("label", {}, "PNG, WebP ou JPEG", file),
     el("p.soft", {}, "Use fundo transparente ou liso. Este teste não grava a imagem nem a usa para treinar."));
+  for (const node of [start, use, auto, undo, rounds]) node.disabled = true;
+  cancel.hidden = undo.hidden = true;
   root.append(
     el("div", {}, el("p.l-tag", {}, "EDEN / VISÃO LOCAL"), el("h1", {}, "Aprendizado"),
       el("p.soft", {}, "A Eden desenha exemplos, aprende a reconhecer a forma do corpo e testa cada versão em silhuetas separadas.")),
@@ -76,11 +78,12 @@ export async function learning(view) {
     last.replaceChildren(el("p.l-tag", {}, "CANDIDATA V" + recent.version + " / VALIDAÇÃO SINTÉTICA"),
       el("h2", {}, summary),
       el("p", { className: recent.accepted ? "good" : "soft" }, recent.reason),
-      recent.previous && el("p.soft", {}, "Versão em uso antes da rodada · " + count(recent.previous) + " acertos nas mesmas imagens."),
+      ...(recent.previous ? [el("p.soft", {}, "Versão em uso antes da rodada · " +
+        count(recent.previous) + " acertos nas mesmas imagens.")] : []),
       ...classes.map((name, i) => el("div.l-bar", {},
         el("span", {}, name), el("div.meter", {}, el("i", { style: "width:" + (score.hits[i] * 100 / checks) + "%" })),
         el("span", {}, score.hits[i] + " / " + checks))),
-      el("p.soft", {}, score.mistakes + " erros · " + score.missed + " sem resposta · " +
+      el("p.soft", {}, score.mistakes + (score.mistakes === 1 ? " erro · " : " erros · ") + score.missed + " sem resposta · " +
         score.false_positives + " de " + checks + " objetos confundidos com personagens"),
       recent.focus.length ? el("p.soft", {}, "Reforço desta rodada em " + recent.focus.join(", ") + ".") : "");
     history.replaceChildren(...report.history.map(r => el("div.l-event", {},
@@ -99,7 +102,7 @@ export async function learning(view) {
       cancel.disabled = false;
       draw(report);
       if (report.running || report.automatic) {
-        timer = setTimeout(() => { if (root.isConnected) refresh(); }, report.running ? 600 : 5000);
+        timer = setTimeout(() => { if (root.isConnected && !view.hidden) refresh(); }, report.running ? 600 : 5000);
       }
     } catch (err) {
       if (!root.isConnected || request !== serial) return;
