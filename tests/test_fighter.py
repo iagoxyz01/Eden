@@ -1475,7 +1475,7 @@ def test_the_sash_stays_on_in_every_painted_pose() -> None:
         ("baixinho", "axe_1"),
         ("gorila", "run5"),
         ("pesado", "low_jab"),
-        *((body, "thai_knee") for body in ("gigante", "golem", "gorila", "leao", "robo")),
+        ("gigante", "thai_knee"),
     }
     root = Path(kit.__file__).parents[1] / "data" / "fighter_kit"
     bare = set()
@@ -1485,3 +1485,17 @@ def test_the_sash_stays_on_in_every_painted_pose() -> None:
                 if not ((np.asarray(drawn) & 15) == 4).any():
                     bare.add((file.parent.name, pose))
     assert bare <= covered
+
+
+def test_no_hide_shows_on_the_trousers_under_a_lifted_arm() -> None:
+    """The lion of a high kick had orange scraps at the hip as soon as his hand moved."""
+    dyes = {"skin": "#c89a70", "hair": "#8a4a20",
+            "cloth": "#2b6a4a", "pants": "#2b6a4a", "cape": "#d03030"}
+    lion = kit.paint(dyes, "leao", poses=["high_kick"])["high_kick"]
+    body = without_arms(lion, PHYSIQUES["leao"])
+    x, y = (round(v) for v in _spot(lion, lion.joints["hip_r"]))
+    reach = round(0.08 * lion.scale)
+    hip = body[y: y + reach, x - reach: x + reach].astype(int)
+    seen = hip[hip[..., 3] > 0]
+    assert len(seen) > 200
+    assert not (seen[:, 0] > seen[:, 1] + 30).any()

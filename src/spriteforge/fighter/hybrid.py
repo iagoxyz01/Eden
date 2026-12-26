@@ -421,6 +421,13 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             if band.sum() >= 30:
                 out[band] = sash.colour[band]
                 made |= band
+            scrap = wide & about_hips & ~sash.above & ~sash.band
+            scrap &= _hide_on_cloth(drawing, out, solid & ~wide)
+            if scrap.any():
+                own = out.copy()
+                own[grow(scrap, 3) | ~solid | sash.above | sash.band] = 0
+                out[scrap] = _fill(own, scrap, drawing)[scrap]
+                made |= scrap
     else:  # a jacket has no window where an arm was, nor a step in its side
         full = out[..., 3] > 0
         open_ = ~full
@@ -541,6 +548,24 @@ def _hue(image: Rgba) -> np.ndarray:
     """The share of red, green and blue in each pixel, however bright it is."""
     colour = image[..., :3].astype(np.float32) + 4
     return np.asarray(colour / colour.sum(-1, keepdims=True))
+
+
+def _hide_on_cloth(drawing: Drawing, image: Rgba, seen: np.ndarray) -> np.ndarray:
+    """Where ``image`` has the colour of the hide rather than that of the trousers."""
+    assert drawing.stuff is not None
+    light = drawing.image[..., :3].max(-1)
+    tones = []
+    for made in ("cloth", "other"):
+        there = seen & (light > 40) & (drawing.stuff == MADE_OF.index(made))
+        if there.sum() < 200:
+            return np.zeros(seen.shape, bool)
+        tones.append(np.median(_hue(drawing.image)[there], 0))
+    cloth, hide = tones
+    if np.abs(cloth - hide).sum() < 0.15:  # grey on grey: nothing to tell them apart
+        return np.zeros(seen.shape, bool)
+    far = [np.abs(_hue(image) - tone).sum(-1) for tone in (cloth, hide)]
+    odd = (image[..., 3] > 0) & (image[..., :3].max(-1) > 60) & (far[1] < far[0])
+    return np.asarray(grow(shrink(odd, 3), 7) & (image[..., 3] > 0))
 
 
 def _painted_chest(drawing: Drawing) -> Rgba:
