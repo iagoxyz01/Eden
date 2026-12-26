@@ -441,7 +441,10 @@ avisa.
   - **Brinquedos e natureza:** pipa, skate, balão, presente, dado, peão, cartas, pião, violão, tambor, trompete,
     trigo, girassol, bambu, lenha, ninho, colmeia, vulcão, nuvem, sol, lua.
   Com "girando", "flutuando", "pulsando", "tremulando" ou "animada" o objeto vem em 8 quadros que se repetem.
-- **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio.
+- **Efeitos em pixel art:** explosão, fumaça, raio, corte, cura, impacto, fogo, magia, projétil, aura, bloqueio,
+  tornado, respingo de água, gelo, veneno, chuva, neve, corações, tontura, sono, notas musicais, subir de nível, brilho,
+  onda de choque, buraco negro, folhas, bolhas, teletransporte, meteoro, laser, confete, espinhos de pedra.
+  O elemento dá a cor: "explosão de gelo", "tornado de fogo".
 - **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço.
 
 No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o

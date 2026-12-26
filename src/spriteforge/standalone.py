@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -239,13 +240,19 @@ def _background(request: GenerationRequest, seed: int, refiner: Refiner | None) 
 
 
 MATERIAL_WORDS = [
+    ("swamp", ("pantano", "brejo", "agua suja", "swamp", "marsh")), ("mud", ("lama", "lodo", "mud ")),
+    ("moss", ("musgo", "ruinas", "moss", "ruins")),
+    ("gloom", ("grama roxa", "grama escura", "assombrad", "sombri", "haunted", "gloom")),
+    ("marble", ("marmore", "xadrez", "marble", "checker")),
+    ("tiles", ("azulejo", "ceramica", "ladrilho", "tiled")), ("carpet", ("tapete", "carpete", "carpet")),
+    ("metal", ("metal", "chapa", "nave espacial", "steel")), ("cloud", ("nuvem", "nuvens", "cloud")),
     ("soil", ("plantacao", "terra arada", "canteiro", "tilled", "farmland", "lavoura")),
     ("path", ("calcada", "caminho", "trilha", "pavement", "walkway")),
     ("floor", ("piso", "masmorra", "dungeon", "laje", "floor")),
     ("asphalt", ("asfalto", "estrada", "rua ", "pista", "asphalt", "road")),
     ("lawn", ("gramado", "campo de futebol", "lawn", "pitch")),
     ("leaves", ("folhas", "outono", "leaves", "autumn")), ("ice", ("gelo", "ice ")),
-    ("grass", ("grama", "grass", "mato", "relva")), ("dirt", ("terra", "dirt", "barro", "lama")),
+    ("grass", ("grama", "grass", "mato", "relva")), ("dirt", ("terra", "dirt", "barro")),
     ("stone", ("pedra", "stone", "rocha")), ("water", ("agua", "water", "rio", "mar ")),
     ("sand", ("areia", "sand", "praia", "deserto")), ("lava", ("lava", "magma")),
     ("snow", ("neve", "snow")), ("wood", ("madeira", "wood", "tabua")),
@@ -262,6 +269,13 @@ def tileset_from_prompt(prompt: str, seed: int, tile_size: int) -> TilesetSpec:
         order.remove("dirt")  # the same words name both
     if "lawn" in order and "grass" in order and "grama " not in text:
         order.remove("grass")
+    # Two names of one ground: "piso de mármore", "pedra com musgo", "grama roxa", "água suja".
+    for words, general in ((r"(?:piso|floor) (?:de|of) (?!masmorra|laje)", "floor"),
+                           (r"pedras? com musgo", "stone"),
+                           (r"grama (?:roxa|escura|assombrada|sombria)", "grass"), (r"agua suja",
+                                                                                    "water")):
+        if len(order) > 1 and general in order and re.search(words, text):
+            order.remove(general)
     top = order[0] if order else "grass"
     base = order[1] if len(order) > 1 else ("dirt" if top != "dirt" else "grass")
     return TilesetSpec(
