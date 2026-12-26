@@ -731,6 +731,8 @@ def bare_scraps(drawing: Drawing, physique: Physique, labels: np.ndarray) -> np.
                   for parts in (("head",), ("arm_near", "arm_far")))
     throat &= ~(_spread(arms, chest) & ~_spread(head, chest))  # the top of a shoulder beside the collar
     bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & ~throat
+    limbs = np.isin(labels, [PARTS.index(p) + 1 for p in ("arm_near", "arm_far")])
+    bare &= grow(shrink(bare, 3), 5) | grow(limbs, 7)  # the skin-coloured rim of a sash is no arm
     return np.asarray(bare & away("ankle_r", 0.16) & away("ankle_l", 0.16))
 
 
