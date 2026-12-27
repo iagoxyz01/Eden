@@ -2,6 +2,12 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 55 coisas de casa, esporte e brinquedos em pixel art: abajur, beliche, escrivaninha, torradeira, cafeteira, torneira,
+  halter, esteira, saco de pancada, jukebox, roleta, globo de neve, máquina de escrever, robô de brinquedo, disquete,
+  fogos de artifício, avião e barco de papel e outras.
+- 24 peças de ficção científica e de fase em pixel art: reator, gerador, console de comando, holograma, campo
+  de força, braço mecânico, tubo de criogenia, teletransportador, checkpoint, ponto de salvamento,
+  planta carnívora, ovo alienígena, grade de ferro, catraca, prédio residencial e outras.
 - 31 comidas em pixel art: coxinha, brigadeiro, açaí, feijoada, tapioca, pastel, pão de queijo, cachorro-quente, taco,
   macarrão, panqueca, cupcake, torta, mel, chá, refrigerante, manga, melão, berinjela, brócolis e outras.
 - 42 materiais e itens de aventura em pixel art: carvão, tábua, couro, tecido, lã, dente, escama, garra, pérola, erva,

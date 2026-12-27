@@ -210,7 +210,22 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("espada quebrada", "broken_sword"), ("ídolo de ouro", "idol"), ("bala de canhão", "cannonball"),
     ("bala", "candy"), ("carta de baralho", "playing_card"), ("carta", "letter"),
     ("pergaminho", "scroll"),
-    ("cadeado", "padlock"), ("corrente", "chain_links"), ("cruz", "cross"), ("bandagem", "bandage")])
+    ("cadeado", "padlock"), ("corrente", "chain_links"), ("cruz", "cross"), ("bandagem", "bandage"),
+    ("abajur", "desk_lamp"), ("lâmpada", "light_bulb"), ("beliche", "bunk_bed"), ("cama", "bed"),
+    ("escrivaninha", "desk"), ("copo", "drinking_glass"), ("cabo", "cable"), ("esteira", "treadmill"),
+    ("esteira rolante", "conveyor"), ("saco de pancada", "punching_bag"), ("saco de ração", "feed_sack"),
+    ("saco de areia", "sandbags"), ("globo de neve", "snow_globe"),
+    ("controle remoto", "remote_control"),
+    ("controle de videogame", "game_console"), ("avião de papel", "paper_plane"),
+    ("barco de papel", "paper_boat"), ("robô de brinquedo", "toy_robot"), ("filmadora", "movie_camera"),
+    ("câmera", "camera"), ("caixa registradora", "cash_register"), ("caixinha de música", "music_box"),
+    ("reator", "reactor"), ("usina nuclear", "nuclear_plant"), ("gerador", "generator"),
+    ("campo de força", "force_field"), ("laser", "laser_gate"),
+    ("porta de laser", "laser_gate"), ("braço mecânico", "robot_arm"), ("checkpoint", "checkpoint"),
+    ("ovo alienígena", "alien_egg"), ("planta carnívora", "carnivorous_plant"),
+    ("grade de ferro", "iron_bars"), ("tijolo de lego", "toy_bricks"), ("tijolo", "brick"),
+    ("mesa de sinuca", "pool_table"), ("prédio residencial", "apartment_block"), ("prédio", "building"),
+    ("bomba relógio", "plastic_charge"), ("bomba", "bomb")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
@@ -287,7 +302,17 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
             "carvao", "tabua", "couro", "tecido", "dente", "cubo de gelo", "estalactite",
             "poca de acido", "poca de sangue", "frasco vazio", "olho", "mao de zumbi", "orbe",
             "circulo magico", "fragmento de alma", "ovo de dragao", "timao", "bandagem",
-            "bala de canhao", "carta de baralho", "espada quebrada", "cantil", "cruz"]
+            "bala de canhao", "carta de baralho", "espada quebrada", "cantil", "cruz",
+            "carteira escolar", "abajur", "maquina de cafe", "copo", "esfregao", "caixa de fosforo",
+            "saco de pancada", "rede de volei", "anzol", "coleira", "comedouro", "saco de racao",
+            "globo de neve", "caixinha de musica", "maquina de escrever", "filmadora", "robo de lata",
+            "fantasma de pano", "fogos de artificio", "fita cassete", "cd", "controle remoto",
+            "pen drive", "aviao de papel", "barco de papel", "io io", "juke box",
+            "nucleo de energia", "console de comando", "campo de forca", "braco mecanico",
+            "tubo de clonagem", "capsula de fuga", "teleporte", "bomba relogio", "cartao de acesso",
+            "laser", "ponto de salvamento", "checkpoint", "planta carnivora", "ovo alienigena",
+            "planta alienigena", "grade de ferro", "caixa registradora", "mesa de sinuca",
+            "bloco de montar", "apartamento"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))
