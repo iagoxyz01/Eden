@@ -16,6 +16,12 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- 112 objetos e lugares novos em pixel art: parque de diversões (roda-gigante, carrossel, montanha-russa), praia, templos
+  do mundo (esfinge, pagode, torii, oca), armadilhas, laboratório, obras, espaço, cassino, hospital, polícia, esportes e
+  coisas da casa. Veículos grandes em todas as direções: trem, metrô, navio pirata, submarino, zepelim, canoa, carruagem,
+  escavadeira, empilhadeira, colheitadeira e caminhão de bombeiros.
+- O material no texto muda a cor da peça ("escudo de ouro", "espada de gelo", "porta de ferro", "muro de tijolo"), e as
+  armas da mão também saem sozinhas (lança-foguetes, motosserra, alabarda, foice, sabre de luz e outras).
 - Folclore brasileiro em pixel art: saci, curupira, boitatá, mula sem cabeça, iara, cuca e chupacabra, e também yeti e
   pé grande. Pessoas novas: boneca assombrada, carrasco, bobo da corte, sacerdotisa, caçador de recompensas, jogador de
   futebol americano, jogador de hóquei e bombeiro com mangueira que joga água.
