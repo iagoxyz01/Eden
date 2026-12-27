@@ -253,3 +253,13 @@ def test_the_hand_leaves_the_face_free_in_the_air(clip: str) -> None:
     for i in range(1, BUILTIN[clip].frames):
         joints = render_character(spec, BUILTIN[clip], i, Direction.E).joints
         assert joints["wrist_l"][1] > joints["nose"][1] + 2
+
+
+@pytest.mark.parametrize("prompt", ["caranguejo", "slime", "olho voador", "fantasma"])
+def test_round_foes_show_their_face_from_the_side(prompt: str) -> None:
+    spec = character_for(prompt, 64, "plataforma", ("idle",))
+    seen = [int(render_character(spec, BUILTIN["idle"], 0, d).rendered.masks["face"].sum())
+            for d in (Direction.E, Direction.W)]
+    spec.view = ViewSpec.preset("side").model_copy(update={"kind": "topdown"})
+    edge = int(render_character(spec, BUILTIN["idle"], 0, Direction.E).rendered.masks["face"].sum())
+    assert min(seen) > edge

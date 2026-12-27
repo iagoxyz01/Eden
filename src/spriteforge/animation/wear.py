@@ -220,7 +220,27 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
             s.tube(at(0, 0.80 * y, 0.80 * z), at(0, 1.42 * y, 1.42 * z - 0.12), r * 0.24, r * 0.05,
                    "hair",
                    "head", f"spine{a:.0f}")
-    elif kind in ("wolf", "cat"):
+    elif kind == "crocodile":  # a long flat snout, teeth on its edge, eyes on top
+        s.ellipsoid(at(0, -0.16, 1.02), (r * 0.44, r * 0.20, r * 0.92), "skin", "head", f, "muzzle")
+        s.ellipsoid(at(0, -0.02, 1.76), (r * 0.26, r * 0.17, r * 0.18), "skin", "head", f, "muzzle")
+        s.ellipsoid(at(0, -0.50, 0.92), (r * 0.40, r * 0.17, r * 0.90), "belly", "head", f, "jaw")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 0.12, 0.13, 1.82), (r * 0.06,) * 3, "outline", "head", f, "muzzle")
+            s.ellipsoid(at(sign * 0.44, 0.66, 0.42), (r * 0.26, r * 0.28, r * 0.28), "skin", "head", f,
+                        f"brow{sign}")
+            lid = 0.19 if p["eyes"] > 0.5 else 0.03
+            s.ellipsoid(at(sign * 0.54, 0.66, 0.60), (r * 0.17, r * lid, r * 0.17), "eye", "face", f,
+                        f"brow{sign}")
+            s.ellipsoid(at(sign * 0.58, 0.66, 0.74), (r * 0.07, r * 0.8 * lid, r * 0.07), "outline",
+                        "face", f, f"brow{sign}")
+            for z in (0.86, 1.22, 1.58):
+                s.tube(at(sign * 0.36, -0.28, z), at(sign * 0.38, -0.52, z), r * 0.09, r * 0.02,
+                       "eye_white", "head", f"tooth{sign}{z}")
+        for turn in (20, 58, 96, 134):  # low scutes along the neck
+            nape = vec(0, np.cos(np.radians(turn)), -np.sin(np.radians(turn)))
+            s.tube(at(*(0.84 * nape)), at(*(1.18 * nape)), r * 0.20, r * 0.06, "hair", "head",
+                   f"scute{turn}")
+    elif kind in ("wolf", "cat", "tiger", "jaguar"):
         long = 0.78 if kind == "wolf" else 0.46
         s.ellipsoid(at(0, -0.36, 0.56 + long * 0.42), (r * 0.44, r * 0.30, r * long), "belly", "head", f,
                     "muzzle")
@@ -235,6 +255,24 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
                    "head", f"inner{sign}")
             s.ellipsoid(at(sign * 0.92, -0.34, 0.10), (r * 0.30, r * 0.40, r * 0.36), "skin", "head", f,
                         f"cheek{sign}")
+
+            def on_head(around: float, up: float, out: float, sign: int = sign) -> Vec:
+                """A place on the head, by the angle from the nose and the height above it."""
+                rise, back = float(np.radians(up)), float(np.radians(around))
+                return at(sign * np.sin(back) * np.cos(rise) * out, np.sin(rise) * out,
+                          np.cos(back) * np.cos(rise) * out)
+
+            if kind == "tiger":
+                for i, (here, there) in enumerate((
+                        ((150, 46, 1.04), (84, 42, 1.14)), ((150, 18, 1.06), (92, 16, 1.22)),
+                        ((140, -14, 1.14), (92, -14, 1.32)), ((20, 72, 1.0), (24, 48, 1.02)))):
+                    s.tube(on_head(*here), on_head(*there), r * 0.15, r * 0.07, "hair", "head",
+                           f"stripe{sign}{i}")
+            elif kind == "jaguar":
+                for i, (here, size) in enumerate((
+                        ((66, 40, 1.10), 0.15), ((112, 42, 1.08), 0.17), ((88, 14, 1.18), 0.16),
+                        ((130, 12, 1.10), 0.18), ((92, -18, 1.30), 0.15), ((132, -20, 1.14), 0.17))):
+                    s.ellipsoid(on_head(*here), (r * size,) * 3, "hair", "head", f, f"spot{sign}{i}")
     elif kind in ("bear", "lion", "mouse", "rabbit"):
         long = {"bear": 0.50, "lion": 0.54, "mouse": 0.62, "rabbit": 0.34}[kind]
         thick = 0.30 if kind in ("mouse", "rabbit") else 0.46
@@ -249,7 +287,7 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
                 s.tube(at(sign * 0.38, 0.86, 0.14), at(sign * 0.52, 1.80, -0.10 - 0.22 * sign), r * 0.13,
                        r * 0.08, "belly", "head", f"inner{sign}")
                 continue
-            size: float = {"bear": 0.33, "lion": 0.27, "mouse": 0.56}[kind]
+            size = {"bear": 0.33, "lion": 0.27, "mouse": 0.56}[kind]
             x, y = (0.92, 0.88) if kind == "mouse" else (0.70, 0.82)
             s.ellipsoid(at(sign * x, y, -0.10), (r * size, r * size, r * 0.22), "skin", "head",
                         f @ rot_y(sign * 38), f"ear{sign}")
