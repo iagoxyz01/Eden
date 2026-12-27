@@ -371,7 +371,7 @@ KITCHEN: list[tuple[str, str, float, Builder]] = [
     ("meal", r"\bpratos?\b|\brefeicao|\balmoco|\bmeal\b", 16, meal),
     ("soup", r"\bsopas?\b|\bensopado|\bcaldo\b|\bsoup|\bstew\b|\bramen\b", 0, soup),
     ("barbecue", r"churrasqueira|churrasco|\bbarbecue|\bbbq\b", 20, barbecue),
-    ("skewer", r"espetinhos?\b|espeto de carne|\bskewer|\bkebab", 0, skewer),
+    ("skewer", r"espetinhos?\b|\bespetos?\b|\bskewer|\bkebab", 0, skewer),
     ("fries", r"batatas? fritas?|french fries|\bfries\b", 16, fries),
     ("popcorn", r"\bpipocas?\b|\bpop ?corn", 18, popcorn),
     ("chocolate", r"\bchocolates?\b", 14, chocolate),
