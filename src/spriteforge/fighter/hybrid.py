@@ -489,7 +489,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             source &= _above_waist(drawing)
         if not hidden.any() or source.sum() < 200:
             continue
-        source &= light > 0.7 * float(np.median(light[source]))  # nor does ink
+        usual: np.ndarray | float = float(np.median(light[source]))
+        if part == "legs":  # dark trousers below a white apron are no ink
+            around = box_mean(np.dstack([light * source, source]).astype(np.float32),
+                              round(0.02 * drawing.scale))
+            usual = np.minimum(usual, around[..., 0] / np.maximum(around[..., 1], 1e-3))
+        source &= light > 0.7 * usual  # nor does ink
         own = drawing.image.copy()
         own[~source] = 0
         filled = _fill(own, hidden, drawing)
@@ -580,7 +585,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             band = arms & made & (out[..., 3] > 0) & belt.band
             seen = solid & ~wide & (drawing.stuff == MADE_OF.index("belt")) & belt.band
             wide_ = np.nonzero(seen.any(0))[0]
-            band &= (x > wide_[0]) & (x < wide_[-1]) if len(wide_) else False
+            if not kicks:  # who leans back shows the front of it alone
+                band &= (x > wide_[0]) & (x < wide_[-1]) if len(wide_) else False
             if band.sum() >= 30:
                 out[band] = belt.colour[band]
         if jacket_tone is not None and drawing.stuff is not None and not drawing.belly:

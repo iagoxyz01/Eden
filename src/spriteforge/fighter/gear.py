@@ -19,7 +19,7 @@ from typing import Any, Literal
 import numpy as np
 from PIL import Image
 
-from spriteforge.fighter import bow, cloak, elements, hide
+from spriteforge.fighter import bow, cloak, elements, hide, links
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import APART, Clip, Step, fluid, in_stance, stance_of, with_stand_ins
@@ -296,7 +296,7 @@ def dress(
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
                   bool(weapon.twin_of), weapon.muzzle,
                   _bow if weapon.name == "arco" else None) if weapon else None
-    jobs: dict[str, tuple[Step, int]] = {}
+    jobs: dict[str, tuple[Step, int, float | None]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}
     for name, clip in timed(clips, names, physique, drawings, cast).items():
@@ -308,16 +308,21 @@ def dress(
             beats = cloak.BEATS if cloths else 4
             beat = round(beats * clock / total) % beats if behind or cloths else 0
             clock += step.ms
-            look = (step.pose, step.into, step.share, step.hold, step.ends, beat)
+            taut = _taut(step, clip) if weapon and weapon.name == "corrente" else None
+            look = (step.pose, step.into, step.share, step.hold, step.ends, beat, taut)
             if look not in known:
                 known[look] = key = f"{step.pose}~{len(known)}"
-                jobs[key] = (step, beat)
+                jobs[key] = (step, beat, taut)
             steps.append(replace(step, pose=known[look]))
         out[name] = replace(clip, steps=steps)
 
-    def make(job: tuple[Step, int]) -> Drawing:
-        step, beat = job
-        drawing = puppet.draw(step, held, extra)
+    def make(job: tuple[Step, int, float | None]) -> Drawing:
+        step, beat, taut = job
+        own = held
+        if weapon and held and taut is not None:
+            floor = puppet.drawings[step.pose].ground[1]
+            own = held._replace(draw=partial(_blade, weapon, taut=taut, floor=floor))
+        drawing = puppet.draw(step, own, extra)
         return _wear(drawing, step, beat, behind, cloths) if behind or cloths else drawing
 
     return dict(zip(jobs, spread(make, jobs.values()), strict=True)), out
@@ -330,16 +335,30 @@ def _bow(at: tuple[float, float], angle: float, scale: float, pull: float, nocke
     return _cropped(bow.draw((2 * r, 2 * r), (at[0] - x, at[1] - y), angle, scale, pull, nocked), x, y)
 
 
-def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float) -> Layer:
+def _taut(step: Step, clip: Clip) -> float:
+    """How far a chain is stretched while this step lasts."""
+    if step.phase == "active" and (step.strike or clip.strike or "").startswith("blade"):
+        return links.FLIES
+    return links.TRAILS if step.phase else links.HANGS
+
+
+def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float,
+           taut: float = links.FLIES, floor: float = math.inf) -> Layer:
     """A weapon with its handle at a point, as premultiplied pixels."""
     long = gear.length * scale
     r = int(long * 1.1) + 10
     x, y = int(at[0]) - r, int(at[1]) - r
     size, hand = (2 * r, 2 * r), (at[0] - x, at[1] - y)
-    picture = _put(gear, size, hand, angle, long)
+    way = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
+    root, tip = (tuple(np.array(hand) + way * long * share) for share in (0.24, 0.96 - gear.hold))
+    if gear.name == "corrente":
+        line = links.path(hand, angle, long * (1 - gear.hold), taut, floor - y - 0.012 * scale)
+        tones = _coloured(links.TONES, gear.colour) if gear.colour else links.TONES
+        picture = links.draw(size, line, scale, tones)
+        root, tip = tuple(line[6]), tuple(line[-1] if taut else line[27])
+    else:
+        picture = _put(gear, size, hand, angle, long)
     if gear.element:
-        way = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
-        root, tip = (tuple(np.array(hand) + way * long * share) for share in (0.24, 0.96 - gear.hold))
         beat = round(angle / 9 + at[0] / 11) % 8
         power = elements.along(size, root, tip, ELEMENTS[gear.element], scale, beat)
         over = power.copy()  # the blade glows through what covers it
