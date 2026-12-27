@@ -14,6 +14,9 @@
 - Personagens de rua em anime: cassetete, corrente, cutelo e soco inglês; avental, calça camuflada, boné virado, jaqueta
   de couro, colete jeans e chapéu na cor do terno. Na briga de rua, quem não tem roupa no pedido sai com roupa de rua.
   O elenco ganhou skatista, policial corrupto, açougueiro e lutadora de rua.
+- A corrente se comporta como corrente: pende dobrada na mão, fica para trás quando o braço recua e estica na hora do
+  golpe, também com fogo, gelo ou raio. O chute alto do lutador atlético mostra o cinto inteiro, e o avental não ganha
+  mais uma mancha escura quando a perna sobe.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,

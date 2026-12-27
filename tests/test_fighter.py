@@ -2003,3 +2003,15 @@ def test_the_mouth_behind_a_fist_is_whole_when_the_arm_leaves() -> None:
     y = round(nose.ground[1] - nose.joints["nose"][1] * nose.scale)
     mouth = head[y + 10:y + 20, x:x + 10]
     assert mouth.all(), (~mouth).sum()
+
+
+def test_dark_trousers_stay_dark_behind_a_hand_above_a_white_apron() -> None:
+    drawings = kit.paint(COLOURS | {"cloth": "#30323c"}, "pesado", poses=["idle", "run2", "high_kick"])
+    dressed = skirt.wear(drawings, skirt.Skirt("avental", "#f0ece4", 0.9))
+    body = Puppet(dressed, PHYSIQUES["pesado"]).pieces("high_kick").body
+    pose = dressed["high_kick"]
+    assert pose.limbs is not None
+    hand = (pose.limbs == 3) & (np.arange(body.shape[1]) > pose.ground[0])
+    seen = hand & (body[..., 3] > 200)
+    assert seen.sum() > 200
+    assert np.median(body[seen][:, :3].max(-1)) < 90
