@@ -127,55 +127,6 @@ CORE: dict[str, AnimationSpec] = {
     ]
 }
 
-def _attack(*keys: Keyframe) -> AnimationSpec:
-    """Another way to do "attack", on the same six frames, so a game keeps its timing."""
-    return AnimationSpec(name="attack", frames=6, loop=False, durations_ms=[90, 120, 50, 50, 110, 110],
-                         strike="weapon", active=(0.35, 0.65), keyframes=list(keys))
-
-
-# Spears and daggers are pushed forward: elbow back, then the whole arm and a long step.
-STAB = _attack(
-    _k(0), _k(0.2, arm_r=-34, elbow_r=112, wrist=10, twist=-40, lean=-9, leg_r=-16, leg_l=14, knee_r=22,
-              arm_l=64, elbow_l=10, squash=0.25, sway=4, draw=0.4),
-    _k(0.4, arm_r=52, elbow_r=44, wrist=-6, twist=26, lean=10, leg_l=44, knee_l=36, leg_r=-34, arm_l=-30,
-       squash=-0.2, sway=24, draw=1),
-    _k(0.6, arm_r=60, elbow_r=34, wrist=-4, twist=30, lean=13, leg_l=50, knee_l=42, leg_r=-40, arm_l=-40,
-       squash=-0.1, sway=30, draw=1),
-    _k(0.8, arm_r=40, elbow_r=60, wrist=-8, twist=16, lean=8, leg_l=32, knee_l=28, leg_r=-24, arm_l=-14,
-       squash=0.1, sway=16),
-    _k(1))
-# Heavy weapons come down from over the head with both arms, and the body goes down with them.
-SMASH = _attack(
-    _k(0), _k(0.2, arm_r=172, elbow_r=52, wrist=8, arm_l=166, elbow_l=52, lean=-19, head=-8, leg_r=-20,
-              leg_l=22, knee_l=16, knee_r=14, squash=-0.35, lift=0.02, sway=2, draw=0.4),
-    _k(0.4, arm_r=118, elbow_r=8, wrist=18, arm_l=110, elbow_l=8, lean=12, leg_l=30, knee_l=24,
-       leg_r=-22, squash=-0.2, sway=18, draw=1),
-    _k(0.6, arm_r=58, elbow_r=2, wrist=34, arm_l=54, elbow_l=6, lean=32, head=-14, leg_l=52, knee_l=58,
-       leg_r=-30, squash=0.45, sway=30, draw=1),
-    _k(0.8, arm_r=55, elbow_r=2, wrist=31, arm_l=51, elbow_l=6, lean=31, head=-12, leg_l=52, knee_l=58,
-       leg_r=-30, squash=0.55, sway=14),
-    _k(1))
-# A staff points at the target and its light goes off.
-SPELL = _attack(
-    _k(0), _k(0.2, arm_r=128, elbow_r=66, wrist=50, arm_l=30, lean=-12, head=-6, leg_r=-14, leg_l=10,
-              squash=0.1, sway=4, charge=0.35, draw=0.4),
-    _k(0.4, arm_r=62, elbow_r=44, wrist=22, arm_l=-24, twist=20, lean=4, leg_l=28, knee_l=22, leg_r=-18,
-       sway=20, charge=0.9, draw=1),
-    _k(0.6, arm_r=62, elbow_r=42, wrist=18, arm_l=-34, twist=26, lean=7, leg_l=34, knee_l=28, leg_r=-24,
-       sway=28, charge=1.0, draw=1),
-    _k(0.8, arm_r=54, elbow_r=50, wrist=32, arm_l=-12, twist=14, lean=4, leg_l=20, knee_l=16, leg_r=-12,
-       sway=14, charge=0.3, draw=0.3),
-    _k(1))
-
-_AIM = {"leg_r": -14.0, "leg_l": 16.0, "knee_r": 6.0, "knee_l": 10.0}
-# What "attack" is for somebody with a bow, on the same six frames: pull, hold and let go.
-BOW_SHOT = _attack(
-    _k(0.0), _k(0.2, **_AIM, draw=0.6), _k(0.4, **_AIM, draw=1.0, lean=-3, twist=-6),
-    _k(0.6, **_AIM, draw=1.0, lean=-4, twist=-8), _k(0.8, **_AIM, draw=0.25, lean=2), _k(1.0))
-ATTACKS = {"bow": BOW_SHOT, "spear": STAB, "trident": STAB, "dagger": STAB, "hammer": SMASH,
-           "greatsword": SMASH, "club": SMASH, "mace": SMASH, "axe": SMASH, "staff": SPELL,
-           "scepter": SPELL}
-
 CORE_LABELS = {"idle": "Parado", "walk": "Andar", "run": "Correr", "attack": "Atacar",
                "hurt": "Ferido", "death": "Morrer"}
 BUILTIN: dict[str, AnimationSpec] = {**CORE, **{k: m.spec for k, m in MOVES.items()}}

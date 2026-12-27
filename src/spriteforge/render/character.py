@@ -8,7 +8,8 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import ATTACKS, BUILTIN, CORE, STAB, fluid, sample_pose
+from spriteforge.animation.armed import armed
+from spriteforge.animation.poses import BUILTIN, CORE, fluid, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style, Weapon
@@ -18,7 +19,6 @@ from spriteforge.domain.view_spec import Direction
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import ramp
 from spriteforge.pixel.palette import reduce_palette
-from spriteforge.render.equipment import GUNS
 from spriteforge.render.raster import Camera, Rendered, Scene, _extent, material_ramps, render
 from spriteforge.render.slash import add_slash, leaves_trail
 
@@ -112,11 +112,7 @@ def _in_hand(spec: CharacterSpec, clip: AnimationSpec) -> AnimationSpec:
     weapon = spec.equipment.weapon
     if weapon == "none":
         return BUILTIN[_BARE_HANDS[clip.name]] if clip.name in _BARE_HANDS else clip
-    if clip.name == "attack" and weapon in GUNS:
-        return BUILTIN["shoot"]  # nobody swings a rifle like a sword
-    if clip.name != "attack" or (ATTACKS.get(weapon) is STAB and spec.equipment.mount != "none"):
-        return clip  # from the saddle a spear would go into the neck of the horse
-    return ATTACKS.get(weapon, clip)
+    return armed(weapon, clip, mounted=spec.equipment.mount != "none")
 
 
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
