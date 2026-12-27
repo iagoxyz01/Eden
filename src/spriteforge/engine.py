@@ -229,6 +229,7 @@ class SpriteForge:
             figure = overworld.choose(prompt, painted)
             design.body, style = overworld.body(figure), "anime"
             design.equipment = overworld.equip(prompt, design.equipment)
+            design.appearance.materials.update(overworld.tones(prompt))
             view_spec.directions = overworld.directions(view_spec.directions)
             width, height = (s if s >= overworld.SMALLEST else overworld.SIZE for s in (width, height))
         version = self.workspace.load_character(ident).version + 1 if (

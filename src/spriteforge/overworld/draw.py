@@ -21,9 +21,12 @@ from spriteforge.animation.poses import REST, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec
+from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import Direction
+from spriteforge.fighter import links
 from spriteforge.fighter.gear import FOLDER as GEAR_FOLDER
 from spriteforge.fighter.gear import GEAR, Gear, gear_of
+from spriteforge.fighter.gear import art_of as gear_art
 from spriteforge.overworld import cast, skin, tools
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import parse_hex
@@ -38,9 +41,10 @@ PAINTED = {"sword": "espada", "axe": "machado", "hammer": "martelo", "dagger": "
            "katana": "katana", "greatsword": "espada", "scythe": "foice", "trident": "tridente",
            "mace": "maca", "club": "clava", "bat": "taco", "pipe": "cano", "wrench": "chave",
            "crowbar": "pe_de_cabra", "bottle": "garrafa", "lute": "alaude", "chainsaw": "motosserra"}
+_IN_HAND = {"book": "livro", "tray": "bandeja"}  # flat things that lie in the other hand
 _LARGER = {"greatsword": 1.3}
 _OTHERS = {"staff": ("cajado_caveira",), "rifle": ("besta", "escopeta"), "lute": ("guitarra",),
-           "club": ("cassetete",), "axe": ("cutelo",)}  # the text tells which
+           "club": ("chicote", "cassetete"), "axe": ("cutelo",)}  # the text tells which
 # How a weapon points when nobody fights: 0 is straight down, 90 ahead and 180 up.
 _CARRIED = {"sword": 38, "katana": 38, "mace": 60, "club": 60, "bat": 60,
             "scythe": 172, "trident": 172, "dagger": 40, "spear": 172, "staff": 172,
@@ -249,7 +253,12 @@ def _gear(kind: str, prompt: str) -> tuple[Gear, float]:
     """The painted weapon and its length in body heights."""
     asked = gear_of(prompt) if kind in _OTHERS else []
     gear = GEAR[next((name for name in _OTHERS.get(kind, ()) if name in asked), PAINTED[kind])]
-    return gear, gear.length * .9 * _LARGER.get(kind, 1)
+    return gear, gear.length * (.72 if gear.name == "chicote" else .9) * _LARGER.get(kind, 1)
+
+
+def _taut(animation: AnimationSpec, t: float) -> float:
+    """How far a whip is unrolled: in the blow, and after it."""
+    return 1.0 if animation.strike and t > .3 else 0.0
 
 
 def _strummed(who: _Figure, hands: dict[str, np.ndarray]) -> np.ndarray:
@@ -261,9 +270,19 @@ def _strummed(who: _Figure, hands: dict[str, np.ndarray]) -> np.ndarray:
 
 
 def _held(kind: str, hand: np.ndarray, way: np.ndarray, spec: CharacterSpec, canvas: Matrix,
-          size: tuple[int, int]) -> Image.Image:
-    """A painted weapon in the hand. ``way`` points along it and is short when it comes at the viewer."""
+          size: tuple[int, int], taut: float = 0) -> Image.Image:
+    """A painted weapon in the hand. ``way`` points along it and is short when it comes at the viewer.
+
+    ``taut`` is how far a whip is unrolled."""
     gear, reach = _gear(kind, spec.prompt)
+    if gear.name == "chicote":
+        spot, end = _apply(canvas, hand), _apply(canvas, hand + way)
+        unit = math.hypot(*canvas[:2, 0])
+        line = links.lash((float(spot[0]), float(spot[1])),
+                          math.degrees(math.atan2(spot[1] - end[1], end[0] - spot[0])),
+                          reach * unit * float(np.clip(math.hypot(*way), .6, 1)), taut,
+                          float(_apply(canvas, np.zeros(2))[1]))
+        return links.whip(size, line, unit * 1.15).convert("RGBa")
     with Image.open(GEAR_FOLDER / f"{gear.art}.webp") as image:
         art = image.convert("RGBa")
     axis = json.loads((GEAR_FOLDER / "gear.json").read_text("utf-8"))[gear.art]["y"]
@@ -273,6 +292,19 @@ def _held(kind: str, hand: np.ndarray, way: np.ndarray, spec: CharacterSpec, can
     side = 1 if -90 <= angle <= 90 else -1  # the upper edge stays up
     matrix = canvas @ _shift(*hand) @ _spin(angle) @ np.diag([long * share, -long * side, 1]) @ _shift(
         -gear.hold * art.width, -axis * art.height)
+    return art.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(matrix)[:2].ravel()),
+                         Image.Resampling.BICUBIC)
+
+
+def _flat_thing(kind: str, hand: np.ndarray, spec: CharacterSpec, canvas: Matrix,
+                size: tuple[int, int]) -> Image.Image:
+    """A book or a tray, upright in the hand and in the colour that the text gives to it."""
+    gear = GEAR[_IN_HAND[kind]]
+    named = read_colors(spec.prompt)[0].get("book" if kind == "book" else "shield", "")
+    art = Image.fromarray(gear_art(gear.art, "", named)).convert("RGBa")
+    small = gear.length * .95 / art.height
+    matrix = canvas @ _shift(*hand) @ np.diag([small, -small, 1]) @ _shift(
+        -art.width / 2, -art.height / 2)
     return art.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(matrix)[:2].ravel()),
                          Image.Resampling.BICUBIC)
 
@@ -466,6 +498,9 @@ def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction
         way = way / max(math.hypot(*way), 1e-6) * reach
         with Image.open(GEAR_FOLDER / f"{gear.art}.webp") as picture:  # a scythe reaches far to its side
             wide = np.array([-way[1], way[0]]) * picture.height / picture.width * .8
+        if gear.name == "chicote":  # only as long as it is at this moment
+            way = way * (1 if _taut(animation, animation.time(index)) else .35)
+            wide = np.array([-way[1], way[0]]) * .15
         points.append(np.array([_apply(fallen, hands["wrist_r"] + way * end + wide * edge)
                                 for end in (1 - gear.hold, -gear.hold) for edge in (-1, 1)]))
     every = np.concatenate(points) * who.size
@@ -546,7 +581,8 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
             "lute", hands["wrist_l"], _strummed(who, hands), spec, canvas, size)))
     elif gear.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
         items.append(_Item("weapon", order["r"] + .15, _held(
-            gear.weapon, hands["wrist_r"], who.along(), spec, canvas, size)))
+            gear.weapon, hands["wrist_r"], who.along(), spec, canvas, size,
+            _taut(animation, animation.time(index)))))
     elif gear.weapon != "none":
         modelled.add("weapon")
     if clip in tools.OF_CLIP:
@@ -555,6 +591,9 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
         way = who.flat(who.posed, "wrist_l") - who.flat(who.posed, "elbow_l")
         items.append(_Item("off_hand", order["l"] + .15, _held(
             gear.off_hand, hands["wrist_l"], np.array([way[1], -way[0]]) / .12, spec, canvas, size)))
+    elif gear.off_hand in _IN_HAND:
+        items.append(_Item("off_hand", order["l"] - .05, _flat_thing(
+            gear.off_hand, hands["wrist_l"], spec, canvas, size)))
     elif gear.off_hand != "none":
         modelled.add("off_hand")
     for name in sorted(modelled):

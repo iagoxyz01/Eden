@@ -127,6 +127,8 @@ _VILLAGE = (
     Part("Bárbaro", "enemy", "bárbaro de tanga {a}", Stats(95, 13, .8, .7),
          ("com machado", "com clava")),
     Part("Necromante", "enemy", "necromante de manto {a}", Stats(45, 14, .8, .5)),
+    Part("Domadora", "enemy", "domadora de roupa {a} com chicote", Stats(55, 9, 1.1, .7)),
+    Part("Invocador", "enemy", "invocador de manto {a} com livro de magia", Stats(40, 13, .8, .5)),
     Part("Caçador", "enemy", "caçador de capuz {a} com besta", Stats(50, 9, 1.0, .6)),
     Part("Demônio", "boss", "demônio vermelho de roupa {a} com lança", Stats(300, 20, .8, .8)),
     Part("Cavaleiro sombrio", "boss", "cavaleiro de armadura {a} e capa {b} com espada e escudo",

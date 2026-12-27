@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 from spriteforge.domain.base import strip_accents
-from spriteforge.domain.character_spec import BodyProportions, Equipment, Weapon
+from spriteforge.domain.character_spec import BodyProportions, Equipment, OffHand, Weapon
 from spriteforge.domain.genres import GENRES, Genre
 from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import FOUR_DIRECTIONS, Direction
@@ -45,22 +45,23 @@ FIGURES = (
     Figure("anao", "Anão", r"\banao\b|\banoes\b|\bdwar(?:f|ves)\b", .98, 1.15),
     Figure("pirata", "Pirata", r"piratas?|corsarios?|capitao|bucaneiros?|pirates?"),
     Figure("samurai", "Samurai", r"samurais?|ronin|espadachim japones|kimono|quimono|shogun"),
-    Figure("princesa", "Princesa", r"princesas?|rainhas?|imperatriz|princess(?:es)?|queens?"),
+    Figure("princesa", "Princesa", r"princesas?|rainhas?|imperatriz|cleopatra|princess(?:es)?|queens?"),
     Figure("sacerdotisa", "Sacerdotisa", r"sacerdotisas?|clerigas?|freiras?|monjas?|curandeiras?|"
            r"priestess|santas?\b|healer"),
-    Figure("rei", "Rei", r"\brei\b|\bking\b|principes?|imperador|monarca|nobre"),
+    Figure("rei", "Rei", r"\brei\b|\bking\b|\bfaraos?\b|pharaohs?|principes?|imperador|monarca|nobre"),
     Figure("mercador", "Mercador", r"mercador\w*|comerciante|vendedor|merchant|lojista|taverneiro|gordo",
            .96, 1.3),
     Figure("maga", "Maga", r"\bmagas?\b|brux[ao]s?|feiticeiras?|witch|sorceress|"
-           r"clerigas?|sacerdotisas?|druidesas?"),
+           r"clerigas?|sacerdotisas?|druidesas?|invocadoras?|conjuradoras?"),
     Figure("mago", "Mago", r"\bmagos?\b|\bmage\b|wizard|feiticeiros?|necromantes?|clerigos?|"
-           r"anci(?:ao|aos)|velhos?|elder|monges?|sacerdotes?|druidas?"),
+           r"anci(?:ao|aos)|velhos?|elder|monges?|sacerdotes?|druidas?|"
+           r"invocador(?:es)?\b|conjurador(?:es)?\b|summoners?"),
     Figure("cavaleira", "Cavaleira", r"cavaleiras?|paladinas?|guerreira de armadura"),
     Figure("cavaleiro", "Cavaleiro", r"cavaleiros?|knights?|paladin\w*|templari\w*|"
            r"armadura|armor|guardas?"),
     Figure("elfa", "Elfa", r"\belf[ao]s?\b|\belf\b|\belves\b|elfic[ao]"),
     Figure("ladino", "Ladino", r"ladin[oa]s?|ladr\w+|ninjas?|assassin\w*|rogue|thief|capuz|hood|"
-           r"arqueir[oa]s?|archer|ranger|cacador\w*|hunter"),
+           r"arqueir[oa]s?|archer|ranger|bandoleir[oa]s?|bandid[oa]s?|bandits?|cacador\w*|hunter"),
     Figure("menina", "Menina", r"meninas?|garotinhas?|garotas?|little girl|\bgirls?\b|"
            r"(?:crianca|child|kid)\b.*\b(?:vestido|saia|dress|skirt)", .8),
     Figure("crianca", "Criança", r"criancas?|menin[oa]s?|garot[oa]s?|child|kid|\bboy\b|\bgirl\b", .8),
@@ -114,7 +115,9 @@ _WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina", "elfa",
 _COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", "pirata",
                       "sacerdotisa"})
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
-                    r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora|\bbarda\b|\bbarbara\b")
+                    r"\b\w+eira\b|\b(?:doma|caca|inva|vence|joga)dora\b|aventureira|"
+                    r"(?<!pele )(?<!barba )\b(?:ruiva|loira)\b|elfa|"
+                    r"lutadora|exploradora|\bbarda\b|\bbarbara\b")
 # A skull or a lion that is only an ornament says nothing about who carries it.
 _ORNAMENT = re.compile(r"(?:cajados?|elmos?|escudos?|aneis|anel|mascaras?|colar) (?:de|com) "
                        r"(?:uma? )?(?:caveiras?|esqueletos?|demonios?|lagartos?)|caveiras? n[oa]s? \w+|"
@@ -122,7 +125,8 @@ _ORNAMENT = re.compile(r"(?:cajados?|elmos?|escudos?|aneis|anel|mascaras?|colar)
 # The head that goes with a trade, on a body that is painted with another: (figure, words, head).
 _USUAL = (("barbaro", r"", "anao"),
           ("mago", r"\bmagos?\b|\bmage\b|wizard|feiticeiros?|bruxos?", None),
-          ("mago", r"necromantes?|necromancer", "ladino"), ("mago", r"druidas?|druids?", "anao"),
+          ("mago", r"necromantes?|necromancer|invocador|conjurador|summoner", "ladino"),
+          ("mago", r"druidas?|druids?", "anao"),
           ("mago", r"monges?|\bmonks?\b", "samurai"),
           ("mago", r"clerigos?|clerics?|sacerdotes?", "crianca"),
           ("mago", r"anci(?:ao|aos)|velhos?|elder", "anao"))
@@ -130,9 +134,13 @@ _USUAL = (("barbaro", r"", "anao"),
 _ARMS: dict[str, Weapon] = {
     "espada": "sword", "katana": "katana", "machado": "axe", "martelo": "hammer", "lanca": "spear",
     "foice": "scythe", "cajado": "staff", "cajado_caveira": "staff", "adaga": "dagger", "arco": "bow",
-    "tridente": "trident", "clava": "club", "maca": "mace", "alaude": "lute", "guitarra": "lute",
-    "pistola": "pistol",
+    "tridente": "trident", "clava": "club", "maca": "mace", "chicote": "club", "alaude": "lute",
+    "guitarra": "lute", "pistola": "pistol",
     "fuzil": "rifle", "escopeta": "rifle", "besta": "rifle"}
+_OFF_HAND: dict[str, OffHand] = {"livro": "book", "bandeja": "tray"}
+# The clothes of some, unless the text gives them a colour: cloth and cape.
+_TONES = ((r"\bfaraos?\b|pharaohs?|cleopatra", "#ece6d6", "#e0ac35"),
+          (r"invocador|conjurador|summoner", "#5a4a9c", "#c8963a"))
 
 
 def games() -> tuple[str, ...]:
@@ -197,11 +205,24 @@ def head(prompt: str, figure: Figure, wanted: str | None = None) -> str | None:
 
 
 def equip(prompt: str, equipment: Equipment) -> Equipment:
-    """``equipment`` with the usual weapon of a class, and with a crossbow, which is held as a rifle."""
-    asked = next((g for g in gear_of(prompt) if g in _ARMS), None)
-    if asked and (asked == "besta" or equipment.weapon == "none"):
+    """``equipment`` with the usual weapon of a class, and with those that only the painted kit has."""
+    gear = gear_of(prompt)
+    other = next((_OFF_HAND[g] for g in gear if g in _OFF_HAND), None)
+    if other and equipment.off_hand == "none":
+        equipment = equipment.model_copy(update={"off_hand": other})
+    asked = next((g for g in gear if g in _ARMS), None)
+    if asked and (asked in ("besta", "chicote") or equipment.weapon == "none"):
         return equipment.model_copy(update={"weapon": _ARMS[asked]})
     return equipment
+
+
+def tones(prompt: str) -> dict[str, str]:
+    """The colours of the clothes that go without saying."""
+    text, named = strip_accents(prompt.lower()), read_colors(prompt)[0]
+    for words, cloth, cape in _TONES:
+        if re.search(words, text):
+            return {k: v for k, v in (("cloth", cloth), ("cape", cape)) if k not in named}
+    return {}
 
 
 def is_creature(name: str | None) -> bool:

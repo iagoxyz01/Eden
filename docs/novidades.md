@@ -68,6 +68,9 @@
 - Mais rua em anime: enfermeira com touca e seringa gigante, garçom de colete com bandeja, e boxeador com faixas nas mãos
   no lugar das luvas. No chute lateral, a faixa da cintura, a calça e as pernas de quem usa bermuda ficam inteiras quando
   o braço sai da frente. O elenco ganhou enfermeira e garçom.
+- RPG visto de cima em anime: chicote enrolado na mão que estica no golpe, livro de magia e bandeja na outra mão (o livro
+  na cor pedida), invocador de capuz, faraó e cleópatra de branco e dourado, e bandoleiro de capuz. "Domadora",
+  "caçadora" e "ruiva" dão uma mulher.
 - No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
   corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
