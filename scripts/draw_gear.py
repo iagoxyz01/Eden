@@ -172,6 +172,32 @@ def frasco() -> Sheet:
     return s
 
 
+def rede() -> Sheet:
+    """A gathered net that hangs from the hand, with leads along its hem."""
+    s = Sheet(1000, 14)
+    rope = (196, 168, 116)
+
+    def at(along: float, across: float) -> Point:
+        """``along`` runs down the net and ``across`` from its left edge, -1, to its right one."""
+        wide = 26 + 250 * math.sin(along * math.pi / 2) ** 1.3
+        return 350 + across * wide, 40 + 820 * along - 60 * along * across * across
+
+    for turn in (-1, 1):
+        for start in np.linspace(-2.6, 1.0, 10):
+            line = [(t, turn * (start + 1.6 * t)) for t in np.linspace(0, 1, 40)]
+            inside = [at(t, a) for t, a in line if abs(a) <= 1]
+            if len(inside) > 3:
+                s.shape(ribbon(inside, [9, 9]), rope, 5, 0)
+    for side in (-1, 1):
+        s.shape(ribbon([at(t, side) for t in np.linspace(0, 1, 12)], [12, 12]), rope, 6, 0)
+    s.shape(ribbon([at(1, a) for a in np.linspace(-1, 1, 12)], [13, 13]), rope, 6, 0)
+    for a in np.linspace(-1, 1, 6):
+        x, y = at(1, float(a))
+        s.ball(x, y + 14, 30, (112, 118, 136))
+    s.shape(oval(350, 46, 46, 30, 0), rope, 14, 6)
+    return s
+
+
 def bomba() -> Sheet:
     """A round black bomb with a burning fuse."""
     s = Sheet(960, 22)
@@ -507,6 +533,23 @@ def maca() -> Sheet:
     s.shape(curve([(486, 98), (590, 88), (684, 104), (690, 115), (684, 126), (590, 142), (486, 132)]),
             STEEL, 20, 8)
     s.bar(474, 506, 115, 25, GOLD)
+    return s
+
+
+def cetro() -> Sheet:
+    """The golden sceptre of a king: a slim rod with a red gem between two leaves."""
+    s = Sheet(220, 6)
+    s.bar(40, 520, 110, 11, GOLD)
+    s.ball(34, 110, 20, GOLD)
+    for x in (70, 210, 500):
+        s.shape([(x, 92), (x + 18, 92), (x + 18, 128), (x, 128)], GOLD, 8, 4)
+    for turn in (-1, 1):
+        s.shape(curve([(516, 110), (548, 110 + turn * 52), (610, 110 + turn * 66),
+                       (668, 110 + turn * 34),
+                       (624, 110 + turn * 42), (570, 110 + turn * 30)]), GOLD, 8, 5)
+    s.ball(600, 110, 34, (204, 40, 58))
+    s.shape(oval(590, 98, 12, 8, -0.5), (255, 190, 190), 0, 0)
+    s.shape([(630, 96), (690, 110), (630, 124)], GOLD, 5, 3)
     return s
 
 

@@ -21,6 +21,7 @@ from spriteforge.fighter.hybrid import (
     Part,
     bare_scraps,
     cut_part,
+    enclosed,
     largest,
     near_side,
     part_map,
@@ -130,6 +131,8 @@ class Puppet:
                     if behind.sum() < _COVERED * (face[..., 3] > 128).sum():
                         face = None
             body = without_arms(drawing, self.physique, face)
+            halo = _halo(drawing, labels)
+            body[halo] = drawing.image[halo]
             body = _without_crumbs(body, _CRUMBS * drawing.scale**2)
             if drawing.under_arms is not None:
                 cloth, (x, y) = drawing.under_arms
@@ -680,6 +683,20 @@ def _leaning(joints: Mapping[str, Vec], degrees: float, look: float = 0) -> dict
     for k, v in joints.items():
         if k.startswith(("nose", "eye", "ear")):
             out[k] = out["neck"] + turn(v - joints["neck"], degrees * 0.35 - look)
+    return out
+
+
+def _halo(drawing: Drawing, labels: np.ndarray) -> np.ndarray:
+    """What floats over a head on purpose: a piece of it that touches nothing and has a hole."""
+    solid = drawing.image[..., 3] > 0
+    marks, sizes = islands(solid)
+    out = np.zeros_like(solid)
+    if len(sizes) < 2:
+        return out
+    for i in np.flatnonzero((sizes > _CRUMBS * drawing.scale**2) & (sizes < sizes.max())):
+        one = marks == i + 1
+        if (labels[one] == HEAD).mean() > 0.6 and enclosed(one).any():
+            out |= one
     return out
 
 

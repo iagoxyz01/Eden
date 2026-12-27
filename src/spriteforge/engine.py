@@ -68,7 +68,7 @@ from spriteforge.fighter.assemble import LARGEST, Assembler, Drawing
 from spriteforge.fighter.books import BOOKS, PAINTED
 from spriteforge.fighter.clips import CLAWED, EXTRA_CLIPS, moves_of
 from spriteforge.fighter.clothes import PIECES, not_drawn, pieces_of, wear
-from spriteforge.fighter.gear import GEAR, born_with, dress, gear_of, poses_for, timed
+from spriteforge.fighter.gear import GEAR, born_with, colours_of, dress, gear_of, poses_for, timed
 from spriteforge.fighter.gear import element_of as gear_element
 from spriteforge.fighter.hybrid import combine, parts_of, trace_parts
 from spriteforge.fighter.painter import FighterPainter
@@ -229,6 +229,7 @@ class SpriteForge:
         if chosen.name == "kit" and view == "topdown":
             figure = overworld.choose(prompt, painted)
             design.body, style = overworld.body(figure), "anime"
+            design.appearance.rig = "humanoid"  # the skeleton that the figures were painted over
             design.equipment = overworld.equip(prompt, design.equipment)
             design.appearance.materials.update(overworld.tones(prompt))
             view_spec.directions = overworld.directions(view_spec.directions)
@@ -778,7 +779,7 @@ class SpriteForge:
         drawings = {**before.poses, **drawings}
         names = list(timed(moves, gear, physique, drawings, cast))
         sofar = Painted(drawings, before.pieces)
-        base, own_colours = drawings, read_colors(text)[0]
+        base, own_colours = drawings, colours_of(text)
         drawings, clips = dress(
             base, moves, gear, physique, parts, cloths, only, sofar.pieces, scales, own_colours, cast,
             element=next((gear_element(text, g) for g in gear if GEAR[g].weapon), ""))

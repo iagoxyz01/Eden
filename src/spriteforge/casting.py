@@ -115,6 +115,7 @@ _BATTLE = (
     Part("Xamã", "enemy", "xamã de túnica {a} com máscara de madeira e cajado", Stats(50, 15, .85, .5)),
     Part("Dançarina de leques", "enemy", "dançarina de roupa {a} com dois leques {b}",
          Stats(48, 11, 1.35, .8)),
+    Part("Maga do gelo", "enemy", "maga do gelo com cajado", Stats(46, 16, .95, .6)),
     Part("Alquimista", "enemy", "alquimista com frasco de poção e adaga", Stats(48, 12, 1.0, .5)),
     Part("Cavaleiro negro", "boss", "cavaleiro negro alto de armadura preta com espadão",
          Stats(410, 25, .75, .6)),
@@ -123,6 +124,7 @@ _BATTLE = (
     Part("Faraó", "boss", "faraó alto com cajado dourado e poder de luz", Stats(400, 22, .9, .7)),
     Part("Senhor demônio", "boss", "demônio {a} com capa {b} e poder de trevas",
          Stats(420, 24, 1.0, .7)),
+    Part("Anjo caído", "boss", "anjo caído alto de asas negras com foice", Stats(430, 24, 1.05, .7)),
     Part("Dragão", "boss", "dragão {a} com asas e poder de fogo", Stats(500, 26, .8, .6)),
 )
 _VILLAGE = (
@@ -143,6 +145,7 @@ _VILLAGE = (
     Part("Demônio", "boss", "demônio vermelho de roupa {a} com lança", Stats(300, 20, .8, .8)),
     Part("Cavaleiro sombrio", "boss", "cavaleiro de armadura {a} e capa {b} com espada e escudo",
          Stats(260, 18, .8, .6)),
+    Part("Vampiro", "boss", "vampiro com asas de morcego e cajado", Stats(270, 17, 1.0, .7)),
     Part("Aldeão", "hero", "aldeão de roupa {a}", Stats(20, 1, .7, 0),
          ("", "e capuz {b}", "e turbante {b}", "e cabelo longo preto")),
     Part("Aldeã", "hero", "aldeã de roupa {a}", Stats(20, 1, .7, 0),

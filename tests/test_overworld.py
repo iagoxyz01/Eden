@@ -287,3 +287,20 @@ def test_a_weapon_has_the_colour_of_the_text(forge: SpriteForge) -> None:
 def test_some_have_clothes_that_go_without_saying() -> None:
     assert cast.tones("faraó")["cloth"] == "#ece6d6" and not cast.tones("herói")
     assert "cloth" not in cast.tones("invocador de túnica verde")
+
+
+def test_wings_and_a_halo_are_seen_from_all_sides(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character("anjo com lança", character_id="x", backend="kit",
+                                     seed=1, genre="rpg")
+    for way in (Direction.S, Direction.E, Direction.N):
+        made = draw.draw(spec, get_animation("idle"), 0, way).rendered
+        assert made.masks["cape"].sum() > 0.1 * (made.rgba[..., 3] > 0).sum()
+        edge = np.concatenate([made.rgba[0], made.rgba[-1], made.rgba[:, 0], made.rgba[:, -1]])
+        assert not edge[:, 3].any()  # the canvas has room for them
+
+
+def test_the_wings_of_a_bat_leave_a_person(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character("vampiro com asas de morcego", character_id="x", backend="kit",
+                                     seed=1, genre="rpg")
+    assert spec.appearance.rig == "humanoid"
+    assert draw.draw(spec, get_animation("walk"), 1, Direction.S).rendered.masks["cape"].any()

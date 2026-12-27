@@ -106,6 +106,11 @@
   pedidas, e máscara tribal de madeira. Gladiador luta sem camisa, de saia de couro, com espada e escudo; monge é careca;
   curandeira e xamã usam túnica.
   Visto de cima, as armas também saem na cor pedida ("espada dourada"). O elenco ganhou gladiador, xamã, dançarina de leques, alquimista e o chefe cavaleiro negro.
+- Anjos no RPG em anime: "anjo", "anja" e "anjo caído" vêm com roupa própria, asas e auréola. Asas de anjo, de dragão
+  e de morcego também aparecem nos jogos vistos de cima, batendo devagar. Novos: cetro, rede de gladiador e casaco de
+  caçador de recompensas. O mago usa a cor do seu elemento ("maga do gelo", "mago do fogo") quando o pedido não diz outra,
+  o avental de couro é marrom, e nobres e condessas usam vestido longo. "Asas de morcego" não transforma mais a pessoa em
+  morcego. O elenco ganhou maga do gelo e os chefes anjo caído e vampiro.
 - RPG visto de cima em anime: chicote enrolado na mão que estica no golpe, livro de magia e bandeja na outra mão (o livro
   na cor pedida), invocador de capuz, faraó e cleópatra de branco e dourado, e bandoleiro de capuz. "Domadora",
   "caçadora" e "ruiva" dão uma mulher.

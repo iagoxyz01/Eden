@@ -186,7 +186,8 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "pointy_ears": True, "hair": "long", "hair_color": "#e8d27a", "cloth": "#3f8a5e"}),
     (r"slime|gosma|geleca|gelatina", {"rig": "slime", "skin": "#58bb57"}),
     (r"fantasma|ghost|espirito|spirit|espectro", {"rig": "ghost", "skin": "#dbe6f4"}),
-    (r"morcego|(?<!baseball )\bbat\b", {"rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
+    (r"(?<!asa de )(?<!asas de )morcego|(?<!baseball )\bbat\b(?! wings?)", {
+        "rig": "bat", "skin": "#5b4574", "eye": "#e8c23a"}),
     (r"raposa|\bfox", {"skin": "#d9743a"}),
     (r"(?<!cauda de )(?<!rabo de )(?<!capa de )(?<!pele de )(?:"
      r"\blobo|wolf|cachorro|\bcao\b|\bdog|\bgato|\bcat\b|raposa|\bfox|"

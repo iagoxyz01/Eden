@@ -1140,6 +1140,7 @@ STYLES = {
     "cassetete": _DAGGER,
     "bengala": _DAGGER,
     "maca": _DAGGER,
+    "cetro": _DAGGER,
     "alaude": _CLUB,
     "guitarra": _CLUB,
     "skate": _CLUB,

@@ -23,9 +23,9 @@ from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec
 from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import Direction
-from spriteforge.fighter import links
+from spriteforge.fighter import headgear, links
 from spriteforge.fighter.gear import FOLDER as GEAR_FOLDER
-from spriteforge.fighter.gear import GEAR, Gear, gear_of
+from spriteforge.fighter.gear import GEAR, HANGS, Gear, colours_of, gear_of
 from spriteforge.fighter.gear import art_of as gear_art
 from spriteforge.overworld import cast, skin, tools
 from spriteforge.packing.atlas import Overlay
@@ -39,18 +39,20 @@ _SHORTEST = 0.42  # of a limb that points at the viewer
 PAINTED = {"sword": "espada", "axe": "machado", "hammer": "martelo", "dagger": "adaga",
            "spear": "lanca", "staff": "cajado", "pistol": "pistola", "rifle": "fuzil",
            "katana": "katana", "greatsword": "espadao", "scythe": "foice", "trident": "tridente",
-           "mace": "maca", "club": "clava", "bat": "taco", "pipe": "cano", "wrench": "chave",
+           "mace": "maca", "scepter": "cetro",
+           "club": "clava", "bat": "taco", "pipe": "cano", "wrench": "chave",
            "crowbar": "pe_de_cabra", "bottle": "garrafa", "lute": "alaude", "chainsaw": "motosserra"}
 # Flat things that lie in the other hand.
-_IN_HAND = {"book": "livro", "tray": "bandeja", "potion": "frasco", "grenade": "bomba"}
+_IN_HAND = {"book": "livro", "tray": "bandeja", "potion": "frasco", "grenade": "bomba", "net": "rede"}
 _OTHERS = {"staff": ("cajado_caveira",), "rifle": ("besta", "escopeta"), "lute": ("guitarra",),
            "club": ("chicote", "cassetete"), "axe": ("cutelo",),
            "dagger": ("leque", "leques", "kunai")}  # the text tells which
 # How a weapon points when nobody fights: 0 is straight down, 90 ahead and 180 up.
-_CARRIED = {"sword": 38, "katana": 38, "mace": 60, "club": 60, "bat": 60,
+_CARRIED = {"scepter": 60, "sword": 38, "katana": 38, "mace": 60, "club": 60, "bat": 60,
             "scythe": 172, "trident": 172, "dagger": 40, "spear": 172, "staff": 172,
             "pickaxe": 40, "axe": 150, "hammer": 150, "greatsword": 150}
 _LONG = ("spear", "staff", "trident", "scythe")  # they stand beside whoever carries them
+_SPAN, _HALO = .56, .13  # a wing and half of the ring over an angel, in body heights
 _SHOULDERED = ("axe", "hammer", "greatsword")
 Matrix = np.ndarray
 
@@ -257,6 +259,52 @@ def _gear(kind: str, prompt: str) -> tuple[Gear, float]:
     return gear, gear.length * (.72 if gear.name == "chicote" else .9)
 
 
+@lru_cache(maxsize=64)
+def _winged(prompt: str, name: str) -> tuple[str, bool]:
+    """The wings that a text gives to a painted person and whether a halo floats over the head."""
+    if cast.is_creature(name):  # these have the wings that they were painted with
+        return "", False
+    wings = next((g for g in gear_of(prompt) if GEAR[g].kind == "wing"), "")
+    return wings, "aureola" in headgear.gear_of(prompt)
+
+
+def _wings(who: _Figure, places: dict[str, Matrix], view: skin.View, art: tuple[int, int],
+           t: float) -> list[Matrix]:
+    """Where each wing goes, from its picture to body heights: the far one first."""
+    root = _apply(places["body"], np.array(view.joints["neck"])) - (0, .05)
+    beat = 7 * math.sin(2 * math.pi * t)
+    side_on = who.view in "EW"
+    out = []
+    for i, way in enumerate((-1, -1) if side_on else (-1, 1)):
+        turn = (30 + 16 * (1 - i) if side_on else 4) + beat
+        if who.view == "W":
+            way = 1
+        zoom = _SPAN / art[0]
+        shape = np.diag([way, 1, 1]) @ _spin(turn) @ np.diag([zoom * (.8 if side_on else 1), -zoom, 1])
+        out.append(_shift(root[0] + (0 if side_on else way * .02), root[1]) @ shape @ _shift(
+            -.04 * art[0], -.5 * art[1]))
+    return out
+
+
+def _halo(places: dict[str, Matrix], view: skin.View) -> np.ndarray:
+    """The middle of the ring over the head, in body heights."""
+    layer = view.layers["head"]
+    rim = (np.array(layer.rim) + layer.at) @ places["head"][:2, :2].T + places["head"][:2, 2]
+    return np.array([(rim[:, 0].min() + rim[:, 0].max()) / 2, rim[:, 1].max() + .045])
+
+
+def _ring(at: np.ndarray, canvas: Matrix, size: tuple[int, int]) -> Image.Image:
+    x, y = _apply(canvas, at)
+    unit = math.hypot(*canvas[:2, 0])
+    whole = Image.new("RGBA", size)
+    pen = ImageDraw.Draw(whole)
+    for grow, colour, width in (
+            (.0, "#1a1420", .034), (-.007, "#f4c64a", .020), (-.009, "#fff0b0", .006)):
+        a, b = (_HALO + grow) * unit, (_HALO * .34 + grow) * unit
+        pen.ellipse((x - a, y - b, x + a, y + b), outline=colour, width=max(1, round(width * unit)))
+    return whole.convert("RGBa")
+
+
 def _taut(animation: AnimationSpec, t: float) -> float:
     """How far a whip is unrolled: in the blow, and after it."""
     return 1.0 if animation.strike and t > .3 else 0.0
@@ -305,7 +353,7 @@ def _flat_thing(kind: str, hand: np.ndarray, spec: CharacterSpec, canvas: Matrix
     art = Image.fromarray(gear_art(gear.art, "", named)).convert("RGBa")
     small = gear.length * (1.5 if kind in ("potion", "grenade") else .95) / art.height
     matrix = canvas @ _shift(*hand) @ np.diag([small, -small, 1]) @ _shift(
-        -art.width / 2, -art.height / 2)
+        -art.width / 2, -art.height * HANGS.get(gear.name, .5))
     return art.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(matrix)[:2].ravel()),
                          Image.Resampling.BICUBIC)
 
@@ -485,6 +533,16 @@ def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction
             rim = np.array(layer.rim) + layer.at
             whole = fallen @ matrix
             points.append(rim @ whole[:2, :2].T + whole[:2, 2])
+    wings, halo = _winged(spec.prompt, spec.painted or "")
+    if wings:
+        tall, wide = gear_art(wings).shape[:2]
+        corners = np.array([(0, 0), (wide, 0), (wide, tall), (0, tall)], float)
+        for matrix in _wings(who, places, view, (wide, tall), animation.time(index)):
+            whole = fallen @ matrix
+            points.append(corners @ whole[:2, :2].T + whole[:2, 2])
+    if halo:
+        points.append(np.array([_apply(fallen, _halo(places, view) + np.array([x, y]))
+                                for x in (-_HALO, _HALO) for y in (-.06, .06)]))
     if animation.name in tools.OF_CLIP:
         _, matrix = _worked(animation.name, hands, _tool_way(who, animation.name, animation.time(index)))
         points.append(np.array([_apply(fallen @ matrix, np.array([x, 0.0]))
@@ -559,6 +617,18 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
             add(f"arm_{side}", level + half * .1, f"arm_{side}_{half}", f"arm_{art}_{half}",
                 .78 if is_far else 1)
 
+    wings, halo = _winged(spec.prompt, spec.painted or "")
+    if wings:
+        plumes = Image.fromarray(gear_art(wings, "", colours_of(spec.prompt).get("wings", "")))
+        for i, matrix in enumerate(_wings(who, places, view, plumes.size, animation.time(index))):
+            wing = np.asarray(plumes.convert("RGBa")).copy()
+            if side_on and i == 0:
+                wing[..., :3] = (wing[..., :3] * .78).astype(np.uint8)
+            items.append(_Item("cape", (6.05 if away else -1) + i * .01, Image.fromarray(
+                wing, "RGBa").transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(
+                    canvas @ matrix)[:2].ravel()), Image.Resampling.BICUBIC)))
+    if halo:
+        items.append(_Item("head", 9.5, _ring(_halo(places, view), canvas, size)))
     gear = spec.equipment
     bolt = gear.weapon in PAINTED and _gear(gear.weapon, spec.prompt)[0].bolt
     modelled = set() if bolt else {"flash"}  # a crossbow makes no fire

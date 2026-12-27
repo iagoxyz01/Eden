@@ -33,6 +33,7 @@ class Shape:
     behind: bool = False
     line: bool = False  # an open stroke of ink colour, such as the frame of glasses
     ink: bool = True
+    level: bool = False  # it floats and does not lean with the head
 
 
 def _horn(at: Point, light: float, behind: bool) -> list[Shape]:
@@ -209,6 +210,12 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
                (-0.036, 0.126), (-0.002, 0.116)), "hat", 1.12),
         Shape(((0.092, 0.030), (0.044, 0.024), (-0.040, 0.026), (-0.130, 0.024), (-0.134, 0.040),
                (-0.040, 0.046), (0.044, 0.048), (0.082, 0.042)), "hat", 0.9)]),
+    "aureola": ("Auréola", r"aureolas?|\banj[oa]s?(?! ca[ií])|halo|angels?", [
+        *(Shape((*_oval(-0.045, 0.188, 0.082, 0.027, *half),
+                 *_oval(-0.045, 0.19, 0.056, 0.01, *half[::-1])), "gold", light, ink=False, level=True)
+          for half, light in [((0, 180), 0.86), ((180, 360), 1.12)]),
+        Shape((*_oval(-0.045, 0.188, 0.082, 0.027), (0.037, 0.188)), "ink", line=True, level=True),
+        Shape((*_oval(-0.045, 0.19, 0.056, 0.01), (0.011, 0.19)), "ink", line=True, level=True)]),
     "chapeu_cozinheiro": ("Chapéu de cozinheiro", r"cozinheir[oa]s?|chefs?(?: de cozinha)?|padeir[oa]s?|"
                           r"chapeu de (?:cozinheir[oa]|chef)|chef hat", [
         Shape(((0.024, 0.090), (0.052, 0.112), (0.056, 0.146), (0.030, 0.170), (0.000, 0.172),
@@ -523,8 +530,10 @@ def _with(
     x0, y0 = max(int(middle[0]) - reach, 0), max(int(middle[1]) - reach, 0)
     x1, y1 = min(x0 + 2 * reach, image.shape[1]), min(y0 + 2 * reach, image.shape[0])
 
-    def spot(point: Point) -> Point:
+    def spot(point: Point, level: bool = False) -> Point:
         at = eye + ahead * point[0] + up * point[1]
+        if level and abs(ahead[0]) > 0.7:
+            at = eye + np.array([float(np.sign(ahead[0])) * point[0], point[1]])
         return ((ground[0] + float(at[0]) * drawing.scale - x0) * _FINE,
                 (ground[1] - float(at[1]) * drawing.scale - y0) * _FINE)
 
@@ -540,7 +549,7 @@ def _with(
                 continue
             base = colours[shape.colour]
             tone = tuple(min(255, round(int(base[i:i + 2], 16) * shape.light)) for i in (1, 3, 5))
-            points = [spot(p) for p in shape.outline]
+            points = [spot(p, shape.level) for p in shape.outline]
             if shape.line:
                 pen.line(points, fill=(*tone, 255), width=width, joint="curve")
                 continue
