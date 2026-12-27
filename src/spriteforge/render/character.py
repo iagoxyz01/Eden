@@ -40,6 +40,8 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("inner", "#e9e4d8")
     m.setdefault("scarf", m.get("cape", "#b23a3a"))
     m.setdefault("mask", m.get("cloth", "#3c3a4c"))
+    m.setdefault("mesh", "#b9bfca")
+    m.setdefault("lens", "#ff3a2e")
     m.setdefault("visor", "#4aa8dc")
     m.setdefault("stripe", "#f0eef4")
     m.setdefault("tie", "#b23a3a")

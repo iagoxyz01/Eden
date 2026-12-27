@@ -35,11 +35,12 @@ Hair = Literal[
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
                  "fishtail", "swimsuit", "tank_top"]
 Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops",
-               "bear", "rabbit", "lion", "mouse", "tiger", "jaguar", "crocodile"]
+               "bear", "rabbit", "lion", "mouse", "tiger", "jaguar", "crocodile", "fish"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
                 "one_leg", "back_feet", "fins", "top", "pipe", "obi", "shawl", "shorts", "sandals",
-                "tutu", "crutches", "shell", "fox_tails"]
+                "tutu", "crutches", "shell", "fox_tails", "veil", "jetpack", "air_tank",
+                "ghillie", "cyborg", "torn_cape", "enchanted", "crawl"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
@@ -52,7 +53,7 @@ Weapon = Literal[
     "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
     "bat", "pipe", "wrench", "crowbar", "bottle", "racket", "flamethrower",
     "bazooka", "chainsaw", "halberd", "nunchaku", "frying_pan", "arm_cannon",
-    "golf_club", "hockey_stick", "hose",
+    "golf_club", "hockey_stick", "hose", "crossbow", "arm_blade",
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
@@ -61,7 +62,7 @@ OffHand = Literal[
     "camera",
     "paintbrush", "bread", "syringe", "harp", "microphone", "phone", "ice_cream", "drum", "gift", "hen",
     "gourd", "volleyball", "football", "fish", "cane", "wand", "violin", "accordion", "lollipop",
-    "pizza", "scissors", "dog",
+    "pizza", "scissors", "dog", "net", "notebook", "riot_shield", "bell",
 ]
 Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair",
                 "skateboard"]

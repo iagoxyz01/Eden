@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Armas com poder em pixel art: "espada de fogo", "machado de gelo", "lança de raio", "katana envenenada", "foice
+  amaldiçoada" e outras ficam da cor do poder, soltam chamas ou faíscas e deixam um rastro da mesma cor no golpe.
+- Besta, braço de lâmina, escudo balístico, rede de gladiador, notebook, sino, mochila a jato, cilindro de mergulho,
+  roupa ghillie, véu de apicultor e capa rasgada em pixel art. Homem-peixe, homem-rato, ciborgue, cientista maluco,
+  rainha má e tropa de choque têm aparência própria, e o bebê engatinha.
 - 43 construções em pixel art, que viram para oito direções: delegacia, quartel de bombeiros, fábrica, usina, estação de
   trem, banco, museu, cinema, estádio, circo, aeroporto, taverna, mansão, casa mal-assombrada, cemitério, bunker, torre
   de vigia, galinheiro, curral, silo e outras.
