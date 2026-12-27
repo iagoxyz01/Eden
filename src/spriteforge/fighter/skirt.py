@@ -108,8 +108,8 @@ def _dressed(drawing: Drawing, skirt: Skirt, stuff: np.ndarray | None) -> Drawin
     if belt.sum() < 0.0085 * drawing.scale**2 and max(
             at["ankle_r"][1], at["ankle_l"][1]) > at["hip_r"][1]:
         drawing = _without(drawing, belt | grow(belt, 5) & (drawing.limbs == 0), belt)
-        assert drawing.limbs is not None and drawing.stuff is not None
         belt[:] = False  # the shreds of a sash behind a kicking leg are no sash
+    assert drawing.limbs is not None and drawing.stuff is not None
     cloth[(belt | (drawing.limbs == HEAD)) & (drawing.image[..., 3] > 0)] = 0
     up, _, _ = chest_frame(drawing)
     waist = up[belt & (np.abs(up) < 0.4)]

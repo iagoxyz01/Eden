@@ -27,6 +27,8 @@
 - A corrente se comporta como corrente: pende dobrada na mão, fica para trás quando o braço recua e estica na hora do
   golpe, também com fogo, gelo ou raio. O chute alto do lutador atlético mostra o cinto inteiro, e o avental não ganha
   mais uma mancha escura quando a perna sobe.
+- Nos chutes de quem usa avental, túnica ou vestido, não sobram mais pedaços do cinto por cima da saia, nem um risco na
+  frente do nariz, e a alça do avental passa por trás do queixo.
 - Roupa branca sem manchas escuras quando o braço muda de lugar, e pedidos como "espadachim loira" ou "ninja ruiva"
   geram uma mulher.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
