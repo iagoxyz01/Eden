@@ -110,6 +110,8 @@ def test_liquids_move_and_come_back(liquid: str) -> None:
     ("piso de masmorra", "floor", "dirt"), ("gelo sobre neve", "ice", "snow"),
     ("piso de mármore", "marble", "dirt"), ("pedra com musgo sobre lama", "moss", "mud"),
     ("grama roxa sobre pântano", "gloom", "swamp"), ("piso de madeira", "wood", "dirt"),
+    ("terra rachada sobre areia", "cracked", "sand"), ("grama florida", "flowers", "dirt"),
+    ("piso de cristal", "crystal", "dirt"), ("lago de sangue", "blood", "dirt"),
     ("chapa de metal", "metal", "dirt"), ("água suja sobre terra", "swamp", "dirt")])
 def test_ground_words(prompt: str, top: str, base: str) -> None:
     spec = tileset_from_prompt(prompt, 0, 32)
