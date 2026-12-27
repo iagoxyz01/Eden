@@ -17,7 +17,9 @@ SHOWN = {"umbrella": (24, 92, 4), "flag": (34, 70, 14), "tray": (30, 96, 16), "k
          "paintbrush": (30, 82, 8), "microphone": (36, 118, -10), "phone": (34, 92, 0),
          "ice_cream": (32, 92, 4), "harp": (30, 78, -4), "drum": (22, 70, -16), "gift": (26, 74, -12),
          "bread": (28, 74, -4), "hen": (28, 76, -18), "gourd": (28, 86, 0), "syringe": (30, 80, 6),
-         "volleyball": (26, 74, -4), "football": (26, 74, -4), "fish": (24, 62, 10)}
+         "volleyball": (26, 74, -4), "football": (26, 74, -4), "fish": (24, 62, 10),
+         "cane": (20, 34, 8), "wand": (44, 74, 14), "violin": (58, 52, 4), "accordion": (24, 84, -12),
+         "lollipop": (32, 96, 2), "pizza": (30, 94, 10), "scissors": (34, 82, 6), "dog": (26, 30, 12)}
 
 
 def _ball(s: Scene, at: Vec, r: float, mat: str, group: str) -> None:
@@ -249,10 +251,119 @@ def _fish(s: Scene, hand: Vec, f: Vec) -> None:
     _ball(s, c + f @ vec(0.012, 0.055, 0.026), 0.011, "outline", "eye")
 
 
+def _cane(s: Scene, hand: Vec, f: Vec) -> None:
+    foot = vec(hand[0], 0.012, hand[2]) + f @ vec(0.01, 0, 0.03)
+    s.tube(hand, foot, 0.016, 0.013, "wood", LAYER, "stick")
+    for t in np.linspace(0, 1, 7):
+        a = np.pi * t
+        _ball(s, hand + f @ vec(0, 0.030 + 0.030 * np.sin(a), 0.034 * np.cos(a)), 0.018, "wood", "crook")
+    _ball(s, foot, 0.018, "outline", "tip")
+
+
+def _wand(s: Scene, hand: Vec, f: Vec) -> None:
+    way = f @ rot_x(34) @ rot_z(-16)
+    s.tube(hand - way @ vec(0, 0.05, 0), hand + way @ vec(0, 0.17, 0), 0.013, 0.012, "outline", LAYER,
+           "wand")
+    s.tube(hand + way @ vec(0, 0.17, 0), hand + way @ vec(0, 0.225, 0), 0.015, 0.012, "eye_white", LAYER,
+           "end")
+
+
+def _violin(s: Scene, hand: Vec, f: Vec) -> None:
+    """Under the chin: the hand is at the end of the neck, the bow lies across the strings."""
+    tail = hand + f @ vec(-0.09, 0.035, -0.20)
+    way = tail - hand
+    s.tube(hand - way * 0.18, hand + way * 0.55, 0.013, 0.015, "outline", LAYER, "neck")
+    _ball(s, hand - way * 0.20, 0.020, "wood", "scroll")
+    for t, r in ((0.46, 0.058), (0.68, 0.048), (0.94, 0.074)):
+        s.ellipsoid(hand + way * t, (r, 0.028, r * 1.05), "case", LAYER, f, "body")
+    s.tube(hand + way * 0.3 + vec(0, 0.026, 0), hand + way * 0.95 + vec(0, 0.026, 0), 0.006, 0.006,
+           "eye_white", LAYER, "strings")
+    mid = hand + way * 0.58 + vec(0, 0.040, 0)
+    s.tube(mid + f @ vec(-0.17, -0.03, 0.09), mid + f @ vec(0.10, 0.03, -0.03), 0.009, 0.007, "wood",
+           LAYER,
+           "bow")
+
+
+def _accordion(s: Scene, hand: Vec, f: Vec) -> None:
+    c = hand + f @ vec(-0.115, 0.005, 0.035)
+    for i, x in enumerate(np.linspace(-0.075, 0.075, 5)):
+        s.box(c + f @ vec(x, 0, 0), (0.0195, 0.070 if i % 2 else 0.078, 0.048),
+              "eye_white" if i % 2 else "outline", LAYER, f, f"fold{i % 2}")
+    for sign in (-1, 1):
+        s.box(c + f @ vec(sign * 0.115, 0, 0), (0.024, 0.086, 0.056), "toy", LAYER, f, f"end{sign}")
+        s.box(c + f @ vec(sign * 0.115, 0, 0.058), (0.010, 0.066, 0.006), "eye_white", LAYER, f,
+              f"keys{sign}")
+
+
+def _lollipop(s: Scene, hand: Vec, f: Vec) -> None:
+    turn = f @ rot_y(24)
+    c = hand + f @ vec(0, 0.135, 0.02)
+    s.tube(hand - vec(0, 0.03, 0), c, 0.008, 0.008, "eye_white", LAYER, "stick")
+    s.ellipsoid(c, (0.076, 0.076, 0.022), "toy", LAYER, turn, "candy")
+    for i in range(9):  # one white turn on each face
+        a, r = 0.7 * i, 0.004 + 0.0062 * i
+        for side in (-1, 1):
+            s.ellipsoid(c + turn @ vec(r * np.cos(a), r * np.sin(a), 0.018 * side), (0.009, 0.009,
+                        0.008),
+                        "eye_white", LAYER, turn, "swirl")
+
+
+def _pizza(s: Scene, hand: Vec, f: Vec) -> None:
+    c = hand + f @ vec(-0.02, 0.045, 0.045)
+    for i in range(2):
+        s.box(c + vec(0, 0.040 * i, 0), (0.115, 0.018, 0.105), "eye_white", LAYER, f, f"box{i}")
+    s.ellipsoid(c + vec(0, 0.058, 0), (0.066, 0.006, 0.060), "toy", LAYER, f, "print")
+    s.box(c + vec(0, 0.040, 0) + f @ vec(0, 0, 0.105), (0.050, 0.010, 0.004), "toy", LAYER, f, "word")
+
+
+def _scissors(s: Scene, hand: Vec, f: Vec) -> None:
+    c = hand + f @ vec(0, 0.055, 0.02)
+    for sign in (-1, 1):
+        way = f @ rot_z(sign * 17)
+        s.tube(c, c + way @ vec(0, 0.135, 0), 0.016, 0.005, "metal", LAYER, f"blade{sign}")
+        for a in np.linspace(0, 2 * np.pi, 9)[:-1]:
+            _ball(s, c + way @ vec(0.024 * np.cos(a), -0.055 + 0.024 * np.sin(a), 0), 0.010, "toy",
+                  f"loop{sign}")
+    _ball(s, c, 0.012, "gold", "screw")
+
+
+def _dog(s: Scene, hand: Vec, f: Vec) -> None:
+    """A small dog on a lead, on the ground beside whoever holds it."""
+    k = 1.35
+    c = vec(hand[0], 0, hand[2]) + f @ vec(0.15, 0, 0.16)
+    c[1] = 0.130 * k
+
+    def part(x: float, y: float, z: float, size: tuple[float, float, float], mat: str,
+             group: str) -> None:
+        s.ellipsoid(c + f @ vec(x * k, y * k, z * k), (size[0] * k, size[1] * k, size[2] * k), mat,
+                    LAYER, f,
+                    group)
+
+    part(0, 0, 0, (0.052, 0.054, 0.105), "crust", "trunk")
+    part(0, -0.022, 0, (0.044, 0.040, 0.088), "eye_white", "chest")
+    for x in (-0.034, 0.034):
+        for z in (-0.070, 0.070):
+            s.tube(c + f @ vec(x * k, -0.02 * k, z * k), c + f @ vec(x * k, -0.110 * k, z * k), 0.028,
+                   0.026,
+                   "crust", LAYER, f"leg{x}{z}")
+    part(0, 0.090, 0.110, (0.056, 0.052, 0.054), "crust", "head")
+    part(0, 0.074, 0.162, (0.028, 0.024, 0.034), "eye_white", "muzzle")
+    part(0, 0.084, 0.196, (0.013, 0.013, 0.013), "outline", "nose")
+    for side in (-1, 1):
+        part(0.052 * side, 0.094, 0.106, (0.018, 0.042, 0.026), "wood", f"ear{side}")
+        part(0.024 * side, 0.104, 0.156, (0.011, 0.011, 0.011), "outline", "eye")
+    part(0, 0.052, 0.082, (0.046, 0.016, 0.044), "toy", "collar")
+    s.tube(c + f @ vec(0, 0.04, -0.12), c + f @ vec(0, 0.155, -0.182), 0.024, 0.012, "crust", LAYER,
+           "tail")
+    s.tube(hand, c + f @ vec(0, 0.07, 0.11), 0.007, 0.007, "toy", LAYER, "lead")
+
+
 HELD: dict[str, Holder] = {
     "umbrella": _umbrella, "balloon": _balloon, "kite": _kite, "flag": _flag, "tray": _tray,
     "magnifier": _magnifier, "camera": _camera, "paintbrush": _paintbrush, "bread": _bread,
     "syringe": _syringe, "harp": _harp, "microphone": _microphone, "phone": _phone,
     "ice_cream": _ice_cream, "drum": _drum, "gift": _gift, "hen": _hen, "gourd": _gourd,
-    "volleyball": _volleyball, "football": _football, "fish": _fish,
+    "volleyball": _volleyball, "football": _football, "fish": _fish, "cane": _cane, "wand": _wand,
+    "violin": _violin, "accordion": _accordion, "lollipop": _lollipop, "pizza": _pizza,
+    "scissors": _scissors, "dog": _dog,
 }

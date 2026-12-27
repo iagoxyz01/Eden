@@ -88,6 +88,9 @@
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
 - 53 roupas e acessórios pedidos sozinhos em pixel art: camisa, vestido, kimono, tênis, chapéus, capacete de moto e viking,
   máscaras, joias, bolsa, asas e manoplas; bota, luva e armadura também "de couro" e "de ferro".
+- Pessoas em pixel art: terno, cartola, kimono feminino, bermuda, chinelo, xale, tutu, muletas e grávidas; maestro, mágico,
+  violinista, sanfoneiro, eletricista, gari, frentista, dentista, cabeleireiro, entregador de pizza, repórter e detetive;
+  bengala, pirulito e cachorro na coleira.
 
 ## 0.2.0
 
