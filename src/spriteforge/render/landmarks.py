@@ -551,6 +551,7 @@ LANDMARKS: list[tuple[str, str, float, Builder]] = [
     ("guillotine", r"guilhotina|guillotine", 30, guillotine),
     ("saw_blade", r"serra circular|disco de serra|\bsaw ?blade|circular saw", 24, saw_blade),
     ("lava_pit", r"\blava\b|poco de magma|\bmagma\b", 0, lava_pit),
-    ("laser_gate", r"(?:porta|portao|barreira|grade|cerca) (?:de )?laser|laser (?:gate|door|fence)", 18,
+    ("laser_gate", r"(?:porta|portao|barreira|grade|cerca) (?:de )?laser|"
+     r"\blasers?\b", 18,
      laser_gate),
 ]

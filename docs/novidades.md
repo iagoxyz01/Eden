@@ -2,6 +2,15 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Lutadores com braços em movimento mais limpos: as costas atrás do braço não têm mais degrau nem ponta quadrada,
+  a pele da nuca não sobe junto com o ombro, e o braço erguido na frente do rosto aparece inteiro. A criança perdeu a
+  borda clara no braço na pose de vitória, e o gigante sem camisa tem as costas inteiras quando se agacha.
+- 55 coisas de casa, esporte e brinquedos em pixel art: abajur, beliche, escrivaninha, torradeira, cafeteira, torneira,
+  halter, esteira, saco de pancada, jukebox, roleta, globo de neve, máquina de escrever, robô de brinquedo, disquete,
+  fogos de artifício, avião e barco de papel e outras.
+- 24 peças de ficção científica e de fase em pixel art: reator, gerador, console de comando, holograma, campo
+  de força, braço mecânico, tubo de criogenia, teletransportador, checkpoint, ponto de salvamento,
+  planta carnívora, ovo alienígena, grade de ferro, catraca, prédio residencial e outras.
 - 31 comidas em pixel art: coxinha, brigadeiro, açaí, feijoada, tapioca, pastel, pão de queijo, cachorro-quente, taco,
   macarrão, panqueca, cupcake, torta, mel, chá, refrigerante, manga, melão, berinjela, brócolis e outras.
 - 42 materiais e itens de aventura em pixel art: carvão, tábua, couro, tecido, lã, dente, escama, garra, pérola, erva,
@@ -68,6 +77,9 @@
 - Mais rua em anime: enfermeira com touca e seringa gigante, garçom de colete com bandeja, e boxeador com faixas nas mãos
   no lugar das luvas. No chute lateral, a faixa da cintura, a calça e as pernas de quem usa bermuda ficam inteiras quando
   o braço sai da frente. O elenco ganhou enfermeira e garçom.
+- RPG visto de cima em anime: chicote enrolado na mão que estica no golpe, livro de magia e bandeja na outra mão (o livro
+  na cor pedida), invocador de capuz, faraó e cleópatra de branco e dourado, e bandoleiro de capuz. "Domadora",
+  "caçadora" e "ruiva" dão uma mulher.
 - No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
   corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,

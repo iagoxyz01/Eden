@@ -590,6 +590,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         pin = arms & enclosed(full)
         notch = closed(full, 2 * round(0.025 * drawing.scale) + 1) & open_ & arms
         pin |= notch & (under == names.index(TORSO) + 1)
+        if drawing.stuff is not None:
+            pin |= _hollow_back(drawing, full & np.isin(drawing.stuff, [
+                MADE_OF.index(m) for m in ("other", "skin", "cloth", "belt")]) & (
+                    labels != names.index("head"))) & grow(arms, 9) & open_
         if pin.any():
             out[pin] = _fill(out, pin, drawing)[pin]
             made |= pin
@@ -666,6 +670,13 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         made &= ~extra
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
     if not physique.creature:  # nor lines of ink that stick out where it was
+        trunk, loose = made & (under != names.index("legs") + 1), np.zeros_like(solid)
+        if drawing.stuff is not None:
+            loose = solid & (drawing.stuff == MADE_OF.index("hair"))
+        for _ in range(4):  # a shoulder that nobody drew is round, not a corner
+            around = np.asarray(Image.fromarray(np.uint8((out[..., 3] > 0) & ~loose) * 255).filter(
+                ImageFilter.BoxBlur(round(0.05 * drawing.scale))))
+            out[trunk & (around < 0.42 * 255)] = 0
         full = out[..., 3] > 0
         thin = wide & full & ~grow(shrink(full, 5), 7)
         if drawing.stuff is not None:  # the loose end of a sash is thin too
@@ -673,6 +684,28 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         out[thin] = 0
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
+    return out
+
+
+def _hollow_back(drawing: Drawing, trunk: np.ndarray) -> np.ndarray:
+    """What is missing behind an arm to a back that goes in one bow from the shoulder to the waist."""
+    out = np.zeros_like(trunk)
+    neck, hip = (_spot(drawing, drawing.joints[n]) for n in ("neck", "hip_r"))
+    rows = np.arange(max(round(neck[1] + 0.05 * drawing.scale), 0), min(round(hip[1]), len(trunk)))
+    rows = rows[trunk[rows].any(1)]
+    if len(rows) < 3 or abs(neck[0] - hip[0]) > 0.9 * abs(neck[1] - hip[1]):
+        return out
+    edge = trunk[rows].argmax(1)
+    bow: list[int] = []  # the rows that a thread round the back would touch
+    for i in range(len(rows)):
+        while len(bow) > 1 and ((edge[bow[-1]] - edge[bow[-2]]) * (rows[i] - rows[bow[-2]])
+                                >= (edge[i] - edge[bow[-2]]) * (rows[bow[-1]] - rows[bow[-2]])):
+            bow.pop()
+        bow.append(i)
+    thread = np.interp(rows, rows[bow], edge[bow])
+    x = np.arange(trunk.shape[1])
+    deep = 0.08 * drawing.scale
+    out[rows] = (x >= thread[:, None]) & (x < thread[:, None] + deep) & (edge - thread < deep)[:, None]
     return out
 
 

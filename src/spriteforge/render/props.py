@@ -13,6 +13,7 @@ from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise
 from spriteforge.render.equipment import GUNS, add_weapon
 from spriteforge.render.goods import GOODS
 from spriteforge.render.grove import GROVE
+from spriteforge.render.homeware import HOMEWARE
 from spriteforge.render.items import ITEMS
 from spriteforge.render.kitchen import KITCHEN
 from spriteforge.render.landmarks import LANDMARKS
@@ -20,6 +21,7 @@ from spriteforge.render.larder import LARDER
 from spriteforge.render.loot import LOOT
 from spriteforge.render.machinery import MACHINERY, MOVING
 from spriteforge.render.oddments import ODDMENTS
+from spriteforge.render.outpost import OUTPOST
 from spriteforge.render.places import PLACES
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
@@ -428,7 +430,8 @@ def _shown(builder: Builder, angle: float) -> Builder:
     return build
 
 
-SHELVES = [*LARDER, *LOOT, *KITCHEN, *WORKSHOP, *WARDROBE, *TOWN, *GROVE, *TRAFFIC, *VOYAGE]
+SHELVES = [*LARDER, *LOOT, *HOMEWARE, *OUTPOST,
+           *KITCHEN, *WORKSHOP, *WARDROBE, *TOWN, *GROVE, *TRAFFIC, *VOYAGE]
 # Named before the rest, so that "castelo de areia" is not a castle.
 SIGHTS: list[tuple[str, str, Builder]] = [
     (name, pattern, _shown(builder, angle))

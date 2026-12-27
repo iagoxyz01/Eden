@@ -225,7 +225,7 @@ _FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "g
 
 
 @lru_cache(maxsize=32)
-def _art(name: str, tint: str = "", colour: str = "") -> Rgba:
+def art_of(name: str, tint: str = "", colour: str = "") -> Rgba:
     with Image.open(FOLDER / f"{name}.webp") as image:
         art = np.asarray(image.convert("RGBA"))
     if colour:
@@ -412,7 +412,7 @@ def _shield(
     far = "l" if near_side(joints) == "r" else "r"
     out = 1.05 if gear.name in ("livro", "bandeja") else 0.7  # these lie in the hand
     at = joints[f"elbow_{far}"][:2] * (1 - out) + joints[f"wrist_{far}"][:2] * out
-    art = _art(gear.art, "", gear.colour)
+    art = art_of(gear.art, "", gear.colour)
     if joints["nose"][0] < joints["neck"][0]:
         art = art[:, ::-1]
     back = joints["neck"][:2] - (joints["hip_r"][:2] + joints["hip_l"][:2]) / 2
@@ -487,7 +487,7 @@ def _put(
     light: float = 1.0,
 ) -> Image.Image:
     """The drawing turned around its handle. It is mirrored when it points back, so its edge leads."""
-    art = _art(gear.art, gear.tint, gear.colour)
+    art = art_of(gear.art, gear.tint, gear.colour)
     h, w = art.shape[:2]
     return _turned(art, (gear.hold * w, _note(gear.art)["y"] * h), size, at, angle, reach / w, light,
                    mirror=not gear.weapon)  # wings and tails are drawn for the back

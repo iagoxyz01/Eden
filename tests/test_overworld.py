@@ -113,7 +113,10 @@ def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> Non
     ("barda", "heroina"), ("viking", "barbaro"), ("gigante com clava", "barbaro"),
     ("herói com espada gigante", "heroi"),
     ("necromante com cajado de caveira", "mago"), ("clériga", "sacerdotisa"),
-    ("demônio vermelho com lança", "demonio")])
+    ("invocador", "mago"), ("conjuradora", "maga"), ("faraó com cajado", "rei"),
+    ("cleópatra", "princesa"),
+    ("domadora com chicote", "heroina"), ("guerreiro de barba ruiva", "heroi"),
+    ("bandoleiro com pistola", "ladino"), ("demônio vermelho com lança", "demonio")])
 def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
 
@@ -137,7 +140,7 @@ def test_the_text_puts_another_head_on_the_body(prompt: str, body: str, head: st
 @pytest.mark.parametrize(("prompt", "weapon"), [
     ("caçador com besta", "rifle"), ("caçador com arco", "bow"), ("clérigo", "mace"), ("barda", "lute"),
     ("necromante", "staff"), ("clérigo sem arma", "none"), ("aldeão", "none"),
-    ("herói com machado", "axe")])
+    ("herói com machado", "axe"), ("caçador com chicote", "club")])
 def test_a_class_carries_its_weapon(forge: SpriteForge, prompt: str, weapon: str) -> None:
     spec, _ = forge.create_character(prompt, character_id="x", backend="kit", seed=1, genre="rpg")
     assert spec.equipment.weapon == weapon
@@ -247,3 +250,31 @@ def test_the_farm_has_a_game_of_its_own() -> None:
     assert {"arvore", "pedra", "casa", "caixa", "placa"} <= set(notes["things"])
     assert "floor" in pictures
     assert "fazenda: [farm" in adventure.TEMPLATE.read_text("utf-8")
+
+
+def test_a_whip_is_rolled_up_until_the_blow(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character("domadora com chicote", character_id="x", backend="kit", seed=1,
+                                     genre="rpg", body_pixels=140)
+    assert draw._gear("club", spec.prompt)[0].name == "chicote"
+    wide = {}
+    for clip in ("idle", "attack"):
+        animation = get_animation(clip)
+        for index in range(animation.frames):
+            mask = draw.draw(spec, animation, index, Direction.E).rendered.masks["weapon"]
+            wide[clip] = max(wide.get(clip, 0), int(np.ptp(np.nonzero(mask.any(0))[0])))
+            assert not mask[:, [0, -1]].any() and not mask[[0, -1]].any()
+    assert wide["attack"] > 2 * wide["idle"]
+
+
+def test_a_book_lies_in_the_other_hand_in_its_colour(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character("invocador com grimório vermelho", character_id="x", backend="kit",
+                                     seed=1, genre="rpg")
+    assert (spec.equipment.weapon, spec.equipment.off_hand) == ("staff", "book")
+    made = draw.draw(spec, get_animation("idle"), 0, Direction.S).rendered
+    red, green, blue = np.median(made.rgba[made.masks["off_hand"]][:, :3], 0)
+    assert red > 1.8 * max(green, blue)
+
+
+def test_some_have_clothes_that_go_without_saying() -> None:
+    assert cast.tones("faraó")["cloth"] == "#ece6d6" and not cast.tones("herói")
+    assert "cloth" not in cast.tones("invocador de túnica verde")

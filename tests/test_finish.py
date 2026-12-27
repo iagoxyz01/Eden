@@ -103,7 +103,7 @@ def test_an_arm_that_unfolds_shows_no_part_of_itself_twice():
 
 def test_a_weapon_takes_the_colour_that_the_text_gives_it():
     gold = (224, 172, 53)
-    before, after = gear._art("katana"), gear._art("katana", colour="#e0ac35")
+    before, after = gear.art_of("katana"), gear.art_of("katana", colour="#e0ac35")
     changed = (before != after).any(-1)
     share = changed.sum() / (before[..., 3] > 0).sum()
     assert 0.2 < share < 0.95  # the blade, not the ink

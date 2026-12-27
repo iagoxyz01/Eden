@@ -161,15 +161,11 @@ class Puppet:
 
     @staticmethod
     def _by_near_arm(drawing: Drawing) -> np.ndarray:
-        """The pixels around the near upper arm."""
+        """The pixels around the near upper arm, without the nape."""
         side = near_side(drawing.joints)
-        a, b = _spots(drawing.ground, drawing.scale,
-                      [drawing.joints[f"{n}_{side}"] for n in ("shoulder", "elbow")])
-        y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
-        way = b - a
-        share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1.0), 0, 1)
-        far = np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1])
-        return np.asarray(far < 0.1 * drawing.scale)
+        far = _from_line(drawing, drawing.joints[f"shoulder_{side}"], drawing.joints[f"elbow_{side}"])
+        nape = _from_line(drawing, drawing.joints["neck"], _ear(drawing.joints))
+        return np.asarray((far < 0.1 * drawing.scale) & (far < nape))
 
     # --- in-between drawings ----------------------------------------------------------
     def between(self, first: str, second: str, t: float) -> dict[str, Vec]:
@@ -948,8 +944,17 @@ def _over(below: Layer, above: Layer) -> Layer:
     return Layer(out, x0, y0)
 
 
+def _from_line(drawing: Drawing, start: Vec, end: Vec) -> np.ndarray:
+    """How far every pixel is from a line between two joints."""
+    a, b = _spots(drawing.ground, drawing.scale, [start, end])
+    y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
+    way = b - a
+    share = np.clip(((x - a[0]) * way[0] + (y - a[1]) * way[1]) / max(float(way @ way), 1.0), 0, 1)
+    return np.asarray(np.hypot(x - a[0] - share * way[0], y - a[1] - share * way[1]))
+
+
 def _chin(drawing: Drawing) -> np.ndarray:
-    """The pixels that are closer to the mouth than to a hand."""
+    """The pixels that are closer to the mouth than to a hand, and not on a raised arm."""
     y, x = np.mgrid[: drawing.image.shape[0], : drawing.image.shape[1]]
     at = _spots(drawing.ground, drawing.scale,
                 [drawing.joints[n] for n in ("nose", "wrist_r", "wrist_l", "elbow_r", "elbow_l")])
@@ -957,6 +962,11 @@ def _chin(drawing: Drawing) -> np.ndarray:
     hands = [w + (w - e) * 0.3 for w, e in zip((right, left), elbows, strict=True)]
     nose = np.hypot(x - mouth[0], y - mouth[1] - 0.02 * drawing.scale)
     near = np.minimum(*(np.hypot(x - h[0], y - h[1]) for h in hands))
+    side = near_side(drawing.joints)
+    shoulder, elbow, wrist = (drawing.joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist"))
+    if wrist[1] > drawing.joints["nose"][1] + 0.1:
+        near = np.minimum(near, _from_line(drawing, shoulder, elbow))
+        near = np.minimum(near, _from_line(drawing, elbow, wrist))
     return np.asarray((nose < 0.07 * drawing.scale) & (near > 0.045 * drawing.scale))
 
 
