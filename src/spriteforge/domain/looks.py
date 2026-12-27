@@ -239,7 +239,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "outfit": "coat", "cloth": "#a83a6a", "inner": "#f0eef4", "pants": "#34323f",
         "off_hand": "microphone", "weapon": "none"}),
     (r"cangaceir|lampiao e maria|\bjagunco", {
-        "outfit": "coat", "headgear": "cowboy_hat", "hat": "#8a5a34", "cloth": "#b08a54",
+        "outfit": "coat", "headgear": "cangaceiro_hat", "hat": "#8a5a34", "cloth": "#b08a54",
         "inner": "#5f7f9a", "pants": "#8f7048", "extras": ["scarf"], "scarf": "#c23b33",
         "weapon": "rifle"}),
     (r"\bgauch[oa]", {
@@ -286,7 +286,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "cloth": "#3f74bd", "gloves": "#f4f1ea", "extras": ["stripes"], "weapon": "none"}),
     (r"\bindi[oa]\b|indigena|\bcacique|\bpaje\b|\bcocar|native chief", {
         "outfit": "bare", "headgear": "feathers", "hair": "long", "hair_color": "#2a2030",
-        "skin": "#b3714c", "pants": "#a8623c", "weapon": "spear"}),
+        "skin": "#b3714c", "pants": "#c8402f", "weapon": "spear"}),
     (r"\bgueixa|geisha", {
         "outfit": "robe", "cloth": "#b83250", "hair": "bun", "hair_color": "#2a2030", "skin": "#f6e6dc",
         "extras": ["obi"],
@@ -309,7 +309,10 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"motoqueir|motociclista|biker", {
         "outfit": "coat", "cloth": "#34323f", "pants": "#3c4a6b", "inner": "#eeeaf0"}),
     (r"super.?hero[i]?|superhero", {"outfit": "gi", "weapon": "none"}),
-    (r"\bavo\b|\bvovo\b|grandpa|grandma", {"extras": ["glasses"], "weapon": "none"}),
+    (r"(?:\bavo|\bvovo) senhora|\bvovozinha|grandma|granny", {
+        "outfit": "dress", "hair": "bun", "cloth": "#8a5f9c", "extras": ["glasses", "shawl"],
+        "scarf": "#e8d8c0", "weapon": "none"}),
+    (r"\bavo\b|\bvovo\b|grandpa", {"extras": ["glasses"], "weapon": "none"}),
     (r"piloto|motorista de corrida|race(?:r| driver)", {
         "headgear": "space_helmet", "outfit": "shirt", "armor": "#c23b33", "visor": "#2c3550",
         "cloth": "#c23b33", "pants": "#c23b33", "weapon": "none"}),
@@ -488,7 +491,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "eye": "#d8322f", "cloth": "#2f2b3a", "inner": "#a8323c", "cape_color": "#8c1f34"}),
     (r"\banj[oa]s?\b|\bangel", {
         "wings": "feather", "wing": "#f2f0f6", "outfit": "robe", "cloth": "#eeeaf4", "weapon": "sword"}),
-    (r"\bfadas?\b|\bfairy", {"wings": "feather", "wing": "#a9e6f0", "outfit": "dress", "height": 0.8,
+    (r"\bfadas?\b|\bfairy", {"wings": "butterfly", "wing": "#a9e6f0", "outfit": "dress", "height": 0.8,
                              "pointy_ears": True}),
     (r"ninja", {"extras": ["mask"], "weapon": "katana"}),
     (r"ceifador|\breaper|\bmorte com\b", {
@@ -619,6 +622,9 @@ EXTRAS = [
      "cyborg"),
     (r"capa (?:\w+ )?(?:rasgad|esfarrapad|velha)\w*|"
      r"(?:torn|ragged|tattered) (?:cape|cloak)", "torn_cape"),
+    (r"(?:camisa|camiseta|blusa|roupas?|vestes?|vestido|casaco|trapos?)(?: \w+)? "
+     r"(?:rasgad|esfarrapad)\w*|"
+     r"maltrapilh|(?:torn|ragged|tattered) (?:shirt|clothes|dress|coat)|\bzumbi|\bzombie", "torn"),
     (r"engatinha|\bcrawl", "crawl"),
     (_KIMONO, "obi"), (r"\bxales?\b|\bshawl", "shawl"), (r"\bmuletas?\b|crutch", "crutches"),
     (r"\btutu\b", "tutu"),
@@ -801,7 +807,9 @@ def feminine(text: str) -> bool:
         return False
     return bool(re.search(
         r"\bmulher|\bmenina|\bmoca|\bgarota|\bsenhora|\bvelhinha|\bwoman|\bgirl|\blady|\bprincesa|"
-        r"\brainha|\bfemea|\bfemale|cleopatra|\bamazona|\bbarbara|"
+        r"\brainha|\bfemea|\bfemale|cleopatra|\bamazona|\bbarbara|\bfeminina|\bheroina|\bmedica\b|"
+        r"\bmaga\b|\bvampira|\bsoldada|\bladra\b|\belfa\b|\bmecanica\b|\bveterinaria\b|\bgarconete|"
+        r"\bempresaria\b|\bsecretaria\b|\bmaluca\b|\bfilha\b|\bgrandma|"
         r"\b\w+(?:eira|dora|tora|esa|ona)\b", text))
 
 
