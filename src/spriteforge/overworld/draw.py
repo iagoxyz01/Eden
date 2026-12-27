@@ -23,7 +23,7 @@ from spriteforge.domain.character_spec import Anchor, CharacterSpec
 from spriteforge.domain.view_spec import Direction
 from spriteforge.fighter.gear import FOLDER as GEAR_FOLDER
 from spriteforge.fighter.gear import GEAR
-from spriteforge.overworld import cast, skin
+from spriteforge.overworld import cast, skin, tools
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.raster import Camera, Prim, Rendered, Scene, Vec, render
@@ -96,6 +96,9 @@ class _Figure:
         elif self.view in "SN" and animation.strike == "weapon" and pose["arm_r"] > 40:
             # A blow straight ahead would hide behind the body, so it comes from the side.
             pose = {**pose, "arm_r_out": pose["arm_r_out"] + 38 * min(1.0, (pose["arm_r"] - 40) / 60)}
+        if animation.name == "carry_walk":  # short arms do not reach over the head, so it goes in front
+            pose = {**pose, **dict.fromkeys(("arm_r", "arm_l"), 52.0),
+                    **dict.fromkeys(("elbow_r", "elbow_l"), 34.0)}
         self.upright = animation.strike is None and spec.equipment.weapon in ("spear", "staff")
         self.spec, self.pose = spec, pose
         self.posed = pose_character(spec, pose, base)
@@ -143,6 +146,9 @@ def _colours(spec: CharacterSpec, figure: str) -> tuple[tuple[str, str], ...]:
 def place(spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Direction) -> tuple[
         _Figure, dict[str, Matrix], dict[str, np.ndarray], skin.View, bool]:
     """Where every layer goes (from its picture to body heights) and where the hands end up."""
+    from spriteforge.render.character import with_tool
+
+    spec = with_tool(spec, animation.name)
     assert spec.painted
     colours, head = _colours(spec, spec.painted), spec.painted_head
     body = skin.wear(spec.painted, colours, head, _colours(spec, head)) if head else skin.load(
@@ -234,6 +240,83 @@ def _held(kind: str, hand: np.ndarray, way: np.ndarray, spec: CharacterSpec, can
                          Image.Resampling.BICUBIC)
 
 
+def _tool_way(who: _Figure, clip: str, t: float) -> np.ndarray:
+    """Where a tool points. Seen from the front or the back it is turned aside, so that it shows."""
+    name = tools.OF_CLIP[clip]
+    ahead = -1 if who.view == "W" else 1
+    if name in ("crate", "mug"):
+        return np.array([1.0, 0.0])
+    if name == "watering_can":
+        tilt = math.radians(-14 - 16 * math.sin(math.pi * t))
+        return np.array([ahead * math.cos(tilt), math.sin(tilt)])
+    if name == "fishing_rod" and who.view in "SN":
+        up = who.along()[1]
+        return np.array([.34, float(np.clip(up, -.62, .9)) if who.view == "S" else max(.5, float(up))])
+    if name == "fishing_rod" and (clip == "fish_wait" or t > .85):  # up, so that the line hangs free
+        return np.array([ahead * .80, .52])
+    return who.along()
+
+
+def _worked(clip: str, hands: dict[str, np.ndarray], way: np.ndarray) -> tuple[np.ndarray, Matrix]:
+    """The hand that a tool hangs from, and the turn and size that bring its picture there."""
+    if clip == "carry_walk":
+        at = (hands["wrist_l"] + hands["wrist_r"]) / 2 + (0, .03)
+    else:
+        at = hands["wrist_l" if clip == "drink" else "wrist_r"]
+    angle = math.degrees(math.atan2(way[1], way[0]))
+    side = 1 if -90 <= angle <= 90 else -1
+    share = float(np.clip(math.hypot(*way), .55, 1))
+    return at, _shift(*at) @ _spin(angle) @ np.diag([share, side, 1])
+
+
+def _tool(name: str, matrix: Matrix, canvas: Matrix, size: tuple[int, int]) -> Image.Image:
+    made = tools.tool(name)
+    whole = canvas @ matrix @ np.diag([1 / tools.UNIT, -1 / tools.UNIT, 1]) @ _shift(
+        -made.grip[0], -made.grip[1])
+    return made.image.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(whole)[:2].ravel()),
+                                Image.Resampling.BICUBIC)
+
+
+def _work(who: _Figure, animation: AnimationSpec, index: int, matrix: Matrix, canvas: Matrix,
+          size: tuple[int, int]) -> list[Overlay]:
+    """Water, chips and the fishing line, each one apart from the body."""
+    clip, unit = animation.name, float(canvas[0, 0])
+    end = _apply(canvas @ matrix, np.array(tools.tool(tools.OF_CLIP[clip]).end))
+    spot = (float(end[0]), float(end[1]))
+    foot = float(_apply(canvas, np.zeros(2))[1])
+    ahead = -1 if who.view == "W" else 1
+    if clip == "water":
+        return [_effect("water", tools.shower(spot, foot + .03 * unit, ahead, index, unit, size), False)]
+    if clip == "fish_wait" or (clip == "fish_cast" and animation.time(index) > .6):
+        cast_out = 1.0 if clip == "fish_wait" else min(1.0, (animation.time(index) - .5) / .45)
+        far = {"S": (.10, .10), "N": (.10, -.50)}.get(who.view, (ahead * .14, .02))
+        goal = (spot[0] + far[0] * unit * cast_out, foot + far[1] * unit)
+        goal = (goal[0], spot[1] + (goal[1] - spot[1]) * cast_out + (index % 2) * .006 * unit)
+        return [_effect("line", tools.line(spot, goal, unit, size, .02), who.view == "N")]
+    return []
+
+
+def _chips(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction,
+           canvas: Matrix, size: tuple[int, int]) -> Overlay | None:
+    """They fly from where the tool struck, while the tool already goes back."""
+    clip = animation.name
+    struck = next(i for i in range(animation.frames) if animation.time(i) >= .56)
+    age = index - struck
+    if not 0 <= age < 3:
+        return None
+    who, _, hands, _, _ = place(spec, animation, animation.time(struck), direction)
+    if clip in tools.OF_CLIP:
+        way = _tool_way(who, clip, animation.time(struck))
+        end = tools.tool(tools.OF_CLIP[clip]).reach[1]
+    else:
+        way, end = who.along(), .5
+    tip = hands["wrist_r"] + way / max(math.hypot(*way), 1e-6) * end * float(
+        np.clip(math.hypot(*way), .55, 1))
+    x, y = _apply(canvas, tip)
+    return _effect("chips", tools.chips(
+        (float(x), float(y)), age, float(canvas[0, 0]), size, tools.CHIPS[clip]), False)
+
+
 def _camera(spec: CharacterSpec, zoom: int = 1) -> Flat:
     x, y = spec.pivot_point
     return Flat(spec.width * zoom, spec.height * zoom, (float(x * zoom), float(y * zoom)),
@@ -319,6 +402,7 @@ def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction
         float, float, float, float]:
     """Left, right, down and up reach from the ground point, in heights of the canvas unit."""
     who, places, hands, view, _ = place(spec, animation, animation.time(index), direction)
+    spec = who.spec
     fallen = _fallen(who)
     side_on = who.view in "EW"
     points = []
@@ -329,7 +413,15 @@ def extents(spec: CharacterSpec, animation: AnimationSpec, index: int, direction
             rim = np.array(layer.rim) + layer.at
             whole = fallen @ matrix
             points.append(rim @ whole[:2, :2].T + whole[:2, 2])
-    if spec.equipment.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
+    if animation.name in tools.OF_CLIP:
+        _, matrix = _worked(animation.name, hands, _tool_way(who, animation.name, animation.time(index)))
+        points.append(np.array([_apply(fallen @ matrix, np.array([x, 0.0]))
+                                for x in tools.tool(tools.OF_CLIP[animation.name]).reach]))
+    elif spec.equipment.weapon in tools.CARRIED and "weapon_tip" in who.posed.anchors:
+        _, matrix = _worked("", hands, who.along())
+        points.append(np.array([_apply(fallen @ matrix, np.array([x, 0.0]))
+                                for x in tools.tool(spec.equipment.weapon).reach]))
+    elif spec.equipment.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
         way = who.along()
         gear = GEAR[PAINTED[spec.equipment.weapon]]
         way = way / max(math.hypot(*way), 1e-6) * gear.length * .9
@@ -351,6 +443,7 @@ class Drawn:
 def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Drawn:
     """One frame, its anchors and its joints, all in pixels of the canvas."""
     who, places, hands, view, flip = place(spec, animation, animation.time(index), direction)
+    spec = who.spec
     camera = _camera(spec, SOFT)
     u = camera.scale * who.size
     canvas = _shift(*camera.pivot) @ np.diag([u, -u, 1]) @ _fallen(who)
@@ -391,12 +484,29 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
 
     gear = spec.equipment
     modelled = {"flash"}
-    if gear.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
+    clip = animation.name
+    work = None
+    if clip in tools.OF_CLIP:
+        _, work = _worked(clip, hands, _tool_way(who, clip, animation.time(index)))
+        side = "l" if clip == "drink" else "r"
+        level = order[side] + .15
+        if clip == "carry_walk":  # both arms go around it
+            level = 1.6 if away else 7.9 if side_on else 5.4
+        shown = clip != "drink" or .2 < animation.time(index) < .95
+        if shown:
+            items.append(_Item("weapon" if side == "r" else "off_hand", level,
+                               _tool(tools.OF_CLIP[clip], work, canvas, size)))
+    elif gear.weapon in tools.CARRIED and "weapon_tip" in who.posed.anchors:
+        items.append(_Item("weapon", order["r"] + .15, _tool(
+            gear.weapon, _worked("", hands, who.along())[1], canvas, size)))
+    elif gear.weapon in PAINTED and "weapon_tip" in who.posed.anchors:
         items.append(_Item("weapon", order["r"] + .15, _held(
             gear.weapon, hands["wrist_r"], who.along(), spec, canvas, size)))
     elif gear.weapon != "none":
         modelled.add("weapon")
-    if gear.off_hand in PAINTED:
+    if clip in tools.OF_CLIP:
+        pass
+    elif gear.off_hand in PAINTED:
         way = who.flat(who.posed, "wrist_l") - who.flat(who.posed, "elbow_l")
         items.append(_Item("off_hand", order["l"] + .15, _held(
             gear.off_hand, hands["wrist_l"], np.array([way[1], -way[0]]) / .12, spec, canvas, size)))
@@ -418,7 +528,18 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
         spot = (hands["wrist_l"] if gear.weapon != "none" else (hands["wrist_l"] + hands["wrist_r"]) / 2)
         effects.append(_effect("energy", _orb(
             _apply(canvas, spot), (.05 + .07 * who.pose["charge"]) * u, size, glow, index), away))
-    arc = _swing(spec, animation, index, direction, canvas, size, glow) if animation.strike else None
+    if work is not None:
+        effects += _work(who, animation, index, work, canvas, size)
+    if clip in tools.CHIPS:
+        flown = _chips(spec, animation, index, direction, canvas, size)
+        effects += [flown] if flown else []
+    if clip == "plant" and .2 < animation.time(index) < .8:
+        x, y = _apply(canvas, hands["wrist_l"])
+        effects.append(_effect("seeds", tools.seeds(
+            (float(x), float(y)), float(_apply(canvas, np.zeros(2))[1]),
+            (animation.time(index) - .2) / .6, float(canvas[0, 0]), size), False))
+    arc = _swing(spec, animation, index, direction, canvas, size, glow) if (
+        animation.strike and clip not in tools.CHIPS) else None
     if arc:
         effects.append(_effect("trail", arc, away))
     joints = {**{name: who.flat(who.posed, name) for name in who.posed.joints}, **hands}

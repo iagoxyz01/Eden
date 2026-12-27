@@ -2,6 +2,9 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Fazenda em anime: quem trabalha segura a ferramenta certa (enxada, regador, vara, machado, picareta, martelo, caixa,
+  caneca), com água, terra, lascas, sementes e linha de pesca em camadas separadas. O jogo de teste do tipo `fazenda`
+  virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
 - Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
 - Profissões, montarias, dez animais e armas de rua em pixel art.
 - Crianças lutadoras com pescoço e braços de criança.
