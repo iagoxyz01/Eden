@@ -106,7 +106,7 @@ export const learn = (more) => Object.assign(LABELS, more);
 export const name = (key) => LABELS[key] || String(key).replaceAll("_", " ");
 
 /** Body, height and borrowed parts of a painted fighter. Empty choices leave it to the text. */
-export function physiquePicker({ physiques, gear }) {
+export function physiquePicker({ physiques, gear, overworld }) {
   const usable = physiques.filter((p) => p.ready);
   const list = (first) => el("select", {}, new Option(first, ""),
     el("optgroup", { label: "Pessoas" }, usable.filter((p) => !p.creature).map((p) => new Option(p.label, p.name))),
@@ -131,9 +131,22 @@ export function physiquePicker({ physiques, gear }) {
     .map(([kind, label]) => [label, gear.filter((g) => g.kind === kind)]).filter(([, all]) => all.length)
     .map(([label, all]) => [label, el("select", {}, new Option("Pelo texto", ""), new Option("Sem", "-"),
       all.map((g) => new Option(g.label, g.name)))]);
+  const { figures = [], heads = [] } = overworld || {};
+  const figure = el("select", {}, new Option("Pelo texto", ""), figures.map((f) => new Option(f.label, f.name)));
+  const face = el("select", {}, new Option("Pelo texto", ""), new Option("Do personagem", "own"), heads.map((h) => new Option(h.label, h.name)));
+  figure.addEventListener("change", () => {
+    face.disabled = Boolean(figures.find((f) => f.name === figure.value)?.creature);
+    if (face.disabled) face.value = "";
+  });
+  let above = false;
   return {
-    /** The figures seen from above have a body of their own: only the weapon and the definition count. */
+    /** The figures seen from above have bodies and heads of their own; the weapon and the definition are the same. */
     fromAbove(on) {
+      above = on;
+      for (const field of [figure, face]) {
+        field.closest("label").hidden = !on;
+        if (!on) field.value = "";
+      }
       for (const field of [body, height, head, ...parts.map((p) => p[2]), ...wear.slice(1).map((w) => w[1])]) {
         field.closest("label").hidden = on;
         if (on) field.value = "";
@@ -143,12 +156,13 @@ export function physiquePicker({ physiques, gear }) {
     fields: [
       el("div.row", {}, wear.map(([label, select]) => el("label", {}, label, select))),
       el("div.row", {}, el("label", {}, "Corpo", body), el("label", {}, "Altura", height), el("label", {}, "Cabelo", head),
+        el("label", { hidden: true }, "Personagem", figure), el("label", { hidden: true }, "Cabeça", face),
         el("label", {}, "Definição", definition)),
       el("details", {}, el("summary", {}, "Misturar partes"),
         el("div.row", {}, parts.map(([, label, select]) => el("label", {}, label, select))))],
     values: () => ({
-      physique: body.value || null, stature: height.value ? Number(height.value) : null,
-      head_style: head.value || null, definition: definition.value,
+      physique: (above ? figure : body).value || null, stature: height.value ? Number(height.value) : null,
+      head_style: (above ? face : head).value || null, definition: definition.value,
       gear: wear.some(([, s]) => s.value) ? wear.map(([, s]) => s.value).filter((v) => v && v !== "-") : null,
       parts: Object.fromEntries(parts.filter(([, , s]) => s.value).map(([key, , s]) => [key, s.value])),
     }),

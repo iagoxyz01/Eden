@@ -190,13 +190,14 @@ class SpriteForge:
         width: int = 64, height: int = 64, style: Style = "pixel_art", view: ViewKind = "topdown",
         directions: list[Direction] | None = None, backend: str = "auto",
         allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
-        fit: bool = True, painted: str | None = None,
+        fit: bool = True, painted: str | None = None, painted_head: str | None = None,
     ) -> tuple[CharacterSpec, list[str]]:
         """Turn a description into a saved spec. Returns it with any warnings.
 
         ``genre`` sizes the body so that every move of that kind of game fits the canvas. ``fit``
         off skips that, for a painted fighter, whose canvas is made to measure afterwards. ``painted``
         names the painted figure of a game seen from above; without it the text decides.
+        ``painted_head`` names the figure that lends its head, or ``own``.
         """
         game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
@@ -205,7 +206,7 @@ class SpriteForge:
         root = derive_seed(0, ident, prompt) if seed is None else seed
         design = design_from_prompt(
             prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None,
-            creatures=genre != "luta")
+            creatures=fit and genre != "luta")  # a painted animal stands on two legs
         view_spec = ViewSpec.preset(view)
         if game and view == "side":
             view_spec.quarter = 24  # show some of the face and chest, as side-view games do
@@ -231,6 +232,7 @@ class SpriteForge:
             model_id=chosen.model_id, model_revision=chosen.revision, style=style, width=width,
             height=height, appearance=design.appearance, equipment=design.equipment,
             body=design.body, view=view_spec, painted=figure.name if figure else None,
+            painted_head=overworld.head(prompt, figure, painted_head) if figure else None,
             alpha_policy="binary" if style == "pixel_art" else "continuous")
         if fit:
             fit_character(spec)
@@ -422,7 +424,8 @@ class SpriteForge:
             prompt += f" com {held[0]}" if held else " sem arma"
         spec, _ = self.create_character(
             prompt, character_id=ident, seed=request.seed, width=side, height=side,
-            backend="kit", overwrite=True, genre=request.genre)
+            backend="kit", overwrite=True, genre=request.genre, painted=request.physique,
+            painted_head=request.head_style)
         moves = list(get_genre(request.genre).animations)
         if request.role != "hero":  # who only fights does not open chests
             moves = [m for m in moves if m in overworld.FOE_MOVES] or moves

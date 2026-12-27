@@ -32,6 +32,12 @@
   mais buraco na pose parada e no andar. Anéis e chapéu de cozinheiro nos lutadores anime.
 - Múmia enfaixada da cabeça aos pés, astronauta com traje e capacete, bombeiro de capacete e policial de quepe nos
   lutadores anime. A arma apoiada no ombro passa sempre por trás do rosto, e nenhum pedaço de mão sobra no ar.
+- Nas figuras anime vistas de cima, onze cabeças que servem em qualquer corpo de gente (elmo, capuz, turbante, coroa,
+  chapéu pontudo, trança, maria-chiquinha, cabelo longo ou curto), pelo texto, pelo estúdio, pela CLI ou pela API.
+- Briga de rua anime: rasteira em corrida, giro contra todos, levantar golpeando, soltar-se do agarrão, pilão no ar,
+  investida, golpe nas costas, bater na parede e chamar a gangue; sequência própria para corpos pesados, ágeis e com
+  garras; nove tipos novos no elenco (segurança, boxeador, faixa-preta, motoqueiro, ninja e quatro chefes).
+- No jogo de teste da briga de rua dá para agarrar, arremessar, levantar barris e caixas, pegar arma e comida.
 - Motosserra e guarda-chuva como armas dos lutadores anime, com golpes próprios da motosserra e na cor do texto.
 - Quem luta de vestido, saia ou calção tem os dois pés ao agachar, e o vestido cobre o joelho dobrado.
 - Faixa inteira na cintura nos chutes, e a gola do lutador gordo não cobre mais a boca.

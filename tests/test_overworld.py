@@ -92,3 +92,38 @@ def test_a_hood_or_hat_takes_its_own_colour(prompt: str) -> None:
     ("garota maga de chapéu azul", "maga")])
 def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
+
+
+@pytest.mark.parametrize(("prompt", "body", "head"), [
+    ("guerreiro de capuz verde", "heroi", "ladino"), ("capuz verde", "ladino", None),
+    ("ladino de capuz verde", "ladino", None), ("cavaleiro sem elmo", "cavaleiro", "heroi"),
+    ("aldeã de cabelo longo ruivo", "aldea", "heroina"), ("rei de coroa", "rei", None),
+    ("cavaleiro de cabelo longo e ondulado", "cavaleiro", "cavaleira"),
+    ("aldeã de turbante", "aldea", None), ("goblin de elmo", "goblin", None),
+    ("herói sem capuz", "heroi", None), ("mago de chapéu pontudo", "mago", None)])
+def test_the_text_puts_another_head_on_the_body(prompt: str, body: str, head: str | None) -> None:
+    figure = cast.choose(prompt)
+    assert (figure.name, cast.head(prompt, figure)) == (body, head)
+
+
+def test_every_head_fits_every_body() -> None:
+    bodies = [f.name for f in (*cast.HEROES, *cast.FIGURES) if not f.creature and skin.ready(f.name)]
+    for body in bodies:
+        for head in (h.name for h in cast.HEADS):
+            worn = skin.wear(body, (), head, ())
+            for side, view in worn.views.items():
+                top = view.layers["head"]
+                below = view.layers["body"]
+                # No gap between the chin and the chest, and nothing is left of the old head.
+                assert top.at[1] + len(top.pixels) > below.at[1], (body, head, side)
+                assert skin._ends(top, view.joints["neck"][0])[1] >= skin._ends(
+                    below, view.joints["neck"][0])[0] + 10, (body, head, side)
+
+
+def test_a_wanted_head_and_figure_reach_the_frames(forge: SpriteForge) -> None:
+    asked = GenerationRequest(task="fighter", prompt="aventureiro", genre="rpg", role="enemy",
+                              backend="kit", seed=2, physique="mago", head_style="cavaleiro")
+    spec = forge.workspace.load_character(forge.generate(asked).metadata.character_id or "")
+    assert (spec.painted, spec.painted_head) == ("mago", "cavaleiro")
+    with pytest.raises(ValueError, match="cabeça desconhecida"):
+        cast.head("herói", cast.HEROES[0], "nada")

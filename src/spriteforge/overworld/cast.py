@@ -55,6 +55,40 @@ FIGURES = (
            r"pescador|lenhador|agricultor|npc"),
 )
 HEROES = Figure("heroi", "Herói", ""), Figure("heroina", "Heroína", "")
+_HERO = (r"\bherois?\b|heroina|heroe?s?\b|heroine|guerreir[oa]s?|warrior|aventureir[oa]s?|adventurer|"
+         r"\bhomem|\bhomens|\bman\b|mulher(?:es)?|woman|lutador[ae]?s?|fighter|explorador[ae]?s?")
+
+
+@dataclass(frozen=True)
+class Head:
+    """The painted head of one figure, for any other figure that is not a creature."""
+
+    name: str  # the figure that it comes from
+    label: str
+    words: str  # in the text, without accents
+    beard: bool = False
+
+
+HEADS = (
+    Head("cavaleiro", "Elmo fechado", r"elmos?|capacetes?|helmets?"),
+    Head("ladino", "Capuz", r"capuz(?:es)?|encapuzad[oa]s?|hood(?:ed)?"),
+    Head("mercador", "Turbante", r"turbantes?|turbans?", beard=True),
+    Head("maga", "Chapéu pontudo",
+         r"chapeus? (?:pontudos?|de (?:brux[ao]|mag[ao]))|(?:wizard|witch) hat"),
+    Head("rei", "Coroa e barba", r"coroas?|crowns?", beard=True),
+    Head("menina", "Maria-chiquinha", r"marias?.chiquinhas?|chiquinhas?|twintails?|pigtails?"),
+    Head("aldea", "Trança", r"trancas?|braids?"),
+    Head("cavaleira", "Cabelo longo ondulado",
+         r"cabelos? (?:\w+ )?(?:e )?(?:longos?|compridos?) (?:e )?ondulados?"),
+    Head("heroina", "Cabelo longo", r"cabelos? (?:\w+ )?(?:e )?(?:longos?|compridos?)|long hair"),
+    Head("crianca", "Cabelo curto liso", r"cabelos? (?:\w+ )?(?:e )?(?:curtos?) (?:e )?lisos?"),
+    Head("heroi", "Cabelo curto espetado",
+         r"cabelos? (?:\w+ )?(?:e )?(?:curtos?|espetados?|arrepiados?)|(?:short|spiky) hair"),
+)
+_BARE = re.compile(r"\b(?:sem|without)\s+(?:a |o |seu |sua )?(?:elmo|capacete|chapeu|capuz|turbante|"
+                   r"coroa|helmet|hat|hood|turban|crown)")
+_WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina"})
+_COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei"})
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
                     r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora")
 
@@ -81,10 +115,39 @@ def choose(prompt: str, wanted: str | None = None) -> Figure:
             raise ValueError(f"figura desconhecida; use uma destas: {', '.join(known)}")
         return known[wanted]
     text = strip_accents(prompt.lower())
+    body = _BARE.sub(" ", text)
+    for worn in HEADS:  # "guerreiro de capuz" is a warrior, and "capuz" alone a rogue
+        body = re.sub(worn.words, " ", body)
     for figure in FIGURES:
-        if figure.name in known and re.search(figure.words, text):
+        if figure.name in known and re.search(figure.words, body):
             return figure
+    if not re.search(_HERO, body):
+        for figure in FIGURES:
+            if figure.name in known and re.search(figure.words, text):
+                return figure
     return known["heroina" if _WOMAN.search(text) and "heroina" in known else "heroi"]
+
+
+def head(prompt: str, figure: Figure, wanted: str | None = None) -> str | None:
+    """The figure that lends its head, or nothing where the body keeps its own."""
+    ready = {h.name for h in HEADS if skin.ready(h.name)}
+    if wanted and wanted != "own" and wanted not in ready:
+        raise ValueError(f"cabeça desconhecida; use uma destas: {', '.join(sorted(ready))}")
+    if figure.creature or wanted == "own":
+        return None
+    text = strip_accents(prompt.lower())
+    found = wanted
+    if not found and _BARE.search(text):
+        if figure.name not in _COVERED:
+            return None
+        found = "heroina" if figure.name == "maga" else "heroi"
+    if not found:
+        woman = figure.name in _WOMEN or _WOMAN.search(text)
+        found = next((h.name for h in HEADS if h.name in ready and re.search(h.words, text)
+                      and not (h.beard and woman)), None)
+        if found == "maga" and figure.name == "mago":  # it has its own pointed hat, with a beard
+            return None
+    return found if found != figure.name else None
 
 
 def is_creature(name: str | None) -> bool:

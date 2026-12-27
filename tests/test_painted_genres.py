@@ -93,3 +93,25 @@ def test_a_painted_game_starts_with_its_character(tmp_path, monkeypatch):
     forge.create_game("rpg_turnos", "mago", backend="kit")
     assert (asked[0].task, asked[0].genre) == ("fighter", "rpg_turnos")
     assert all(r.style == "anime" for r in asked[1:]) and len(asked) > 3
+
+
+def test_every_kind_of_body_has_a_chain_of_its_own():
+    book = BOOKS["briga_de_rua"]
+    chains = {}
+    for body in ("atletico", "feminino", "gigante", "leao"):
+        combo = book.made(moves_of(body), None)["combo"]
+        assert combo.strike and sum(s.phase == "active" for s in combo.steps) >= 4
+        chains[body] = tuple(s.pose for s in combo.steps)
+    assert len(set(chains.values())) == 4
+
+
+def test_a_street_boss_charges_and_calls_the_gang():
+    boss, foe = set(_plan("briga_de_rua", role="boss")), set(_plan("briga_de_rua", role="enemy"))
+    assert {"charge", "call", "area_attack", "hit_back", "wall_hit"} <= boss
+    assert {"hit_back", "wall_hit"} <= foe and not {"charge", "call", "slide"} & foe
+    assert "jump_slam" not in _plan("briga_de_rua", weapon="cano")
+
+
+def test_a_painted_animal_stands_on_two_legs_in_every_game(tmp_path):
+    take = _take(tmp_path, ["idle"], prompt="gorila de calça azul", genre="briga_de_rua", role="boss")
+    assert take.spec.appearance.rig == "humanoid" and take.frames

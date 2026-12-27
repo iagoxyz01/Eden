@@ -62,6 +62,9 @@ def place(kind: str) -> tuple[dict[str, str], dict[str, Any]]:
         if found:
             images[f"thing_{name}"] = found[1]
             notes["things"][name] = share
+    food = _painting("coracao", 96) if kind == "briga_de_rua" else None
+    if food:
+        images["food"] = food[1]
     ground = _painting(_GROUNDS[kind], 384) if kind in _GROUNDS else None
     if ground:
         images["floor"] = ground[1]
