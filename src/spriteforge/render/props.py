@@ -12,6 +12,7 @@ from spriteforge.domain import looks
 from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise, read_colors
 from spriteforge.render.equipment import GUNS, add_weapon
 from spriteforge.render.goods import GOODS
+from spriteforge.render.grove import GROVE
 from spriteforge.render.items import ITEMS
 from spriteforge.render.kitchen import KITCHEN
 from spriteforge.render.landmarks import LANDMARKS
@@ -20,6 +21,7 @@ from spriteforge.render.oddments import ODDMENTS
 from spriteforge.render.places import PLACES
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
+from spriteforge.render.town import TOWN
 from spriteforge.render.trinkets import TRINKETS
 from spriteforge.render.vehicles import VEHICLES
 from spriteforge.render.wardrobe import WARDROBE
@@ -422,7 +424,7 @@ def _shown(builder: Builder, angle: float) -> Builder:
     return build
 
 
-SHELVES = [*KITCHEN, *WORKSHOP, *WARDROBE]
+SHELVES = [*KITCHEN, *WORKSHOP, *WARDROBE, *TOWN, *GROVE]
 # Named before the rest, so that "castelo de areia" is not a castle.
 SIGHTS: list[tuple[str, str, Builder]] = [
     (name, pattern, _shown(builder, angle))
@@ -460,7 +462,7 @@ PROPS: list[tuple[str, str, Builder]] = [
 
 TURNING = frozenset({
     "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
-    "wheelchair", "raft", "drone",
+    "wheelchair", "raft", "drone", "sailboat",
     "ballista", "cart", *MOVING, "carriage", "sled",
     *(name for name, _, _ in VEHICLES)})
 
