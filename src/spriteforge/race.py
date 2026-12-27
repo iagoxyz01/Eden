@@ -17,8 +17,9 @@ from spriteforge.domain.base import canonical_json
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.view_spec import ViewSpec
 from spriteforge.render.character import scene_extents
-from spriteforge.render.props import build_prop
+from spriteforge.render.props import DISPLAY_TURN, build_prop
 from spriteforge.render.raster import Camera, Scene, render, rot_y, vec
+from spriteforge.render.traffic import LENGTHS
 from spriteforge.standalone import render_standalone
 from spriteforge.storage.images import png_bytes
 from spriteforge.world import TILE, Rgba, draw_ground, draw_thing, moving, plan_world
@@ -30,7 +31,7 @@ RIVALS = ("carro de corrida azul", "kart verde", "carro de corrida amarelo", "ta
 HEADINGS = 32
 # Side of the picture of each vehicle, so a bus is longer than a kart.
 SIZES = {"racer": 64, "car": 60, "taxi": 60, "police_car": 60, "kart": 48, "motorcycle": 46, "tank": 72,
-         "tractor": 64, "ambulance": 72, "truck": 80, "bus": 88}
+         "tractor": 64, "ambulance": 72, "truck": 80, "bus": 88, **LENGTHS}
 LAPS = 3
 
 
@@ -58,10 +59,11 @@ def headings(prompt: str, count: int = HEADINGS) -> Rgba:
         _rider(scene, materials)
     materials.setdefault("outline", "#1b1526")
     view = ViewSpec.preset("overhead")
+    front = 90 - DISPLAY_TURN.get(kind, 0)
     turned = []
     for i in range(count):
         one = Scene([replace(p) for p in scene.prims])
-        one.transform(rot_y(90 - 360 * i / count), vec(0, 0, 0))
+        one.transform(rot_y(front - 360 * i / count), vec(0, 0, 0))
         turned.append(one)
     unit = Camera(size, size, (0, 0), 1.0, view.camera_pitch)
     reach = max(max(scene_extents(s, unit)) for s in turned)

@@ -84,6 +84,16 @@ def test_the_page_carries_everything() -> None:
     assert used == set(data["images"])
 
 
+@pytest.mark.parametrize("text", ["monster truck", "caminhão de lixo", "tanque"])
+def test_every_vehicle_starts_by_facing_right(text: str) -> None:
+    """The angle at which the object is shown alone must not leak into the track."""
+    row = headings(text)
+    solid = row[:, :row.shape[0], 3] > 0
+    solid = solid[solid.any(1)]
+    upside_down = solid[::-1]  # straight ahead, the two sides of a vehicle are alike
+    assert (solid & upside_down).sum() > 0.8 * (solid | upside_down).sum()
+
+
 def test_only_vehicles_race() -> None:
     with pytest.raises(ValueError, match="veículos"):
         race_page("dragão vermelho")
@@ -93,7 +103,8 @@ def test_the_studio_offers_the_track_for_the_same_vehicles() -> None:
     studio = Path(__file__).parents[1] / "src/spriteforge/api/static/studio.js"
     assert "RIDES" in studio.read_text("utf-8")
     words = ("carro", "viatura", "taxi", "kart", "moto", "onibus", "caminhao", "ambulancia", "trator",
-             "tanque")
+             "tanque", "jipe", "kombi", "van", "furgao", "picape", "limusine", "conversivel", "buggy",
+             "monster truck", "guincho", "blindado", "rolo compressor", "carrinho de golfe")
     assert all(find_prop(word) in SIZES for word in words)
 
 
