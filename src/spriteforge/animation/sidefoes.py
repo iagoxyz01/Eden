@@ -48,9 +48,9 @@ def _mushroom(spec: CharacterSpec, p: Pose) -> Posed:
     for turn, up, size in ((20, 28, 0.075), (95, 22, 0.085), (160, 34, 0.06), (235, 25, 0.08),
                            (300, 32, 0.07), (60, 66, 0.06)):
         d = rot_y(turn) @ rot_x(-up) @ vec(0, 0, 1)
-        s.ellipsoid(f @ (top + vec(0, 0.07, 0)) + cap @ (d * vec(wide, 0.21 * sq, wide) * 0.92),
+        s.ellipsoid(f @ (top + vec(0, 0.07, 0)) + cap @ (d * vec(wide, 0.21 * sq, wide) * 0.80),
                     (size, size * 0.8, size), "eye_white", "head", cap, "spots")
-    _creature_eyes(s, f @ body, f, (0.185 * bulk, 0.195, 0.175 * bulk), p, 0.042, 0.066, 26, 8)
+    _creature_eyes(s, f @ body, f, (0.185 * bulk, 0.195, 0.175 * bulk), p, 0.046, 0.072, 44, 6)
     s.box(f @ (body + vec(0, -0.075, 0.165 * bulk)), (0.06, 0.012 + 0.03 * p["draw"], 0.02),
           "outline", "body", f, "body")
     for sign in (-1, 1):

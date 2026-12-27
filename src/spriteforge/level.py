@@ -484,6 +484,11 @@ def draw_thing(
         backend="procedural", seed=1, directions=[facing] if facing else None), 1, None)
 
 
+# The light of a place falls on its ground too (red, green, blue); by day it stays as drawn.
+LIGHT = {"noite": (0.52, 0.62, 0.92), "caverna": (0.58, 0.55, 0.78), "vulcão": (0.62, 0.40, 0.42),
+         "cidade": (0.74, 0.62, 0.86), "por do sol": (1.0, 0.82, 0.78)}
+
+
 def draw_ground(level: Level) -> Rgba | None:
     """All the ground of the level in one picture, with the right tile for every edge."""
     solid = level.cells("#")
@@ -495,6 +500,8 @@ def draw_ground(level: Level) -> Rgba | None:
     for y, x in zip(*np.nonzero(solid), strict=True):
         tile = tiles[MASK_TO_TILE[neighbour_mask(around, int(y), int(x) + 1)]]
         out[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE] = tile
+    if level.background in LIGHT:
+        out[..., :3] = np.rint(out[..., :3] * np.array(LIGHT[level.background])).astype(np.uint8)
     return out
 
 

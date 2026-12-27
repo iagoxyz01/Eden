@@ -140,29 +140,48 @@ def _ridge(w: int, cells: int, rng: np.random.Generator) -> Floats:
     return np.asarray(line + (periodic_noise(w, 1, cells * 6, 1, rng)[0] - 0.5) * 0.09)
 
 
+def _peaks(top: Floats, reach: int) -> list[int]:
+    """The columns where a skyline is highest among its neighbours."""
+    around = np.stack([np.roll(top, k) for k in range(-reach, reach + 1)])
+    return [int(x) for x in np.flatnonzero(top <= around.min(0)) if top[x] < top[x - 1]]
+
+
 def _mountains(
     layer: Rgba, top: Floats, tones: NDArray[np.uint8], snow: bool, ribbed: bool = True
 ) -> None:
+    """Peaks with a lit and a shaded face; the lower ones stand in front of the higher ones."""
     h, w = layer.shape[:2]
-    rows = np.arange(h)[:, None]
-    slope = np.roll(top, -2) - np.roll(top, 2)
-    lit = slope < 0  # rising to the right, so facing the light on the left
+    rows, cols = np.mgrid[:h, :w].astype(float)
     depth = rows - top[None, :]
-    level = np.where(lit[None, :], 2, 1)
-    # Ribs run down from the ridge.
-    ribs = (np.arange(w)[None, :] + rows * np.where(lit, 1, -1)[None, :]) % max(9, w // 22)
-    ribs = ribs if ribbed else ribs + w
-    level = np.where((ribs < 3) & (depth > h * 0.05) & (depth < h * 0.20), 1, level)
-    level = np.where((ribs < 2) & ~lit[None, :] & (depth < h * 0.16), 0, level)
-    level = np.where(depth > h * 0.24, 1, level)
     on = depth >= 0
+    peaks = _peaks(top, max(3, w // 26))
+    lit = np.roll(top, -2) < np.roll(top, 2)
+    level = np.broadcast_to(np.where(lit, 2, 1), (h, w)).copy()
+    for x in sorted(peaks, key=lambda x: top[x]) if ribbed else ():
+        down = rows - top[x]
+        aside = (cols - x + w / 2) % w - w / 2
+        # The ridge zigzags down from the peak, and spurs leave it on both sides.
+        fold = h * 0.075
+        zigzag = np.abs((down / fold + 0.5) % 2 - 1) - 0.5
+        crest = zigzag * np.minimum(down * 0.55, fold * 0.8) + down * 0.10
+        mine = down > np.abs(aside) * 0.80
+        face = np.where(aside < crest, 2, 1)
+        spur = (down - np.abs(aside - crest) * 1.5) % (fold * 2)
+        face = np.where((face == 1) & (spur < fold * 0.55), 0, face)
+        face = np.where((face == 2) & (spur > fold * 1.65), 1, face)
+        level = np.where(mine, face, level)
+    # The foot of the range fades into the haze.
+    haze = (depth / h - 0.20) / 0.16
+    checks = (np.indices((h, w)).sum(0) % 2) * 0.5 + 0.25
+    level = np.where(haze > checks, 1, level)
     layer[on, :3] = tones[level][on]
     layer[on, 3] = 255
     if snow:
-        line = h * 0.055 + (np.arange(w) % 7 < 3) * h * 0.02 - (top - top.min()) * 0.30
+        teeth = np.abs(np.arange(w) % 10 - 5) / 5 * h * 0.035
+        line = h * 0.075 + teeth - (top - top.min()) * 0.32
         cap = on & (depth < line[None, :])
-        layer[cap, :3] = np.where(lit[None, :, None], np.array([244, 249, 252]),
-                                  np.array([190, 211, 229])).repeat(h, 0)[cap]
+        layer[cap, :3] = np.where(level[..., None] == 2, np.array([244, 249, 252]),
+                                  np.array([190, 211, 229]))[cap]
 
 
 def _pine(layer: Rgba, x: float, foot: float, tall: float, tones: NDArray[np.uint8],
@@ -280,11 +299,12 @@ def background_layers(
             on = rows >= top[None, :]
             layer[on] = (*land[1], 255)
             if kind == "mesas":  # dunes: a sharp crest, lit on one side
-                slope = np.roll(top, -3) - np.roll(top, 3)
                 depth = rows - top[None, :]
-                layer[on & (depth < h * 0.10) & (slope[None, :] < 0) & (
-                    depth < -slope[None, :] * h * 0.05), :3] = tones[3]
-                layer[on & (slope[None, :] > 0) & (depth < slope[None, :] * h * 0.05), :3] = tones[0]
+                layer[on & (depth < max(2, h // 60)), :3] = tones[3]
+                for x in _peaks(top, w // 12):
+                    along = ((np.arange(w) - x) % w) / (w * 0.24)
+                    lee = np.sin(np.pi * np.clip(along, 0, 1) ** 0.6) * h * 0.13
+                    layer[on & (depth < lee[None, :]), :3] = tones[0]
             if kind != "mesas":
                 step = h * (0.13 + 0.085 * i)
                 count = max(3, round(w / step))
