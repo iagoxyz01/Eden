@@ -115,6 +115,7 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("alaude", "Alaúde", "smash", .62, .16,
          r"alaudes?|violao|violoes|guitarras?|lutes?|guitars?|bard[oa]s?|bards?|menestre(?:l|is)|"
          r"trovador\w*|minstrels?"),
+    Gear("bengala", "Bengala", "smash", .56, .1, r"bengalas?|walking (?:cane|stick)|canes?"),
     Gear("cassetete", "Cassetete", "smash", .4, .14, r"cassetetes?|(?:police )?batons?|nightstick"),
     Gear("cutelo", "Cutelo", "slash", .34, .2, r"cutelos?|cleavers?|acougueir[oa]s?|butchers?"),
     Gear("corrente", "Corrente", "smash", .56, .09,

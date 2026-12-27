@@ -13,8 +13,9 @@ from spriteforge.api.v1.routes_models import genre_info
 from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import read_colors
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import camouflage, follow, headgear, kit, marks, outfit
+from spriteforge.fighter import camouflage, follow, headgear, kit, marks, outfit, torso
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
@@ -155,7 +156,7 @@ def test_a_street_gang_wears_the_clothes_of_the_street():
     for seed in range(3):
         text = outfit.street("capanga careca", seed)
         assert "calça jeans" in text and text != "capanga careca"
-    for text in ("karateca de cabelo curto", "punk de moicano", "mulher de vestido vermelho",
+    for text in ("karateca de cabelo curto", "punk de moicano", "mulher de vestido vermelho e botas",
                  "lutador sem camisa", "ninja", "boxeador forte"):
         assert outfit.street(text, 0) == text
     assert "jeans" not in outfit.street("capanga de calça preta", 0)
@@ -252,3 +253,22 @@ def test_a_waving_strand_never_smears_the_light_of_a_weapon():
     strand = follow.Strand("nose", (60, 40, 40), 3.2, .35, .06, .05, .5)
     follow.bend(image, (170, 100), 400, np.array([0.0, -.06]), strand, [((60, 280), (340, 280))])
     assert (np.asarray(image)[:, 120:220, :3].min(-1) > 150).sum(0).max() <= 5
+
+
+def test_people_of_the_street_are_read_from_the_text():
+    for text in ("motoqueira com taco", "grafiteira", "vovó com guarda-chuva", "avó brava"):
+        assert physique_of(text).name == "feminino"
+    for text in ("motoqueiro com taco", "vovô com bengala", "avô bravo"):
+        assert physique_of(text).name != "feminino"
+    assert gear_of("vovô com bengala") == ["bengala"] and GEAR["bengala"].ready
+    assert headgear.gear_of("mafioso com charuto") == ["charuto"]
+    assert headgear.gear_of("punk com máscara de gás") == ["mascara_gas"]
+    assert headgear.gear_of("ladrão de máscara e touca") == ["touca"]
+    rider = outfit.street("entregador com capacete azul", 0)
+    assert headgear.gear_of(rider) == ["capacete_moto"] and read_colors(rider)[0]["hat"]
+    assert headgear.gear_of(outfit.street("capanga com capacete viking", 0)) == ["elmo"]
+    assert outfit.street("vovó de vestido roxo", 0).endswith("sapatos pretos")
+    assert read_colors("vovô de suéter verde")[0].get("cloth")
+    fighter = "lutador mexicano mascarado"
+    assert outfit.street(fighter, 0) == fighter and torso.asked(fighter)
+    assert {"calça azul", "botas brancas"} <= set(outfit.fuller(fighter).split(", "))

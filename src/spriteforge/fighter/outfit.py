@@ -29,6 +29,7 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _BARE_FEET = r"muay ?thai|kickboxers?|surfistas?|judocas?|karatecas?|descalc[oa]s?|barefoot"
 _WHITE = "#e9e6df"
 _ARMS = [PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1]
+_RING = r"luchador\w*|lutador\w* (?:mexican|mascarad)[oa]"
 _CRAFT = r"alquimistas?|alchemists?|taverneir[oa]s?|innkeepers?"
 _CLOWN = r"palhac[oa]s?|clowns?|bob[oa] da corte|jesters?"
 _SPACE = r"astronautas?|cosmonautas?|astronauts?|cosmonauts?|(?:traje|roupa) espacial|space ?suit"
@@ -127,6 +128,8 @@ _ALSO = [
     (r"barbar[oa]s?|barbarians?", r"botas?|descalc[oa]|sapatos?|boots|barefoot", "botas marrons"),
     (r"paladin[oa]s?|paladins?|templari[oa]s?|templars?",
      r"armaduras?|armou?r|vestidos?|tunicas?|roupas?|sem camisa", "armadura"),
+    (_RING, r"calcas?|shorts?|sungas?|roupas?", "calça azul"),
+    (_RING, r"botas?|descalc[oa]|sapatos?", "botas brancas"),
     (_BARD, r"chapeus?|capuz|elmo|coroa|bones?|hats?|hood", "chapéu com pena"),
     (r"ferreir[oa]s?|blacksmiths?|carpinteir[oa]s?|carpenters?", r"avental|apron|armaduras?|armou?r",
      "avental marrom"),
@@ -164,6 +167,7 @@ _GARMENT = (r"roupas?|jaquetas?|casacos?|coletes?|camisas?|camisetas?|regatas?|b
             r"collant")
 _TRAINED = (r"karat\w*|jud[oô]\w*|taekwondo|kung.?fu|artes marciais|martial|mestre|sensei|monges?|"
             r"monks?|capoeir\w*|sumo|muay ?thai|kick ?box\w*|box\w*|pugilistas?|luchador\w*|wrestlers?|"
+            r"lutador\w* (?:mexican|mascarad)[oa]|"
             r"super.?hero\w*|hero(?:i|ina)s?|samurais?|cavaleir[oa]s?|knights?|gladiador\w*|viking\w*|"
             r"jiu.?jitsu|ninjas?|mumias?|astronautas?")
 _STREET = ("jaqueta aberta", "camiseta", "moletom")
@@ -205,7 +209,13 @@ def fuller(prompt: str) -> str:
 
 def street(prompt: str, seed: int) -> str:
     """The text with street clothes, if it names no clothes and nobody who has clothes of their own."""
+    prompt = re.sub(r"\bcapacetes?\b(?! (?:de|da|do|viking|roman[oa]|medieval|espacial|com chifres?))",
+                    "capacete de moto", prompt, flags=re.IGNORECASE)
     text = plain(prompt)
+    if re.search(r"\b(?:vestidos?|saias?|dress|skirt)\b", text) and not re.search(
+            rf"\b(?:{_BARE_FEET}|{_TRAINED}|botas?|sapat\w+|tenis|salto|boots?|shoes?|sneakers)\b",
+            text):
+        return f"{prompt}, sapatos pretos"
     if re.search(rf"\b(?:{_GARMENT}|{_TRAINED})\b", text) or any(
             re.search(rf"\b(?:{kind.words})\b", text) for kind in KINDS):
         return prompt
@@ -248,10 +258,13 @@ def asked(
         out.front.append("apron")
         materials["apron"] = read_colors(text)[0].get("apron", LINEN)
     kind = next((k for k in KINDS if says(k.words)), None)
-    if "hat" not in named and says(r"chapeus?(?! (?:pontudo|de ))|fedora|bones?"):
+    if "hat" not in named and says(
+            r"chapeus?(?! (?:pontudo|de ))|fedora|bones?|toucas?|gorros?"):
         cloth = kind.cloth if kind and kind.cloth and "cloth" not in named else materials["cloth"]
         materials["hat"] = cloth if kind and kind.label == "terno" else (
             "#6b4a35" if says(r"chapeus?|fedora") else _CAP)
+    if "hat" not in named and says(r"capacete de moto\w*"):
+        materials["hat"] = _CAP
     if kind is None:
         if says(TIE):
             out.front += ["shirt", "tie"]

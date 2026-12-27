@@ -1137,6 +1137,7 @@ STYLES = {
     "guarda_chuva": _SWORD,
     "garrafa": _DAGGER,
     "cassetete": _DAGGER,
+    "bengala": _DAGGER,
     "maca": _DAGGER,
     "alaude": _CLUB,
     "besta": replace(_RIFLE, clips=_long_gun(1, 1.0), tempo=1.05),

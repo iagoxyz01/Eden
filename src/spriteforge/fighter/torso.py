@@ -26,7 +26,8 @@ BODIES = ("atletico", "gigante", "pesado", "baixinho", "crianca", "alto")
 
 
 # They fight like this, unless they dress.
-_RING = r"boxeador|lutador de boxe|boxers?|pugilistas?|kickboxers?|muay ?thai"
+_RING = (r"boxeador|lutador de boxe|boxers?|pugilistas?|kickboxers?|muay ?thai|luchador|"
+         r"lutador (?:mexicano|mascarado)")
 _TOP = r"camis\w*|regata|roupa|jaqueta|quimono|kimono|colete|uniforme|shirt|top|traje|casaco"
 
 

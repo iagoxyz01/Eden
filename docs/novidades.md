@@ -16,6 +16,8 @@
   O elenco ganhou skatista, policial corrupto, açougueiro e lutadora de rua.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
+- Mais gente de rua em anime: bengala, charuto, máscara de gás, touca e capacete de moto; lutador mexicano com máscara, sem camisa e de botas;
+  motoqueira, grafiteira e vovó dão uma mulher.
 - Classes de RPG em anime: alaúde, besta, maça e cajado de caveira; roupas de bardo, druida, clérigo, necromante, bárbaro,
   paladino, alquimista e ferreiro; chapéu com pena; roupa de aventura quando o pedido não diz a roupa. Nomes femininos
   como paladina, clériga e barda dão uma mulher, e uma caveira no cajado não vira mais um esqueleto. Na batalha por

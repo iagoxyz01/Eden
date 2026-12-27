@@ -366,6 +366,17 @@ def cajado_caveira() -> Sheet:
     return s
 
 
+def bengala() -> Sheet:
+    """A cane of dark wood, held near its golden crook."""
+    s = Sheet(150, 6)
+    s.shape(ribbon([(96, 96), (52, 100), (22, 78), (26, 42), (62, 32), (110, 44), (150, 48)],
+                   [9, 11, 12, 12, 12, 11, 10]), GOLD, 8, 4)
+    s.bar(140, 668, 48, 9, (92, 54, 40))
+    s.bar(134, 164, 48, 13, GOLD)
+    s.bar(656, 692, 48, 11, STEEL)
+    return s
+
+
 def maca() -> Sheet:
     """A mace with flanges of steel."""
     s = Sheet(230, 7)

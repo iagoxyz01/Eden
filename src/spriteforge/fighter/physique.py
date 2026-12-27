@@ -112,7 +112,9 @@ PHYSIQUES = {p.name: p for p in (
              r"(?:^|(?<=uma ))(?:velha|ancia|loira|ruiva|morena|negra)|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
              r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh|bomb|enferm|cozinh|pad|"
-             r"vaqu|engenh|fazend|garimp|roqu)eira|(?:policial|soldado|pirata|ninja|astronauta|zumbi|"
+             r"vaqu|engenh|fazend|garimp|roqu|"
+             r"motoqu|grafit|faxin)eira|garconete|chefona|empresaria|mafiosa|"
+             r"(?:policial|soldado|pirata|ninja|astronauta|zumbi|motociclista|"
              r"cientista|mercenari[oa]) feminina|(?<!clinica )medica|"
              r"paladina|cleriga|barda|barbara|templaria|camponesa|duquesa|baronesa|druidesa|"
              r"sorceress|priestess|huntress|enchantress|"
@@ -151,7 +153,9 @@ LOWEST, HIGHEST = 0.6, 1.5
 
 def plain(text: str) -> str:
     """Lower case without accents."""
-    text = unicodedata.normalize("NFD", text.lower())
+    text = unicodedata.normalize("NFC", text.lower())
+    text = re.sub(r"\b(?:vov|av)ó(?=s?\b)", "velhinha", text)  # only the accent tells her from "vovô"
+    text = unicodedata.normalize("NFD", text)
     return "".join(c for c in text if not unicodedata.combining(c))
 
 

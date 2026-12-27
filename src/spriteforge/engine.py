@@ -595,7 +595,7 @@ class SpriteForge:
             if physique.name in hide.BODIES:  # it has horns of its own
                 on_head = [n for n in on_head if n != "chifres"]
             bald = heads.SHE + "careca" if she else "careca"
-            shut = "mask" in pieces or {"elmo", "capacete_espacial"} & set(on_head)
+            shut = "mask" in pieces or {"elmo", "capacete_espacial", "capacete_moto"} & set(on_head)
             hides_hair = shut and not request.head_style and head in (None, heads.SHE + "longo")
             if hides_hair and bald in heads.styles(drawn):
                 head = bald  # a full mask or a helmet leaves no hair outside
