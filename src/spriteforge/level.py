@@ -21,6 +21,7 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from spriteforge.animation.armed import WAYS
 from spriteforge.animation.poses import BUILTIN, fluid
 from spriteforge.domain.base import canonical_json, slugify
 from spriteforge.domain.character_spec import CharacterSpec
@@ -253,7 +254,8 @@ _SPACE = (
 # What fills the middle of a level when another seed asks for another way through it.
 _POOLS = {"plataforma": (_PITS, _THORNS, _CAVES, _STAIRS, _WALL), "tiro": (_STREET, _ROOFS, _NEST),
           "corrida_infinita": (_HURDLES, _LEAPS, _FLOCK)}
-_JUMPER = ("idle", "run", "jump", "fall", "double_jump", "attack", "hurt", "death", "victory")
+_JUMPER = ("idle", "run", "jump", "fall", "double_jump", "attack", "combo_1", "combo_2", "combo_3",
+           "air_attack", "hurt", "death", "victory")
 _SOLDIER = ("idle", "run", "jump", "fall", "shoot", "run_shoot", "jump_shoot", "crouch_shoot",
             "shoot_up", "hurt", "death", "victory")
 _RUNNER = ("idle", "run", "jump", "fall", "double_jump", "slide", "hurt", "death")
@@ -263,7 +265,7 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
           "floresta", "grama sobre terra", (_MEADOW, _PITS, _THORNS, _CAVES, _PITS, _CAVES, _THRONE), (
               Foe("cogumelo", "walk"), Foe("tartaruga", "walk", 56, 2, spiked=True),
               Foe("slime verde", "walk", 56), Foe("morcego", "fly", 56)),
-          Foe("rei cogumelo", "walk", 128, 14)),
+          Foe("rei cogumelo", "walk", 128, 21)),
     Level("tiro", "Cidade sitiada", "jump", GENRES["tiro"].example, 96, _SOLDIER,
           "cidade", "tijolo", (_STREET, _ROOFS, _NEST, _STREET, _ROOFS, _NEST, _THRONE), (
               Foe("torreta", "still", 56, 3, shoots=True), Foe("zumbi sem arma", "walk", 80, 3),
@@ -417,7 +419,7 @@ def _in_place(genre: str, scene: str, seed: int) -> Level:
         foes = (Foe(place.walker, "walk", people.get(place.walker, 56)),
                 Foe(place.spiked, "walk", 56, 2, spiked=True), Foe(place.slow, "walk", 56),
                 Foe(place.flyer, "fly", 56))
-        boss = Foe(place.boss, "walk", 128, 14)
+        boss = Foe(place.boss, "walk", 128, 21)
     elif genre == "tiro":
         kind = "Combate"
         foes = (foes[0], replace(foes[1], prompt=place.soldier), foes[2])
@@ -572,8 +574,26 @@ def saved_character(spec: CharacterSpec, size: int, genre: str, clips: tuple[str
     out.equipment = spec.equipment.model_copy()
     if "shoot" in clips and out.equipment.weapon not in GUNS:  # nothing to shoot with
         out.equipment.weapon = "rifle"
-    out.body_scale = fit_body_scale(out, [BUILTIN[c] for c in clips])
+    out.body_scale = fit_body_scale(out, [fluid(BUILTIN[c]) for c in clips])
     return out
+
+
+THROWN = {"bow": "arrow", "gun": "shot", "spell": "laser"}  # what leaves the weapon with every blow
+_ARROW = ("rr...............", ".rrr.........mm..", "wwwwwwwwwwwwwwmmm", ".rrr.........mm..",
+          "rr...............")
+
+
+def _arrow() -> SpriteFrame:
+    colours = {"r": (216, 74, 62), "w": (158, 104, 62), "m": (214, 224, 238)}
+    image = np.zeros((len(_ARROW) + 2, len(_ARROW[0]) + 2, 4), dtype=np.uint8)
+    for y, row in enumerate(_ARROW, 1):
+        for x, mark in enumerate(row, 1):
+            if mark in colours:
+                image[y, x] = (*colours[mark], 255)
+    drawn = image[..., 3] > 0
+    around = np.logical_or.reduce([np.roll(drawn, step, axis) for step in (-1, 1) for axis in (0, 1)])
+    image[around & ~drawn] = (42, 30, 48, 255)
+    return SpriteFrame("arrow", image, (image.shape[1] / 2, image.shape[0] / 2))
 
 
 def level_data(
@@ -600,7 +620,12 @@ def level_data(
         frames, title = draw_cast(who, level.clips), who.prompt or (spec.id if spec else "")
     images, stage = _stage(level)
     images = dict(images)
-    return {**stage, "hero": {"title": title, **sheet(images, "hero", frames)}, "images": images}
+    shown = {"title": title, **sheet(images, "hero", frames)}
+    if level.mode == "jump" and "attack" in level.clips:
+        shown["throws"] = thrown = THROWN.get(WAYS.get(who.equipment.weapon, ""), "")
+        if thrown == "arrow":
+            stage = {**stage, "things": {**stage["things"], "arrow": sheet(images, "arrow", [_arrow()])}}
+    return {**stage, "hero": shown, "images": images}
 
 
 def _page(data: dict[str, Any]) -> str:

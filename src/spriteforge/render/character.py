@@ -102,7 +102,7 @@ def with_tool(spec: CharacterSpec, clip: str) -> CharacterSpec:
 
 
 _BARE_HANDS = {"attack": "heavy_punch", "combo_1": "medium_punch", "combo_2": "hook_punch",
-               "combo_3": "heavy_punch"}
+               "combo_3": "heavy_punch", "air_attack": "air_kick"}
 
 
 def _in_hand(spec: CharacterSpec, clip: AnimationSpec) -> AnimationSpec:
