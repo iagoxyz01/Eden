@@ -138,7 +138,8 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("botão vermelho", "push_button"), ("carrinho de compras", "shopping_cart"), ("sol", "sun"),
     ("escudo com sol", "shield"), ("escudo laranja", "shield"), ("capacete com pena", "helmet"),
     ("armadilha de espinhos", "spikes"), ("caixa laranja", "crate"), ("bola laranja", "ball"),
-    ("barco a vela", "boat"), ("torre de canhão", "cannon_tower"), ("bota de couro", "boots"),
+    ("barco a vela", "sailboat"), ("barco", "boat"), ("torre de canhão", "cannon_tower"),
+    ("bota de couro", "boots"),
     ("boné azul", "cap"),
     ("osso", "bone"), ("castelo de areia", "sand_castle"), ("moinho de água", "water_mill"),
     ("casa na árvore", "tree_house"), ("foguete", "rocket"), ("nave", "spaceship"),
@@ -164,7 +165,21 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("capacete de moto", "moto_helmet"), ("capacete viking", "viking_helmet"),
     ("máscara de gás", "gas_mask"), ("máscara", "carnival_mask"), ("gravata", "necktie"),
     ("gravata borboleta", "bow_tie"), ("relógio de bolso", "pocket_watch"), ("sombrinha", "umbrella"),
-    ("dress shoes", "dress_shoes"), ("saco de moedas", "money_bag")])
+    ("dress shoes", "dress_shoes"), ("saco de moedas", "money_bag"),
+    ("delegacia", "police_station"), ("quartel dos bombeiros", "fire_station"), ("casa", "house"),
+    ("casa mal-assombrada", "haunted_house"), ("casa japonesa", "japanese_house"),
+    ("casinha de cachorro", "kennel"), ("caixa d'água", "water_tower"), ("caixa", "crate"),
+    ("torre de vigia", "watchtower"), ("torre de tesla", "tesla_tower"),
+    ("estação de trem", "train_station"),
+    ("ponto de ônibus", "bus_stop"), ("tenda de circo", "circus_tent"), ("banco central", "bank"),
+    ("fábrica", "factory"), ("estufa", "greenhouse"), ("galinheiro", "coop"), ("cemitério", "cemetery"),
+    ("coliseu", "arena"), ("cerejeira", "cherry_tree"), ("cereja", "cherries"),
+    ("pinheiro com neve", "snowy_pine"), ("bananeira", "banana_tree"), ("banana", "banana"),
+    ("milharal", "cornfield"), ("milho", "corn"), ("arbusto com frutas", "berry_bush"),
+    ("cerca viva", "hedge"), ("arco de pedra", "stone_arch"), ("arco de madeira", "bow"),
+    ("ponte de pedra", "stone_bridge"), ("ponte de madeira", "bridge"), ("portão de ferro", "iron_gate"),
+    ("saco de areia", "sandbags"), ("rede de pesca", "fishing_net"), ("arame farpado", "barbed_wire"),
+    ("cachoeira", "waterfall"), ("caverna", "cave"), ("cais", "dock")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
@@ -228,7 +243,10 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
             "camisa de futebol", "tenis", "macacao", "salto alto", "meia", "chapeu", "chapeu de pirata",
             "chapeu de cowboy", "capacete de moto", "capacete viking", "mascara de carnaval",
             "mascara ninja", "mascara de teatro",
-            "gravata borboleta", "asa de anjo", "asa de demonio", "manequim", "cachecol"]
+            "gravata borboleta", "asa de anjo", "asa de demonio", "manequim", "cachecol",
+            "corpo de bombeiros", "estacao de trem", "ponto de onibus", "casa mal assombrada",
+            "torre de tesla", "pinheiro com neve", "arbusto com frutas", "milharal", "arrozal",
+            "saco de areia"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))

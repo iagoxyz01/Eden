@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 43 construções em pixel art, que viram para oito direções: delegacia, quartel de bombeiros, fábrica, usina, estação de
+  trem, banco, museu, cinema, estádio, circo, aeroporto, taverna, mansão, casa mal-assombrada, cemitério, bunker, torre
+  de vigia, galinheiro, curral, silo e outras.
+- 33 peças de natureza e cenário em pixel art: cerejeira, ipê, salgueiro, bananeira, milharal, vinhedo, horta,
+  cachoeira, caverna, iceberg, oásis, lagoa, ruínas, cais, veleiro, ponte de pedra, trincheira e outras.
 - Monstros e bichos em pixel art: pégaso, manticora, basilisco, banshee, espectro com corrente, cacto monstro, livro
   voador, espada possuída, cubo gelatinoso, lhama, alce, hiena, hamster, morsa, enguia, lagosta, louva-a-deus,
   sanguessuga e centopeia têm corpo próprio. Lich, armadura viva, oni, kappa, kitsune, gnomo, diabrete, wendigo e troll

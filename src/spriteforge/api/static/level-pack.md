@@ -7,6 +7,7 @@ As medidas são em pixels, com o zero no canto de cima à esquerda e o y crescen
 |---|---|
 | `view` | Largura e altura da tela do jogo |
 | `level` | A planta: `mode` (`jump`, `run` ou `fly`), `tile`, `columns`, `rows`, `cells` (o mapa em texto) e `signs` (o que cada sinal quer dizer) |
+| `level.scenery` | Os enfeites do chão: `thing` (o nome em `things`), `x` e `y`. Ninguém esbarra neles |
 | `solids` | O chão em retângulos `[x, y, largura, altura]`, prontos para a colisão |
 | `objects` | Tudo o que está na fase: `kind`, `x` (meio) e `y` (onde toca o chão da célula). Um inimigo traz `foe`, o número dele em `foes` |
 | `hero`, `boss`, `foes`, `things` | Os desenhos de cada um |

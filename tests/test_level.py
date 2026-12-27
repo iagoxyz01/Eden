@@ -23,17 +23,18 @@ from spriteforge.engine import SpriteForge
 from spriteforge.level import (
     LEVELS,
     ROWS,
-    SCENES,
     SIGNS,
+    TILE,
     Level,
     character_for,
     draw_ground,
-    find_scene,
+    draw_thing,
     level_pack,
     level_page,
     plan_level,
     saved_character,
 )
+from spriteforge.scenes import SCENES, TRIMMINGS, find_scene
 
 GENRE_NAMES = list(LEVELS)
 
@@ -176,6 +177,25 @@ def test_the_pack_has_all_an_engine_needs() -> None:
     assert sum(w * h for _, _, w, h in plan["solids"]) == len(covered) * tile**2  # nothing twice
     assert len(plan["objects"]) == sum(c not in " #" for row in rows for c in row)
     assert {o["foe"] for o in plan["objects"] if o["kind"] == "foe"} == {0, 1}
+
+
+@pytest.mark.parametrize("genre", [g for g in LEVELS if LEVELS[g].mode != "fly"])
+def test_the_trimmings_lie_on_free_ground(genre: str) -> None:
+    for scene in SCENES:
+        level = plan_level(genre, scene)
+        things = level.scenery()
+        assert things == level.scenery() and len(things) >= 8
+        for thing in things:
+            x, y = thing["x"] // TILE, thing["y"] // TILE
+            assert {level.rows[y][i] for i in (x - 1, x, x + 1)} == {"#"}
+            assert level.rows[y - 1][x] not in "#^tcFB@ogh"
+    assert plan_level("nave_lateral").scenery() == []
+
+
+def test_every_trimming_has_a_drawing() -> None:
+    for background, things in TRIMMINGS.items():
+        for prompt, w, h in (*things, *(s.decor for s in SCENES.values() if s.background == background)):
+            assert not draw_thing("object", prompt, w, h).warnings, prompt
 
 
 def test_every_enemy_is_known() -> None:

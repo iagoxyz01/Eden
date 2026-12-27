@@ -333,7 +333,8 @@ def make_level(
     hero: Annotated[str, typer.Argument(help="Descrição do herói (ou da nave, ou do carro).")] = "",
     character: Annotated[str | None, typer.Option(help="Usar um personagem salvo.")] = None,
     scene: Annotated[str, typer.Option(
-        help="Lugar: floresta, deserto, neve, caverna, vulcao, noite ou cidade.")] = "",
+        help="Lugar: floresta, deserto, neve, caverna, vulcao, noite, cidade, praia, "
+             "pantano, castelo, cemiterio, selva, fabrica, nuvens ou outono.")] = "",
     seed: Annotated[int, typer.Option(min=0, help="Outro número muda o caminho da fase.")] = 1,
     foes: Annotated[str, typer.Option(help='Inimigos, como "lobo, corvo, aranha".')] = "",
     boss: Annotated[str, typer.Option(help='Chefe, como "dragão azul".')] = "",
