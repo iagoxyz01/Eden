@@ -79,11 +79,12 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
             out == STUFF.index("skin"), iterations=3)
         out[white] = 0
         out[glint] = STUFF.index("skin")
-    if "pale" in note:  # a face as white as the clothes, told apart by its warmth
-        out[(light > .8) & (rich > .015) & (rich < .16) & (hue < 44)] = STUFF.index("skin")
         out[seen & (hue > 38) & (hue < 69)] = 0  # gold and khaki
         out[grey] = 0
         out[(light > .5) & (rich > .1) & (hue > 172) & (hue < 230)] = STUFF.index("cloth")
+    if "pale" in note:  # a face as white as the clothes, told apart by its warmth
+        out[(light > float(note["pale"])) & (rich > .015) & (rich < .16) & (  # type: ignore[arg-type]
+            hue < 44)] = STUFF.index("skin")
     return np.asarray(ndimage.median_filter(out, 5))
 
 
@@ -209,6 +210,11 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     hem = at["hips"][1] + float(note.get("hem", .28 if robe else .055)) * BODY  # type: ignore
     skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & (
         (ys < hem) | ((stuff == STUFF.index("cloth")) & (ys < at["knee_r"][1] + .03 * BODY)))
+    if note.get("long"):  # a dress down to the ground: only the shoes move under it
+        shoe = ndimage.binary_dilation(ndimage.binary_opening(
+            (stuff == STUFF.index("leather")) & (ys > hem), iterations=2), iterations=5)
+        skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & ~shoe
+        hem = float(ys.max())
     owner = np.where(head | tails, "head", np.where(skirt, "body", part))
     if "arm_of" in note:  # a bare arm or a sleeve beside a waistcoat of another colour
         def near(names_: object) -> np.ndarray:
@@ -284,6 +290,9 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         trunk &= ndimage.binary_opening(trunk, iterations=7) | (np.abs(xs - at["neck"][0]) < .12 * BODY)
     if view == "E" and "cream" in note:  # the outline of the hand does not stay on the coat
         trunk &= ~ndimage.binary_dilation(np.char.startswith(owner, "arm"), iterations=5)
+    if view == "E" and note.get("clean"):  # nor does a piece of the hand itself
+        trunk &= ~(ndimage.binary_dilation(ndimage.binary_opening(
+            stuff == STUFF.index("skin"), iterations=2), iterations=6) & (ys > at["elbow_r"][1]))
     middle = ndimage.binary_closing(np.pad(trunk, 60), iterations=26)[60:-60, 60:-60]
     sides = np.where(trunk, xs, xs.max()).min(1), np.where(trunk, xs, 0).max(1)
     middle |= (xs >= sides[0][:, None]) & (xs <= sides[1][:, None]) & np.char.startswith(owner, "arm")
@@ -309,10 +318,16 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
             keep(name, mask, _filled(figure, ndimage.binary_dilation(palm, iterations=2) & solid)
                  if view == "E" and "arm_of" in note else figure)
             continue
+        if kind == "arm" and note.get("comb"):  # the outline of long hair is no part of the sleeve
+            wide = ndimage.binary_opening(mask, iterations=6)
+            mask &= ndimage.binary_dilation(wide, iterations=5)
         keep(name, mask)
         if kind == "leg" and "shin" in note:  # the skirt hides it: it goes on in the colour of the sock
             layer = out[name]
-            top = int(np.nonzero((layer[..., 3] > 200).sum(1) > .04 * BODY)[0][0]) + 5
+            rows = np.nonzero((layer[..., 3] > 200).sum(1) > .04 * BODY)[0]
+            if not len(rows):
+                raise ValueError(f"{name} ({view}) is all under the clothes: make \"hem\" smaller")
+            top = int(rows[0]) + 5
             rise = int(float(note["shin"]) * BODY)  # type: ignore[arg-type]
             layer[top - rise:top] = layer[top]
     return out, at

@@ -93,6 +93,11 @@ _VILLAGE = (
     Part("Esqueleto", "enemy", "esqueleto de roupa {a}", Stats(45, 7, .8, .5),
          ("com espada", "com arco")),
     Part("Orc", "enemy", "orc de roupa {a}", Stats(90, 12, .7, .5), ("com machado", "com martelo")),
+    Part("Homem-lagarto", "enemy", "homem-lagarto verde de tanga {a}", Stats(70, 10, .9, .7),
+         ("com lança", "com espada")),
+    Part("Pirata", "enemy", "pirata de roupa {a}", Stats(60, 9, .9, .6), ("com espada", "com pistola")),
+    Part("Samurai", "enemy", "samurai de roupa {a}", Stats(80, 14, 1.0, .7), ("com katana",)),
+    Part("Demônio", "boss", "demônio vermelho de roupa {a} com lança", Stats(300, 20, .8, .8)),
     Part("Cavaleiro sombrio", "boss", "cavaleiro de armadura {a} e capa {b} com espada e escudo",
          Stats(260, 18, .8, .6)),
     Part("Aldeão", "hero", "aldeão de roupa {a}", Stats(20, 1, .7, 0),
@@ -103,6 +108,11 @@ _VILLAGE = (
     Part("Criança", "hero", "criança de roupa {a}", Stats(10, 1, 1.0, 0)),
     Part("Menina", "hero", "menina de vestido {a}", Stats(10, 1, 1.0, 0)),
     Part("Rei", "hero", "rei de roupa {a}", Stats(40, 1, .6, 0)),
+    Part("Princesa", "hero", "princesa de vestido {a}", Stats(20, 1, .7, 0),
+         ("e cabelo loiro", "e cabelo preto", "e cabelo ruivo")),
+    Part("Elfa", "hero", "elfa de roupa {a}", Stats(30, 4, 1.0, 0), ("", "e cabelo loiro")),
+    Part("Anão", "hero", "anão de roupa {a}", Stats(45, 6, .6, 0), ("e barba ruiva", "e barba branca")),
+    Part("Sacerdotisa", "hero", "sacerdotisa de roupa {a}", Stats(25, 1, .7, 0)),
 )
 
 
