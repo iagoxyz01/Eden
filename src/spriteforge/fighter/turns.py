@@ -125,6 +125,7 @@ BOOK = Book(
     hero=("walk", "run", "thrust", "summon", "heal", "power_up", "drink", "throw_item", "weak",
           "revive", "get_up", "flee", "special_uppercut", "limit", "transform", "victory",
           "victory_pose", "defeat"),
+    enemy=("weak",),
     boss=("summon", "power_up", "limit", "transform", "weak", "victory"),
     labels={
         "step_in": ("Correr até o alvo", _KIND), "step_back": ("Voltar ao lugar", _KIND),

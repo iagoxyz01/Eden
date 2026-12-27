@@ -33,13 +33,13 @@ Hair = Literal[
     "braid", "snakes",
 ]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
-                 "fishtail", "swimsuit"]
+                 "fishtail", "swimsuit", "tank_top"]
 Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops",
                "bear", "rabbit", "lion", "mouse", "tiger", "jaguar", "crocodile"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
-                "one_leg", "back_feet", "top", "pipe", "obi", "shawl", "shorts", "sandals", "tutu",
-                "crutches", "shell", "fox_tails"]
+                "one_leg", "back_feet", "fins", "top", "pipe", "obi", "shawl", "shorts", "sandals",
+                "tutu", "crutches", "shell", "fox_tails"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",

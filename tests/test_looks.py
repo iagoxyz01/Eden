@@ -93,6 +93,8 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("coelho ninja", {"face": "rabbit", "weapon": "katana"}),
     ("urso com armadura e machado", {"face": "bear", "outfit": "armor", "weapon": "axe"}),
     ("leão guerreiro", {"face": "lion"}), ("rato mago", {"face": "mouse", "weapon": "staff"}),
+    ("mulher musculosa de regata", {"outfit": "tank_top"}), ("homem de regata", {"outfit": "tank_top"}),
+    ("mergulhador com arpão", {"weapon": "spear", "extras": ["fins"]}),
     ("onça guerreira", {"face": "jaguar", "weapon": "sword"}), ("pantera ninja", {"face": "cat"}),
     ("jacaré pirata", {"face": "crocodile", "weapon": "sword"}),
     ("tigre samurai", {"face": "tiger", "weapon": "katana"}),

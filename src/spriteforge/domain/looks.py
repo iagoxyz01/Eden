@@ -341,7 +341,7 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"mergulhador|scuba|\bdiver\b", {
         "outfit": "shirt", "headgear": "goggles", "cloth": "#2c3550", "pants": "#2c3550",
         "gloves": "#2c3550", "leather": "#e0b52e", "boots": "#e0b52e", "backpack": True,
-        "weapon": "none"}),
+        "extras": ["fins"], "weapon": "none"}),
     (r"\bhacker", {
         "outfit": "coat", "headgear": "hood", "extras": ["glasses"], "cloth": "#34384a",
         "hat": "#2b2e3e",
@@ -474,6 +474,7 @@ HATS = [
     (r"oculos de (?:aviador|protecao)|goggles", "goggles"),
 ]
 WEAPONS = [
+    (r"\barpao\b|\barpoes\b|harpoon", "spear"),
     (r"canhao (?:de |no (?:lugar do )?)braco|braco.?canhao|braco de canhao|arm cannon", "arm_cannon"),
     (r"\bnunchakus?\b|\bnunchacos?\b|nunchucks?", "nunchaku"),
     (r"\bfrigideiras?\b|frying pan", "frying_pan"),
@@ -505,6 +506,7 @@ OUTFITS = [
     (_KIMONO, "robe"),
     (r"vestido|\bdress\b", "dress"), (r"\bsaia|\bskirt", "skirt"),
     (r"\bsunga|sem camisa|shirtless", "bare"),
+    (r"\bregatas?\b|camis\w+ sem mangas?|tank ?top|sleeveless", "tank_top"),
     (r"\bbiquini|\bmaio\b|roupa de banho|swimsuit", "swimsuit"),
     (r"jaleco|casaco|sobretudo|\bterno|smoking|\bpalet|blazer|jaqueta|\bcoat\b|jacket|lab coat", "coat"),
     (r"macacao|jardineira|overalls", "overalls"),
@@ -555,6 +557,7 @@ EXTRAS = [
     (r"\bchinelos?\b|\bsandalias?\b|\bsandals?\b|flip.?flops?", "sandals"),
     (r"papagaio(?! de papel)|\barara\b|parrot", "parrot"),
     (r"\bcachimbo|smoking pipe", "pipe"),
+    (r"pes? de pato|nadadeiras|\bflippers\b|swim ?fins", "fins"),
     (r"uma perna so|de uma so perna|one.legged", "one_leg"),
     (r"perna de pau|peg.?leg|wooden leg", "peg_leg"),
     (r"sem (?:um )?braco|de um braco so|maneta\b|one.armed", "one_arm"),
