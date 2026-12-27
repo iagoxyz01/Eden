@@ -55,7 +55,10 @@ def _knot(drawing: Drawing, pose: str) -> _Knot:
     ahead = (x - hips[0]) * spine[1] - (y - hips[1]) * spine[0]
     if pose in _TURNED:
         ahead = -ahead
-    belt = (drawing.stuff == MADE_OF.index("belt")) & (np.abs(up) < 0.16) & (np.abs(ahead) < 0.22)
+    sash = drawing.stuff == MADE_OF.index("belt")
+    belt = sash & (np.abs(up) < 0.16) & (np.abs(ahead) < 0.22)
+    if belt.sum() <= 40:  # who leans back in a kick has it higher
+        belt = sash & (np.abs(up) < 0.3) & (np.abs(ahead) < 0.3)
     high, front = 0.045, 0.04
     found = waist_of(up, ahead, belt)
     if found is not None and found[1] > 0.05:

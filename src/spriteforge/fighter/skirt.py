@@ -239,7 +239,8 @@ def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
     line = (0.0016 + 0.0052 * open_) * scale / np.maximum(reach * max(last - first, 0.3) * wide, 1)
     tone[(across < line) & (part > start - 0.04) & (fold > 0)] = 0.24
     if last - first < 2.2:  # below the sash lies its shade, but not on a lifted leg
-        tone[(part < 0.42 + 0.03 * np.sin(u * 23)) & (u > 0.02)] *= 0.86
+        hem = float(np.median(longest[np.unique(slot[below])]))
+        tone[(reach < hem * (0.36 + 0.015 * np.sin(u * 23))) & (u > 0.02)] *= 0.86
     thick = odd(0.0034 * scale * _SCALE)
     tone[solid & ~shrink(np.pad(solid, 9), 2 * thick + 1)[9:-9, 9:-9]] = 0.16
     # Shade leans to blue and light to yellow, as in the painted clothes.
