@@ -38,7 +38,7 @@ export async function levels(view) {
     placeLabel.hidden = whoLabel.hidden = !now.scenes;
     bossLabel.hidden = !now.boss;
     heroLabel.hidden = Boolean(now.scenes && who.value);
-    hero.placeholder = now.scenes ? "raposa ninja com katana no deserto" : "nave espacial verde";
+    hero.placeholder = now.genre === "rpg_turnos" ? "mago de barba branca; ninja com katana; arqueira elfa" : now.scenes ? "raposa ninja com katana no deserto" : "nave espacial verde";
   };
   game.onchange = who.onchange = fit;
   fit();
@@ -68,7 +68,7 @@ export async function levels(view) {
       if (address) URL.revokeObjectURL(address);
       address = URL.createObjectURL(file);
       const frame = el("iframe", { src: address, title: "Fase jogável", allow: "autoplay; fullscreen",
-        style: "width:100%;aspect-ratio:1.5;min-height:360px;border:1px solid var(--seam);display:block" });
+        style: `width:100%;aspect-ratio:${last.genre === "rpg_turnos" ? 1.05 : 1.5};min-height:${last.genre === "rpg_turnos" ? 640 : 360}px;border:1px solid var(--seam);display:block` });
       frame.onload = () => frame.focus();
       stage.replaceChildren(frame, el("div.bar", {},
         el("a.button", { href: address, download: `fase-${last.genre}.html` }, "Baixar a fase"),
@@ -81,6 +81,6 @@ export async function levels(view) {
     } finally { make.disabled = false; }
   };
   view.replaceChildren(el("h1", {}, "Fases"),
-    el("p.soft", {}, "Um jogo pequeno em pixel art, visto de lado, com o seu personagem."),
+    el("p.soft", {}, "Um jogo pequeno em pixel art, visto de lado, com o seu personagem. No RPG de turnos, separe até três heróis com ponto e vírgula."),
     el("div.two.left", {}, form, stage));
 }

@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDEN — Batalha por turnos</title>
+<style>
+:root { color-scheme: dark; --ground: #101014; --panel: #19181e; --line: #38343c; --text: #f0e7e1; --soft: #b3a9b0;
+  --accent: #ee7783; --life: #7bc96f; --mana: #6fa8f0; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--ground); color: var(--text);
+  font: 16px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; }
+header { width: 100%; max-width: 1344px; display: flex; align-items: center; gap: .5rem; padding: .5rem 16px; }
+h1 { font-size: 1.1rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: .3rem .8rem; min-height: 44px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage { position: relative; width: min(100%, 1344px, (100dvh - 250px) * 1.75); min-width: min(100%, 420px); overflow: hidden; }
+canvas { width: 100%; display: block; image-rendering: pixelated; background: #000; touch-action: manipulation; }
+#news { position: absolute; inset: 3% 12% auto; text-align: center; font-weight: 700; font-size: clamp(.9rem, 2.2vw, 1.4rem);
+  text-shadow: 0 2px 0 #000, 0 0 5px #000; pointer-events: none; }
+#card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .6rem; padding: 1rem;
+  text-align: center; background: rgba(12, 11, 15, .72); }
+#card h2 { font-size: clamp(1.3rem, 4.5vw, 2.6rem); line-height: 1.1; margin: 0; }
+#card p { margin: 0; max-width: 48ch; }
+#card button { background: var(--accent); border-color: var(--accent); color: #17090c; font-weight: 700; padding-inline: 1.6rem; }
+#desk { width: 100%; max-width: 1000px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; padding: 12px 16px; }
+#menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; min-height: 126px; }
+#menu p { grid-column: 1 / -1; margin: 0; color: var(--soft); }
+#menu button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+#menu small { color: var(--soft); white-space: nowrap; }
+#party { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; align-content: start; }
+#party li { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 3px 8px; border-left: 3px solid transparent;
+  font-variant-numeric: tabular-nums; }
+#party li.now { border-color: var(--accent); background: var(--panel); }
+#party li.out { opacity: .5; }
+#party b { grid-column: 1 / -1; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#party span { font-size: .82rem; color: var(--soft); }
+#party i { display: block; height: 6px; background: #37323a; }
+#party i::before { content: ""; display: block; height: 100%; width: var(--full); background: var(--tone); transition: width .25s; }
+#help { margin: 0; padding: 0 16px 12px; color: var(--soft); font-size: .9rem; text-align: center; }
+@media (max-width: 560px) { #desk { grid-template-columns: 1fr; } #party { grid-template-columns: repeat(3, 1fr); order: -1; }
+  #party li { grid-template-columns: 1fr; padding: 3px 6px; } }
+@media (max-height: 480px) and (orientation: landscape) { header, #help { display: none; }
+  body { flex-direction: row; align-items: flex-start; } #stage { width: min(58vw, 100dvh * 1.75); min-width: 0; flex: none; }
+  #desk { grid-template-columns: 1fr; padding: 6px 10px; } #menu button { min-height: 40px; }
+  #party { grid-template-columns: repeat(3, 1fr); } #party li { grid-template-columns: 1fr; padding: 2px 4px; } }
+@media (prefers-reduced-motion: reduce) { #party i::before { transition: none; } }
+</style>
+</head>
+<body>
+<header><h1 id="name"></h1><button id="sound" type="button">Desligar som</button></header>
+<div id="stage">
+  <canvas id="view" aria-label="Batalha por turnos"></canvas>
+  <div id="news" role="status"></div>
+  <div id="card" role="dialog" aria-live="polite"><h2></h2><p></p><button type="button"></button></div>
+</div>
+<div id="desk"><div id="menu"></div><ul id="party"></ul></div>
+<p id="help">Aperte Espaço ou toque na cena quando o sinal amarelo aparecer: o seu golpe fica mais forte, e o do inimigo, mais fraco.</p>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const [W, H] = DATA.view, FX = DATA.effects, STEP = 1 / 60, CUE = .32;
+const find = id => document.getElementById(id);
+const canvas = find("view"), ctx = canvas.getContext("2d");
+canvas.width = W; canvas.height = H;
+const PICTURES = {};
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---- sound ---- */
+let audio = null, quiet = false;
+function beep(from, to, seconds, type = "square", loud = .05) {
+  if (quiet || !audio) return;
+  const now = audio.currentTime, tone = audio.createOscillator(), gain = audio.createGain();
+  tone.type = type;
+  tone.frequency.setValueAtTime(from, now);
+  tone.frequency.exponentialRampToValueAtTime(to, now + seconds);
+  gain.gain.setValueAtTime(loud, now);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + seconds);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(now); tone.stop(now + seconds);
+}
+const SOUND = {
+  hit: () => beep(220, 90, .12, "sawtooth"), hurt: () => beep(300, 70, .25, "sawtooth", .07), good: () => beep(990, 1760, .12),
+  fogo: () => beep(160, 40, .4, "sawtooth", .08), gelo: () => beep(1500, 500, .35, "triangle", .07),
+  raio: () => beep(1200, 60, .3, "square", .05), cura: () => beep(520, 1040, .35, "triangle", .07),
+  shot: () => beep(720, 240, .09, "square", .03), fall: () => beep(140, 35, .4, "sawtooth", .08),
+  turn: () => beep(620, 740, .07, "triangle", .05),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, f, .22), i * 130)) };
+
+/* ---- pictures ---- */
+class Clip {
+  constructor(sheet, name) { this.sheet = sheet; this.name = ""; this.play(name ?? Object.keys(sheet.clips)[0], true); }
+  play(name, again = false) {
+    if (!(name in this.sheet.clips) || (name === this.name && !again)) return;
+    this.name = name; this.at = 0; this.ms = 0; this.done = false;
+  }
+  tick(dt) {
+    const { frames, loop } = this.sheet.clips[this.name];
+    this.ms += dt * 1000;
+    while (this.ms >= frames[this.at].ms) {
+      this.ms -= frames[this.at].ms;
+      if (this.at + 1 < frames.length) this.at++;
+      else if (loop) this.at = 0;
+      else { this.done = true; this.ms = 0; break; }
+    }
+  }
+  /* Seconds from the start of a clip to its first drawing that hits. */
+  until(name) {
+    const { frames } = this.sheet.clips[name], hit = frames.findIndex(f => f.hit);
+    return frames.slice(0, hit < 0 ? Math.ceil(frames.length / 2) : hit).reduce((sum, f) => sum + f.ms, 0) / 1000;
+  }
+  draw(x, y, way = 1) {
+    const s = this.sheet, f = s.clips[this.name].frames[this.at], px = way < 0 ? s.w - s.px : s.px;
+    ctx.save();
+    ctx.translate(Math.round(x) - px, Math.round(y) - s.py);
+    if (way < 0) { ctx.translate(s.w, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(PICTURES[s.image], f.x, f.y, s.w, s.h, 0, 0, s.w, s.h);
+    ctx.restore();
+  }
+}
+
+/* ---- the fight ---- */
+const HOME = [[130, 180], [66, 208], [124, 246]];
+const SPOTS = { 1: [[338, 226]], 2: [[318, 188], [366, 236]], 3: [[318, 182], [388, 208], [318, 246]],
+  4: [[306, 178], [384, 192], [316, 224], [392, 246]] };
+const AIR = 26;
+let g; // everything that changes during a game
+let pace = 1; // how many steps of the game each step of the clock takes
+
+class Fighter {
+  constructor(kind, side, x, y) {
+    Object.assign(this, { kind, side, x, y, home: [x, y], way: side === "party" ? 1 : -1, clip: new Clip(kind, "idle"),
+      life: kind.stats.health, mana: kind.stats.mana, guard: false, flash: 0, gone: 0, age: x / 50, boss: kind === DATA.boss, turns: 0 });
+  }
+  get alive() { return this.life > 0; }
+  get up() { return this.kind.flies && this.alive ? AIR + Math.sin(this.age * 2.5) * 4 : 0; }
+  get high() { return this.kind.py - this.kind.body[1]; }
+  get chest() { return this.y - this.up - this.high * .5; }
+  rest() { if (this.alive) this.clip.play(this.guard ? "block" : "idle"); }
+}
+const living = side => g[side].filter(f => f.alive);
+const rand = (from, to) => from + Math.random() * (to - from);
+
+/* Waiting happens in the time of the game, so a page in the background stops with it. */
+let waiting = [];
+const until = test => new Promise(ok => waiting.push({ test, ok }));
+const pause = seconds => { const end = g.time + seconds; return until(() => g.time >= end); };
+function walk(f, x, y, seconds) {
+  const [x0, y0] = [f.x, f.y], start = g.time;
+  return until(() => {
+    const u = Math.min(1, (g.time - start) / seconds), e = u * u * (3 - 2 * u);
+    f.x = x0 + (x - x0) * e; f.y = y0 + (y - y0) * e;
+    return u >= 1;
+  });
+}
+function say(words) { find("news").textContent = words; }
+function number(f, words, colour) { g.numbers.push({ x: f.x, y: f.chest - f.high * .35, words, colour, age: 0 }); }
+function show(name, f) { g.effects.push({ clip: new Clip(FX[name]), x: f.x, y: f.chest + 48 - (96 - FX[name].py), age: 0 }); }
+
+/* The sign appears just before the blow, and one press while it shows counts. */
+function cue(at, target) { g.cue = { from: at - CUE, to: at + .06, target, pressed: null }; }
+function press() {
+  if (g?.cue && g.cue.pressed === null) { g.cue.pressed = g.time >= g.cue.from && g.time <= g.cue.to; if (g.cue.pressed) SOUND.good(); }
+}
+const timed = () => { const good = g.cue?.pressed === true; g.cue = null; return good; };
+
+function wound(from, to, force, element, good) {
+  let harm = force * rand(.92, 1.08), note = "";
+  if (from.side === "party") {
+    if (element && to.kind.weak === element) { harm *= 1.6; note = "Fraqueza! "; }
+    if (good) { harm *= 1.3; note ||= "Boa! "; }
+  } else {
+    if (to.guard) harm *= .45;
+    if (good) { harm *= .6; note = "Aparou! "; }
+  }
+  harm = Math.max(1, Math.round(harm));
+  to.life = Math.max(0, to.life - harm);
+  to.flash = .14; g.shake = harm > 40 ? .25 : .1;
+  number(to, note + harm, to.side === "party" ? "#ff9d8f" : note ? "#ffe27a" : "#ffffff");
+  from.side === "party" ? SOUND.hit() : SOUND.hurt();
+  if (to.alive) { if (!to.guard) to.clip.play("hurt", true); }
+  else { to.clip.play("death", true); SOUND.fall(); if (to.boss) show("explosao", to); }
+  board();
+}
+function heal(to, much) {
+  const more = Math.min(Math.round(much), to.kind.stats.health - to.life);
+  to.life += more; number(to, "+" + more, "#9be28b"); show("cura", to); SOUND.cura(); board();
+}
+const settled = targets => until(() => targets.every(t => !["hurt", "death"].includes(t.clip.name) || t.clip.done))
+  .then(() => targets.forEach(t => t.rest()));
+
+/* One blow: walk up to the target, or stay and shoot. */
+async function strike(f, targets, { force, clip = "attack", effect = "corte", element = "" }) {
+  const far = f.kind.shoots, aim = targets[Math.floor(targets.length / 2)], many = targets.length > 1;
+  f.guard = false;
+  if (!far) {
+    const reach = many ? 78 : 20 + (f.kind.w + aim.kind.w) * .16;
+    f.clip.play("walk");
+    await walk(f, aim.home[0] - f.way * reach, many ? 214 : aim.home[1] + (aim.kind.flies ? 0 : 1), .38);
+  }
+  const wait = f.clip.until(clip), flight = far ? .28 : 0;
+  f.clip.play(clip, true);
+  cue(g.time + wait + flight, aim);
+  await pause(wait);
+  if (far) {
+    SOUND.shot();
+    for (const t of targets) g.shots.push({ clip: new Clip(FX.projetil), from: [f.x + f.way * 24, f.chest], to: t, start: g.time, last: flight });
+    await pause(flight);
+  }
+  const good = timed();
+  for (const t of targets) { if (f.side === "party") show(effect, t); wound(f, t, force, element, good); }
+  await until(() => f.clip.done || f.clip.sheet.clips[f.clip.name].loop);
+  if (!far) { f.clip.play("walk"); await walk(f, ...f.home, .32); }
+  f.rest();
+  await settled(targets);
+}
+async function spell(f, skill, targets) {
+  const helps = skill.aim === "ally" || skill.aim === "party", wait = f.clip.until("cast");
+  f.guard = false; f.clip.play("cast", true);
+  if (!helps) cue(g.time + wait + .22, targets[0]);
+  await pause(wait);
+  if (helps) targets.forEach(t => heal(t, f.kind.stats.magic * skill.force));
+  else {
+    SOUND[skill.effect]?.(); targets.forEach(t => show(skill.effect, t));
+    await pause(.22);
+    const good = timed();
+    targets.forEach(t => wound(f, t, f.kind.stats.magic * skill.force, skill.element, good));
+  }
+  await until(() => f.clip.done);
+  f.rest();
+  await settled(targets);
+  await pause(.15);
+}
+async function act(f, { what, skill, targets }) {
+  if (what === "attack") { say(`${f.kind.name} ataca`); return strike(f, targets, { force: f.kind.stats.power }); }
+  if (what === "guard") { say(`${f.kind.name} se defende`); f.guard = true; f.mana = Math.min(f.kind.stats.mana, f.mana + 4); board(); f.rest(); return pause(.45); }
+  if (what === "potion") {
+    say(`${f.kind.name} usa uma poção`); g.potions--; f.clip.play("drink", true);
+    await pause(.5); targets.forEach(t => heal(t, t.kind.stats.health * .5));
+    await until(() => f.clip.done); f.rest(); return;
+  }
+  say(`${f.kind.name}: ${skill.name}`); f.mana -= skill.cost; board();
+  if (skill.clip === "cast") return spell(f, skill, targets);
+  return strike(f, targets, { force: f.kind.stats.power * skill.force, clip: skill.clip, effect: skill.effect, element: skill.element });
+}
+async function enemy(f) {
+  const party = living("party"), power = f.kind.stats.power;
+  f.turns++;
+  if (f.boss && f.turns % 3 === 0) { say(`${f.kind.name} ataca o grupo todo`); return strike(f, party, { force: power * .8 }); }
+  /* It goes a little more often for the weakest. */
+  const weakest = party.reduce((a, b) => (a.life < b.life ? a : b)), to = Math.random() < .25 ? weakest : party[Math.floor(Math.random() * party.length)];
+  say(`${f.kind.name} ataca ${to.kind.name}`);
+  return strike(f, [to], { force: power });
+}
+
+/* ---- choosing ---- */
+let answer = null; // takes the choice of the menu that is open
+function menu(title, options, back) {
+  const box = find("menu"), p = document.createElement("p");
+  p.textContent = title;
+  const buttons = options.map(({ label, note, off, pick, mark }) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.append(label); b.disabled = Boolean(off);
+    if (note) { const s = document.createElement("small"); s.textContent = note; b.append(s); }
+    b.onclick = pick;
+    b.onfocus = b.onpointerenter = () => { g.marks = mark ?? []; };
+    return b;
+  });
+  if (back) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Voltar"; b.id = "back"; b.onclick = back; b.onfocus = () => { g.marks = []; }; buttons.push(b); }
+  box.replaceChildren(p, ...buttons);
+  buttons.find(b => !b.disabled)?.focus({ preventScroll: true });
+}
+function choose(f) {
+  return new Promise(ok => {
+    const done = order => { answer = null; g.marks = []; find("menu").replaceChildren(); ok(order); };
+    const one = (what, side, skill) => {
+      const list = living(side);
+      if (side === "foes" && list.length === 1) return done({ what, skill, targets: list });
+      answer = t => { if (list.includes(t)) done({ what, skill, targets: [t] }); };
+      menu(side === "foes" ? "Em quem?" : "Quem recebe?", list.map(t => ({ label: t.label, mark: [t], pick: () => done({ what, skill, targets: [t] }),
+        note: side === "party" ? `${t.life}/${t.kind.stats.health}` : "" })), first);
+    };
+    const skills = () => menu(`${f.kind.name}: habilidades`, f.kind.skills.map(skill => {
+      const all = skill.aim === "foes" ? living("foes") : skill.aim === "party" ? living("party") : null;
+      return { label: skill.name, note: `${skill.cost} PM`, off: f.mana < skill.cost, mark: all ?? [],
+        pick: () => all ? done({ what: "skill", skill, targets: all }) : one("skill", skill.aim === "ally" ? "party" : "foes", skill) };
+    }), first);
+    const first = () => {
+      answer = t => { if (t.side === "foes" && t.alive) done({ what: "attack", targets: [t] }); };
+      menu(`O que ${f.kind.name} faz?`, [{ label: "Atacar", pick: () => one("attack", "foes") },
+        { label: "Habilidades", pick: () => { answer = null; skills(); }, off: !f.kind.skills.length },
+        { label: "Defender", note: "+4 PM", pick: () => done({ what: "guard", targets: [f] }) },
+        { label: "Poção", note: `${g.potions}`, off: !g.potions, pick: () => one("potion", "party") }]);
+    };
+    first();
+  });
+}
+function board() {
+  find("party").replaceChildren(...g.party.map(f => {
+    const li = document.createElement("li"), b = document.createElement("b");
+    li.className = (f === g.now ? "now " : "") + (f.alive ? "" : "out"); b.textContent = f.kind.name; li.append(b);
+    for (const [word, now, most, tone] of [["PV", f.life, f.kind.stats.health, "life"], ["PM", f.mana, f.kind.stats.mana, "mana"]]) {
+      const s = document.createElement("span"), i = document.createElement("i");
+      s.textContent = `${word} ${now}/${most}`; i.style.setProperty("--full", 100 * now / most + "%"); i.style.setProperty("--tone", `var(--${tone})`);
+      s.append(i); li.append(s);
+    }
+    return li;
+  }));
+}
+
+/* ---- from the first wave to the boss ---- */
+function begin() {
+  waiting = []; answer = null;
+  g = { state: "ready", time: 0, party: DATA.party.map((k, n) => new Fighter(k, "party", ...HOME[n])), foes: [], potions: DATA.potions,
+    now: null, marks: [], numbers: [], effects: [], shots: [], cue: null, shake: 0, road: 0, wave: 0, rounds: 0 };
+  arrive(0); board(); find("menu").replaceChildren(); say("");
+}
+function arrive(n) {
+  const kinds = n < DATA.waves.length ? DATA.waves[n].map(i => DATA.foes[i]) : [DATA.boss];
+  g.wave = n;
+  g.foes = kinds.map((k, i) => new Fighter(k, "foes", ...SPOTS[kinds.length][i]));
+  const seen = {};
+  for (const f of g.foes) { // two of a kind get a letter
+    const same = kinds.filter(k => k === f.kind).length, i = seen[f.kind.name] = (seen[f.kind.name] ?? 0) + 1;
+    f.label = f.kind.name + (same > 1 ? " " + "ABCD"[i - 1] : "");
+  }
+  for (const f of g.party) f.label = f.kind.name;
+}
+async function onward() {
+  say("O grupo segue em frente"); g.now = null;
+  for (const f of g.party) {
+    if (!f.alive) { f.life = 1; }
+    f.guard = false;
+    f.life = Math.min(f.kind.stats.health, f.life + Math.round(f.kind.stats.health * .3));
+    f.mana = Math.min(f.kind.stats.mana, f.mana + Math.round(f.kind.stats.mana * .3));
+    f.clip.play("walk");
+  }
+  board();
+  arrive(g.wave + 1);
+  const start = g.time, long = 1.9, road = g.road;
+  await until(() => {
+    const u = Math.min(1, (g.time - start) / long);
+    g.road = road + u * W;
+    for (const f of g.foes) f.x = f.home[0] + (1 - u) * W;
+    return u >= 1;
+  });
+  g.party.forEach(f => f.rest());
+}
+async function fight() {
+  const mine = g, over = () => g !== mine || !living("foes").length || !living("party").length;
+  for (;;) {
+    say(g.wave < DATA.waves.length ? `Combate ${g.wave + 1} de ${DATA.waves.length + 1}` : `Chefe: ${DATA.boss.name}`);
+    await pause(.9);
+    while (!over()) {
+      g.rounds++;
+      const order = [...g.party, ...g.foes].map(f => [f, f.kind.stats.speed + rand(0, 3)]).sort((a, b) => b[1] - a[1]).map(([f]) => f);
+      for (const f of order) {
+        if (!f.alive || over()) continue;
+        g.now = f; board();
+        if (f.side === "party") { f.guard = false; f.rest(); SOUND.turn(); say(""); await act(f, await choose(f)); }
+        else await enemy(f);
+        g.now = null; board();
+        await pause(.12);
+      }
+    }
+    if (g !== mine) return;
+    await pause(.6);
+    if (!living("party").length) { g.state = "lost"; return card(); }
+    if (g.wave >= DATA.waves.length) break;
+    await onward();
+  }
+  for (const f of living("party")) f.clip.play("victory", true);
+  SOUND.win(); say("");
+  await pause(1.4);
+  g.state = "won"; card();
+}
+
+/* ---- one step and one drawing ---- */
+function step(dt) {
+  g.time += dt; g.shake -= dt;
+  for (const f of [...g.party, ...g.foes]) { f.clip.tick(dt); f.age += dt; f.flash -= dt; if (!f.alive && f.clip.done) f.gone += dt; }
+  for (const e of g.effects) { e.clip.tick(dt); e.age += dt; }
+  g.effects = g.effects.filter(e => !e.clip.done && e.age < .8);
+  for (const n of g.numbers) n.age += dt;
+  g.numbers = g.numbers.filter(n => n.age < 1.1);
+  for (const s of g.shots) s.clip.tick(dt);
+  g.shots = g.shots.filter(s => g.time < s.start + s.last);
+  if (g.cue && g.time > g.cue.to + .5) g.cue = null;
+  const now = waiting; waiting = [];
+  for (const w of now) if (w.test()) w.ok(); else waiting.push(w);
+}
+function shadow(f) {
+  const wide = (f.kind.body[2] - f.kind.body[0]) * (f.kind.flies ? .3 : .42);
+  ctx.fillStyle = "rgba(10, 8, 20, .3)";
+  for (let y = -3; y <= 3; y++) { const w = Math.round(wide * Math.sqrt(1 - (y / 4) ** 2)); ctx.fillRect(Math.round(f.x) - w, Math.round(f.y) + y, w * 2, 1); }
+}
+function draw() {
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < DATA.layers; i++) {
+    const p = PICTURES["back" + i], way = Math.round(g.road * (.05 + .55 * i / DATA.layers)) % p.width;
+    for (let x = -way; x < W; x += p.width) ctx.drawImage(p, x, 0);
+  }
+  ctx.save();
+  if (g.shake > 0 && !calm) ctx.translate(Math.round(Math.sin(g.time * 90) * 2), 0);
+  for (let x = -Math.round(g.road) % W; x < W; x += W) ctx.drawImage(PICTURES.floor, x, DATA.floor);
+  const all = [...g.party, ...g.foes].filter(f => f.side === "party" || f.gone < .5).sort((a, b) => a.y - b.y);
+  all.forEach(shadow);
+  for (const f of all) {
+    if (f.gone > 0 && f.side === "foes" && Math.floor(f.gone * 16) % 2) continue;
+    if (f.flash > 0) ctx.filter = "brightness(1.9)";
+    f.clip.draw(f.x, f.y - f.up, f.way);
+    ctx.filter = "none";
+  }
+  for (const f of all) {
+    if (f.side === "foes" && f.alive) bar(f);
+    if (g.marks.includes(f) || (g.now === f && f.side === "party" && answer)) arrow(f, g.marks.includes(f) ? "#ffe27a" : "#ffffff");
+  }
+  for (const s of g.shots) {
+    const u = (g.time - s.start) / s.last;
+    s.clip.draw(s.from[0] + (s.to.x - s.from[0]) * u, s.from[1] + (s.to.chest - s.from[1]) * u, s.to.side === "foes" ? 1 : -1);
+  }
+  for (const e of g.effects) e.clip.draw(e.x, e.y);
+  if (g.cue && g.time >= g.cue.from && g.time <= g.cue.to) star(g.cue.target, g.cue.pressed);
+  ctx.textAlign = "center"; ctx.font = "bold 12px system-ui, sans-serif"; ctx.lineJoin = "round";
+  for (const n of g.numbers) {
+    const y = n.y - Math.min(1, n.age * 3) * 14, x = Math.max(34, Math.min(W - 34, n.x));
+    ctx.strokeStyle = "#17131c"; ctx.lineWidth = 3; ctx.strokeText(n.words, x, y); ctx.fillStyle = n.colour; ctx.fillText(n.words, x, y);
+  }
+  ctx.restore();
+}
+function bar(f) {
+  const w = f.boss ? 90 : 34, x = Math.round(f.x - w / 2), y = Math.min(H - 5, Math.round(f.y - f.up) + 5);
+  ctx.fillStyle = "#17131c"; ctx.fillRect(x - 1, y - 1, w + 2, 5);
+  ctx.fillStyle = "#ee7783"; ctx.fillRect(x, y, Math.ceil(w * f.life / f.kind.stats.health), 3);
+}
+function arrow(f, colour) {
+  const x = Math.round(f.x), y = Math.round(f.y - f.up - f.high - 8 + Math.sin(g.time * 7) * 2);
+  for (const [c, grow] of [["#17131c", 1], [colour, 0]]) { ctx.fillStyle = c; for (let i = 0; i < 6 + grow; i++) ctx.fillRect(x - 5 + i - grow, y - 6 + i - grow, 11 - i * 2 + grow * 2, 1 + grow); }
+}
+function star(f, pressed) {
+  const x = Math.round(f.x), y = Math.round(f.chest), r = pressed ? 15 : 11;
+  for (const [c, k] of [["#17131c", 2], [pressed ? "#ffffff" : "#ffd84a", 0]]) {
+    ctx.fillStyle = c; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const d = i % 2 ? r * .34 + k : r + k, a = i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    ctx.fill();
+  }
+}
+
+/* ---- screens and controls ---- */
+function card() {
+  const [big, words, button] = { ready: [DATA.title, `${DATA.party.map(p => p.name).join(", ")} contra ${DATA.boss.name}. Escolha um golpe por vez e descubra a fraqueza de cada inimigo.`, "Lutar"],
+    won: ["Vitória!", `O grupo venceu em ${g.rounds} rodadas.`, "Lutar de novo"],
+    lost: ["O grupo caiu", "Use a defesa e as poções, e tente outra vez.", "Tentar de novo"] }[g.state] ?? [];
+  const box = find("card");
+  box.hidden = !big;
+  if (!big) return;
+  box.querySelector("h2").textContent = big; box.querySelector("p").textContent = words;
+  box.querySelector("button").textContent = button; box.querySelector("button").focus({ preventScroll: true });
+}
+function go() {
+  audio ??= window.AudioContext ? new AudioContext() : null;
+  audio?.resume();
+  if (g.state !== "ready") begin();
+  g.state = "play"; card(); fight();
+}
+function mute() { quiet = !quiet; find("sound").textContent = quiet ? "Ligar som" : "Desligar som"; }
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "KeyM") return mute();
+  if (g?.state !== "play") return;
+  const buttons = [...find("menu").querySelectorAll("button:not(:disabled)")], at = buttons.indexOf(document.activeElement);
+  const move = { ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: -1, KeyA: -1, ArrowUp: -2, KeyW: -2 }[e.code];
+  if (!buttons.length) { if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) press(); } }
+  else if (move) { e.preventDefault(); const to = at + move; buttons[at < 0 ? 0 : to >= 0 && to < buttons.length ? to : (to + buttons.length) % buttons.length].focus(); }
+  else if (e.code === "Escape" || e.code === "Backspace") find("back")?.click();
+  else if (at < 0 && (e.code === "Space" || e.code === "Enter")) { e.preventDefault(); buttons[0].focus(); }
+});
+canvas.addEventListener("pointerdown", e => {
+  if (g?.state !== "play") return;
+  if (!answer) return press();
+  const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  const hit = [...g.foes, ...g.party].filter(f => f.alive && Math.abs(x - f.x) < Math.max(22, f.kind.w * .3) && y < f.y + 8 && y > f.y - f.up - f.high - 8)
+    .sort((a, b) => Math.hypot(x - a.x, y - a.chest) - Math.hypot(x - b.x, y - b.chest))[0];
+  if (hit) answer(hit);
+});
+find("sound").onclick = mute;
+find("card").querySelector("button").onclick = go;
+
+let last = 0, rest = 0;
+function loop(now) {
+  rest = Math.min(.1, rest + (now - last) / 1000); last = now;
+  for (; rest >= STEP; rest -= STEP) for (let i = 0; i < pace; i++) step(STEP);
+  draw(); requestAnimationFrame(loop);
+}
+(async () => {
+  find("name").textContent = DATA.title; document.title = "EDEN — " + DATA.title;
+  await Promise.all(Object.entries(DATA.images).map(async ([name, url]) => {
+    const picture = new Image(); picture.src = url; await picture.decode(); PICTURES[name] = picture;
+  }));
+  begin(); card(); last = performance.now(); document.body.dataset.ready = "yes"; requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

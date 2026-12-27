@@ -19,6 +19,8 @@ from spriteforge import race
 from spriteforge.animation.poses import BUILTIN, get_animation
 from spriteforge.backends.base import BackendUnavailable, GenerationBackend
 from spriteforge.backends.registry import create_backend
+from spriteforge.battle import GENRE as TURNS
+from spriteforge.battle import battle_pack, battle_page
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.base import sha256_bytes, sha256_json, slugify
@@ -115,6 +117,12 @@ UNKNOWN = "O texto não cita um tipo de personagem conhecido; usei um humanoide 
 
 class Cancelled(Exception):
     pass
+
+
+def _playable(spec: CharacterSpec | None) -> str:
+    """The kind of game that a character plays when none is asked for."""
+    own = spec.genre if spec else None
+    return own if own in LEVELS or own == TURNS else "plataforma"
 
 
 def _silent(fraction: float, message: str) -> None:
@@ -1158,7 +1166,9 @@ class SpriteForge:
     def level(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None,
               scene: str = "", seed: int = 1, foes: str = "", boss: str = "") -> str:
         """An HTML page with a level to play. A character plays the one of its own kind of game."""
-        genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
+        genre = genre or _playable(spec)
+        if genre == TURNS:
+            return battle_page(hero, spec, scene, seed, foes, boss)
         if genre == race.GENRE:
             if spec is not None:
                 raise ValueError("this level is for a vehicle: describe it in the text")
@@ -1166,16 +1176,18 @@ class SpriteForge:
                 raise ValueError("the race has one track, with no place or enemies to choose")
             return race.race_page(hero)
         if genre not in LEVELS:
-            raise NotFound(
-                f"no level for {genre!r}; there are levels for: {', '.join((*LEVELS, race.GENRE))}")
+            known = ", ".join((*LEVELS, TURNS, race.GENRE))
+            raise NotFound(f"no level for {genre!r}; there are levels for: {known}")
         return level_page(genre, hero, spec, scene, seed, foes, boss)
 
     def level_pack(self, genre: str = "", hero: str = "", spec: CharacterSpec | None = None,
                    scene: str = "", seed: int = 1, foes: str = "", boss: str = "") -> bytes:
         """The same level as a ZIP with the plan in JSON and the images, for a game engine."""
-        genre = genre or (spec.genre if spec and spec.genre in LEVELS else None) or "plataforma"
+        genre = genre or _playable(spec)
+        if genre == TURNS:
+            return battle_pack(hero, spec, scene, seed, foes, boss)
         if genre not in LEVELS:
-            raise NotFound(f"no level pack for {genre!r}; there are for: {', '.join(LEVELS)}")
+            raise NotFound(f"no level pack for {genre!r}; there are for: {', '.join((*LEVELS, TURNS))}")
         return level_pack(genre, hero, spec, scene, seed, foes, boss)
 
     def summary(

@@ -15,6 +15,7 @@ from spriteforge import __version__, cli_production
 from spriteforge.animation.poses import BUILTIN, CORE, describe
 from spriteforge.backends.base import BackendUnavailable
 from spriteforge.backends.registry import choose_backend, download_models, list_backends
+from spriteforge.battle import GENRE as TURNS
 from spriteforge.casting import cast as cast_of
 from spriteforge.config import Settings
 from spriteforge.domain.animation_spec import AnimationSpec
@@ -344,8 +345,8 @@ def make_level(
     import webbrowser
 
     name = _genre(genre) if genre else ""
-    if name and name not in (*LEVELS, RACE):
-        raise typer.BadParameter(f"há fases para: {', '.join((*LEVELS, RACE))}")
+    if name and name not in (*LEVELS, TURNS, RACE):
+        raise typer.BadParameter(f"há fases para: {', '.join((*LEVELS, TURNS, RACE))}")
     forge = _forge()
     spec = forge.workspace.load_character(character) if character else None
     try:
