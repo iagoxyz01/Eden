@@ -56,6 +56,15 @@ ENCHANTED = [
 _KIMONO = (r"(?:mulher|menina|moca|garota|dama|senhora|princesa)\b.*\b(?:quimono|kimono)|"
            r"(?:woman|girl|lady)\b.*\bkimono")
 PEOPLE: list[tuple[str, Changes]] = [
+    (r"necromant|necromancer", {
+        "outfit": "robe", "headgear": "hood", "cloth": "#3a3350", "hat": "#2c2740", "skin": "#cfc8cc",
+        "glow": "#7dff8a", "eye": "#3fbf5a", "weapon": "staff", "extras": ["skull_staff"]}),
+    (r"(?:garota|menina)s? magicas?|magical girl|mahou shoujo", {
+        "outfit": "dress", "hair": "twintails", "cloth": "#f08ab8", "cape_color": "#f7e06a",
+        "boots": "#f4f1f4", "glow": "#ffe07a", "weapon": "scepter"}),
+    (r"\bmonges? (?:careca|budista|shaolin|guerreiro|tibetano)|shaolin|buddhist monk|warrior monk", {
+        "outfit": "robe", "cloth": "#e08a2e", "hair": "none", "extras": ["scarf"], "scarf": "#a8482a",
+        "weapon": "none"}),
     (r"(?:cientista|professor|doutor|inventor)[a]? (?:malu[cq]\w+|louc[oa]|do mal)|"
      r"mad (?:scientist|doctor)", {
         "outfit": "coat", "headgear": "goggles", "hair": "spiky", "hair_color": "#e9e6ee",
@@ -620,6 +629,7 @@ EXTRAS = [
     (r"ghillie|roupa de folhas|camuflad[oa] (?:de|com) folhas", "ghillie"),
     (r"(?:meio|metade) (?:robo|maquina)|rosto (?:metade )?(?:de metal|metalico)|half (?:robot|machine)",
      "cyborg"),
+    (r"(?:cajado|bastao) (?:de|com) (?:caveira|cranio|osso)|skull staff", "skull_staff"),
     (r"capa (?:\w+ )?(?:rasgad|esfarrapad|velha)\w*|"
      r"(?:torn|ragged|tattered) (?:cape|cloak)", "torn_cape"),
     (r"(?:camisa|camiseta|blusa|roupas?|vestes?|vestido|casaco|trapos?)(?: \w+)? "
@@ -682,6 +692,8 @@ _ANIMALS = [
         "skin": "#4b8a4c", "hair": "#2f5f3c", "belly": "#d9d79a", "eye": "#e8b52a"}),
     (r"lagart[oa]|iguana|camaleao|lizard", "lizard", {
         "skin": "#4f9a5a", "hair": "#c9793a", "belly": "#d8d08e", "eye": "#e8b52a"}),
+    (r"dragao|dragoes|dragon", "lizard", {
+        "skin": "#c9482f", "hair": "#f0d8a0", "belly": "#f2c98a", "eye": "#ffd23a", "wing": "#8c2f3a"}),
     (r"tartarugas?|jabuti|cagado|turtle|tortoise", "turtle", {
         "skin": "#6aa84a", "hair": "#3f7038", "belly": "#d8cf8a", "eye": "#241c33",
         "cape": "#4f7a34", "stripe": "#d8cf8a"}),
@@ -719,7 +731,8 @@ def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
         if found:
             return rest, face, {
                 "tail": face not in ("bird", "frog", "rabbit", "turtle"),
-                **({"extras": ["shell"]} if face == "turtle" else {})}, colours
+                **({"extras": ["shell"]} if face == "turtle" else {}),
+                **({"wings": "bat", "headgear": "horns"} if "wing" in colours else {})}, colours
     return None
 
 
@@ -755,12 +768,44 @@ ELEMENTS = [
 def element(text: str) -> tuple[str, str] | None:
     """The main colour and the glow of "mago de gelo" or "golem de lava"."""
     beings = r"(?:mag[oa]|feiticeir[oa]|brux[oa]|golem|dragao|slime|elemental|espirito|serpente|cobra|"\
-             r"aranha|demonio|hidra|lobo|rei|rainha|cavaleir[oa])"
+             r"aranha|demonio|hidra|lobo|rei|rainha|cavaleir[oa]|guerreir[oa]|ninja|samurai|arqueir[oa]|princesa)"
     for words, main, glow in ELEMENTS:
         if re.search(rf"\b{beings} d[eoa]s? (?:{words})\b|"
                      rf"\b(?:{words}) (?:mage|wizard|golem|dragon|witch)\b",
                      text):
             return main, glow
+    return None
+
+
+# Whose very body is the element: skin, hair, and how the hair stands.
+_MADE_OF = [
+    (r"gelo|ice", "crystal", {
+        "skin": "#9fd8f0", "hair": "#e4f8ff", "pants": "#3f7fae", "boots": "#6fb4dc"}),
+    (r"fogo|chamas|lava|magma|fire", "flame", {
+        "skin": "#d9502c", "hair": "#ff8a2e", "glow": "#ffe06a", "pants": "#6a2430", "boots": "#a83226",
+        "eye": "#fff0a0"}),
+    (r"agua|water", "long", {
+        "skin": "#5ab0e8", "hair": "#a4e4ff", "pants": "#2a62a8", "boots": "#3f88cc"}),
+    (r"cristal|crystal", "crystal", {
+        "skin": "#b79ae8", "hair": "#efe0ff", "pants": "#5a3f98", "boots": "#8a6fd0"}),
+    (r"sombras?|trevas|shadow", "flame", {
+        "skin": "#3a3350", "hair": "#2a2440", "glow": "#7a4fd0", "pants": "#241f36", "boots": "#2a2440",
+        "eye": "#e0b0ff"}),
+    (r"areia|sand", "short", {
+        "skin": "#d8b070", "hair": "#b08848", "pants": "#8a6636", "boots": "#b08848"}),
+    (r"ouro|gold", "short", {
+        "skin": "#e8b83a", "hair": "#c08a24", "pants": "#a87420", "boots": "#c8962a"}),
+]
+
+
+def made_of(text: str) -> tuple[Changes, dict[str, str]] | None:
+    """The looks of a man of ice or a girl of fire. A wizard of ice only wears its colours."""
+    who = r"(?:home[mn]s?|mulher(?:es)?|menin[oa]|garot[oa]|rapaz|moca|pessoa|gente|humano|humanoide)"
+    for words, hair, colours in _MADE_OF:
+        if re.search(rf"\b{who}(?: feit[oa])?(?: de |-| )(?:{words})\b|"
+                     rf"\b(?:{words})[ -](?:man|woman|boy|girl|person)\b", text):
+            return {"outfit": "bare", "hair": hair, "weapon": "none"}, {
+                **colours, "gold": colours["pants"]}
     return None
 
 
@@ -887,7 +932,8 @@ def said(text: str) -> Changes:
         out["extras"] = extras
     wings = re.search(r"\basas?\b|\bwings?\b|\balad[oa]", text)
     if wings and not re.search(r"\b(?:sem|without|no) $", text[: wings.start()]):
-        out["wings"] = "bat" if re.search(r"morcego|\bbat\b|demoni|demon|diab|dragao|vampir",
+        out["wings"] = "butterfly" if re.search(r"borboleta|libelula|\bfada|butterfly|fairy", text) \
+            else "bat" if re.search(r"morcego|\bbat\b|demoni|demon|diab|dragao|vampir",
                                           text) else "feather"
     # In "espada gigante" the sword is the giant, not the one who holds it.
     body = re.sub(rf"\b(?:{_THINGS})s? (?:muito )?(?:gigante|enorme|forte)s?\b", " ", text)
