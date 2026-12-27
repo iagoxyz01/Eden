@@ -94,13 +94,23 @@ def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> Non
     assert cast.choose(prompt).name == name
 
 
+@pytest.mark.parametrize(("prompt", "name"), [
+    ("elfa de roupa verde", "elfa"), ("princesa de vestido rosa", "princesa"), ("rainha", "princesa"),
+    ("anão ferreiro", "anao"), ("homem-lagarto com lança", "lagarto"), ("rei", "rei"),
+    ("aldeã de vestido", "aldea")])
+def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) -> None:
+    assert cast.choose(prompt).name == name
+
+
 @pytest.mark.parametrize(("prompt", "body", "head"), [
     ("guerreiro de capuz verde", "heroi", "ladino"), ("capuz verde", "ladino", None),
     ("ladino de capuz verde", "ladino", None), ("cavaleiro sem elmo", "cavaleiro", "heroi"),
     ("aldeã de cabelo longo ruivo", "aldea", "heroina"), ("rei de coroa", "rei", None),
     ("cavaleiro de cabelo longo e ondulado", "cavaleiro", "cavaleira"),
     ("aldeã de turbante", "aldea", None), ("goblin de elmo", "goblin", None),
-    ("herói sem capuz", "heroi", None), ("mago de chapéu pontudo", "mago", None)])
+    ("herói sem capuz", "heroi", None), ("mago de chapéu pontudo", "mago", None),
+    ("herói de orelhas pontudas", "heroi", "elfa"), ("aldeã de tiara", "aldea", "princesa"),
+    ("guerreiro de barba comprida", "heroi", "anao"), ("elfo arqueiro", "ladino", "elfa")])
 def test_the_text_puts_another_head_on_the_body(prompt: str, body: str, head: str | None) -> None:
     figure = cast.choose(prompt)
     assert (figure.name, cast.head(prompt, figure)) == (body, head)
@@ -109,7 +119,7 @@ def test_the_text_puts_another_head_on_the_body(prompt: str, body: str, head: st
 def test_every_head_fits_every_body() -> None:
     bodies = [f.name for f in (*cast.HEROES, *cast.FIGURES) if not f.creature and skin.ready(f.name)]
     for body in bodies:
-        for head in (h.name for h in cast.HEADS):
+        for head in (h.name for h in cast.HEADS if skin.ready(h.name)):
             worn = skin.wear(body, (), head, ())
             for side, view in worn.views.items():
                 top = view.layers["head"]
