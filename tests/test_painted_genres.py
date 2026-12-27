@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -11,12 +12,13 @@ from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import kit
+from spriteforge.fighter import headgear, kit, outfit
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, timed
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.fighter.roles import SPECIALS, Cast, Picked
+from spriteforge.packing.exporters import adventure
 
 
 def _plan(genre: str, weapon: str | None = None, role: str = "hero", body: str = "atletico"):
@@ -115,3 +117,32 @@ def test_a_street_boss_charges_and_calls_the_gang():
 def test_a_painted_animal_stands_on_two_legs_in_every_game(tmp_path):
     take = _take(tmp_path, ["idle"], prompt="gorila de calça azul", genre="briga_de_rua", role="boss")
     assert take.spec.appearance.rig == "humanoid" and take.frames
+
+
+def test_every_ailment_of_the_battle_has_a_move_for_everybody():
+    page = adventure.TEMPLATE.read_text("utf-8")
+    ailments = page[page.index("const AILS = {"):page.index("const AIL_OF")]
+    clips = set(re.findall(r'\["[^"]+", "(\w+)", \d', ailments))
+    assert len(clips) == 5
+    assert all(clips <= set(_plan("rpg_turnos", role=role)) for role in ("hero", "enemy", "boss"))
+    hero = set(_plan("rpg_turnos"))
+    assert {"revive", "heal", "power_up", "summon", "flee", "drink", "throw_item"} <= hero
+
+
+def test_a_hood_replaces_the_hat_and_keeps_away_from_a_ninja():
+    assert headgear.gear_of("ladina de capuz roxo") == ["capuz"]
+    assert headgear.gear_of("mago encapuzado") == ["capuz"]
+    for text in ("homem de moletom com capuz", "ladino sem capuz", "capuz de ninja"):
+        assert "capuz" not in headgear.gear_of(text)
+
+
+def test_the_mantle_of_a_wizard_is_a_robe_and_that_of_a_king_a_cape(tmp_path):
+    assert "túnica longa vermelho" in outfit.fuller("feiticeiro de manto vermelho")
+    assert "manto azul" in outfit.fuller("rei de manto azul")
+    take = _take(tmp_path, ["idle"], prompt="feiticeiro de manto vermelho", genre="rpg_turnos")
+    red, green, blue = (int(take.spec.appearance.materials["cloth"][i:i + 2], 16) for i in (1, 3, 5))
+    assert red > 1.8 * max(green, blue)
+
+
+def test_an_archer_with_a_quiver_can_move_the_arms(tmp_path):
+    assert _take(tmp_path, ["idle", "attack"], prompt="elfa com arco", genre="rpg_turnos").frames

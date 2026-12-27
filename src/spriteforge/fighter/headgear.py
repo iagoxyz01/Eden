@@ -74,6 +74,15 @@ def _oval(x: float, y: float, wide: float, high: float, start: float = 0, stop: 
     return tuple((x + wide * float(np.cos(a)), y + high * float(np.sin(a))) for a in turns)
 
 
+def _soft(*points: Point) -> tuple[Point, ...]:
+    """The same outline with its corners cut twice, as cloth has none."""
+    for _ in range(2):
+        after = (*points[1:], points[0])
+        points = tuple((a[0] * k + b[0] * (1 - k), a[1] * k + b[1] * (1 - k))
+                       for a, b in zip(points, after, strict=True) for k in (.75, .25))
+    return points
+
+
 GEAR: dict[str, tuple[str, str, list[Shape]]] = {
     "chifres": ("Chifres", r"chifres?|chifrud[oa]|horns?|horned", [
         *_horn((0.022, 0.034), 0.72, True), *_horn((-0.014, 0.036), 1.0, False)]),
@@ -211,6 +220,23 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
         Shape(((0.092, 0.03), (0.082, 0.044), (0.03, 0.056), (-0.012, 0.046), (-0.012, 0.032),
                (0.034, 0.036)), "hat", 0.82)]),
+    "capuz": ("Capuz", r"(?<!moletom com )(?<!moletom de )(?<!casaco com )(?<!jaqueta com )"
+              r"(?:capuz(?:es)?(?! (?:de )?ninja)|hood)|encapuzad[oa]s?|hooded", [
+        Shape(_soft((0.036, 0.038), (0.034, 0.080), (0.010, 0.116), (-0.034, 0.136), (-0.088, 0.134),
+                    (-0.142, 0.112), (-0.186, 0.088), (-0.158, 0.040), (-0.152, -0.020),
+                    (-0.134, -0.078), (-0.092, -0.114), (-0.030, -0.110), (-0.002, -0.084),
+                    (-0.032, -0.066), (-0.052, -0.024), (-0.050, 0.016), (-0.022, 0.042),
+                    (0.010, 0.046)), "hat"),
+        Shape(_soft((-0.088, 0.128), (-0.138, 0.106), (-0.174, 0.084), (-0.154, 0.040),
+                    (-0.147, -0.020), (-0.130, -0.070), (-0.092, -0.106), (-0.074, -0.106),
+                    (-0.108, -0.062), (-0.118, -0.010), (-0.112, 0.050), (-0.100, 0.092)), "hat", 0.7,
+              ink=False),
+        Shape(_soft((0.034, 0.040), (0.033, 0.056), (0.006, 0.064), (-0.034, 0.056), (-0.064, 0.022),
+                    (-0.066, -0.026), (-0.044, -0.076), (-0.020, -0.094), (-0.008, -0.082),
+                    (-0.032, -0.066), (-0.052, -0.024), (-0.050, 0.016), (-0.022, 0.042),
+                    (0.010, 0.046)), "hat", 0.52, ink=False),
+        Shape(((-0.092, 0.092), (-0.104, 0.040), (-0.100, -0.010)), "hat", 0.45, line=True),
+        Shape(((-0.072, -0.066), (-0.050, -0.090)), "hat", 0.45, line=True)]),
     "oculos": ("Óculos", r"oculos|glasses|goggles|sunglasses", [
         Shape(((-0.02, 0.011), (0.017, 0.011), (0.013, -0.013), (-0.013, -0.013)), "glass"),
         Shape(((-0.012, 0.007), (-0.002, 0.007), (-0.008, -0.007), (-0.013, -0.004)), "glass", 2.2,
@@ -225,7 +251,8 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
 _HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "quepe": 0.046,
-         "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046}  # no hair shows above this height
+         "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046,
+         "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
 _OF_A_TRADE = {"capacete_bombeiro", "quepe", "chapeu_cozinheiro"}  # unless the text names another
@@ -247,6 +274,8 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
             found.remove("chapeu_mago")
         elif "chapeu" in found:  # the hat of a witch is one hat
             found.remove("chapeu")
+    if "capuz" in found:  # one thing on the head: a wizard with a hood goes without the hat
+        found = [name for name in found if name == "capuz" or name not in _HATS]
     own = [name for name in found if name in _OF_A_TRADE]
     if own and {"elmo", "chapeu", "bone", "capacete_espacial"} & set(found):
         found = [name for name in found if name not in own]  # the text gives the head something else
@@ -265,7 +294,8 @@ def wear(
                "trim": materials["cape"], "hat": materials.get("hat", "#5e3f2c")}
     hats = [_HATS[name] for name in names if name in _HATS]
     if hats:
-        drawings = {pose: _flat(d, min(hats), body, pose) for pose, d in drawings.items()}
+        hood = "capuz" in names
+        drawings = {pose: _flat(d, min(hats), body, pose, hood) for pose, d in drawings.items()}
     round_the_head = [s for name in names if name not in _ON_THE_FACE for s in GEAR[name][2]]
     return {pose: _with(d, round_the_head if looks_away(d, body, pose) else shapes, colours, body, pose)
             for pose, d in drawings.items()}
@@ -308,8 +338,8 @@ def eye_of(drawing: Drawing, body: str = "", pose: str = "") -> tuple[np.ndarray
     return guess, ahead
 
 
-def _flat(drawing: Drawing, height: float, body: str, pose: str) -> Drawing:
-    """The hair above this height goes under the hat."""
+def _flat(drawing: Drawing, height: float, body: str, pose: str, hood: bool = False) -> Drawing:
+    """The hair above this height goes under the hat, and the hair at the back into a hood."""
     seen = eye_of(drawing, body, pose)
     if seen is None or drawing.limbs is None:
         return drawing
@@ -322,6 +352,10 @@ def _flat(drawing: Drawing, height: float, body: str, pose: str) -> Drawing:
     head = (drawing.limbs == _HEAD) & (drawing.image[..., 3] > 128)
     if above.any() and _large(head & ~above, drawing.scale) > _large(head, drawing.scale):
         above &= x * ahead[0] + y * ahead[1] > _NAPE  # a pony tail that flies up stays on the head
+    if hood and drawing.stuff is not None:
+        back = x * ahead[0] + y * ahead[1]  # the ink of a pony tail is not marked as hair
+        above |= (drawing.limbs == _HEAD) & (
+            (drawing.stuff == MADE_OF.index("hair")) & (back < -0.1) | (back < -0.17))
     image, limbs = drawing.image.copy(), drawing.limbs.copy()
     image[above], limbs[above] = 0, 0
     return replace(drawing, image=image, limbs=limbs)

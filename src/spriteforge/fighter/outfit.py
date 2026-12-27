@@ -68,7 +68,8 @@ KINDS = [
     Kind("roupa de ninja", r"ninjas?|shinobi|kunoichi", None, None, None, "#26242c", None,
          arms="#4a4854"),
     Kind("roupa de aventura", r"arqueir[oa]s?|cacador[ae]?s?|aventureir[oa]s?|explorador[ae]?s?|"
-         r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?", None, "#5a4632",
+         r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?|"
+         r"ladin[oa]s?|assassin[oa]s?|rogues?", None, "#5a4632",
          "#4a3020", "#5e3f2c", None, arms="#6e4c32"),
     Kind("roupa de palhaço", _CLOWN, "#e6b93a", "#3f6fc0",
          "#c8382f", "#c8382f", "#c8382f"),
@@ -96,13 +97,14 @@ KINDS = [
          "#465a86", boots="#33292a", sleeves=None),
 ]
 _NATIVE = r"indi[oa]s?(?! de)|indigenas?|caciques?|pajes?|native chief"
+_ROBED = (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
+          r"padres?|sacerdotes?|bispos?|priests?")
 # Who, unless the text has one of these, wears what else, in the words that the other readers know.
 _ALSO = [
     (r"princesas?|rainhas?|princess(?:es)?|queens?",
      r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|guerreir[oa]", "vestido longo"),
     (r"princesas?|princess(?:es)?", r"coroa|crown|tiara|chapeu|elmo", "coroa"),
-    (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
-     r"padres?|sacerdotes?|bispos?|priests?",
+    (_ROBED,
      r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|robes?|batinas?|"
      r"tunicas? (?:longas?|curtas?)", "túnica longa"),
     (r"reis?|kings?|imperador|emperor", r"capas?|mantos?|cape|cloak", "capa vermelha"),
@@ -146,6 +148,9 @@ class Worn:
 def fuller(prompt: str) -> str:
     """The text with what goes without saying: a princess has a long dress and a king has a cape."""
     text = plain(prompt)
+    if re.search(rf"\b(?:{_ROBED})\b", text):  # the "manto" of a wizard is the robe, not a cape
+        prompt = re.sub(r"\bmantos?\b", "túnica longa", prompt, flags=re.IGNORECASE)
+        text = plain(prompt)
     more = [words for who, unless, words in _ALSO
             if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
     return ", ".join([jeans(prompt), *more])

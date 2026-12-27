@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 import numpy as np
@@ -14,7 +14,9 @@ from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.masks import grow, odd, shrink
 from spriteforge.fighter.physique import plain
 from spriteforge.parallel import spread
+from spriteforge.storage.images import Rgba
 
+Front = tuple[Rgba, Callable[[Rgba, np.ndarray], Rgba]]
 _CLOTH = MADE_OF.index("cloth")
 _HEAD = PARTS.index("head") + 1
 _WORDS = r"mochilas?|backpack|rucksack"
@@ -47,6 +49,20 @@ def _box(across: np.ndarray, up: np.ndarray, wide: float, tall: float, round_: f
     return np.asarray(outside + np.minimum(np.maximum(x, y), 0) - round_)
 
 
+def _padded(front: Front | None, pad: int) -> Front | None:
+    """What is laid on the chest later, for a picture with ``pad`` more pixels on every side."""
+    if front is None:
+        return None
+    before, lay = front
+
+    def inside(image: Rgba, whole: np.ndarray) -> Rgba:
+        out = image.copy()
+        out[pad:-pad, pad:-pad] = lay(image[pad:-pad, pad:-pad], whole[pad:-pad, pad:-pad])
+        return out
+
+    return np.pad(before, ((pad, pad), (pad, pad), (0, 0))), inside
+
+
 def _packed(drawing: Drawing, colour: str, behind: bool, quiver: bool = False) -> Drawing:
     if drawing.limbs is None or drawing.stuff is None:
         return drawing
@@ -54,7 +70,8 @@ def _packed(drawing: Drawing, colour: str, behind: bool, quiver: bool = False) -
     drawing = replace(
         drawing, image=np.pad(drawing.image, ((pad, pad), (pad, pad), (0, 0))),
         ground=(drawing.ground[0] + pad, drawing.ground[1] + pad),
-        limbs=np.pad(drawing.limbs, pad), stuff=np.pad(drawing.stuff, pad))
+        limbs=np.pad(drawing.limbs, pad), stuff=np.pad(drawing.stuff, pad),
+        front=_padded(drawing.front, pad))
     assert drawing.limbs is not None and drawing.stuff is not None
     share, side, long = chest_frame(drawing)
     solid = drawing.image[..., 3] > 128
