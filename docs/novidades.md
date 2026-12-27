@@ -7,6 +7,10 @@
   virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
 - Briga de rua: a gangue agarra por trás e atira garrafas, o herói se solta com golpes, e barris, caixas e cones quebram
   e soltam comida ou uma arma. Os inimigos gerados para esse jogo ganharam os movimentos `grab_hold` e `toss`.
+- Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
+  vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
+- Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
+  magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
 - Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
 - Profissões, montarias, dez animais e armas de rua em pixel art.
 - Crianças lutadoras com pescoço e braços de criança.
