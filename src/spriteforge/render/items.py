@@ -972,7 +972,7 @@ ITEMS: list[tuple[str, str, Builder]] = [
     ("spinning_top", r"\bpiao\b|\bpioes\b|spinning top", spinning_top),
     ("balloon", r"\bbalao\b|\bbaloes\b|\bballoon", balloon),
     ("gift", r"\bpresentes?\b|\bgift", gift),
-    ("umbrella", r"guarda.?(?:chuva|sol)\b|\bumbrella", umbrella),
+    ("umbrella", r"guarda.?(?:chuva|sol)\b|\bsombrinhas?\b|\bumbrella", umbrella),
     ("hat", r"\bchapeus?\b|\bhats?\b", hat),
     ("cap", r"\bbones?\b|baseball cap", cap),
     ("gloves", r"\bluvas?\b|\bgloves?\b", gloves),

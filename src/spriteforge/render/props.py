@@ -22,6 +22,7 @@ from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
 from spriteforge.render.trinkets import TRINKETS
 from spriteforge.render.vehicles import VEHICLES
+from spriteforge.render.wardrobe import WARDROBE
 from spriteforge.render.workshop import WORKSHOP
 
 Builder = Callable[[Scene, random.Random], dict[str, str]]
@@ -421,7 +422,7 @@ def _shown(builder: Builder, angle: float) -> Builder:
     return build
 
 
-SHELVES = [*KITCHEN, *WORKSHOP]
+SHELVES = [*KITCHEN, *WORKSHOP, *WARDROBE]
 # Named before the rest, so that "castelo de areia" is not a castle.
 SIGHTS: list[tuple[str, str, Builder]] = [
     (name, pattern, _shown(builder, angle))
@@ -511,6 +512,7 @@ SUBSTANCES = [
     (r"de jade|\bjade\b", "#4fae7c"),
     (r"de rubi|\bruby\b", "#d8324a"), (r"de esmeralda|emerald", "#35b46a")]
 ROUGH = [(r"de madeira|wooden", "#9a6436"), (r"de pedra|\bstone\b", "#8d8f9c"),
+         (r"de couro|\bleather\b", "#8a5230"),
          (r"de (?:ferro|aco|metal)|\biron\b|\bsteel\b", "#98a2b4"),
          (r"de (?:fogo|lava)|\bfire\b", "#f0762e"), (r"de (?:raio|trovao)|lightning", "#ffe45a"),
          (r"de (?:veneno|acido)|poison", "#8ac43a"), (r"das? (?:trevas|sombras?)|shadow", "#5a4a8c")]
@@ -519,7 +521,8 @@ HOLDERS = frozenset({"money_bag", "gold_mine", "ore", "cart", "map", "ice_tower"
                      "fridge", "ring", "cake", "barrel", "campfire", "lava_pit",
                      "pot_of_gold", "fireball"})
 # What wood, stone, iron and the elements also change, besides weapons, shields and helmets.
-PLAIN = frozenset({"armour", "key", "door", "chest", "bridge", "fence", "crate", "wall", "arrow",
+PLAIN = frozenset({"armour", "boots", "gloves", "gauntlets",
+                   "key", "door", "chest", "bridge", "fence", "crate", "wall", "arrow",
                    "boomerang", "shuriken", "statue", "nunchaku", "bed", "table"})
 
 

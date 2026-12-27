@@ -77,6 +77,8 @@
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
 - Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
+- 53 roupas e acessórios pedidos sozinhos em pixel art: camisa, vestido, kimono, tênis, chapéus, capacete de moto e viking,
+  máscaras, joias, bolsa, asas e manoplas; bota, luva e armadura também "de couro" e "de ferro".
 
 ## 0.2.0
 
