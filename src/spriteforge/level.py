@@ -34,7 +34,16 @@ from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.playthings import box, checkpoint, lift, lifts, spring
 from spriteforge.render.character import fit_body_scale, render_character
 from spriteforge.render.equipment import GUNS
-from spriteforge.scenes import LIGHT, SCENES, TRIMMINGS, find_place, find_scene
+from spriteforge.scenes import (
+    FLIGHTS,
+    LIGHT,
+    SCENES,
+    TRIMMINGS,
+    find_flight,
+    find_place,
+    find_scene,
+    find_way,
+)
 from spriteforge.standalone import StandaloneResult, render_standalone
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.autotile import MASK_TO_TILE, neighbour_mask
@@ -61,6 +70,7 @@ class Foe:
     life: int = 1
     shoots: bool = False
     spiked: bool = False  # jumping on it hurts the hero
+    fast: bool = False  # flies straight at the hero
 
 
 @dataclass(frozen=True)
@@ -312,19 +322,20 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
           "espaço", "", (_SPACE,), (
               Foe("nave espacial vermelha", "fly", 56, 2, shoots=True),
               Foe("ovni verde", "fly", 56, 3, shoots=True), Foe("drone", "fly", 56, 2),
-              Foe("asteroide girando", "fly", 40, 3), Foe("missil", "fly", 36)),
+              Foe("asteroide girando", "fly", 40, 3), Foe("missil", "fly", 36, fast=True)),
           Foe("encouraçado espacial", "fly", 160, 40, shoots=True)),
 )}
 
 
 def catalogue() -> dict[str, list[dict[str, Any]]]:
-    """What a menu offers: the games with a level, and the places for those that have ground."""
+    """What a menu offers: the games with a level, and the places: on the ground and in the air."""
     return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly",
                        "boss": v.boss is not None}
                       for n, v in LEVELS.items()] + [
                 {"genre": "rpg_turnos", "title": GENRES["rpg_turnos"].title, "scenes": True,
                  "boss": True}],
-            "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()]}
+            "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()],
+            "flights": [{"name": f.name, "label": f.label} for f in FLIGHTS.values()]}
 
 
 def _mirrored(section: tuple[str, ...]) -> tuple[str, ...]:
@@ -358,6 +369,8 @@ FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "be
           "banshee", "wraith", "grimoire", "living_blade", "eel"}
 _GUNNERS = {"drone", "helicopter", "tank", "spiderbot"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
+_ARMED = r"\b(?:naves?|ovnis?|avia?o|avioes|submarinos?|helicopteros?|ufo|ship|plane|submarine)\b"
+_FAST = r"\b(?:missil|misseis|torpedos?|foguetes?|missiles?|rockets?)\b"
 MAX_FOES = 6
 
 
@@ -378,7 +391,10 @@ def _foe_from(prompt: str, level: Level) -> Foe:
     if level.mode == "fly":
         if design.unmatched and (made := draw_thing("object", prompt, 36, 36, Direction.E)).warnings:
             raise ValueError(made.warnings[0])
-        return Foe(prompt, "fly", 56, 2, shoots=armed or "nave" in normalise(prompt))
+        words = normalise(prompt)
+        return Foe(prompt, "fly", 56 if design.unmatched else 72, 2,
+                   shoots=armed or bool(re.search(_ARMED, words)),
+                   fast=bool(re.search(_FAST, words)))
     if design.unmatched:
         raise ValueError(f"não conheço o inimigo {prompt!r}")
     shooter = level.genre == "tiro"
@@ -437,6 +453,11 @@ def plan_level(genre: str, scene: str = "", seed: int = 1, foes: str = "", boss:
     return replace(level, boss=replace(level.boss, prompt=boss.strip()))
 
 
+def _made(prompt: str) -> bool:
+    """An object, such as a ship. Animals are drawn with more room around them."""
+    return design_from_prompt(prompt, 1).unmatched
+
+
 def _in_place(genre: str, scene: str, seed: int) -> Level:
     level = LEVELS[genre]
     if seed != 1:
@@ -444,7 +465,14 @@ def _in_place(genre: str, scene: str, seed: int) -> Level:
     if not scene:
         return level
     if level.mode == "fly":
-        raise ValueError("a fase de nave só existe no espaço")
+        way = find_way(scene)
+        if level.boss is None or way.background == level.background:
+            return level
+        cast = (*way.shooters, way.swarm, way.drifter, way.fast)
+        return replace(level, title=way.title, background=way.background, hero=way.hero,
+                       foes=tuple(replace(f, prompt=p, size=f.size if _made(p) else 72)
+                                  for f, p in zip(level.foes, cast, strict=True)),
+                       boss=replace(level.boss, prompt=way.boss))
     place = find_place(scene)
     foes, boss, kind = level.foes, level.boss, {"jump": "Reino", "run": "Corrida"}[level.mode]
     if genre == "plataforma":
@@ -646,8 +674,8 @@ def level_data(
 
     The place comes from ``scene``, or from the text of the hero: "raposa ninja no deserto".
     """
-    if not scene and LEVELS[genre].mode != "fly":
-        scene = find_scene(hero)
+    if not scene:
+        scene = (find_flight if LEVELS[genre].mode == "fly" else find_scene)(hero)
     level = plan_level(genre, scene, seed, foes, boss)
     if level.mode == "fly":
         if spec is not None:

@@ -144,3 +144,65 @@ def find_place(name: str) -> Scene:
     if place is None:
         raise ValueError(f"não conheço o cenário {name!r}; há: {', '.join(SCENES)}")
     return place
+
+
+@dataclass(frozen=True)
+class Flight:
+    """A place of the game with a ship, which has no ground."""
+
+    name: str
+    label: str
+    words: str
+    ships: str  # those that go there when the text names no place
+    title: str
+    background: str
+    hero: str
+    shooters: tuple[str, str]
+    swarm: str
+    drifter: str  # slow and hard
+    fast: str
+    boss: str
+
+
+FLIGHTS = {f.name: f for f in (
+    Flight("espaco", "Espaço", r"espaco|space|galaxia|orbita", "", "Cinturão de asteroides", "espaço",
+           "nave espacial azul", ("nave espacial vermelha", "ovni verde"), "drone", "asteroide girando",
+           "missil", "encouraçado espacial"),
+    Flight("mar", "Fundo do mar", r"(?:fundo do )?mar|oceano|sea|ocean|underwater",
+           r"submarinos?|submarine", "Mergulho no recife", "fundo do mar", "submarino amarelo",
+           ("submarino vermelho", "polvo vermelho"), "peixe", "água-viva roxa", "torpedo",
+           "polvo gigante"),
+    Flight("ceu", "Céu", r"ceu|sky|nuvens|clouds", r"aviao|avioes|helicopteros?|dirigivel|baloes|balao|"
+           r"(?:air)?planes?|helicopter|airship", "Batalha nas nuvens", "nuvens", "avião vermelho",
+           ("avião azul", "helicóptero"), "águia", "balão", "missil", "dirigível de guerra"),
+    Flight("entardecer", "Entardecer", r"entardecer|por do sol|sunset|dusk", "", "Voo ao entardecer",
+           "ceu ao por do sol", "avião azul", ("avião preto", "drone vermelho"), "corvo", "balão",
+           "missil", "dragão vermelho"),
+    Flight("cidade", "Cidade", r"cidade|city", "", "Noite sobre a cidade", "cidade",
+           "nave espacial azul", ("ovni verde", "drone vermelho"), "morcego", "balão", "missil",
+           "helicóptero de guerra"),
+    Flight("caverna", "Caverna", r"cavernas?|caves?|cavern", "", "Túnel de cristal",
+           "caverna de cristal", "nave espacial verde", ("drone vermelho", "olho voador"), "morcego",
+           "pedra girando", "missil", "dragão roxo"),
+)}
+
+
+def find_flight(text: str) -> str:
+    """Where a ship flies: the place its text names, or the one it is made for."""
+    words = normalise(text)
+    for flight in FLIGHTS.values():
+        if re.search(r"\b(?:no|na|nos|nas|em|ao|sobre|in|on|at|over)(?: the| an?| uma?)? "
+                     rf"(?:{flight.words})\b", words):
+            return flight.name
+    return next((f.name for f in FLIGHTS.values()
+                 if f.ships and re.match(rf"(?:(?:uma?|an?|o|the) )?(?:{f.ships})\b", words)), "")
+
+
+def find_way(name: str) -> Flight:
+    """The place in the air with this name, or one of its other names."""
+    text = normalise(name)
+    flight = FLIGHTS.get(text) or next(
+        (f for f in FLIGHTS.values() if re.search(rf"\b(?:{f.words})\b", text)), None)
+    if flight is None:
+        raise ValueError(f"a nave não voa em {name!r}; há: {', '.join(FLIGHTS)}")
+    return flight
