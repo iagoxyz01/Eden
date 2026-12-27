@@ -2,6 +2,15 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 56 bichos e monstros novos com corpo próprio em pixel art. Animais: pantera, lince, texugo, castor, ornitorrinco,
+  furão, anta, lêmure, bisão, antílope, axolote, cisne, cegonha, beija-flor, bem-te-vi, pelicano, dodô, mosca,
+  mosquito, vaga-lume, barata, gafanhoto, arraia, baiacu, narval, lula e peixe-palhaço. Dinossauros: estegossauro,
+  anquilossauro, braquiossauro, espinossauro e pterodáctilo. Monstros: wyvern, leviatã, dragão chinês, esfinge, naga,
+  urso-coruja, porco voador, alienígena caçador, cérebro flutuante, caveira voadora, vírus, bactéria, fogo-fátuo,
+  nuvem com raiva, mão gigante, sombra viva, tentáculo, casulo, e cenoura, batata, tomate, ovo, bomba e pedra com pernas.
+  Outros 40 nomes usam um corpo parecido com cores próprias: suçuarana, leoa, jaguatirica, coiote, tanuki, orangotango,
+  búfalo, gaivota, sucuri, kraken e outros. Também há sátiro, Anúbis e gnoll, "de osso" ou "esqueleto" muda as cores
+  de um bicho, e "gigante" agora aumenta de verdade os bichos pequenos.
 - Lutadores com braços em movimento mais limpos: as costas atrás do braço não têm mais degrau nem ponta quadrada,
   a pele da nuca não sobe junto com o ombro, e o braço erguido na frente do rosto aparece inteiro. A criança perdeu a
   borda clara no braço na pose de vitória, e o gigante sem camisa tem as costas inteiras quando se agacha.

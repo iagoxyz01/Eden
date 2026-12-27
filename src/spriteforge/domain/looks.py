@@ -18,6 +18,12 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
     (rf"lobisome[mn]s?|werewol(?:f|ves)|{_WHO}(?:lobo|wolf)", "wolf",
      {"outfit": "bare", "bulk": 1.4, "height": 1.08, "tail": True, "weapon": "none"},
      {"skin": "#6c6f82", "hair": "#4b4d60", "belly": "#b9b4b4", "eye": "#f0c23a", "pants": "#4d3b34"}),
+    (r"gnolls?|homens? hiena|homem hiena|hyena ?m[ae]n", "wolf",
+     {"outfit": "bare", "bulk": 1.2, "height": 1.05, "tail": True, "weapon": "axe"},
+     {"skin": "#b08a56", "hair": "#5a4034", "belly": "#e0cba0", "eye": "#e8432e", "pants": "#5a4034"}),
+    (rf"anubis|{_WHO}(?:chacal|jackal)", "wolf",
+     {"outfit": "bare", "bulk": 1.2, "height": 1.1, "weapon": "staff", "headgear": "none"},
+     {"skin": "#3a3648", "hair": "#2a2636", "belly": "#565068", "eye": "#ffd23a", "pants": "#e0b040"}),
     (rf"cat ?(?:girl|boy)|{_WHO}(?:gato|cat)", "cat", {"tail": True, "weapon": "none"},
      {"skin": "#d98f4a", "hair": "#a8622f", "belly": "#f2dcc0", "eye": "#3f8f4a"}),
     (rf"{_WHO}(?:porco|javali|pig)|pigm[ae]n", "pig",
@@ -80,10 +86,14 @@ PEOPLE: list[tuple[str, Changes]] = [
      r"(?:living|animated|haunted) armou?rs?", {
         "outfit": "armor", "headgear": "helmet", "armor": "#7a8298", "cloth": "#4a4668",
         "skin": "#2b2638", "eye": "#ff5a3a", "hair": "none", "weapon": "greatsword", "bulk": 1.2}),
-    (r"\bonis?\b", {
+    (r"\b(?:onis?|yokais?)\b", {
         "outfit": "bare", "headgear": "horns", "skin": "#c8402f", "hair": "long",
         "hair_color": "#2e2836", "pants": "#d9a23a", "eye": "#ffe04a", "pointy_ears": True,
         "bulk": 1.45, "height": 1.08, "weapon": "club"}),
+    (r"\b(?:satiros?|faunos?|satyrs?|fauns?)\b", {
+        "outfit": "bare", "headgear": "horns", "hair": "short", "hair_color": "#6a4028", "beard": True,
+        "pointy_ears": True, "skin": "#d69a6c", "pants": "#6a4430", "boots": "#3a2c2c",
+        "weapon": "staff"}),
     (r"\bkappas?\b", {
         "outfit": "bare", "skin": "#6aa84a", "hair": "none", "pants": "#4f8a3c", "leather": "#8a6a3a",
         "cape_color": "#5f7a36", "stripe": "#e0d892", "glow": "#7fd0f0", "extras": ["shell"],

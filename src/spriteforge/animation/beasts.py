@@ -51,9 +51,14 @@ SHAPES = {
 
 
 PLAIN_NOSES = ("rat", "deer", "rhino", "hippo", "triceratops", "zebra", "giraffe",
-               "armadillo", "moose")  # one colour
+               "armadillo", "moose", "bison", "tapir", "antelope", "stegosaurus", "ankylosaurus",
+               "brachiosaurus")  # one colour
 GRAZERS = ("deer", "rhino", "zebra", "giraffe", "triceratops", "capybara", "armadillo", "koala",
-           "sloth", "anteater", "griffin", "moose", "hamster")  # these do not bite
+           "sloth", "anteater", "griffin", "moose", "hamster",
+           "bison", "tapir", "antelope", "stegosaurus", "ankylosaurus", "brachiosaurus",
+           "beaver")  # these do not bite
+
+SNEAKS = ("cat", "tiger", "lion", "jaguar", "panther", "lynx")  # these walk low
 
 
 def walker(kind: str, shape: Shape | None = None) -> Builder:
@@ -65,7 +70,7 @@ def walker(kind: str, shape: Shape | None = None) -> Builder:
         s = Scene()
         bulk = b_bulk(spec)
         wide, deep = k.wide * bulk, k.deep * (0.5 + 0.5 * bulk)
-        crouch = 0.03 * abs(_stride(p)) if kind in ("cat", "tiger", "lion", "jaguar") else 0.0
+        crouch = 0.03 * abs(_stride(p)) if kind in SNEAKS else 0.0
         mid = vec(0, k.leg + deep * 0.75 + p["bob"] - crouch, 0)
         for t in np.linspace(-1, 1, 7):
             hump = 0.10 * np.cos(np.pi * t / 1.4) if kind in ("bear", "elephant", "rat") else 0.05 * t
@@ -76,7 +81,8 @@ def walker(kind: str, shape: Shape | None = None) -> Builder:
                 (0.72, -1, "r"), (0.72, 1, "l"), (-0.76, -1, "l"), (-0.76, 1, "r"))):
             top = mid + vec(sign * wide * 0.55, -deep * 0.45, k.long * at)
             swipe = 55 * max(p["draw"], 0) if index == 0 and kind in ("bear", "lion", "tiger",
-                                                                      "cat", "jaguar", "panda") else 0
+                                                                      "cat", "jaguar", "panda",
+                                                                      "panther", "lynx") else 0
             _, foot, shin = _limb(
                 s, top, ONE, p[f"leg_{phase}"] * 0.8 + swipe, -p[f"knee_{phase}"] * 0.6, 0,
                 k.leg + deep * 0.12, (k.thick * 1.25, k.thick, k.thick * 0.88), ("skin", "skin"),

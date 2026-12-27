@@ -27,6 +27,14 @@ RigKind = Literal[
     "pegasus", "manticore", "basilisk", "banshee", "wraith", "cactus", "grimoire", "living_blade",
     "gel_cube",
     "llama", "moose", "hyena", "hamster", "walrus", "eel", "lobster", "mantis", "leech", "centipede",
+    "badger", "beaver", "platypus", "ferret", "tapir", "lemur", "bison", "antelope", "lynx",
+    "panther", "axolotl", "stegosaurus", "ankylosaurus", "brachiosaurus", "spinosaurus",
+    "pterodactyl", "swan", "wader", "songbird", "hummingbird", "pelican", "dodo", "fly",
+    "mosquito", "firefly", "cockroach", "grasshopper", "ray", "puffer", "narwhal",
+    "sphinx", "stalker", "wyvern", "sea_serpent", "naga", "brain", "flying_skull", "virus", "germ",
+    "wisp", "storm_cloud", "giant_hand", "shade", "tentacle", "cocoon", "living_carrot",
+    "living_potato", "living_tomato", "living_egg", "living_bomb", "living_rock", "owlbear",
+    "winged_pig", "long_dragon", "squid", "clownfish",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
