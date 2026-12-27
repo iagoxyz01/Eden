@@ -16,6 +16,7 @@ import numpy as np
 
 from spriteforge.domain import looks
 from spriteforge.domain.base import strip_accents
+from spriteforge.domain.bestiary import BESTIARY
 from spriteforge.domain.character_spec import Appearance, BodyProportions, Equipment
 from spriteforge.pixel.color import parse_hex, ramp, rgb_to_oklab
 
@@ -194,6 +195,7 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    *BESTIARY,
     (r"peg(?:aso|asus)s?|(?:cavalos?|unicornios?) (?:alados?|com asas|voador(?:es)?)|winged horses?",
      "pegasus", 1.1, {
         "skin": "#eef0f6", "hair": "#a9c4ec", "belly": "#d8e4f4", "wing": "#f4f6fb",
@@ -738,8 +740,13 @@ def design_from_prompt(
         for words, colour in white.items():
             if words in text:
                 creature[2].update({"skin": colour, "belly": "#d9dbe2", "hair": "#2f2d38"})
-        big = 1.25 if re.search(r"\bgigantes?\b|\bgiant\b|\benorme", text) else 1.0
-        preset = {"rig": creature[0], "height": min(creature[1] * big, 1.3)}
+        if re.search(r"\b(?:de ossos?|esqueletos?|esqueletic[oa]s?|skeletal|skeleton|bone)\b", text):
+            creature[2].update({"skin": "#e4dcc6", "belly": "#8f8472", "hair": "#c0b59c",
+                                "wing": "#a89c86", "eye": "#ff5a2e", "boots": "#a89c86"})
+        height = creature[1]
+        if re.search(r"\bgigantes?\b|\bgiant\b|\benorme", text):
+            height = max(height * 1.25, 1.1)
+        preset = {"rig": creature[0], "height": min(height, 1.3)}
     for pattern, values in FOES:
         if not matched and re.search(pattern, text):
             matched = True
@@ -851,7 +858,10 @@ def design_from_prompt(
                        "rabbit", "elephant", "seahorse", "seal", "whale", "dolphin", "jellyfish",
                        "starfish", "armadillo", "lizard", "chameleon", "dragonfly", "worm",
                        "basilisk", "wraith", "cactus", "grimoire", "hamster", "walrus", "eel",
-                       "lobster", "mantis", "leech", "centipede", "gel_cube", "manticore"):
+                       "lobster", "mantis", "leech", "centipede", "gel_cube", "manticore",
+                       "axolotl", "beaver", "ferret", "ray", "grasshopper", "wyvern", "sea_serpent",
+                       "shade", "virus", "germ", "wisp", "storm_cloud", "tentacle", "brain",
+                       "cocoon", "squid", "long_dragon", "owlbear"):
                 materials["hair"] = ramp(free)[1]
         elif outfit == "armor":
             materials.update({"armor": free, "shield": bound.get("shield", free)})

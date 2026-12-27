@@ -65,15 +65,17 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.machines import MACHINES
     from spriteforge.animation.mount import ride
     from spriteforge.animation.myths import MYTHS
+    from spriteforge.animation.oddities import ODDITIES
     from spriteforge.animation.sea import SEA
     from spriteforge.animation.sidefoes import SIDE_FOES
     from spriteforge.animation.wild import WILD
+    from spriteforge.animation.zoo import ZOO
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
         **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS, **MACHINES,
-        **HAUNTS, **FAUNA,
+        **HAUNTS, **FAUNA, **ZOO, **ODDITIES,
     }[spec.appearance.rig]
     toward = 38 if spec.appearance.rig == "bat" else (
         SHOWS_FACE.get(spec.appearance.rig, 0) if spec.view.kind == "side" else 0)
