@@ -10,9 +10,11 @@ import numpy as np
 from spriteforge.render.held import HELD
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
-GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka", "arm_cannon", "hose"})
+GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka", "arm_cannon", "hose",
+                  "crossbow"})
 ONE_HANDED_GUNS = frozenset({"pistol", "arm_cannon"})
-WEAPON_REACH = {"arm_cannon": 0.13, "nunchaku": 0.40, "frying_pan": 0.38,
+WEAPON_REACH = {"arm_cannon": 0.13, "crossbow": 0.34, "arm_blade": 0.42,
+                "nunchaku": 0.40, "frying_pan": 0.38,
                 "hose": 0.26, "hockey_stick": 0.52,
                 "pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 0.40, "chainsaw": 0.40,
                 "halberd": 0.56, "racket": 0.46,
@@ -267,6 +269,28 @@ def add_weapon(
         if flash > 0.05:
             add_fire(s, at(0, tip, 0.02), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.080 * flash,
                      ("water", "eye_white"))
+    elif kind == "crossbow":  # like a gun: +z is its top
+        shaft(-0.16, 0.26, 0.026)
+        s.box(at(0, -0.15, -0.005), (0.022, 0.050, 0.036), "wood", layer, f, "stock")
+        s.box(at(0, 0.0, -0.025), (0.014, 0.018, 0.036), "gunmetal", layer, f, "grip")
+        loose = flash > 0.05
+        nock = at(0, 0.20 if loose else 0.03, 0.030)
+        for sign in (-1, 1):
+            bend = [at(sign * 0.175 * t, 0.25 - 0.085 * t * t, 0.020) for t in np.linspace(0, 1, 6)]
+            for one, two in itertools.pairwise(bend):
+                s.tube(one, two, 0.022, 0.017, "metal", layer, f"limb{sign}")
+            s.tube(bend[-1], nock, 0.007, 0.007, "eye_white", layer, "string")
+        s.ellipsoid(at(0, 0.28, 0.0), (0.030, 0.016, 0.024), "metal", layer, f, "stirrup")
+        if not loose:
+            s.tube(nock, at(0, 0.31, 0.034), 0.010, 0.010, "gold", layer, "bolt")
+            s.tube(at(0, 0.29, 0.034), at(0, 0.35, 0.034), 0.022, 0.004, "metal", layer, "point")
+    elif kind == "arm_blade":  # a blade in the place of the hand
+        s.tube(at(0, -0.10), at(0, 0.02), 0.050, 0.062, "gunmetal", layer, "cuff")
+        s.ellipsoid(at(0, 0.02), (0.066, 0.018, 0.066), "glow", layer, f, "ring")
+        for a, b in itertools.pairwise(np.linspace(0, 1, 7)):
+            s.tube(at(0, 0.03 + 0.39 * a, 0.05 * a * a), at(0, 0.03 + 0.39 * b, 0.05 * b * b),
+                   0.056 * (1 - 0.55 * a), 0.056 * (1 - 0.55 * b) if b < 1 else 0.006, "metal", layer,
+                   "blade", flat=0.4, rot=f)
     elif kind in GUNS:
         # Local y runs along the barrel; +z is the top of the gun.
         long = kind == "rifle"

@@ -40,6 +40,8 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("inner", "#e9e4d8")
     m.setdefault("scarf", m.get("cape", "#b23a3a"))
     m.setdefault("mask", m.get("cloth", "#3c3a4c"))
+    m.setdefault("mesh", "#b9bfca")
+    m.setdefault("lens", "#ff3a2e")
     m.setdefault("visor", "#4aa8dc")
     m.setdefault("stripe", "#f0eef4")
     m.setdefault("tie", "#b23a3a")
@@ -102,7 +104,7 @@ def with_tool(spec: CharacterSpec, clip: str) -> CharacterSpec:
 
 
 _BARE_HANDS = {"attack": "heavy_punch", "combo_1": "medium_punch", "combo_2": "hook_punch",
-               "combo_3": "heavy_punch"}
+               "combo_3": "heavy_punch", "air_attack": "air_kick"}
 
 
 def _in_hand(spec: CharacterSpec, clip: AnimationSpec) -> AnimationSpec:

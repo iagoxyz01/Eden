@@ -104,6 +104,12 @@ def _dressed(drawing: Drawing, skirt: Skirt, stuff: np.ndarray | None) -> Drawin
     arms &= grow(shrink(arms, 5), 9)  # without the outlines of the trousers
     cloth = _cloth(drawing, skirt, fabric)
     belt = drawing.stuff == MADE_OF.index("belt")
+    at = drawing.joints
+    if belt.sum() < 0.0085 * drawing.scale**2 and max(
+            at["ankle_r"][1], at["ankle_l"][1]) > at["hip_r"][1]:
+        drawing = _without(drawing, belt | grow(belt, 5) & (drawing.limbs == 0), belt)
+        belt[:] = False  # the shreds of a sash behind a kicking leg are no sash
+    assert drawing.limbs is not None and drawing.stuff is not None
     cloth[(belt | (drawing.limbs == HEAD)) & (drawing.image[..., 3] > 0)] = 0
     up, _, _ = chest_frame(drawing)
     waist = up[belt & (np.abs(up) < 0.4)]
@@ -116,6 +122,25 @@ def _dressed(drawing: Drawing, skirt: Skirt, stuff: np.ndarray | None) -> Drawin
         drawing, image=layered(drawing.image, shown), under_arms=(cloth, drawing.ground),
         limbs=np.where(solid, LEGS, drawing.limbs).astype(np.uint8),
         stuff=np.where(solid, MADE_OF.index("cloth"), drawing.stuff).astype(np.uint8))
+
+
+def _without(drawing: Drawing, stain: np.ndarray, belt: np.ndarray) -> Drawing:
+    """The jacket goes on where the shreds of a sash were."""
+    assert drawing.stuff is not None and drawing.limbs is not None
+    image, stuff = drawing.image.copy(), drawing.stuff.copy()
+    known = (image[..., 3] > 200) & ~stain & (drawing.limbs == 0) & (stuff == MADE_OF.index("cloth"))
+    if known.sum() < 60:
+        return drawing
+    stain = stain & (image[..., 3] > 0)
+    ys, xs = np.nonzero(stain)
+    where = np.argwhere(known)
+    for part in range(0, len(ys), 512):
+        y, x = ys[part:part + 512], xs[part:part + 512]
+        close = ((where[:, 0][None] - y[:, None])**2 + (where[:, 1][None] - x[:, None])**2).argmin(1)
+        image[y, x, :3] = image[where[close, 0], where[close, 1], :3]
+    stuff[belt] = MADE_OF.index("cloth")
+    limbs = np.where(belt, 0, drawing.limbs).astype(np.uint8)
+    return replace(drawing, image=image, stuff=stuff, limbs=limbs)
 
 
 def _hull(points: np.ndarray) -> np.ndarray:
@@ -239,7 +264,8 @@ def _cloth(drawing: Drawing, skirt: Skirt, fabric: np.ndarray) -> np.ndarray:
     line = (0.0016 + 0.0052 * open_) * scale / np.maximum(reach * max(last - first, 0.3) * wide, 1)
     tone[(across < line) & (part > start - 0.04) & (fold > 0)] = 0.24
     if last - first < 2.2:  # below the sash lies its shade, but not on a lifted leg
-        tone[(part < 0.42 + 0.03 * np.sin(u * 23)) & (u > 0.02)] *= 0.86
+        hem = float(np.median(longest[np.unique(slot[below])]))
+        tone[(reach < hem * (0.36 + 0.015 * np.sin(u * 23))) & (u > 0.02)] *= 0.86
     thick = odd(0.0034 * scale * _SCALE)
     tone[solid & ~shrink(np.pad(solid, 9), 2 * thick + 1)[9:-9, 9:-9]] = 0.16
     # Shade leans to blue and light to yellow, as in the painted clothes.

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from spriteforge.animation.kit import add_kit, crawling, enchant
 from spriteforge.animation.wear import (
     add_belly,
     add_clothes,
@@ -130,6 +131,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         hop = abs(p["leg_r"] - p["leg_l"]) / 60
         p = {**p, "leg_r": 0.35 * p["leg_r"], "leg_out": 0.0, "lift": p["lift"] + 0.07 * hop,
              "knee_r": p["knee_r"] * 0.5 + 16 * hop}
+    if "crawl" in look.extras and abs(p["fall"]) < 5:
+        p = crawling(p)
     root = rot_x(-p["fall"])
     lean = root @ rot_x(p["lean"])
     hips = vec(0, b.legs + p["bob"], 0)
@@ -355,7 +358,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     held_from = len(s.prims)
     upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
         abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
-    stowed = p["stow"] > 0.5 and gear.weapon not in ("none", "arm_cannon")
+    stowed = p["stow"] > 0.5 and gear.weapon not in ("none", "arm_cannon", "arm_blade")
     if stowed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
         tilt = chest_frame @ rot_z(-38)
@@ -376,7 +379,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
             grip = chest_frame @ rot_z(5) @ rot_x(184)  # at rest it stands beside its guard
         if gear.weapon in ("halberd", "axe", "hammer", "pickaxe", "scythe", "hoe", "racket"):
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
+        if gear.weapon == "arm_blade":
+            grip = frame_r  # it goes on where the forearm ends
         add_weapon(s, gear.weapon, hand_r, grip)
+    if "enchanted" in look.extras and gear.weapon != "none":
+        enchant(s, p["sway"], look.materials.get("enchant") == "#ff8a2e")
     length = min(1.0, b.weapon_length * (1.25 if upright else 1))
     if length < 1 and not stowed and gear.weapon not in ("none", "bow", "watering_can",
                                                                  "lute"):
@@ -420,12 +427,15 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     if look.extras:
         add_extras(s, look.extras, lambda x, y, z: head + head_frame @ (vec(x, y, z) * head_r),
                    head_frame, head_r, p, neck, chest_frame, wide, deep)
+        add_kit(s, [*look.extras], lambda x, y, z: head + head_frame @ (vec(x, y, z) * head_r),
+                head_frame, head_r, p["sway"], neck, chest_frame, wide, deep)
     if look.wings != "none":
         add_wings(s, look.wings, neck, chest_frame, deep, p)
     joints["nose"] = head + head_frame @ vec(0, -0.1 * head_r, head_r)
 
     if gear.cape:
-        _cape(s, neck, chest_frame, half_sh, deep, torso_len + b.legs * 0.72, p)
+        _cape(s, neck, chest_frame, half_sh, deep, torso_len + b.legs * 0.72, p,
+              "torn_cape" in look.extras)
     if gear.backpack:
         s.ellipsoid(hips + (neck - hips) * 0.55 + chest_frame @ vec(0, 0, -deep * 1.45),
                     (wide * 0.8, torso_len * 0.44, deep * 0.75), "leather", "backpack", chest_frame)
@@ -457,11 +467,16 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     if "weapon_tip" in posed.anchors and not p["fall"]:
         # the blade of a scythe hangs below its tip
         _keep_above_floor(posed, 0.20 if gear.weapon == "scythe" else 0.05)
+    if gear.off_hand in ("net", "riot_shield"):  # as tall as they are, they rest on the floor
+        held_there = [prim for prim in posed.scene.prims if prim.layer == "off_hand"]
+        sunk = Scene(held_there).min_y() if held_there else 0.0
+        for prim in held_there:
+            prim.center = prim.center - vec(0, min(sunk, 0.0), 0)
     if p["fall"]:  # keep the fallen or flipping body centred on the pivot
         shift = root @ vec(0, -0.24, 0) * abs(np.sin(np.radians(p["fall"])))
         posed.move(np.eye(3), vec(0, 0, shift[2]))
         posed.anchors["feet"] = vec(0, 0, 0)
-        held_loose = gear.weapon not in ("none", "arm_cannon") and not stowed
+        held_loose = gear.weapon not in ("none", "arm_cannon", "arm_blade") and not stowed
         if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and held_loose:
             _drop_weapon(posed)
         for prim in posed.scene.prims:  # nothing may go below the floor
@@ -542,13 +557,22 @@ def _low_ready(p: Pose, aim: float) -> Pose:
 
 
 def _cape(
-    s: Scene, neck: Vec, frame: Vec, half: float, deep: float, length: float, p: Pose
+    s: Scene, neck: Vec, frame: Vec, half: float, deep: float, length: float, p: Pose,
+    torn: bool = False,
 ) -> None:
     swing = np.radians(6 + max(p["sway"], -4) * 1.1)
     top = neck + frame @ vec(0, -0.02, -deep * 0.95)
     for t in np.linspace(0, 1, 15):
         angle = swing * (0.35 + 0.65 * t)
         at = top + frame @ vec(0, -np.cos(angle) * length * t, -np.sin(angle) * length * t)
+        if torn and t > 0.45:  # strips of different length, with gaps between them
+            for i, end in enumerate((0.72, 1.0, 0.62, 0.90, 0.78)):
+                if t <= end:
+                    x = half * (0.95 + 0.42 * t) * (i - 2) * 0.42
+                    thin = half * 0.25 * min(1.0, 0.35 + 3 * (end - t))
+                    s.ellipsoid(at + frame @ vec(x, 0, 0), (thin, 0.045, 0.024), "cape", "cape",
+                                frame @ rot_x(float(np.degrees(angle))), shade=(0.5, 0, 0.25))
+            continue
         s.ellipsoid(at, (half * (0.95 + 0.42 * t), 0.045, 0.024), "cape", "cape",
                     frame @ rot_x(float(np.degrees(angle))),
                     shade=(0.5, 0, 0.25))
