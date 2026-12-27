@@ -80,10 +80,12 @@ def _undressed(drawing: Drawing, body: str, pose: str) -> Drawing:
 def _muscles(drawing: Drawing, body: str, front: float, rear: float, behind: bool) -> np.ndarray:
     up, side, _ = chest_frame(drawing)
     width = front - rear if abs(front - rear) > 1e-3 else 1e-3
-    return _shade(up, (side - rear) / width, body, behind)
+    neck, hip = drawing.joints["neck"], drawing.joints["hip_r"]
+    leans = abs(neck[0] - hip[0]) > 0.25 * abs(neck[1] - hip[1])  # an arm then lies along the side
+    return _shade(up, (side - rear) / width, body, behind, not leans)
 
 
-def _shade(up: np.ndarray, across: np.ndarray, body: str, behind: bool) -> np.ndarray:
+def _shade(up: np.ndarray, across: np.ndarray, body: str, behind: bool, ribs: bool = True) -> np.ndarray:
     """1 in the light, less in the shade, 0.3 on an ink line."""
     out = np.ones(up.shape, np.float32)
     soft = body == "pesado"
@@ -116,6 +118,8 @@ def _shade(up: np.ndarray, across: np.ndarray, body: str, behind: bool) -> np.nd
         belt = (across > middle - 0.24 + 0.02 * k) & (across < middle + 0.18)
         line(row, 0.0075, belt)
         out = np.where((row < 0) & (row > -0.028) & belt & (out > 0.5), 0.84, out)
+    if not ribs:
+        return out
     side = across - (middle - 0.27 + 0.05 * np.sin(up * 7))
     line(side, 0.009, (up > 0.12) & (up < 0.5))
     for level in (0.52, 0.44):  # ribs

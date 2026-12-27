@@ -43,6 +43,7 @@ from spriteforge.fighter import (
     shorts,
     skirt,
 )
+from spriteforge.fighter.armour import chest_frame
 from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import GEAR, gear_of
@@ -2077,3 +2078,17 @@ def test_the_jacket_ends_at_the_sash_also_behind_a_lowered_arm() -> None:
     assert not trousers[180:235, 90:150].any()  # nothing blue on the shirt
     white = (body[..., 3] > 200) & (body[..., :3].min(-1) > 190)
     assert not white[258:, 100:180].any()  # nor white on the sash and below
+
+
+def test_a_bare_giant_who_leans_back_has_no_ribs_beside_his_arm() -> None:
+    drawings = bare(kit.paint(COLOURS, "gigante", poses=["guard", "side_kick"]), "gigante")
+    ribs = {}
+    for pose in ("guard", "side_kick"):
+        muscles = drawings[pose].relief
+        assert muscles is not None
+        front, rear = muscles.keywords["front"], muscles.keywords["rear"]
+        up, side, _ = chest_frame(drawings[pose])
+        across = (side - rear) / (front - rear)
+        there = (up > 0.42) & (up < 0.54) & (across > 0.24) & (across < 0.34)
+        ribs[pose] = float((muscles(drawings[pose]) < 0.4)[there].mean())
+    assert ribs["guard"] > 0.05 and ribs["side_kick"] == 0, ribs
