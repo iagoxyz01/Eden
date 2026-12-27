@@ -76,25 +76,72 @@ OWN_CLIPS: dict[str, Clip] = {
         [_s("fierce_2", 40, .05, hold=_arms((20, .97), (12, .92)), sx=1.03),
          _s("fierce_2", 90, .05, hold=_arms((-8, .97), (-14, .92)))],
         [_s("strong_2", 60, .02), _BACK], _FIST, False),
+    "slide": _strike(
+        [_s("dash", 45, .02), _s("crouch", 35, .04)],
+        [_s("sweep", 45, .06, sx=1.05), _s("sweep", 70, .08), _s("sweep", 80, .09),
+         _s("sweep", 60, .08)],
+        [_s("crouch", 60, .04), _BACK], _FOOT),
+    "area_attack": _strike(  # out of the middle of a crowd: a whole turn that hits on both sides
+        [_s("crouch", 70, sy=.95, flash=.35), _s("spin_1", 40)],
+        [_s("spin_2", 40, .02, .05), _s("spin_3", 55, 0, .09, sx=1.03, trail=_FOOT),
+         _s("spin_4", 40, -.02, .11), _s("spin_1", 40, 0, .11),
+         _s("spin_2", 40, .02, .09), _s("spin_3", 75, 0, .05, trail=_FOOT)],
+        [_s("spin_4", 45, 0, .02), _s("crouch", 70), _BACK], _FOOT),
+    "get_up_attack": _strike(  # from the floor, to keep everybody away
+        [_s("lying", 60), _s("rise", 60), _s("spin_1", 40)],
+        [_s("spin_2", 40, .02), _s("spin_3", 95, .03, sx=1.03)],
+        [_s("spin_4", 50, .02), _s("crouch", 60), _BACK], _FOOT),
+    "break_free": _strike(  # out of the arms of an enemy, with an elbow
+        [_s("hit_high", 70, 0, .02, rot=-5, hold=_LIMP), _s("crouch", 60, .02, sy=.96)],
+        [_s("strong_1", 40, -.05, sx=1.03, hold=_arms((-172, .55), (-20, .6))),
+         _s("strong_1", 95, -.06, hold=_arms((-178, .6), (-14, .6)))],
+        [_s("strong_2", 50, -.02), _BACK], "elbow_r", False),
+    "jump_slam": _strike(  # up with the enemy in the arms and down with all the weight
+        [_s("grap_shoot", 70, .05), _s("grap_lift", 90, .04), _s("grap_lift", 60, .04, sy=.96),
+         _s("grap_lift", 50, .05, .16, sy=1.03), _s("grap_lift", 60, .06, .30),
+         _s("grap_lift", 70, .06, .34, rot=6), _s("grap_lift", 45, .07, .18, rot=12)],
+        [_s("grap_slam", 45, .08, sx=1.05, sy=.95), _s("grap_slam", 150, .08)],
+        [_s("rise", 70, .06), _BACK], _FIST, False),
+    "charge": _strike(  # seen from afar, so that the player can step aside
+        [_s("strong_1", 110, -.03, sy=.98), _s("crouch", 90, -.04, flash=.35),
+         _s("strong_1", 90, -.05, flash=.2)],
+        [_s("dash", 55, .04, sx=1.05), _s("dash", 60, .08), _s("dash", 60, .10, sx=1.03),
+         _s("dash", 60, .11), _s("throw", 90, .12)],
+        [_s("throw", 70, .08), _s("crouch", 90, .04), _BACK], "shoulder_l", False),
+    "hit_back": Clip([_s("hit_low", 50, .04, .01, rot=10), _s("hit_low", 90, .07, rot=14),
+                      _s("hit_low", 60, .05, rot=6), _s("idle3", 60)]),
+    "wall_hit": Clip([_s("hit_high", 60, -.02, .02, rot=-10, sx=.92, flash=.45),
+                      _s("hit_high", 120, -.02, rot=-7, sx=.95), _s("hit_low", 90, .01),
+                      _s("crouch", 110, .02, sy=.97), _s("rise", 90), _BACK]),
+    "call": Clip([_s("idle3", 60), _s("taunt", 80, hold=_arms((60, .9), (-60, .7))),
+                  *[_s("taunt", 90, rot=-2 * (i % 2), hold=_arms((88 + 34 * (i % 2), .96), (-60, .7)))
+                    for i in range(5)], _s("idle", 60)]),
     "eat": Clip([_s("crouch", 60), _s("grap_slam", 90, .02), _s("idle3", 60),
                  *[_s("taunt", 90, breath=.4 * (i % 2), hold=_arms((-70, .85), (50 + 8 * (i % 2), .45)))
                    for i in range(4)], _s("idle", 60)]),
 }
-_CHAIN = ("light_punch", "medium_punch", "medium_kick")
-_FINISH = "uppercut"
+# What a body presses on with and how it ends, told by a move that only bodies of that kind have.
+_CHAINS = (
+    ("claw_rake", ("light_punch", "medium_punch", "claw_rake"), ("claw_rise", "uppercut")),
+    ("giant_stomp", ("light_punch", "body_blow", "headbutt"), ("lariat", "heavy_punch")),
+    ("flip_kick", ("light_punch", "medium_kick", "high_knee", "roundhouse"), ("flip_kick",)),
+    ("light_punch", ("light_punch", "medium_punch", "medium_kick"), ("uppercut",)),
+)
 _KIND = "Briga de rua"
 
 
 def _chained(clips: Mapping[str, Clip], weapon: str | None) -> dict[str, Clip]:
     """The hits that follow each other when the player keeps on pressing, with the finish at the end."""
+    hits, ends = next((h, e) for sign, h, e in _CHAINS if sign in clips)
+    finish = next(n for n in (*ends, "uppercut") if n in clips)
     steps: list[Step] = []
-    for name in (*_CHAIN, _FINISH):
+    for name in (*(n for n in hits if n in clips), finish):
         clip = clips[name]
         before = [s for s in clip.steps if s.phase == "startup"]
         steps += before if not steps else before[-1:]
         steps += [replace(s, strike=s.strike or clip.strike) for s in clip.steps if s.phase == "active"]
-    steps += [s for s in clips[_FINISH].steps if s.phase == "recovery"]
-    return {"combo": Clip(steps, strike=clips[_FINISH].strike)}
+    steps += [s for s in clips[finish].steps if s.phase == "recovery"]
+    return {"combo": Clip(steps, strike=clips[finish].strike or _FIST)}
 
 
 BOOK = Book(
@@ -105,16 +152,20 @@ BOOK = Book(
     made=_chained,
     always=("idle", "walk", "run", "jump", "fall", "land", "attack", "light_punch", "medium_punch",
             "heavy_punch", "medium_kick", "run_attack", "air_kick", "grab", "throw", "block", "hurt",
-            "hit_low", "grabbed", "thrown", "knockdown", "lying", "get_up", "dizzy", "electrocuted",
+            "hit_low", "hit_back", "wall_hit", "grabbed",
+            "thrown", "knockdown", "lying", "get_up", "dizzy", "electrocuted",
             "death", "taunt"),
     hero=("crouch", "combo", "hook_punch", "uppercut", "heavy_kick", "knee_strike", "back_attack",
-          "stomp", "ground_punch", "air_punch", "grab_hold", "grab_hit", "throw_back", "roll",
+          "stomp", "ground_punch", "air_punch", "grab_hold", "grab_hit", "throw_back", "jump_slam",
+          "slide", "area_attack", "get_up_attack", "break_free", "charge", "roll",
           "pick_up", "lift", "carry_idle", "carry_walk", "throw_item", "eat", "special_uppercut",
           "special_spin_kick", "special_rush", "super_combo", "transform", "hit_high", "intro",
           "victory", "defeat"),
-    boss=("combo", "heavy_kick", "stomp", "special_rush", "special_spin_kick", "intro", "transform",
+    boss=("combo", "heavy_kick", "stomp", "charge", "call", "area_attack", "get_up_attack",
+          "break_free", "special_rush", "special_spin_kick", "intro", "transform",
           "victory", "defeat"),
-    bare=frozenset({"lift", "carry_idle", "carry_walk", "throw_item", "ground_punch", "throw_back"}),
+    bare=frozenset({"lift", "carry_idle", "carry_walk", "throw_item", "ground_punch", "throw_back",
+                    "jump_slam", "break_free"}),
     with_item=("idle", "walk", "run", "light_punch", "medium_punch", "heavy_punch", "air_punch", "hurt"),
     pickups=("cano", "garrafa"),
     labels={
@@ -122,7 +173,12 @@ BOOK = Book(
         "back_attack": ("Chute para trás", _KIND), "stomp": ("Pisar no caído", _KIND),
         "ground_punch": ("Socar o caído", _KIND), "grab_hold": ("Segurar", _KIND),
         "grab_hit": ("Joelhada no agarrado", _KIND), "throw_back": ("Arremessar para trás", _KIND),
+        "slide": ("Rasteira em corrida", _KIND), "area_attack": ("Giro contra todos", _KIND),
+        "get_up_attack": ("Levantar golpeando", _KIND), "break_free": ("Soltar-se", _KIND),
+        "jump_slam": ("Pilão no ar", _KIND), "charge": ("Investida", _KIND),
+        "hit_back": ("Golpe nas costas", _KIND), "wall_hit": ("Bater na parede", _KIND),
+        "call": ("Chamar a gangue", _KIND),
         "grabbed": ("Agarrado", _KIND), "lift": ("Levantar objeto", _KIND),
         "carry_idle": ("Parado com objeto", _KIND), "eat": ("Comer", _KIND)},
-    travel={"run_attack": 2.6, "combo": .5, "throw_back": -.1},
+    travel={"run_attack": 2.6, "slide": 2.6, "charge": 2.8, "combo": .5, "throw_back": -.1},
     leap={"run_attack": .1})

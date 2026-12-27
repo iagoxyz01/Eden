@@ -197,7 +197,7 @@ class SpriteForge:
         root = derive_seed(0, ident, prompt) if seed is None else seed
         design = design_from_prompt(
             prompt, root, tall=bool(game and game.tall), weapon_hint=game.weapon if game else None,
-            creatures=genre != "luta")
+            creatures=fit and genre != "luta")  # a painted animal stands on two legs
         view_spec = ViewSpec.preset(view)
         if game and view == "side":
             view_spec.quarter = 24  # show some of the face and chest, as side-view games do

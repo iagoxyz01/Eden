@@ -171,7 +171,7 @@ Três jogos além da luta têm personagens anime pintados, com o motor `kit`, qu
 
 | Tipo | O que sai |
 |---|---|
-| `briga_de_rua` | golpes em sequência, voadora correndo, chute para trás, agarrar, arremessar, bater no caído, pegar arma ou objeto do chão, comer |
+| `briga_de_rua` | golpes em sequência, voadora correndo, chute para trás, agarrar, arremessar, pilão, rasteira, investida, giro contra todos, levantar golpeando, bater no caído, pegar arma ou objeto do chão, comer |
 | `rpg_turnos` | correr até o alvo, golpe crítico e supremo, magia, invocação, defesa, poção, cura, veneno, sono, quase sem vida, fugir, reviver |
 | `rpg` e os outros vistos de cima | andar, correr, sequência de três golpes, giro, magia, rolar, defender, falar, empurrar, carregar, em 4 direções |
 
@@ -187,7 +187,8 @@ e sugere vida, força, velocidade e agressividade de cada um para o jogo. Na API
 `GET /v1/genres/{tipo}/cast`; no cliente Python, `forge.cast("rpg", 6)` e `forge.draw(membro["request"])`.
 
 Os personagens vistos de cima são figuras pintadas de frente, de lado e de costas e cortadas em camadas, que
-seguem o mesmo esqueleto dos outros estilos. O texto escolhe a figura, as cores e a arma. Limites: a figura é uma
+seguem o mesmo esqueleto dos outros estilos. O texto escolhe a figura, a cabeça (`"cavaleiro de cabelo longo loiro"`), as cores e a arma; `--fisico mago --cabeca cavaleiro`
+ou `physique` e `head_style` na API escolhem à mão, e `GET /v1/capabilities` lista as opções em `overworld`. Limites: a figura é uma
 das que já foram pintadas (`src/spriteforge/data/overworld`), o oeste é o leste espelhado e, em 8 direções,
 saem só as 4 retas. As notas para cortar uma figura nova ficam em `scripts/figures`.
 

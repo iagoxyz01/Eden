@@ -29,7 +29,7 @@ class Part:
     role: Role
     text: str  # {a} and {b} are colours
     stats: Stats
-    weapons: tuple[str, ...] = ("",)  # one of them is added to the text
+    weapons: tuple[str, ...] = ("",)  # one of them, or of the heads, is added to the text
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,20 @@ _STREET = (
     Part("Baixinho", "enemy", "ladrão baixinho de capuz {a}", Stats(35, 5, 1.25, .8), ("", "com adaga")),
     Part("Magrelo", "enemy", "lutador alto e magro de camisa {a} e boné {b}", Stats(50, 6, 1.0, .5)),
     Part("Brutamontes", "enemy", "gordo careca de regata {a}", Stats(110, 11, .6, .4)),
+    Part("Segurança", "enemy", "segurança careca de terno {a} e óculos escuros", Stats(80, 9, .8, .5),
+         ("", "com cassetete")),
+    Part("Boxeador", "enemy", "boxeador de calção {a} e luvas {b}", Stats(70, 9, 1.0, .7)),
+    Part("Faixa-preta", "enemy", "karateca de quimono {a}, cabelo curto", Stats(65, 8, 1.1, .6)),
+    Part("Motoqueiro", "enemy", "motoqueiro barbudo e forte de colete {a} e bandana {b}",
+         Stats(90, 9, .75, .5), ("", "com cano de ferro")),
+    Part("Ninja", "enemy", "mulher ninja de roupa {a} e máscara", Stats(45, 8, 1.35, .8),
+         ("", "com adaga")),
+    Part("Gorila de briga", "boss", "gorila de calça {a}", Stats(360, 18, .85, .6)),
+    Part("Ciborgue", "boss", "robô {a} de combate", Stats(340, 17, .8, .7)),
+    Part("Mestre das ruas", "boss", "mestre de artes marciais de quimono {a} e cabelo branco comprido",
+         Stats(280, 17, 1.15, .8)),
+    Part("Rainha do beco", "boss", "mulher alta de jaqueta {a}, calça {b} e cabelo branco comprido",
+         Stats(270, 16, 1.2, .8), ("", "com taco de beisebol")),
     Part("Chefe da gangue", "boss", "gigante careca de barba, jaqueta {a}", Stats(320, 16, .8, .6),
          ("", "com taco de beisebol")),
 )
@@ -81,8 +95,10 @@ _VILLAGE = (
     Part("Orc", "enemy", "orc de roupa {a}", Stats(90, 12, .7, .5), ("com machado", "com martelo")),
     Part("Cavaleiro sombrio", "boss", "cavaleiro de armadura {a} e capa {b} com espada e escudo",
          Stats(260, 18, .8, .6)),
-    Part("Aldeão", "hero", "aldeão de roupa {a}", Stats(20, 1, .7, 0)),
-    Part("Aldeã", "hero", "aldeã de roupa {a}", Stats(20, 1, .7, 0)),
+    Part("Aldeão", "hero", "aldeão de roupa {a}", Stats(20, 1, .7, 0),
+         ("", "e capuz {b}", "e turbante {b}", "e cabelo longo preto")),
+    Part("Aldeã", "hero", "aldeã de roupa {a}", Stats(20, 1, .7, 0),
+         ("", "e capuz {b}", "e cabelo longo ruivo", "e maria-chiquinha loira")),
     Part("Mercador", "hero", "mercador de roupa {a}", Stats(20, 1, .6, 0)),
     Part("Criança", "hero", "criança de roupa {a}", Stats(10, 1, 1.0, 0)),
     Part("Menina", "hero", "menina de vestido {a}", Stats(10, 1, 1.0, 0)),
