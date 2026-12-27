@@ -149,7 +149,8 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("estrela ninja", "shuriken"), ("mina terrestre", "land_mine"), ("relógio de pulso", "wristwatch"),
     ("bola de fogo", "fireball"), ("bola de boliche", "bowling_ball"), ("caça-níquel", "slot_machine"),
     ("tabuleiro de xadrez", "chessboard"), ("urso de pelúcia", "teddy_bear"), ("caveira", "skull"),
-    ("pote de ouro", "pot_of_gold"), ("rocket launcher", "bazooka"), ("motosserra", "chainsaw")])
+    ("pote de ouro", "pot_of_gold"), ("rocket launcher", "bazooka"), ("motosserra", "chainsaw"),
+    ("canhão de braço", "arm_cannon"), ("canhão", "cannon")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
