@@ -97,7 +97,9 @@ def bend(
         dx, dy = bx - ax, by - ay
         along = np.clip((gx * dx + gy * dy) / max(dx * dx + dy * dy, 1e-6), 0, 1)
         off = np.hypot(gx - along * dx, gy - along * dy) / unit
-        field = np.asarray(field * np.clip((off - 0.02) / 0.03, 0, 1), np.float32)
+        # Never further than the weapon is away, or its light would be smeared beside it.
+        soft = max(0.03, float(np.hypot(*shift)) / unit)
+        field = np.asarray(field * np.clip((off - 0.02) / soft, 0, 1), np.float32)
     if field.max() < 0.02:
         return
     h, w = part.height, part.width

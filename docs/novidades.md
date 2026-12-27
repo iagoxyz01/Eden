@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 43 construções em pixel art, que viram para oito direções: delegacia, quartel de bombeiros, fábrica, usina, estação de
+  trem, banco, museu, cinema, estádio, circo, aeroporto, taverna, mansão, casa mal-assombrada, cemitério, bunker, torre
+  de vigia, galinheiro, curral, silo e outras.
+- 33 peças de natureza e cenário em pixel art: cerejeira, ipê, salgueiro, bananeira, milharal, vinhedo, horta,
+  cachoeira, caverna, iceberg, oásis, lagoa, ruínas, cais, veleiro, ponte de pedra, trincheira e outras.
 - Monstros e bichos em pixel art: pégaso, manticora, basilisco, banshee, espectro com corrente, cacto monstro, livro
   voador, espada possuída, cubo gelatinoso, lhama, alce, hiena, hamster, morsa, enguia, lagosta, louva-a-deus,
   sanguessuga e centopeia têm corpo próprio. Lich, armadura viva, oni, kappa, kitsune, gnomo, diabrete, wendigo e troll
@@ -19,6 +24,12 @@
   mais uma mancha escura quando a perna sobe.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
+- Mais gente de rua em anime: bengala, charuto, máscara de gás, touca e capacete de moto; lutador mexicano com máscara, sem camisa e de botas;
+  motoqueira, grafiteira e vovó dão uma mulher.
+- Classes de RPG em anime: alaúde, besta, maça e cajado de caveira; roupas de bardo, druida, clérigo, necromante, bárbaro,
+  paladino, alquimista e ferreiro; chapéu com pena; roupa de aventura quando o pedido não diz a roupa. Nomes femininos
+  como paladina, clériga e barda dão uma mulher, e uma caveira no cajado não vira mais um esqueleto. Na batalha por
+  turnos, quem tem arco, besta ou arma de fogo atira do próprio lugar.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
   magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
 - Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As

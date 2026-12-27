@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from spriteforge.fighter.clips import Clip, Hold, Reach
 from spriteforge.fighter.clips import make_step as _s
 from spriteforge.fighter.clips import make_strike as _strike
+from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.roles import Book
 
 
@@ -110,7 +111,9 @@ def _armed(clips: Mapping[str, Clip], weapon: str | None) -> dict[str, Clip]:
     """With a weapon the lunge is the one of that weapon, and the best blow comes from above."""
     out = {"thrust": clips.get("thrust", clips["special_rush"]),
            "critical": clips.get("leaping_cut", clips["special_rush"])}
-    return {**out, "cast": _WITH_STAFF} if weapon in ("cajado", "bastao") else out
+    if weapon == "arco" or (weapon in GEAR and GEAR[weapon].muzzle is not None):
+        out["attack"] = clips["light_punch"]  # a shot; the blow with the butt is for a fight
+    return {**out, "cast": _WITH_STAFF} if weapon in ("cajado", "cajado_caveira", "bastao") else out
 
 
 BOOK = Book(

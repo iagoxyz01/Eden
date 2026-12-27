@@ -344,6 +344,92 @@ def corrente() -> Sheet:
     return s
 
 
+def cajado_caveira() -> Sheet:
+    """A staff of dark wood with a skull at its end."""
+    s = Sheet(190, 6)
+    wood = (84, 66, 84)
+    s.shape(ribbon([(10, 98), (150, 90), (300, 100), (450, 90), (590, 95)], [7, 8, 9, 9, 11]),
+            wood, 6, 3)
+    s.bar(226, 262, 95, 13, GOLD)
+    bone = (232, 222, 196)
+    s.shape(curve([(548, 95), (560, 60), (600, 44), (612, 58), (584, 74), (574, 95), (584, 116),
+                   (612, 132), (600, 146), (560, 130)]), wood, 6, 4)
+    s.shape(curve([(592, 95), (600, 58), (636, 34), (674, 44), (692, 80), (688, 118), (672, 130),
+                   (640, 128), (602, 122)]), bone, 16, 7)
+    s.shape(curve([(598, 124), (630, 122), (668, 128), (664, 144), (628, 150), (600, 142)]), bone, 8, 4)
+    s.ball(664, 88, 12, (96, 226, 120))
+    s.shape([(684, 98), (690, 112), (680, 112)], (52, 40, 58), 2)
+    pen = ImageDraw.Draw(s.image)
+    for x in (626, 640, 654):
+        pen.line([(x * SCALE, 122 * SCALE), (x * SCALE, 138 * SCALE)], fill=(44, 34, 50),
+                 width=3 * SCALE)
+    return s
+
+
+def bengala() -> Sheet:
+    """A cane of dark wood, held near its golden crook."""
+    s = Sheet(150, 6)
+    s.shape(ribbon([(96, 96), (52, 100), (22, 78), (26, 42), (62, 32), (110, 44), (150, 48)],
+                   [9, 11, 12, 12, 12, 11, 10]), GOLD, 8, 4)
+    s.bar(140, 668, 48, 9, (92, 54, 40))
+    s.bar(134, 164, 48, 13, GOLD)
+    s.bar(656, 692, 48, 11, STEEL)
+    return s
+
+
+def maca() -> Sheet:
+    """A mace with flanges of steel."""
+    s = Sheet(230, 7)
+    s.bar(14, 520, 115, 13, WOOD)
+    s.bar(30, 170, 115, 16, LEATHER, 7)
+    s.ball(28, 115, 19, GOLD)
+    for sign, tone in ((1, (128, 140, 166)), (-1, STEEL)):
+        s.shape([(490, 115 + sign * 20), (530, 115 + sign * 78), (572, 115 + sign * 96),
+                 (636, 115 + sign * 84), (672, 115 + sign * 22)], tone, 14, 7)
+    s.shape(curve([(486, 98), (590, 88), (684, 104), (690, 115), (684, 126), (590, 142), (486, 132)]),
+            STEEL, 20, 8)
+    s.bar(474, 506, 115, 25, GOLD)
+    return s
+
+
+def alaude() -> Sheet:
+    """A lute held by its neck, so its body is the far end."""
+    s = Sheet(330, 8)
+    s.shape([(28, 128), (64, 122), (64, 176), (16, 214)], (92, 54, 36), 12, 5)
+    for x in (34, 54):
+        s.ball(x, 114, 8, (238, 226, 188))
+    body = curve([(330, 150), (410, 84), (520, 32), (630, 50), (690, 150), (630, 250), (520, 268),
+                  (410, 216)])
+    s.shape(body, (206, 138, 72), 34, 12)
+    s.shape([(56, 128), (440, 126), (440, 174), (56, 172)], (110, 66, 40), 14, 6,
+            lines=[[(x, 128), (x, 172)] for x in range(110, 400, 48)])
+    s.ball(530, 150, 34, (70, 40, 36))
+    s.shape([(620, 116), (640, 116), (640, 184), (620, 184)], (92, 54, 36), 8)
+    pen = ImageDraw.Draw(s.image)
+    for y in (138, 150, 162):
+        pen.line([(60 * SCALE, y * SCALE), (630 * SCALE, y * SCALE)], fill=(246, 238, 214),
+                 width=2 * SCALE)
+    return s
+
+
+def besta() -> Sheet:
+    """A crossbow, loaded. Its bow is seen from the side, so it is short."""
+    s = Sheet(300, 7)
+    s.shape([(10, 128), (150, 122), (240, 134), (620, 134), (620, 168), (300, 172), (236, 190),
+             (140, 200), (22, 214)], (150, 92, 48), 18, 7)
+    s.shape(curve([(262, 170), (300, 170), (292, 232), (262, 244), (248, 230)]), (74, 48, 52), 8)
+    s.shape(ribbon([(560, 20), (606, 62), (622, 150), (606, 238), (560, 280)], [6, 11, 15, 11, 6]),
+            (118, 130, 156), 8, 5)
+    pen = ImageDraw.Draw(s.image)
+    for y in (22, 278):
+        pen.line([(560 * SCALE, y * SCALE), (330 * SCALE, 130 * SCALE)], fill=(246, 238, 214),
+                 width=5 * SCALE)
+    s.bar(326, 640, 124, 6, (176, 116, 58))
+    s.shape([(636, 110), (694, 124), (636, 138)], STEEL, 6)
+    s.shape([(318, 112), (344, 112), (344, 140), (318, 140)], (92, 102, 126), 8, 4)
+    return s
+
+
 def asa_dragao() -> Sheet:
     """The root is on the left. The fingers of the wing open towards the bottom."""
     s = Sheet(560, 6)

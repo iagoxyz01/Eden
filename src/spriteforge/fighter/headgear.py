@@ -85,6 +85,22 @@ def _soft(*points: Point) -> tuple[Point, ...]:
 
 _TURNED = r"(?: \w+)? (?:virad[oa]|para tras|ao contrario)"
 
+_WIDE_HAT = [
+    Shape(((0.034, 0.05), (0.03, 0.1), (0.018, 0.138), (-0.004, 0.147), (-0.03, 0.136),
+           (-0.062, 0.146), (-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044)), "hat"),
+    Shape(((-0.004, 0.147), (-0.03, 0.136), (-0.062, 0.146), (-0.07, 0.128), (-0.036, 0.118),
+           (-0.01, 0.128)), "hat", 0.66, ink=False),
+    Shape(((-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044), (-0.094, 0.044), (-0.09, 0.09)),
+          "hat", 0.72, ink=False),
+    Shape(((0.034, 0.05), (0.033, 0.07), (-0.04, 0.066), (-0.122, 0.072), (-0.126, 0.044)),
+          "hat", 0.42),
+    Shape(((0.098, 0.062), (0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026),
+           (-0.176, 0.042), (-0.196, 0.072), (-0.168, 0.06), (-0.126, 0.052), (-0.04, 0.05),
+           (0.04, 0.054)), "hat"),
+    Shape(((0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026), (-0.176, 0.042),
+           (-0.13, 0.036), (-0.04, 0.036), (0.044, 0.04)), "hat", 0.66, ink=False),
+]
+
 GEAR: dict[str, tuple[str, str, list[Shape]]] = {
     "chifres": ("Chifres", r"chifres?|chifrud[oa]|horns?|horned", [
         *_horn((0.022, 0.034), 0.72, True), *_horn((-0.014, 0.036), 1.0, False)]),
@@ -101,7 +117,7 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.082, 0.052), (-0.084, 0.064), (-0.03, 0.054), (0.021, 0.062), (0.020, 0.050),
                (-0.03, 0.042)), "gold", 0.68, ink=False)]),
     "elmo": ("Elmo", r"elmos?|capacetes?(?! (?:de )?(?:astronauta|"
-             r"espacial|bombeir))|(?<!space )(?<!fire )helmets?|cavaleir[oa]s?|knights?|viking\w*|"
+             r"espacial|bombeir|moto))|(?<!space )(?<!fire )helmets?|cavaleir[oa]s?|knights?|viking\w*|"
              r"gladiador\w*", [
         Shape(((-0.04, 0.112), (-0.072, 0.142), (-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04),
                (-0.142, 0.012), (-0.128, 0.05), (-0.1, 0.09)), "trim"),
@@ -131,6 +147,20 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(_oval(-0.088, 0.004, 0.020, 0.024), "shell", 0.7),
         Shape(((0.030, -0.082), (0.026, -0.104), (-0.096, -0.104), (-0.106, -0.076), (-0.034, -0.094)),
               "shell", 0.66)]),
+    "capacete_moto": ("Capacete de moto", r"capacetes? de moto\w*|motorcycle helmet", [
+        Shape(_soft((0.050, 0.040), (0.030, 0.104), (-0.030, 0.128), (-0.096, 0.110), (-0.134, 0.050),
+                    (-0.130, -0.030), (-0.104, -0.082), (-0.030, -0.098), (0.040, -0.100),
+                    (0.074, -0.074), (0.066, -0.034), (0.052, -0.004)), "hat"),
+        Shape(_soft((-0.060, 0.120), (-0.100, 0.104), (-0.134, 0.050), (-0.130, -0.030),
+                    (-0.104, -0.082), (-0.030, -0.098), (0.030, -0.099), (-0.060, -0.070),
+                    (-0.092, -0.010), (-0.088, 0.060)), "hat", 0.7, ink=False),
+        Shape(_soft((0.000, 0.102), (-0.030, 0.114), (-0.066, 0.102), (-0.036, 0.094)), "hat", 1.35,
+              ink=False),
+        Shape(_soft((0.060, 0.030), (0.036, 0.050), (-0.044, 0.044), (-0.062, 0.010), (-0.040, -0.034),
+                    (0.040, -0.040), (0.066, -0.026)), "glass"),
+        Shape(((0.034, 0.036), (0.012, 0.038), (-0.010, -0.022), (0.006, -0.024)), "glass", 2.4,
+              ink=False),
+        Shape(((0.066, -0.060), (0.036, -0.062)), "hat", 0.4, line=True)]),
     "capacete_bombeiro": ("Capacete de bombeiro", r"(?:capacete (?:de )?)?bombeir[oa]s?|firefighters?|"
                           r"fire helmet", [
         Shape(((0.036, 0.036), (0.032, 0.076), (0.010, 0.112), (-0.030, 0.128), (-0.072, 0.120),
@@ -169,22 +199,13 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.084, 0.018), (0.072, 0.038), (0.034, 0.052), (-0.008, 0.046), (-0.004, 0.034),
                (0.040, 0.032)), "ink", 1.5),
         Shape(((0.024, 0.060), (0.038, 0.084), (0.028, 0.106), (0.012, 0.086)), "gold")]),
+    "chapeu_pena": ("Chapéu com pena", r"chapeus?(?: \w+)? (?:com|de) (?:uma )?(?:penas?|plumas?)|"
+                    r"mosqueteir[oa]s?|musketeers?|feathered hat", [
+        *_WIDE_HAT, *_plume((-0.05, 0.066), 62, 0.17, 1.0)]),
     "chapeu": ("Chapéu de aba larga", r"chapeus?(?! (?:de palha|japones|conico|chines|pontudo|de "
                r"(?:brux[oa]|mag[oa]|cozinheir[oa]|chef)))|cowboys?|cowgirl|vaqueir[oa]|pistoleir[oa]|"
                r"(?<!straw )(?<!wizard )(?<!witch )hat|fedora", [
-        Shape(((0.034, 0.05), (0.03, 0.1), (0.018, 0.138), (-0.004, 0.147), (-0.03, 0.136),
-               (-0.062, 0.146), (-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044)), "hat"),
-        Shape(((-0.004, 0.147), (-0.03, 0.136), (-0.062, 0.146), (-0.07, 0.128), (-0.036, 0.118),
-               (-0.01, 0.128)), "hat", 0.66, ink=False),
-        Shape(((-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044), (-0.094, 0.044), (-0.09, 0.09)),
-              "hat", 0.72, ink=False),
-        Shape(((0.034, 0.05), (0.033, 0.07), (-0.04, 0.066), (-0.122, 0.072), (-0.126, 0.044)),
-              "hat", 0.42),
-        Shape(((0.098, 0.062), (0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026),
-               (-0.176, 0.042), (-0.196, 0.072), (-0.168, 0.06), (-0.126, 0.052), (-0.04, 0.05),
-               (0.04, 0.054)), "hat"),
-        Shape(((0.084, 0.044), (0.044, 0.03), (-0.04, 0.028), (-0.13, 0.026), (-0.176, 0.042),
-               (-0.13, 0.036), (-0.04, 0.036), (0.044, 0.04)), "hat", 0.66, ink=False)]),
+        *_WIDE_HAT]),
     "cocar": ("Cocar", r"cocar(?:es)?|penachos?|(?:feather|war) (?:headdress|bonnet)", [
         *(shape for x, y, turn, long in [
             (-0.122, 0.02, 128, 0.12), (-0.122, 0.04, 106, 0.135), (-0.112, 0.06, 84, 0.145),
@@ -222,6 +243,15 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
         Shape(((0.092, 0.03), (0.082, 0.044), (0.03, 0.056), (-0.012, 0.046), (-0.012, 0.032),
                (0.034, 0.036)), "hat", 0.82)]),
+    "touca": ("Touca", r"toucas?(?! de banho)|gorros?|beanies?", [
+        Shape(_soft((0.032, 0.046), (0.034, 0.096), (0.002, 0.130), (-0.050, 0.138), (-0.108, 0.118),
+                    (-0.138, 0.066), (-0.130, 0.020), (-0.040, 0.040)), "hat"),
+        Shape(_soft((-0.060, 0.132), (-0.106, 0.112), (-0.134, 0.066), (-0.126, 0.026), (-0.096, 0.034),
+                    (-0.094, 0.084)), "hat", 0.72, ink=False),
+        Shape(_soft((0.042, 0.036), (0.040, 0.070), (-0.040, 0.066), (-0.140, 0.044), (-0.138, 0.004),
+                    (-0.040, 0.030)), "hat", 0.86),
+        *(Shape(((x, 0.034 + 0.18 * min(x + 0.04, 0)), (x, 0.062 + 0.18 * min(x + 0.04, 0))), "hat", 0.5,
+                line=True) for x in (0.018, -0.006, -0.030, -0.054, -0.078, -0.102))]),
     "bone_virado": ("Boné virado para trás", rf"bones?{_TURNED}|backwards? (?:baseball )?cap", [
         Shape(((-0.150, 0.004), (-0.182, -0.026), (-0.176, -0.040), (-0.136, -0.018), (-0.108, 0.012),
                (-0.120, 0.034)), "hat", 0.82),
@@ -254,6 +284,23 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.012, 0.007), (-0.002, 0.007), (-0.008, -0.007), (-0.013, -0.004)), "glass", 2.2,
               ink=False),
         Shape(((-0.02, 0.008), (-0.062, 0.006)), "ink", line=True)]),
+    "mascara_gas": ("Máscara de gás", r"mascaras? (?:de |contra |anti)?gas|gas masks?", [
+        Shape(((-0.066, 0.022), (-0.118, 0.034)), "ink", line=True),
+        Shape(((-0.050, -0.030), (-0.112, -0.026)), "ink", line=True),
+        Shape(_soft((0.040, 0.030), (0.000, 0.040), (-0.044, 0.034), (-0.060, 0.000), (-0.052, -0.050),
+                    (-0.022, -0.082), (0.022, -0.082), (0.046, -0.050), (0.048, -0.010)), "rubber"),
+        Shape(_soft((-0.026, 0.032), (-0.060, 0.022), (-0.060, -0.040), (-0.022, -0.082),
+                    (-0.004, -0.080), (-0.034, -0.030)), "rubber", 0.7, ink=False),
+        Shape(_oval(0.006, 0.004, 0.024, 0.022), "visor"),
+        Shape(((-0.006, 0.012), (0.004, 0.018), (0.000, 0.000), (-0.008, -0.002)), "visor", 1.9,
+              ink=False),
+        Shape(_soft((0.026, -0.032), (0.060, -0.022), (0.078, -0.052), (0.056, -0.082), (0.022, -0.070)),
+              "metal", 0.8),
+        Shape(((0.060, -0.030), (0.070, -0.052), (0.056, -0.074)), "metal", 0.4, line=True)]),
+    "charuto": ("Charuto", r"charutos?|cigars?", [
+        Shape(((0.016, -0.050), (0.074, -0.044), (0.075, -0.057), (0.017, -0.062)), "cigar"),
+        Shape(((0.066, -0.045), (0.078, -0.043), (0.079, -0.057), (0.067, -0.058)), "red", 1.2,
+              ink=False)]),
     "tapa_olho": ("Tapa-olho", r"tapa.olho|eye ?patch|pirat[ae]s?", [
         Shape(((-0.017, 0.012), (0.012, 0.012), (0.012, -0.004), (-0.002, -0.017),
                (-0.015, -0.006)), "ink"),
@@ -262,17 +309,20 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 }
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
-_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "bone_virado": 0.046, "quepe": 0.046,
+_HATS = {"chapeu": 0.05, "chapeu_pena": 0.05,
+         "chapeu_mago": 0.048, "capacete_moto": 0.03, "touca": 0.05, "bone": 0.046,
+         "bone_virado": 0.046, "quepe": 0.046,
          "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046,
          "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
-_ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
+_ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "charuto"}
 _OF_A_TRADE = {"capacete_bombeiro", "quepe", "chapeu_cozinheiro"}  # unless the text names another
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
             "plume": "#f0ece2", "red": "#d8322c", "blue": "#2f62c4", "shell": "#e4e7ee",
-            "visor": "#c98a2a", "fire": "#c9352a", "navy": "#2c3862"}
+            "visor": "#c98a2a", "fire": "#c9352a", "navy": "#2c3862", "rubber": "#4a4e48",
+            "cigar": "#7a4a2a"}
 
 
 def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
@@ -288,10 +338,13 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
             found.remove("chapeu")
     if "capuz" in found:  # one thing on the head: a wizard with a hood goes without the hat
         found = [name for name in found if name == "capuz" or name not in _HATS]
+    if "chapeu_pena" in found and "chapeu" in found:
+        found.remove("chapeu")
     if "bone_virado" in found and "bone" in found:
         found.remove("bone")
     own = [name for name in found if name in _OF_A_TRADE]
-    if own and {"elmo", "chapeu", "bone", "bone_virado", "capacete_espacial"} & set(found):
+    if own and {"elmo", "chapeu", "chapeu_pena", "bone", "bone_virado", "touca",
+                "capacete_espacial", "capacete_moto"} & set(found):
         found = [name for name in found if name not in own]  # the text gives the head something else
     return found
 

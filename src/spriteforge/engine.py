@@ -485,9 +485,10 @@ class SpriteForge:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
         wished = request.prompt
-        if request.genre == "briga_de_rua" and not (
+        if request.genre in ("briga_de_rua", "rpg_turnos") and not (
                 PHYSIQUES[request.physique] if request.physique else physique_of(wished)).creature:
-            wished = outfit.street(wished, request.seed or 0)
+            wished = (outfit.adventure(wished) if request.genre == "rpg_turnos"
+                      else outfit.street(wished, request.seed or 0))
         # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
         # Wolves in the plural are what the fighter hunts or leads, and "chamada Loba" is a name.
         text = re.sub(r"\s+(?:de|of)\s+(?:lobos|wolves)\b", "",
@@ -594,7 +595,7 @@ class SpriteForge:
             if physique.name in hide.BODIES:  # it has horns of its own
                 on_head = [n for n in on_head if n != "chifres"]
             bald = heads.SHE + "careca" if she else "careca"
-            shut = "mask" in pieces or {"elmo", "capacete_espacial"} & set(on_head)
+            shut = "mask" in pieces or {"elmo", "capacete_espacial", "capacete_moto"} & set(on_head)
             hides_hair = shut and not request.head_style and head in (None, heads.SHE + "longo")
             if hides_hair and bald in heads.styles(drawn):
                 head = bald  # a full mask or a helmet leaves no hair outside
