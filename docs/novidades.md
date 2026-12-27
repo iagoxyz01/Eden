@@ -37,6 +37,10 @@
 - Faixa inteira na cintura nos chutes, e a gola do lutador gordo não cobre mais a boca.
 - Mulheres musculosas, gigantes e gordas têm corpo próprio, com rosto e cabelo de mulher.
 - Ombro coberto quando o braço armado vai para trás, e menos sobras soltas onde um braço estava.
+- A faixa da cintura tem as mesmas pontas, no mesmo tamanho, em todas as poses dos sete corpos humanos; antes elas
+  apareciam e sumiam entre um quadro e outro.
+- Quem tem um braço de bicho ou de robô segura a arma com o outro braço inteiro, e o rosto não ganha mais um
+  pedaço do braço levantado.
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
 - Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.

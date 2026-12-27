@@ -54,6 +54,7 @@ from spriteforge.fighter import (
     marks,
     outfit,
     rags,
+    ribbon,
     shorts,
     skirt,
     torso,
@@ -681,6 +682,9 @@ class SpriteForge:
                 spec.appearance.materials["skin"]))
             if wrapped:
                 drawings = bandage.wear(drawings, named.get("eye", "#f0c53a"), face)
+            tied = lent.get("legs", drawn) == drawn  # lent trousers come with a sash of their own
+            if worn.sash and tied and not (physique.creature or armoured or dress_or_skirt):
+                drawings = ribbon.wear(drawings, spec.appearance.materials["cape"])
             if lent:
                 drawings = kit.lend(drawings, colours, drawn, lent, poses, bare_shins or (
                     lent.get("legs") == "robo" and not shorts.long_trousers(text)))
