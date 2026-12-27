@@ -129,7 +129,8 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
 
 
 @pytest.mark.parametrize("text, name", [
-    ("pão", "bread"), ("coxa de frango", "meat"), ("ovo de dragão", "egg"), ("mesa de madeira", "table"),
+    ("pão", "bread"), ("coxa de frango", "meat"), ("ovo de galinha", "egg"),
+    ("mesa de madeira", "table"),
     ("estante de livros", "shelf"), ("moinho de vento", "windmill"), ("barraca de feira", "stall"),
     ("bigorna", "anvil"), ("caldeirão", "cauldron"), ("balista", "ballista"), ("mapa do tesouro", "map"),
     ("saco de moedas", "money_bag"), ("laranja", "orange"), ("bola de cristal", "crystal_ball"),
@@ -194,7 +195,22 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("caça a jato", "jet_fighter"), ("caça-níquel", "slot_machine"), ("caça ao tesouro", "chest"),
     ("ônibus", "bus"), ("ônibus espacial", "space_shuttle"), ("nave", "spaceship"),
     ("nave alienígena", "alien_ship"), ("aquário", "aquarium"), ("torre de rádio", "radio_tower"),
-    ("rádio", "radio")])
+    ("rádio", "radio"),
+    ("pão de queijo", "cheese_bread"), ("pão", "bread"), ("queijo", "cheese"),
+    ("frango assado", "roast_chicken"),
+    ("cachorro quente", "hot_dog"), ("espeto", "skewer"), ("batata frita", "fries"),
+    ("melancia", "watermelon"),
+    ("melão", "melon"), ("mel", "honey"), ("chá", "tea"), ("manga", "mango"), ("taco", "taco"),
+    ("taco de beisebol", "bat"), ("coxinha", "coxinha"), ("torta", "pie"), ("bolo", "cake"),
+    ("carvão", "coal"), ("mina de carvão", "gold_mine"), ("tábua", "planks"),
+    ("caixa de madeira", "crate"),
+    ("couro", "leather"), ("bota de couro", "boots"), ("lã", "wool"), ("bola de lã", "yarn"),
+    ("dente de dragão", "fang"), ("ovo de dragão", "dragon_egg"), ("veneno", "poison"),
+    ("poção", "potion"), ("poça de ácido", "acid_puddle"), ("poça de água", "puddle"),
+    ("espada quebrada", "broken_sword"), ("ídolo de ouro", "idol"), ("bala de canhão", "cannonball"),
+    ("bala", "candy"), ("carta de baralho", "playing_card"), ("carta", "letter"),
+    ("pergaminho", "scroll"),
+    ("cadeado", "padlock"), ("corrente", "chain_links"), ("cruz", "cross"), ("bandagem", "bandage")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
@@ -266,7 +282,12 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
             "caminhao de sorvete", "carro funerario", "carro queimado", "carro abandonado", "guincho",
             "carrinho de golfe", "carrinho de bebe", "navio de guerra", "navio cargueiro", "navio",
             "barco de pesca", "barco a remo", "aviao comercial", "caca a jato", "onibus espacial",
-            "nave alienigena", "torre de radio"]
+            "nave alienigena", "torre de radio", "cachorro quente", "linguica", "macarrao", "pastel",
+            "frango assado", "pao de queijo", "lata de cerveja", "pessego", "melao", "couve",
+            "carvao", "tabua", "couro", "tecido", "dente", "cubo de gelo", "estalactite",
+            "poca de acido", "poca de sangue", "frasco vazio", "olho", "mao de zumbi", "orbe",
+            "circulo magico", "fragmento de alma", "ovo de dragao", "timao", "bandagem",
+            "bala de canhao", "carta de baralho", "espada quebrada", "cantil", "cruz"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))

@@ -65,6 +65,8 @@ _STREET = (
          Stats(90, 9, .75, .5), ("", "com cano de ferro")),
     Part("Ninja", "enemy", "mulher ninja de roupa {a} e máscara", Stats(45, 8, 1.35, .8),
          ("", "com adaga")),
+    Part("Enfermeira", "enemy", "enfermeira de rua com seringa e cabelo {a}", Stats(55, 11, 1.1, .7)),
+    Part("Garçom", "enemy", "garçom com bandeja e garrafa", Stats(60, 10, 1.05, .7)),
     Part("Skatista", "enemy", "skatista de moletom {a} e boné {b} virado para trás",
          Stats(45, 6, 1.2, .7)),
     Part("Policial corrupto", "enemy", "policial de quepe com cassetete", Stats(75, 8, .95, .5)),

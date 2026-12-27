@@ -120,6 +120,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("guitarra", "Guitarra", "smash", .66, .16,
          r"guitarras?(?: eletricas?)?|baixo eletrico|guitarristas?|(?:electric )?guitars?|guitarists?"),
     Gear("bengala", "Bengala", "smash", .56, .1, r"bengalas?|walking (?:cane|stick)|canes?"),
+    Gear("seringa", "Seringa gigante", "thrust", .5, .2,
+         r"seringas?|syringes?|enfermeir[oa]s?|nurses?"),
     Gear("cassetete", "Cassetete", "smash", .4, .14, r"cassetetes?|(?:police )?batons?|nightstick"),
     Gear("cutelo", "Cutelo", "slash", .34, .2, r"cutelos?|cleavers?|acougueir[oa]s?|butchers?"),
     Gear("corrente", "Corrente", "smash", .56, .09,
@@ -143,6 +145,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("livro", "Livro de magia", "shield", .25, 0,
          r"livros?(?: (?:de )?(?:magias?|feiticos?|magicos?))?|grimorios?|(?:spell ?)?books?|"
          r"grimoires?"),
+    Gear("bandeja", "Bandeja", "shield", .24, 0, r"bandejas?|garcom|garcons|garconetes?|waiters?|"
+         r"waitress(?:es)?|serving trays?"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -406,7 +410,7 @@ def _shield(
 ) -> Layer:
     """A shield strapped to the far forearm, which leans with the back."""
     far = "l" if near_side(joints) == "r" else "r"
-    out = 1.05 if gear.name == "livro" else 0.7  # a book lies in the hand
+    out = 1.05 if gear.name in ("livro", "bandeja") else 0.7  # these lie in the hand
     at = joints[f"elbow_{far}"][:2] * (1 - out) + joints[f"wrist_{far}"][:2] * out
     art = _art(gear.art, "", gear.colour)
     if joints["nose"][0] < joints["neck"][0]:

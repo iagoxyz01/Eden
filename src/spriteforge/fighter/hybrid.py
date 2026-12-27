@@ -355,7 +355,7 @@ def _left(mask: np.ndarray) -> np.ndarray:
 
 def _trousers_below(
     drawing: Drawing, out: Rgba, made: np.ndarray, sash: _Sash | None, jacket: np.ndarray,
-    legs: np.ndarray,
+    legs: np.ndarray, darkest: float = 0.1,
 ) -> None:
     """What was made under the sash in the colour of the jacket turns into trousers, in place."""
     if legs.sum() < 200:
@@ -385,7 +385,7 @@ def _trousers_below(
         below &= off(jacket) < off(trousers)
     else:  # the same hue, only darker or paler
         below &= np.abs(rgb.max(-1) - jacket.max()) < np.abs(rgb.max(-1) - trousers.max())
-    share = (rgb.max(-1) / max(float(jacket.max()), 1.0)).clip(0.1, 1.15)
+    share = (rgb.max(-1) / max(float(jacket.max()), 1.0)).clip(darkest, 1.15)
     out[below, :3] = (trousers * share[below][:, None]).clip(0, 255).astype(np.uint8)
 
 
@@ -528,6 +528,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         out[hidden] = filled[hidden]
         made |= hidden
     made |= _close_shoulders(drawing, physique, labels, out)
+    tilted = _tilted_sash(drawing, solid & ~wide) if not physique.creature else None
     if drawing.chest is not None and physique.creature:
         painted = _painted_chest(drawing)
         painted[under == names.index("legs") + 1] = 0  # trousers take the colours of the character
@@ -548,6 +549,8 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     elif drawing.chest is not None and jacket_tone is not None and not drawing.relief:
         folds = _painted_chest(drawing)
         shown = made & (folds[..., 3] > 200) & (under != names.index("legs") + 1)
+        if tilted is not None:
+            shown &= tilted.above
         if shown.sum() >= 200:  # only its folds: the jacket may have been dyed
             level = folds[shown][:, :3].max(-1).astype(np.float32)
             level = (level / max(float(np.quantile(level, 0.7)), 1.0)).clip(0.1, 1.2) ** 0.8
@@ -600,18 +603,20 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             out[hump] = 0
             made &= ~hump
         belt = _sash(drawing, solid & ~wide) if drawing.stuff is not None and _stands(drawing) else None
+        belt = belt or tilted
         if belt is not None:  # the sash goes on where the arm was, between the parts that show
             band = wide & made & (out[..., 3] > 0) & belt.band
             seen = solid & ~wide & (drawing.stuff == MADE_OF.index("belt")) & belt.band
             wide_ = np.nonzero(seen.any(0))[0]
-            if not kicks:  # who leans back shows the front of it alone
+            if not kicks and belt is not tilted:  # who leans back shows the front of it alone
                 band &= (x > wide_[0]) & (x < wide_[-1]) if len(wide_) else False
             if band.sum() >= 30:
                 out[band] = belt.colour[band]
         if jacket_tone is not None and drawing.stuff is not None and not drawing.belly:
-            _trousers_below(drawing, out, made, _sash(drawing, solid & ~wide), jacket_tone, (
+            _trousers_below(drawing, out, made, (
+                tilted or _sash(drawing, solid & ~wide)), jacket_tone, (
                 solid & ~wide & (labels == names.index("legs"))
-                & (drawing.stuff == MADE_OF.index("cloth"))))
+                & (drawing.stuff == MADE_OF.index("cloth"))), 0.1 if tilted is None else 1.0)
         full, thick = out[..., 3] > 0, 2 * round(0.014 * drawing.scale) + 1
         fin = made & full & ~grow(shrink(full, thick), thick + 2)
         fin &= largest(fin, 0.2) & (under == names.index("legs") + 1)
@@ -709,8 +714,11 @@ def _thighs(drawing: Drawing) -> np.ndarray:
     return out
 
 
-def _sash(drawing: Drawing, seen: np.ndarray) -> _Sash | None:
-    """The sash of a creature, from the part of it that is ``seen``."""
+def _sash(drawing: Drawing, seen: np.ndarray, level: bool = False) -> _Sash | None:
+    """The sash of a creature, from the part of it that is ``seen``.
+
+    With ``level`` a scrap of it is enough: the rest goes straight across the back from there.
+    """
     assert drawing.stuff is not None
     y, x = np.mgrid[: seen.shape[0], : seen.shape[1]]
     neck, right, left = (np.array(_spot(drawing, drawing.joints[n])) for n in ("neck", "hip_r", "hip_l"))
@@ -719,6 +727,12 @@ def _sash(drawing: Drawing, seen: np.ndarray) -> _Sash | None:
     up = (x - hips[0]) * way[0] + (y - hips[1]) * way[1]
     side = (x - hips[0]) * way[1] - (y - hips[1]) * way[0]
     belt = seen & (drawing.stuff == MADE_OF.index("belt")) & (np.hypot(up, side) < 0.3 * drawing.scale)
+    if level:
+        if belt.sum() < 0.0004 * drawing.scale**2:
+            return None
+        low, top = (float(v) for v in np.quantile(up[belt], (0.1, 0.9)))
+        deep = float(np.clip(top - low, 0.03 * drawing.scale, 0.05 * drawing.scale))
+        return _band(drawing, belt, (low + top + deep) / 2 - up, deep)
     found = waist_of(up, side, belt, beyond=0.12 * drawing.scale)
     if found is None or found[1] < 0.07 * drawing.scale:
         return None
@@ -733,6 +747,22 @@ def _sash(drawing: Drawing, seen: np.ndarray) -> _Sash | None:
     if deep < 0.02 * drawing.scale:  # thin, or full of folds: as deep as it would be without them
         area = (belt & (np.abs(depth) < 0.04 * drawing.scale)).sum() / columns
         deep = float(np.clip(area, 0.02 * drawing.scale, 0.04 * drawing.scale))
+    return _band(drawing, belt, depth, deep)
+
+
+def _tilted_sash(drawing: Drawing, seen: np.ndarray) -> _Sash | None:
+    """The sash of somebody who leans back in a kick with an arm across the hip."""
+    at = drawing.joints
+    hip, neck = (at["hip_r"] + at["hip_l"])[:2] / 2, at["neck"][:2]
+    leans = abs(neck[0] - hip[0]) > 0.5 * abs(neck[1] - hip[1]) and neck[1] - hip[1] > 0.15
+    kicks = max(at[f"ankle_{s}"][1] for s in "rl") > hip[1] - 0.05
+    if drawing.stuff is None or drawing.belly or not (leans and kicks):
+        return None
+    return None if _sash(drawing, seen) else _sash(drawing, seen, level=True)
+
+
+def _band(drawing: Drawing, belt: np.ndarray, depth: np.ndarray, deep: float) -> _Sash:
+    """A sash as ``deep`` as this, in the colour of the seen ``belt``."""
     tones = drawing.image[belt][:, :3]
     tone = np.median(tones[tones.max(-1) >= np.median(tones.max(-1))], 0)
     line = max(0.004 * drawing.scale, 1.0)
@@ -915,7 +945,21 @@ def bare_scraps(drawing: Drawing, physique: Physique, labels: np.ndarray) -> np.
     bare = np.isin(drawing.stuff, [skin, wraps]) & (torso | legs) & ~throat
     limbs = np.isin(labels, [PARTS.index(p) + 1 for p in ("arm_near", "arm_far")])
     bare &= grow(shrink(bare, 3), 5) | grow(limbs, 7)  # the skin-coloured rim of a sash is no arm
+    bare &= ~_bare_shins(drawing, legs & flesh, x, y)
     return np.asarray(bare & away("ankle_r", 0.16) & away("ankle_l", 0.16))
+
+
+def _bare_shins(drawing: Drawing, skin: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The legs below shorts, a skirt or a pair of torn trousers, where the skin follows the bone."""
+    out = np.zeros_like(skin)
+    for side in "rl":
+        hip, knee, ankle = (np.array(_spot(drawing, drawing.joints[f"{n}_{side}"]))
+                            for n in ("hip", "knee", "ankle"))
+        far = _along(x, y, knee, ankle)
+        bone = far < 0.012 * drawing.scale
+        if (skin & bone).sum() > 0.5 * bone.sum():
+            out |= np.minimum(far, _along(x, y, knee + (hip - knee) * 0.4, knee)) < 0.075 * drawing.scale
+    return np.asarray(out & skin)
 
 
 def _spread(start: np.ndarray, into: np.ndarray) -> np.ndarray:

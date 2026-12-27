@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 31 comidas em pixel art: coxinha, brigadeiro, açaí, feijoada, tapioca, pastel, pão de queijo, cachorro-quente, taco,
+  macarrão, panqueca, cupcake, torta, mel, chá, refrigerante, manga, melão, berinjela, brócolis e outras.
+- 42 materiais e itens de aventura em pixel art: carvão, tábua, couro, tecido, lã, dente, escama, garra, pérola, erva,
+  semente, veneno, runa, orbe, círculo mágico, fragmento de alma, ovo de dragão, ídolo, cadeado, corrente, munição,
+  bandagem, cantil, binóculo, poças e outros.
 - 51 veículos em pixel art, que viram para oito direções: caminhão de lixo, betoneira, guincho, kombi, jipe, conversível,
   limusine, monster truck, carro voador, bicicleta, lambreta, blindado, bonde e teleférico; navio de guerra,
   porta-aviões, cargueiro, cruzeiro, caravela, barco de pesca, lancha, jet ski e gôndola; avião comercial, caça,
@@ -38,6 +43,7 @@
 - Nos chutes com arma na mão, o cotovelo do outro braço não aparece mais como um pedaço solto atrás das costas.
 - Quando o braço sai da frente do corpo, a camisa termina no cinto, e o cinto aparece inteiro. O chute alto do lutador
   pesado separa bem a camisa da calça.
+- O gigante sem camisa chuta com as costas e a cintura limpas, sem riscos de costela ao lado do braço.
 - Roupa branca sem manchas escuras quando o braço muda de lugar, e pedidos como "espadachim loira" ou "ninja ruiva"
   geram uma mulher.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
@@ -59,6 +65,9 @@
 - Mais RPG de lado em anime: chicote que fica enrolado na mão e estica no golpe, livro de magia na cor pedida, roupa de
   invocador, faraó e cleópatra com toucado listrado e saia branca, e calça escura para quem usa armadura sem dizer a
   cor da roupa. O elenco ganhou domadora, invocador e o chefe faraó.
+- Mais rua em anime: enfermeira com touca e seringa gigante, garçom de colete com bandeja, e boxeador com faixas nas mãos
+  no lugar das luvas. No chute lateral, a faixa da cintura, a calça e as pernas de quem usa bermuda ficam inteiras quando
+  o braço sai da frente. O elenco ganhou enfermeira e garçom.
 - No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
   corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,

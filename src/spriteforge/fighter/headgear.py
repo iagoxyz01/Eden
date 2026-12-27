@@ -278,7 +278,15 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
         Shape(((0.092, 0.03), (0.082, 0.044), (0.03, 0.056), (-0.012, 0.046), (-0.012, 0.032),
                (0.034, 0.036)), "hat", 0.82)]),
-    "touca": ("Touca", r"toucas?(?! de banho)|gorros?|beanies?", [
+    "touca_enfermeira": ("Touca de enfermagem", r"enfermeir[oa]s?|nurses?|toucas? de enfermeir[oa]|"
+                         r"nurse caps?", [
+        Shape(((0.012, 0.064), (0.028, 0.120), (-0.024, 0.138), (-0.084, 0.128), (-0.092, 0.082),
+               (-0.040, 0.086)), "shell"),
+        Shape(((0.012, 0.064), (0.016, 0.082), (-0.036, 0.102), (-0.091, 0.096), (-0.092, 0.082),
+               (-0.040, 0.086)), "shell", 0.8, ink=False),
+        Shape(((-0.022, 0.128), (-0.010, 0.126), (-0.014, 0.098), (-0.026, 0.100)), "red", ink=False),
+        Shape(((-0.034, 0.120), (0.000, 0.116), (-0.002, 0.105), (-0.036, 0.109)), "red", ink=False)]),
+    "touca": ("Touca", r"toucas?(?! de (?:banho|enfermeir[oa]))|gorros?|beanies?", [
         Shape(_soft((0.032, 0.046), (0.034, 0.096), (0.002, 0.130), (-0.050, 0.138), (-0.108, 0.118),
                     (-0.138, 0.066), (-0.130, 0.020), (-0.040, 0.040)), "hat"),
         Shape(_soft((-0.060, 0.132), (-0.106, 0.112), (-0.134, 0.066), (-0.126, 0.026), (-0.096, 0.034),
@@ -353,7 +361,8 @@ _HATS = {"chapeu": 0.05, "chapeu_pena": 0.05,
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "charuto"}
 # Unless the text names another.
-_OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "nemes", "quepe", "chapeu_cozinheiro"}
+_OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "nemes", "quepe", "chapeu_cozinheiro",
+               "touca_enfermeira"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
