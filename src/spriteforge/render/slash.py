@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from spriteforge.animation.poses import SPELL, STAB, sample_pose
+from spriteforge.animation.armed import way_of
+from spriteforge.animation.poses import sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import CharacterSpec
@@ -36,9 +37,10 @@ def add_slash(
     moves = moves or clip
     if index == 0 or clip.strike != "weapon" or clip.phase(index) != "active" or not leaves_trail(spec):
         return
-    if moves is SPELL:
+    way = way_of(spec.equipment.weapon, moves)
+    if way == "spell":
         return
-    if moves is STAB:  # the point goes straight ahead: two thin lines beside the shaft
+    if way == "push":  # the point goes straight ahead: two thin lines beside the shaft
         if "weapon_tip" in figure.anchors:
             hand, tip = figure.anchors["hand_r"], figure.anchors["weapon_tip"]
             aside = np.cross((tip - hand) / max(float(np.linalg.norm(tip - hand)), 1e-6),

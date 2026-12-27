@@ -5,9 +5,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from spriteforge.animation.poses import BUILTIN
+from spriteforge.animation.armed import WAYS, armed
+from spriteforge.animation.poses import BUILTIN, sample_pose
 from spriteforge.animation.rig import Posed
-from spriteforge.domain.character_spec import CharacterSpec
+from spriteforge.domain.character_spec import CharacterSpec, Weapon
 from spriteforge.domain.view_spec import Direction
 from spriteforge.level import character_for, draw_cast
 from spriteforge.render.character import posed
@@ -89,4 +90,39 @@ def test_the_light_of_a_spell_is_at_the_end_of_the_staff() -> None:
 def test_no_drawing_of_a_blow_is_cut_at_the_border(prompt: str) -> None:
     clips = ("idle", "attack")
     for frame in draw_cast(character_for(prompt, 96, "plataforma", clips), clips):
+        assert clipped_pixels(frame.image) == 0
+
+
+STEPS = ("combo_1", "combo_2", "combo_3", "air_attack")
+
+
+@pytest.mark.parametrize("weapon", sorted(WAYS))
+def test_another_way_to_strike_keeps_the_timing(weapon: Weapon) -> None:
+    for name in STEPS:
+        plain, own = BUILTIN[name], armed(weapon, BUILTIN[name])
+        assert (own.name, own.frames, own.durations_ms, own.active, own.strike) == (
+            plain.name, plain.frames, plain.durations_ms, plain.active, plain.strike)
+
+
+@pytest.mark.parametrize("name", STEPS)
+def test_a_combo_with_a_gun_is_shots_and_with_a_bow_arrows(name: str) -> None:
+    clip = BUILTIN[name]
+    hits = [i for i in range(clip.frames) if clip.phase(i) == "active"]
+    flashes = [sample_pose(armed("pistol", clip), clip.time(i))["flash"] for i in hits]
+    assert max(flashes) >= 1
+    assert all(sample_pose(armed("bow", clip), clip.time(i))["draw"] == 1 for i in hits)
+
+
+@pytest.mark.parametrize("name", STEPS)
+def test_a_spear_goes_ahead_in_every_step_of_a_combo(name: str) -> None:
+    spec, clip = character_for("soldado com lança", 96, "plataforma", (name,)), BUILTIN[name]
+    hit = next(i for i in range(clip.frames) if clip.phase(i) == "active")
+    figure = posed(spec, clip, hit, Direction.E)
+    assert figure.anchors["weapon_tip"][0] - figure.anchors["hand_r"][0] > 0.2
+
+
+@pytest.mark.parametrize("prompt", ["minotauro com machado", "mago com cajado", "gladiador com tridente",
+                                    "soldado com rifle", "elfo com arco"])
+def test_no_drawing_of_a_combo_is_cut_at_the_border(prompt: str) -> None:
+    for frame in draw_cast(character_for(prompt, 96, "plataforma", STEPS), STEPS):
         assert clipped_pixels(frame.image) == 0
