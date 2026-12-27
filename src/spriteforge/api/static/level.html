@@ -61,7 +61,7 @@ kbd { font: 600 .82rem/1 ui-monospace, Consolas, monospace; color: var(--text); 
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const { level: LEVEL, hero: HERO, things: THINGS, foes: FOES, boss: BOSS } = DATA;
 const T = LEVEL.tile, COLS = LEVEL.columns, WIDE = COLS * T, [W, H] = DATA.view, MODE = LEVEL.mode;
-const GUN = "shoot" in HERO.clips, STEP = 1 / 60, GRAVITY = 1000, JUMP = 390, SPRING = 620;
+const GUN = "shoot" in HERO.clips, STEP = 1 / 60, GRAVITY = 1000, JUMP = 390, SPRING = 540;
 const COMBO = ["combo_1", "combo_2", "combo_3"], THROWS = HERO.throws || "";
 const find = id => document.getElementById(id);
 const canvas = find("view"), ctx = canvas.getContext("2d");
@@ -148,7 +148,8 @@ function begin(mark = null) {
   if (MODE !== "fly") { const half = Math.round(HERO.w * (GUN ? .1 : .13)); s.l = -half; s.r = half; s.b = 0; }
   g.hero = { x: LEVEL.cells[start].indexOf("@") * T + T / 2, y: (start + 1) * T, vx: 0, vy: 0, way: 1, s, tall: s.t,
     clip: new Clip(HERO), life: MODE === "jump" && !GUN ? 4 : 5, most: MODE === "jump" && !GUN ? 4 : 5,
-    safe: 0, coyote: 0, wish: 0, jumps: 0, air: false, hit: 0, struck: new Set(), swing: false, next: false, chain: 0, since: 9, thrown: false, wait: 0, low: false, dead: false };
+    safe: 0, coyote: 0, wish: 0, jumps: 0, air: false, hit: 0, struck: new Set(), swing: false, next: false, chain: 0, since: 9, thrown: false, wait: 0, low: false, dead: false,
+    power: 1, guard: null, pull: 0 };
   g.hero.safe = g.hero.x;
   for (const row of LEVEL.cells) for (const c of row) if (c === "o" || c === "g" || c === "?") g.total++;
   if (mark) {
@@ -163,7 +164,7 @@ function wake() {
   for (; g.seen <= last && (MODE === "run" || g.seen < COLS); g.seen++) {
     for (let r = 0; r < LEVEL.rows; r++) {
       const c = sign(g.seen, r), x = g.seen * T + T / 2, y = (r + 1) * T;
-      const item = { o: "coin", g: "gem", h: "heart" }[c], key = g.seen + ":" + r;
+      const item = { o: "coin", g: "gem", h: "heart", w: "power", u: "shield", a: "magnet" }[c], key = g.seen + ":" + r;
       if (item && !g.taken.has(key)) g.items.push({ kind: item, key, x, y: y - 5, way: 1, s: shape(THINGS[item], 0), clip: new Clip(THINGS[item]) });
       if (c >= "0" && c <= "9" && FOES[c]) g.foes.push(foe(FOES[c], x, y));
       if (c === "^") g.items.push({ kind: "spikes", x, y, way: 1, s: shape(THINGS.spikes, .2), clip: new Clip(THINGS.spikes) });
@@ -257,6 +258,8 @@ const held = new Set(), fresh = new Set();
 function hurt(harm = 1) {
   const h = g.hero;
   if (h.hit > 0 || h.dead || g.state !== "play") return;
+  if (h.guard) { h.guard = null; h.hit = 1; SOUND.boom(); spark("spark", h.x, h.y + (h.s.t + h.s.b) / 2); return; }
+  h.power = Math.max(1, h.power - 1);
   h.life -= harm; h.hit = 1.3; g.shake = .2; SOUND.hurt(); spark("spark", h.x, h.y + h.s.t / 2);
   h.swing = h.next = false;
   if (h.life <= 0) {
@@ -279,7 +282,8 @@ function fire(h, dt) {
   const tip = h.clip.frame.tip, up = h.clip.name === "shoot_up";
   let x = h.x + h.way * (h.s.r + 8), y = h.y + (h.s.t + h.s.b) / 2;
   if (tip) { x = h.x + h.way * (tip[0] - HERO.px); y = h.y + tip[1] - HERO.py; }
-  shoot(MODE === "fly" ? "laser" : "shot", x, y, up ? 0 : h.way * 380, up ? -380 : 0, true);
+  if (MODE === "fly") for (const [dy, vy] of [[], [[0, 0]], [[-6, 0], [6, 0]], [[0, 0], [-6, -70], [6, 70]]][h.power]) shoot("laser", x, y + dy, 380, vy, true);
+  else shoot("shot", x, y, up ? 0 : h.way * 380, up ? -380 : 0, true);
   SOUND.shot();
 }
 function heroFly(h, dt) {
@@ -486,6 +490,11 @@ function step(dt) {
   }
   g.shots = g.shots.filter(s => s.left > 0);
 
+  h.guard?.tick(dt); h.pull -= dt;
+  if (h.pull > 0) for (const i of g.items) {
+    const x = h.x - i.x, y = h.y + h.s.t / 2 - i.y, far = Math.hypot(x, y);
+    if ((i.kind === "coin" || i.kind === "gem") && far < 150 && far > 1) { const k = Math.min(1, 420 * dt / far); i.x += x * k; i.y += y * k; }
+  }
   const me = box(h);
   g.items = g.items.filter(i => {
     i.clip.tick(dt);
@@ -493,7 +502,7 @@ function step(dt) {
     if (h.dead || !meet(me, box(i))) return true;
     if (i.kind === "spikes") { if (h.hit <= 0) { hurt(); if (!h.dead) { h.vy = -JUMP * .8; h.bounce = true; } } return true; }
     if (i.kind === "spring") {
-      if (h.vy > 60) { h.vy = -SPRING; h.bounce = true; h.air = true; h.jumps = 1; h.swing = false; i.clip.play("push", true); SOUND.spring(); }
+      if (h.vy > 60 || (MODE === "run" && !h.air)) { /* who cannot stop running is thrown up at once */ h.vy = -SPRING; h.bounce = true; h.air = true; h.jumps = 1; h.swing = false; i.clip.play("push", true); SOUND.spring(); }
       return true;
     }
     if (i.kind === "checkpoint") {
@@ -504,7 +513,10 @@ function step(dt) {
       return true;
     }
     if (i.key) g.taken.add(i.key);
-    if (i.kind === "heart") h.life = Math.min(h.most, h.life + 1);
+    if (i.kind === "power") h.power = Math.min(3, h.power + 1);
+    else if (i.kind === "shield") h.guard = new Clip(THINGS.bubble);
+    else if (i.kind === "magnet") h.pull = 9;
+    else if (i.kind === "heart") h.life = Math.min(h.most, h.life + 1);
     else { if (!i.extra) g.coins++; g.score += i.kind === "gem" ? 100 : 10; }
     i.kind === "coin" ? SOUND.coin() : SOUND.gem();
     return false;
@@ -560,6 +572,7 @@ function draw() {
   }
   const hidden = (h.hit > 0 && !h.dead && Math.floor(g.time * 16) % 2) || (h.dead && !h.clip.has("death"));
   if (!hidden) h.clip.draw(h.x, h.y, h.way);
+  if (h.guard && !h.dead) h.guard.draw(h.x, h.y + (MODE === "fly" ? (h.s.t + h.s.b) / 2 : h.s.t / 2));
   for (const s of g.shots) {
     ctx.save(); ctx.translate(Math.round(s.x), Math.round(s.y)); ctx.rotate(Math.atan2(s.vy, s.vx)); s.clip.draw(0, 0); ctx.restore();
   }
@@ -571,6 +584,11 @@ function draw() {
     ctx.drawImage(PICTURES.heart, f.x, f.y, heart.w, heart.h, 6 + i * 20, 5, heart.w, heart.h);
   }
   ctx.globalAlpha = 1;
+  if (h.pull > 0 && (h.pull > 2 || Math.floor(h.pull * 6) % 2)) { // the magnet and how much of it is left
+    const m = THINGS.magnet, x = 12 + h.most * 20;
+    ctx.drawImage(PICTURES.magnet, 0, 0, m.w, m.h, x, 3, m.w, m.h);
+    ctx.fillStyle = "#2a1e30"; ctx.fillRect(x + 1, 30, 26, 4); ctx.fillStyle = "#ffd75a"; ctx.fillRect(x + 2, 31, Math.round(24 * h.pull / 9), 2);
+  }
   const metres = Math.max(0, Math.floor(h.x / T));
   text(find("count"), MODE === "run" ? `${metres} m · ${g.coins} moedas` : MODE === "fly" ? `${g.down} inimigos` : `${g.coins}/${g.total} moedas`);
   const b = g.boss, awake = b && !b.asleep && !b.dying;

@@ -121,7 +121,8 @@ um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{
 `/v1/genres/{tipo}/level.html?hero=...` e `/v1/characters/{id}/level.html?genre=...`.
 
 As fases de plataforma e de tiro têm elevadores e bandeiras: quem morre continua da última que tocou. A de plataforma
-tem ainda molas e caixas surpresa, que soltam moeda ou coração com uma cabeçada.
+tem ainda molas e caixas surpresa, que soltam moeda ou coração com uma cabeçada. Na nave há baterias, que somam tiros,
+e escudos; na corrida, escudo, ímã de moedas e molas.
 
 O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no deserto"`, ou `--scene` (na API,
 `scene=`) com `floresta`, `deserto`, `neve`, `caverna`, `vulcao`, `noite`, `cidade`, `praia`,
