@@ -7,6 +7,9 @@
   virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
 - Briga de rua: a gangue agarra por trás e atira garrafas, o herói se solta com golpes, e barris, caixas e cones quebram
   e soltam comida ou uma arma. Os inimigos gerados para esse jogo ganharam os movimentos `grab_hold` e `toss`.
+- Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As
+  escamas seguem a cor pedida e vão junto quando só o braço é emprestado.
+- O rabo de cavalo que sobe no chute giratório continua preso à cabeça quando a lutadora usa chapéu.
 - Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
 - Profissões, montarias, dez animais e armas de rua em pixel art.
 - Crianças lutadoras com pescoço e braços de criança.
