@@ -1873,7 +1873,8 @@ def test_the_ends_of_the_sash_are_the_same_in_every_pose() -> None:
     """The painter gave each pose its own ends, so they came and went while the fighter moved."""
     from spriteforge.fighter import ribbon
 
-    colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "cape": "#ff2222"}
+    colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "cape": "#ff2222",
+               "pants": "#2f6fcf"}
     names = ["idle", "guard", "walk1", "jab", "crouch", "side_kick"]
     for body in ("atletico", "feminino", "gigante", "leao", "crocodilo", "golem"):
         plain = kit.paint(colours, body, poses=set(names))
