@@ -140,6 +140,7 @@ class Worn:
     front: list[str] = field(default_factory=list)
     trousers: str | None = None
     necklace: bool = False
+    sash: bool = True  # tied at the waist with loose ends, and not a belt
 
 
 def fuller(prompt: str) -> str:
@@ -170,7 +171,7 @@ def asked(
         if says(TIE):
             out.front += ["shirt", "tie"]
         return out
-    out.label, out.front = kind.label, list(kind.front)
+    out.label, out.front, out.sash = kind.label, list(kind.front), kind.belt is None
     if kind.cloth and "cloth" not in named:
         materials["cloth"] = kind.cloth
     if kind.belt and "cape" not in named:

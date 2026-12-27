@@ -98,6 +98,12 @@ class Puppet:
         self.physique = physique
         near, far = ((parts or {}).get(part, physique.name) for part in PARTS[1:3])
         self.twins = near == far  # both arms come from the same kind of body
+        # With a lent near arm, the far one is often half hidden in the pose; the fighter had a full one.
+        unmixed = {pose: d.unmixed for pose, d in drawings.items() if d.unmixed is not None}
+        self.own: Puppet | None = None
+        if not self.twins and len(unmixed) == len(drawings) and unmixed.keys() >= LENDERS:
+            self.own = Puppet(unmixed, physique)
+        self.matched = self.twins or self.own is not None  # the far arm has a hand of its own kind
         self.grip = _CLAWS if PHYSIQUES[near].creature else _FINGERS
         # what is strapped to the far forearm, from the skeleton, the ground point and the scale
         self.shield: Callable[[Mapping[str, Vec], tuple[float, float], float], Layer] | None = None
@@ -267,7 +273,8 @@ class Puppet:
             # an empty hand follows its arm
             grips = weapon and ((side == near and not bow) or hold.two is not None)
             across = 90 if bow else 0  # a bow stands upright in the fist
-            return self.hand(wrist, _wrist(arm, hold.blade + across) if grips else arm, light)
+            owner = self if side == near else self.own or self
+            return owner.hand(wrist, _wrist(arm, hold.blade + across) if grips else arm, light)
 
         def height(spot: Vec) -> Vec:
             return np.asarray((spot - np.array(ground)) * np.array([1, -1]) / scale)
@@ -298,7 +305,7 @@ class Puppet:
             _aim(joints, far, half, hold.far or _reach_of(joints, far, half))
             elbow, wrist = _spots(ground, scale, [joints[f"{n}_{far}"] for n in ("elbow", "wrist")])
             arm = math.degrees(math.atan2(elbow[1] - wrist[1], wrist[0] - elbow[0]))
-            helper, spot = self.hand(wrist, _wrist(arm, hold.blade + 90), _FAR_LIGHT)
+            helper, spot = (self.own or self).hand(wrist, _wrist(arm, hold.blade + 90), _FAR_LIGHT)
             second = bow((float(spot[0]), float(spot[1])), hold.blade, scale, 0, False)
         elif weapon and weapon.pair:
             _aim(joints, far, half, hold.far or _reach_of(joints, far, half))
@@ -307,7 +314,7 @@ class Puppet:
             way_back = math.cos(math.radians(arm)) < 0
             # forwards along the arm, with the point of a blade raised
             tip = arm if weapon.muzzle is not None else arm + (-_TIP if way_back else _TIP)
-            helper, spot = self.hand(wrist, _wrist(arm, tip), _FAR_LIGHT)
+            helper, spot = (self.own or self).hand(wrist, _wrist(arm, tip), _FAR_LIGHT)
             second = weapon.draw((float(spot[0]), float(spot[1])), tip, scale)
             second.pixels[..., :3] *= _FAR_LIGHT
             _lay_shaft(joints, "l", height(spot), tip, weapon)
@@ -322,12 +329,12 @@ class Puppet:
             helper, _ = fist(far, _FAR_LIGHT)
         body = self._body(pose, joints)
         if helper:
-            layers = [self._joined(joints, far, False, ground, scale, not self.twins, body)]
+            layers = [self._joined(joints, far, False, ground, scale, not self.matched, body)]
         else:
             layers = [self._limb(pose, joints, far, body)]
         if second:
             layers.insert(0, second)
-        if helper and not both and self.twins:
+        if helper and not both and self.matched:
             layers.append(helper)
         layers.append(body)
         if weapon and bow:
@@ -352,7 +359,7 @@ class Puppet:
             if not hold.behind and way[0] < -0.17 and way[1] > 0:  # carried on the shoulder
                 layers.append(self._body(pose, joints, head=True))  # the face stays in sight
         if helper and both:
-            layers.append(helper if self.twins else layers.pop(0 if not hold.behind else 1))
+            layers.append(helper if self.matched else layers.pop(0 if not hold.behind else 1))
         layers += [self.arm(joints, near, True, ground, scale), hand]
         if joints[f"elbow_{near}"][0] < joints[f"shoulder_{near}"][0] - half * 0.5:
             layers.append(self._body(pose, joints, head=True))  # drawn back, it passes behind the chin
@@ -498,6 +505,8 @@ class Puppet:
     def arm(self, joints: Mapping[str, Vec], side: str, near: bool, ground: tuple[float, float],
             scale: float, hand: bool = False, tidy: bool = False) -> Layer:
         """An arm from the pose whose elbow is bent the most alike, with or without a hand."""
+        if not near and self.own is not None:
+            return self.own.arm(joints, side, near, ground, scale, hand, tidy)
         goal = [joints[f"{n}_{side}"] for n in ("shoulder", "elbow", "wrist")]
         bend = _bend(goal)
 

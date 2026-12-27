@@ -118,6 +118,35 @@ def _roll(plain: CharacterSpec, p: Pose, dead: float, kind: str) -> Posed:
     return rider
 
 
+def _skate(plain: CharacterSpec, p: Pose, dead: float) -> Posed:
+    """Sideways on a board: the front leg stays on it while the other one pushes."""
+    on = 1 - dead
+    step = (p["leg_r"] - p["leg_l"]) / 60
+    push = max(-step, 0.0)
+    rider = _humanoid(plain, {
+        **p, "leg_l": p["leg_l"] * dead + (22 + 6 * push) * on,
+        "knee_l": p["knee_l"] * dead + (34 + 12 * push) * on,
+        "leg_r": p["leg_r"] * dead + (-10 - 26 * push) * on,
+        "knee_r": p["knee_r"] * dead + (30 - 14 * push) * on, "bob": 0.0,
+        "lean": p["lean"] + 5 * on, "arm_r_out": p["arm_r_out"] + 26 * on,
+        "arm_l_out": p["arm_l_out"] + 26 * on})
+    rider.move(rot_z(0), vec(0, 0.095 * on, 0))
+    s, up = Scene(), max(p["lift"], 0)
+    side, tilt = vec(0.30 * dead, 0, 0), rot_z(70 * dead)
+    for t in np.linspace(-1, 1, 19):
+        curl = 0.055 * max(0.0, abs(t) - 0.70) / 0.30
+        wide = 0.085 * (1 - abs(t) ** 6) ** 0.5 + 0.008
+        at = tilt @ vec(0, 0.085 + curl, 0.30 * t) + side + vec(0, up, 0)
+        s.box(at, (wide, 0.016, 0.024), "frame", "mount_board", tilt, "deck")
+    for z in (-0.17, 0.17):
+        for x in (-0.062, 0.062):
+            at = tilt @ vec(x, 0.036, z) + side + vec(0, up, 0)
+            s.ellipsoid(at, (0.022, 0.036, 0.036), "eye_white", "mount_board", tilt, f"w{x}{z}")
+    rider.scene.prims.extend(s.prims)
+    rider.anchors["feet"] = vec(0, 0, 0)
+    return rider
+
+
 def _fly(plain: CharacterSpec, p: Pose, dead: float) -> Posed:
     """Astride a broom that hovers and trails its brush behind."""
     air = 1 - dead
@@ -157,6 +186,8 @@ def ride(spec: CharacterSpec, p: Pose) -> Posed:
     # A blow is the rider's: the animal only braces for it.
     under = {**p, "draw": 0.0, "lean": p["lean"] * 0.25, "twist": 0.0, "lift": max(p["lift"], 0)}
     animal = (_quadruped if kind == "wolf" else CREATURES["horse"])(plain, under)
+    if kind == "skateboard":
+        return _skate(plain, p, dead)
     if kind in WHEELS:
         return _roll(plain, p, dead, kind)
     if kind == "broom":

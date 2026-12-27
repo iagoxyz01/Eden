@@ -17,7 +17,15 @@ from spriteforge.animation.wear import (
 )
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.pixel.color import parse_hex
-from spriteforge.render.equipment import GUNS, WEAPON_REACH, add_crown, add_off_hand, add_weapon
+from spriteforge.render.equipment import (
+    GUNS,
+    ONE_HANDED_GUNS,
+    WEAPON_REACH,
+    add_crown,
+    add_off_hand,
+    add_weapon,
+)
+from spriteforge.render.held import SHOWN
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 Pose = dict[str, float]
@@ -44,6 +52,7 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.forest import FOREST
     from spriteforge.animation.garden import GARDEN
     from spriteforge.animation.giants import GIANTS
+    from spriteforge.animation.machines import MACHINES
     from spriteforge.animation.mount import ride
     from spriteforge.animation.myths import MYTHS
     from spriteforge.animation.sea import SEA
@@ -53,7 +62,7 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
-        **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS,
+        **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS, **MACHINES,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))
@@ -106,6 +115,10 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     head_r = b.head / 2
     torso_len = 1 - b.head - b.legs + head_r * 0.12
 
+    if "one_leg" in look.extras:  # it hops on the one it has
+        hop = abs(p["leg_r"] - p["leg_l"]) / 60
+        p = {**p, "leg_r": 0.35 * p["leg_r"], "leg_out": 0.0, "lift": p["lift"] + 0.07 * hop,
+             "knee_r": p["knee_r"] * 0.5 + 16 * hop}
     root = rot_x(-p["fall"])
     lean = root @ rot_x(p["lean"])
     hips = vec(0, b.legs + p["bob"], 0)
@@ -120,27 +133,38 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     leg_mat = "bone" if bone else ("pants" if not armor else "armor")
     if look.outfit == "overalls":
         leg_mat = "cloth"
-    elif look.outfit in ("dress", "skirt"):
+    elif look.outfit in ("dress", "skirt", "swimsuit"):
         leg_mat = skin
-    boot = "bone" if bone else ("skin" if (bare and not look.beard) or look.outfit == "gi" else "boots")
+    boot = "bone" if bone else ("skin" if (bare and not look.beard) or look.outfit in ("gi", "swimsuit")
+                                      else "boots")
     shin_mat = "pants" if look.outfit == "gi" else boot
     for side, sign in (("r", -1), ("l", 1)):
-        hip = hips + root @ vec(sign * half_sh * 0.50, 0.0, 0)
+        hip = hips + root @ vec(sign * half_sh * 0.50 * ("one_leg" not in look.extras), 0.0, 0)
         layer = f"leg_{side}"
         knee, foot, shin = _limb(
             s, hip, root, p[f"leg_{side}"], -p[f"knee_{side}"], sign * p["leg_out"],
             b.legs * 0.86, (leg_r * 1.1, leg_r, leg_r * 0.9), (leg_mat, shin_mat), layer)
         joints.update({f"hip_{side}": hip, f"knee_{side}": knee, f"ankle_{side}": foot})
-        s.ellipsoid(foot + shin @ vec(0, -leg_r * 0.1, leg_r * 0.6),
+        if side == "r" and "peg_leg" in look.extras:
+            s.prims = [q for q in s.prims if q.layer != layer or q.material != shin_mat]
+            s.tube(knee, foot - shin @ vec(0, leg_r * 0.8, 0), leg_r * 0.62, leg_r * 0.42, "wood", layer,
+                   "peg")
+            s.ellipsoid(knee, (leg_r * 1.15, leg_r * 0.6, leg_r * 1.15), "leather", layer, shin, "cup")
+            continue
+        if side == "l" and "one_leg" in look.extras:
+            s.prims = [q for q in s.prims if q.layer != layer]
+            continue
+        toes = -0.9 if "back_feet" in look.extras else 0.6
+        s.ellipsoid(foot + shin @ vec(0, -leg_r * 0.1, leg_r * toes),
                     (leg_r * 1.12, leg_r * 0.86, leg_r * 1.75), boot, layer, shin)
         if boot == "boots" and shin_mat == boot:
             s.ellipsoid(knee + (foot - knee) * 0.12, (leg_r * 1.22, leg_r * 0.42, leg_r * 1.22),
-                        "leather", layer, shin, f"cuff_{side}")
+                        "metal" if armor else "leather", layer, shin, f"cuff_{side}")
 
     # torso
     body_mat = {"tunic": "cloth", "armor": "armor", "robe": "cloth", "bare": skin, "gi": "cloth",
                 "shirt": "cloth", "dress": "cloth", "coat": "cloth", "overalls": "inner",
-                "skirt": "cloth", "fishtail": skin}[look.outfit]
+                "skirt": "cloth", "fishtail": skin, "swimsuit": "cloth"}[look.outfit]
     wide = half_sh * 0.92
     deep = wide * 0.68
     if bone and not robe:
@@ -180,6 +204,13 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                 s.ellipsoid(neck + chest_frame @ vec(sign * wide * 0.40, -torso_len * 0.42, deep * 0.55),
                             (wide * 0.42, 0.042, deep * 0.60), "cloth", "body", chest_frame,
                             f"top{sign}")
+        if "one_leg" in look.extras:
+            s.ellipsoid(hips - root @ vec(0, 0.012, 0), (wide * 0.92, 0.050, deep * 1.02), "pants",
+                        "body", root, "shorts")
+        if "top" in look.extras:
+            for up in (0.50, 0.62, 0.74):
+                s.ellipsoid(hips + (neck - hips) * up, (wide * 1.10, torso_len * 0.13, deep * 1.18),
+                            "pants", "body", chest_frame, "top", (1, 0.12, 1))
         if look.outfit in ("tunic", "robe"):
             s.ellipsoid(hips + root @ sway @ vec(0, -depth, 0),
                         (wide * flare * 0.975, 0.022, deep * flare * (1 + stride * 0.6) * 1.02),
@@ -197,7 +228,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                 at = hips + (neck - hips) * (0.50 + 0.34 * a)
                 s.ellipsoid(at + chest_frame @ vec(-wide * 0.72 * a, 0, deep * (1 - 0.35 * a * a)),
                             (0.026, 0.026, 0.02), "leather", "body", chest_frame, "strap")
-        if look.outfit in ("dress", "skirt", "overalls", "fishtail"):
+        if look.outfit in ("dress", "skirt", "overalls", "fishtail", "swimsuit"):
             pass
         elif not armor:
             belt = "cape" if look.outfit == "gi" else "leather"
@@ -209,14 +240,19 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         else:
             s.ellipsoid(hips + lean @ vec(0, torso_len * 0.05, 0),
                         (wide * 0.99, 0.034, deep * 1.06), "leather", "body", lean, "belt")
+            for i in range(2 if gear.headgear == "kabuto" else 0):  # plates over the thighs
+                open_ = 1 + abs(p["leg_r"] - p["leg_l"]) / 60 * (0.25 + 0.25 * i)
+                s.ellipsoid(hips - root @ vec(0, b.legs * (0.10 + 0.17 * i), 0),
+                            (wide * (1.03 + 0.10 * i), b.legs * 0.12, deep * (1.10 + 0.12 * i) * open_),
+                            "armor", "body", root, f"plates{i}", (1, 0.2, 1))
 
     # arms
     sleeve = {"tunic": "cloth", "armor": "armor", "robe": "cloth", "bare": skin, "gi": "cloth",
               "shirt": "cloth", "dress": "cloth", "coat": "cloth", "overalls": "inner",
-              "skirt": "cloth", "fishtail": skin}[look.outfit]
+              "skirt": "cloth", "fishtail": skin, "swimsuit": skin}[look.outfit]
     fore = {"tunic": skin, "armor": "armor", "robe": "cloth", "bare": skin, "gi": skin,
             "shirt": skin, "dress": skin, "coat": "cloth", "overalls": "inner",
-            "skirt": skin, "fishtail": skin}[look.outfit]
+            "skirt": skin, "fishtail": skin, "swimsuit": skin}[look.outfit]
     if p["stow"] > 0.5:
         pass
     elif gear.weapon == "bow":
@@ -237,7 +273,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         aim = float(np.clip(p["draw"], 0, 1))
         p = {**p, "arm_r": p["arm_r"] * (1 - aim) + p["aim"] * aim,
              "elbow_r": p["elbow_r"] * (1 - aim), "arm_r_out": p["arm_r_out"] * (1 - aim)}
-        if gear.weapon != "pistol":
+        if gear.weapon not in ONE_HANDED_GUNS:
             p = _low_ready(p, aim)
             p.update({"arm_l": p["arm_l"] * (1 - aim) + (p["aim"] - 14) * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim) + 22 * aim,
@@ -245,6 +281,9 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         elif gear.off_hand == "pistol":
             p.update({"arm_l": p["arm_l"] * (1 - aim) + p["aim"] * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim), "arm_l_out": p["arm_l_out"] * (1 - aim)})
+    if gear.off_hand in SHOWN and gear.weapon not in ("bow", "lute", *GUNS):
+        up, bend, out = SHOWN[gear.off_hand]  # the arm that shows a thing hardly swings
+        p = {**p, "arm_l": up + 0.12 * p["arm_l"], "elbow_l": bend, "arm_l_out": out}
     hands: dict[str, tuple[Vec, Vec]] = {}
     for side, sign in (("r", -1), ("l", 1)):
         sh = neck + chest_frame @ vec(sign * half_sh * 1.02, -torso_len * 0.20, 0)
@@ -274,7 +313,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     held_from = len(s.prims)
     upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
         abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
-    stowed = p["stow"] > 0.5 and gear.weapon != "none"
+    stowed = p["stow"] > 0.5 and gear.weapon not in ("none", "arm_cannon")
     if stowed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
         tilt = chest_frame @ rot_z(-38)
@@ -328,6 +367,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     head_frame = lean @ rot_x(p["head"]) @ rot_y(p["head_turn"] + p["twist"] * 0.25)
     head = neck + head_frame @ vec(0, head_r * 0.86, 0)
     s.tube(neck - lean @ vec(0, 0.03, 0), head, arm_r, arm_r, skin, "head", "neck")
+    if "one_arm" in look.extras:  # the sleeve ends above the elbow
+        end = joints["shoulder_l"] + (joints["elbow_l"] - joints["shoulder_l"]) * 0.75
+        s.prims = [q for q in s.prims if q.layer not in ("arm_l", "off_hand")
+                   or np.linalg.norm(q.center - joints["shoulder_l"]) < b.arm_length * 0.32]
+        s.ellipsoid(end, (arm_r * 1.05,) * 3, "eye_white", "arm_l", group="bandage")
     _head(s, spec, head, head_frame, head_r, p, skin)
     if look.extras:
         add_extras(s, look.extras, lambda x, y, z: head + head_frame @ (vec(x, y, z) * head_r),
@@ -373,7 +417,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         shift = root @ vec(0, -0.24, 0) * abs(np.sin(np.radians(p["fall"])))
         posed.move(np.eye(3), vec(0, 0, shift[2]))
         posed.anchors["feet"] = vec(0, 0, 0)
-        if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and gear.weapon != "none" and not stowed:
+        held_loose = gear.weapon not in ("none", "arm_cannon") and not stowed
+        if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and held_loose:
             _drop_weapon(posed)
         for prim in posed.scene.prims:  # nothing may go below the floor
             low = Scene([prim]).min_y()
@@ -498,7 +543,8 @@ def _head(
                         "head", f,
                         "flame")
         return
-    s.ellipsoid(c, (r, r * 0.95, r * 0.94), skin, "head", f, "skull")
+    skull = "armor" if look.face == "robot" else skin
+    s.ellipsoid(c, (r, r * 0.95, r * 0.94), skull, "head", f, "skull")
     helmet = gear.headgear == "helmet"
     animal = look.face != "human"
     dark = max(parse_hex(look.materials.get("skin", "#ffffff"))) < 0x80 and not look.skeletal
@@ -576,7 +622,7 @@ def _head(
     if look.hair == "topknot" and gear.headgear in ("none", "headband") and not animal:
         s.tube(at(0, 0.95, -0.45), at(0, 1.42, -0.30), r * 0.24, r * 0.17, "hair", "hair", "topknot")
         s.ellipsoid(at(0, 1.10, -0.40), (r * 0.27, r * 0.09, r * 0.27), "cape", "hair", f, "tie")
-    if look.hair == "ponytail" and not covered and not animal:
+    if look.hair == "ponytail" and not covered and gear.headgear != "kabuto" and not animal:
         drift = p["sway"] / 45
         s.tube(at(0, 0.55, -0.95), at(0, -0.75, -1.35 - drift), r * 0.32, r * 0.12, "hair", "hair",
                "ponytail")

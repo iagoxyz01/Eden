@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from spriteforge.animation.beasts import FEATURES, Shape, _lion, thin_tail, walker
-from spriteforge.animation.creatures import _dead, _end, _stride
+from spriteforge.animation.creatures import CREATURES, _dead, _end, _stride
 from spriteforge.animation.rig import Pose, Posed, _creature_eyes, b_bulk
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
@@ -231,7 +231,47 @@ def _genie(spec: CharacterSpec, p: Pose) -> Posed:
     return _end(s, {**p, "draw": 0}, head, c, tip=0, joints=joints)
 
 
+def _tongue(s: Scene, at: Vec, size: float, turn: float, name: str) -> None:
+    """A flame that leans with the time ``turn``."""
+    lean = vec(0.35 * np.sin(turn), 0, 0.35 * np.cos(1.3 * turn)) * size
+    s.tube(at, at + vec(0, 1.9 * size, 0) + lean, size * 0.62, size * 0.10, "flame", "fire", name)
+    s.tube(at, at + vec(0, 1.0 * size, 0) + lean * 0.5, size * 0.36, size * 0.08, "flame_core", "fire",
+           name + "c")
+
+
+def _fire_snake(spec: CharacterSpec, p: Pose) -> Posed:
+    """Boitatá: a snake that burns along its back."""
+    posed = CREATURES["snake"](spec, p)
+    spine = [q for q in posed.scene.prims if q.layer in ("body", "tail") and q.material == "skin"]
+    live = 1 - 0.6 * _dead(p)
+    for i, q in enumerate(spine[::3]):
+        top = float(max(q.radii))
+        _tongue(posed.scene, q.center + vec(0, top * 0.6, 0), max(top, 0.03) * 0.8 * live,
+                p["sway"] / 2 + 1.9 * i + 3 * _stride(p), f"t{i}")
+    return posed
+
+
+def _fire_mule(spec: CharacterSpec, p: Pose) -> Posed:
+    """Mula sem cabeça: fire comes out of the neck."""
+    posed = CREATURES["horse"](spec, p)
+    s = posed.scene
+    s.prims = [q for q in s.prims if q.layer not in ("head", "face", "mane")]
+    neck, live = posed.anchors["head"], 1 - 0.6 * _dead(p)
+    s.ellipsoid(neck, (0.075, 0.060, 0.075), "flame_core", "fire", group="heart")
+    for i in range(9):
+        turn = 2 * np.pi * i / 8
+        out = 0.055 * (i < 8)
+        _tongue(s, neck + vec(out * np.sin(turn), -0.02, out * np.cos(turn)),
+                (0.085 + 0.045 * (i == 8) + 0.03 * max(p["draw"], 0)) * live, p["sway"] / 2 + 1.7 * i,
+                f"n{i}")
+    for i, at in enumerate((0.62, 0.36)):  # and out of the crest
+        _tongue(s, posed.anchors["chest"] + (neck - posed.anchors["chest"]) * at + vec(0, 0.09, -0.05),
+                0.055 * live, p["sway"] / 2 + i, f"m{i}")
+    return posed
+
+
 FEATURES.update({"griffin": _griffin, "cerberus": _cerberus, "chimera": _chimera})
 MYTHS: dict[str, Builder] = {
     **{kind: walker(kind, shape) for kind, shape in SHAPES.items()}, "worm": _worm, "genie": _genie,
+    "fire_snake": _fire_snake, "fire_mule": _fire_mule,
 }

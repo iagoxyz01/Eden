@@ -57,6 +57,9 @@ def character_materials(spec: CharacterSpec) -> dict[str, str]:
     m.setdefault("basketball", "#d9702e")
     m.setdefault("case", "#8a5a34")
     m.setdefault("potion", "#d8487a")
+    m.setdefault("toy", "#d8403a")  # an umbrella, a kite, a flag: what has a colour of its own
+    m.setdefault("water", "#5ab4e8")
+    m.setdefault("crust", "#c98a4a")
     m.setdefault("tyre", "#34323f")
     m.setdefault("frame", m.get("cape", "#c23b33"))
     m.setdefault("armyware", "#5d6b45")

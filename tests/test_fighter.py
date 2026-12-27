@@ -1865,3 +1865,61 @@ def test_rings_are_drawn_on_the_hand_and_nowhere_else() -> None:
         new = (drawing.image != whole[pose].image).any(-1)
         assert 20 < new.sum() < 0.002 * drawing.scale**2, pose
         assert np.isin(whole[pose].limbs[new], (2, 3)).all(), pose  # type: ignore[index]
+
+
+def test_the_ends_of_the_sash_are_the_same_in_every_pose() -> None:
+    """The painter gave each pose its own ends, so they came and went while the fighter moved."""
+    from spriteforge.fighter import ribbon
+
+    colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "cape": "#ff2222"}
+    names = ["idle", "guard", "walk1", "jab", "crouch", "side_kick"]
+    for body in ("atletico", "feminino", "gigante"):
+        plain = kit.paint(colours, body, poses=set(names))
+        tied = ribbon.wear(plain, "#ff2222")
+        sizes = []
+        for name in names:
+            changed = (plain[name].image != tied[name].image).any(-1)
+            assert changed.any(), (body, name)
+            arms = np.isin(plain[name].limbs, [2, 3]) & (plain[name].image[..., 3] > 0)
+            assert not (changed & arms).any(), (body, name)
+            before, lay = tied[name].front  # without the arms the ends are whole
+            whole = (lay(before.copy(), before[..., 3] > 0) != before).any(-1)
+            sizes.append(whole.sum() / plain[name].scale ** 2)
+        assert max(sizes) < 1.35 * min(sizes), (body, sizes)
+
+
+def test_the_limb_maps_know_only_five_parts() -> None:
+    """A sixth number left holes in the trousers of a fighter with the arm of another body."""
+    for path in kit.FOLDER.glob("*/*.png"):
+        with Image.open(path) as picture:
+            assert int(np.asarray(picture).max() >> 4) <= 4, path
+
+
+def test_the_own_arm_of_a_mixed_fighter_is_whole_behind_a_weapon() -> None:
+    from spriteforge.fighter.puppet import LENDERS, Puppet
+
+    colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "pants": "#22aa22",
+               "cape": "#dd2222"}
+    dressed = kit.paint(colours, "atletico", poses=set(LENDERS))
+    mixed = kit.lend(dressed, colours, "atletico", {"arm_near": "gorila"}, set(LENDERS))
+    puppet = Puppet(mixed, PHYSIQUES["atletico"], {"arm_near": "gorila"})
+    assert puppet.own is not None and puppet.own.twins
+    other = kit.lend(dressed, colours, "atletico", {"arm_far": "gorila"}, set(LENDERS))
+    assert Puppet(other, PHYSIQUES["atletico"], {"arm_far": "gorila"}).own is None
+
+
+def test_no_piece_of_a_raised_arm_stays_before_the_nose() -> None:
+    """The uppercut of a fighter with a borrowed arm had a long nose."""
+    from spriteforge.fighter.puppet import Puppet
+
+    colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "pants": "#22aa22",
+               "cape": "#dd2222"}
+    poses = {"idle", "upper_2"}
+    mixed = kit.lend(kit.paint(colours, "atletico", poses=poses), colours, "atletico",
+                     {"arm_near": "gorila"}, poses)
+    body = Puppet(mixed, PHYSIQUES["atletico"], {"arm_near": "gorila"}).pieces("upper_2").body
+    pose = mixed["upper_2"]
+    x = round(pose.ground[0] + (pose.joints["nose"][0] + 0.03) * pose.scale)
+    y = round(pose.ground[1] - pose.joints["nose"][1] * pose.scale)
+    reach = round(0.06 * pose.scale)
+    assert not (body[y - reach:y + round(0.02 * pose.scale), x:x + 2 * reach, 3] > 128).any()

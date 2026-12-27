@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import itertools
+from itertools import pairwise
 
 import numpy as np
 
+from spriteforge.render.held import HELD
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
-GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka"})
-WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 0.40, "chainsaw": 0.40,
+GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka", "arm_cannon", "hose"})
+ONE_HANDED_GUNS = frozenset({"pistol", "arm_cannon"})
+WEAPON_REACH = {"arm_cannon": 0.13, "nunchaku": 0.40, "frying_pan": 0.38,
+                "hose": 0.26, "hockey_stick": 0.52,
+                "pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 0.40, "chainsaw": 0.40,
                 "halberd": 0.56, "racket": 0.46,
                 "greatsword": 0.62, "trident": 0.56, "katana": 0.50,
                 "fishing_rod": 0.46, "scepter": 0.30,
-                "bat": 0.44, "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
+                "golf_club": 0.50, "bat": 0.44,
+                "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
 
 
 def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
@@ -26,15 +32,18 @@ def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
     s.ellipsoid(tip, (size * 0.45,) * 3, "flame_core", "flash", group="flash")
 
 
-def add_fire(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
-    """A jet of fire that widens and breaks up into puffs."""
+def add_fire(
+    s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float,
+    mats: tuple[str, str] = ("flame", "flame_core"),
+) -> None:
+    """A jet of fire, or of water, that widens and breaks up into puffs."""
     for i in range(9):
         t = i / 8
         at = tip + ahead * size * (0.25 + 2.6 * t) + up * size * 0.45 * np.sin(i * 2.3) * t
         r = size * (0.30 + 0.62 * t) * (1 - 0.30 * (i == 8))
-        s.ellipsoid(at, (r,) * 3, "flame", "flash", group="flash")
+        s.ellipsoid(at, (r,) * 3, mats[0], "flash", group="flash")
         if i < 7:
-            s.ellipsoid(at + up * r * 0.3, (r * 0.62,) * 3, "flame_core", "flash", group="flash")
+            s.ellipsoid(at + up * r * 0.3, (r * 0.62,) * 3, mats[1], "flash", group="flash")
 
 
 def add_crown(s: Scene, at: Vec, f: Vec, r: float) -> None:
@@ -122,6 +131,14 @@ def add_weapon(
         s.tube(at(0, -0.11), at(0, 0.05), 0.017, 0.019, "leather", layer, "grip")
         s.tube(at(0, 0.05), at(0, 0.22), 0.020, 0.044, "wood", layer, "shaft")
         s.tube(at(0, 0.22), at(0, 0.42), 0.044, 0.046, "wood", layer, "shaft")
+    elif kind == "hockey_stick":
+        shaft(-0.20, 0.44, 0.017, "wood")
+        shaft(-0.20, -0.10, 0.023, "outline")
+        s.tube(at(0, 0.44), at(0.15, 0.485), 0.026, 0.024, "eye_white", layer, "blade", flat=0.6, rot=f)
+    elif kind == "golf_club":
+        s.tube(at(0, -0.10), at(0, 0.06), 0.020, 0.018, "leather", layer, "grip")
+        shaft(0.06, 0.45, 0.012, "metal")
+        s.tube(at(0, 0.45), at(0.085, 0.475, 0.02), 0.028, 0.034, "gunmetal", layer, "head")
     elif kind == "pipe":
         shaft(-0.12, 0.36, 0.024, "metal")
         s.tube(at(0, 0.34), at(0.075, 0.37), 0.030, 0.030, "metal", layer, "elbow")
@@ -219,6 +236,37 @@ def add_weapon(
         s.ellipsoid(at(0, tip + 0.015, 0.035), (0.020,) * 3, "flame_core", layer, group="pilot")
         if flash > 0.05:
             add_fire(s, at(0, tip, 0.035), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.085 * flash)
+    elif kind == "arm_cannon":  # it takes the place of the hand and swallows the forearm
+        tip = WEAPON_REACH[kind]
+        s.tube(at(0, -0.11), at(0, tip - 0.03), 0.052, 0.074, "armor", layer, "tube")
+        s.tube(at(0, tip - 0.06), at(0, tip), 0.082, 0.082, "gunmetal", layer, "muzzle")
+        s.ellipsoid(at(0, tip), (0.054, 0.020, 0.054), "glow", layer, f, "mouth")
+        s.ellipsoid(at(0, -0.02), (0.070, 0.016, 0.070), "gold", layer, f, "ring")
+        if flash > 0.05:
+            add_flash(s, at(0, tip + 0.02), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.10 * flash)
+    elif kind == "nunchaku":  # two sticks, the second one swinging from a chain
+        s.tube(at(0, -0.10), at(0, 0.13), 0.026, 0.024, "wood", layer, "stick")
+        s.ellipsoid(at(0, 0.12), (0.030, 0.014, 0.030), "gold", layer, f, "cap")
+        for i in range(4):
+            s.ellipsoid(at(0.006 + 0.016 * i, 0.148 + 0.014 * i, 0.010 * i), (0.013,) * 3, "metal",
+                        layer, f, "chain")
+        s.tube(at(0.065, 0.205, 0.04), at(0.13, 0.40, 0.07), 0.024, 0.026, "wood", layer, "end")
+        s.ellipsoid(at(0.068, 0.212, 0.042), (0.030, 0.018, 0.030), "gold", layer, f, "cap2")
+    elif kind == "frying_pan":
+        shaft(-0.08, 0.17, 0.019, "leather")
+        s.ellipsoid(at(0, 0.28), (0.112, 0.112, 0.030), "gunmetal", layer, f, "pan")
+        s.ellipsoid(at(0, 0.28, 0.018), (0.086, 0.086, 0.022), "outline", layer, f, "inside")
+    elif kind == "hose":
+        tip = WEAPON_REACH[kind]
+        s.tube(at(0, -0.02, 0.02), at(0, tip, 0.02), 0.030, 0.020, "gold", layer, "nozzle")
+        s.tube(at(0, tip - 0.03, 0.02), at(0, tip, 0.02), 0.030, 0.030, "metal", layer, "lip")
+        spots = [at(0, -0.02, 0.02), at(0.03, -0.12, -0.03), at(0.06, -0.20, -0.15),
+                 at(0.05, -0.27, -0.27)]
+        for near, far in pairwise(spots):
+            s.tube(near, far, 0.032, 0.032, "eye_white", layer, "hose")
+        if flash > 0.05:
+            add_fire(s, at(0, tip, 0.02), f @ vec(0, -1, 0), f @ vec(0, 0, 1), 0.080 * flash,
+                     ("water", "eye_white"))
     elif kind in GUNS:
         # Local y runs along the barrel; +z is the top of the gun.
         long = kind == "rifle"
@@ -295,7 +343,9 @@ def add_weapon(
 
 def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
     layer = "off_hand"
-    if kind == "shield":
+    if kind in HELD:
+        HELD[kind](s, hand, chest)
+    elif kind == "shield":
         frame = chest @ rot_y(32)
         c = hand + frame @ vec(0.015, 0.035, 0.055)
         s.ellipsoid(c, (0.140, 0.165, 0.030), "metal", layer, frame, "rim")
@@ -304,6 +354,14 @@ def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
         s.box(c + frame @ vec(0, 0.0, 0.034), (0.019, 0.098, 0.012), "gold", layer, frame, "emblem")
         s.box(c + frame @ vec(0, 0.025, 0.034), (0.070, 0.019, 0.012), "gold", layer, frame,
               "emblem")
+    elif kind == "hook":  # in the place of the hand
+        s.tube(hand + f @ vec(0, 0.05, 0), hand - f @ vec(0, 0.02, 0), 0.046, 0.054, "leather", layer,
+               "cup")
+        bend = [hand + f @ vec(0, -0.075 - 0.052 * np.sin(np.radians(bow)), 0.050 - 0.050 * np.cos(
+            np.radians(bow))) for bow in range(0, 211, 30)]
+        s.tube(hand - f @ vec(0, 0.02, 0), bend[0], 0.018, 0.018, "metal", layer, "hook")
+        for i, (start, stop) in enumerate(itertools.pairwise(bend)):
+            s.tube(start, stop, 0.018, 0.018 if i < 5 else 0.006, "metal", layer, "hook")
     elif kind == "torch":
         up = chest @ rot_z(-14) @ rot_x(16)
         s.tube(hand - up @ vec(0, 0.08, 0), hand + up @ vec(0, 0.16, 0), 0.018, 0.024, "wood", layer)

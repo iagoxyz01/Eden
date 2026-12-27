@@ -79,7 +79,7 @@ const LABELS = {
   watering_can: "Regador", lute: "Alaúde", lantern: "Lanterna", basket: "Cesta", teddy: "Ursinho", flowers: "Flores",
   sack: "Saco", ball: "Bola", surfboard: "Prancha", basketball: "Bola de basquete", case: "Maleta",
   bucket: "Balde", potion: "Poção", grenade: "Granada", skull: "Caveira", mug: "Caneca",
-  bazooka: "Bazuca", chainsaw: "Motosserra", halberd: "Alabarda", racket: "Raquete", flamethrower: "Lança-chamas", space_helmet: "Capacete espacial",
+  bazooka: "Bazuca", chainsaw: "Motosserra", nunchaku: "Nunchaku", frying_pan: "Frigideira", arm_cannon: "Canhão no braço", hook: "Gancho", halberd: "Alabarda", racket: "Raquete", flamethrower: "Lança-chamas", space_helmet: "Capacete espacial",
   police_cap: "Quepe", nurse_cap: "Touca de enfermeira", antlers: "Galhada", feathers: "Cocar", beanie: "Gorro",
   pistol: "Pistola", rifle: "Fuzil", headband: "Faixa", cap: "Boné",
   grass: "Grama", dirt: "Terra", stone: "Pedra", water: "Água", sand: "Areia", lava: "Lava",
