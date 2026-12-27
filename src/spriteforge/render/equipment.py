@@ -183,6 +183,14 @@ def add_weapon(
         shaft(-0.28, 0.42, 0.017)
         s.tube(at(0, 0.42), at(0, 0.58), 0.045, 0.005, "metal", layer, "blade", flat=0.45, rot=f)
         s.ellipsoid(at(0, 0.41), (0.03, 0.022, 0.03), "cape", layer, f, "band")
+    elif kind == "skull_staff":  # the light is in the eyes of a skull
+        shaft(-0.30, 0.34, 0.021)
+        s.ellipsoid(at(0, 0.415), (0.074, 0.070, 0.076), "bone", layer, f, "skull")
+        s.box(at(0, 0.345, 0.030), (0.040, 0.022, 0.040), "bone", layer, f, "jaw")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 0.036, 0.415, 0.058), (0.026, 0.024, 0.024), "glow", layer, f, "eyes")
+            s.tube(at(sign * 0.055, 0.46), at(sign * 0.105, 0.54), 0.020, 0.007, "bone", layer,
+                   f"horn{sign}")
     elif kind == "staff":
         shaft(-0.30, 0.34, 0.021)
         s.ellipsoid(at(0, 0.42), (0.065,) * 3, "glow", layer, f, "orb")

@@ -392,7 +392,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         if gear.weapon == "arm_blade":
             grip = frame_r  # it goes on where the forearm ends
         low = 0.11 if upright and spec.view.kind != "side" else 0.0  # no taller than it was
-        add_weapon(s, gear.weapon, hand_r - chest_frame @ vec(0, low, 0), grip, p["draw"])
+        kind = "skull_staff" if gear.weapon == "staff" and "skull_staff" in look.extras else gear.weapon
+        add_weapon(s, kind, hand_r - chest_frame @ vec(0, low, 0), grip, p["draw"])
     if "enchanted" in look.extras and gear.weapon != "none":
         enchant(s, p["sway"], look.materials.get("enchant") == "#ff8a2e")
     length = min(1.0, b.weapon_length * (1.25 if upright else 1))

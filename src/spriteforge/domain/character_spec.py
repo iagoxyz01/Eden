@@ -38,7 +38,7 @@ RigKind = Literal[
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
-    "braid", "snakes",
+    "braid", "snakes", "flame", "crystal",
 ]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
                  "fishtail", "swimsuit", "tank_top"]
@@ -49,7 +49,8 @@ Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apro
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
                 "one_leg", "back_feet", "fins", "top", "pipe", "obi", "shawl", "shorts", "sandals",
                 "tutu", "crutches", "shell", "fox_tails", "veil", "jetpack", "air_tank",
-                "ghillie", "cyborg", "torn_cape", "torn", "enchanted", "crawl"]
+                "ghillie", "cyborg", "torn_cape", "torn", "skull_staff",
+                "enchanted", "crawl"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",

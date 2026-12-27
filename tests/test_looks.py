@@ -33,9 +33,9 @@ PIECES = [
     *[("appearance", "hair", v) for v in get_args(cs.Hair) if v != "short"],
     *[("appearance", "outfit", v) for v in get_args(cs.Outfit) if v != "tunic"],
     *[("appearance", "face", v) for v in get_args(cs.Face) if v != "human"],
-    *[("appearance", "wings", v) for v in ("feather", "bat")],
+    *[("appearance", "wings", v) for v in ("feather", "bat", "butterfly")],
     *[("appearance", "extras", [v]) for v in get_args(cs.Extra)
-      if v not in ("enchanted", "torn_cape")],  # these change a weapon and a cape
+      if v not in ("enchanted", "skull_staff", "torn_cape")],  # these change a weapon or a cape
     *[("equipment", "headgear", v) for v in get_args(cs.Headgear) if v != "none"],
     *[("equipment", "off_hand", v) for v in get_args(cs.OffHand) if v != "none"],
     *[("equipment", "weapon", v) for v in get_args(cs.Weapon) if v != "none"],
@@ -206,6 +206,39 @@ def test_what_makes_them_known_at_a_glance(
 def test_women_of_a_trade_or_a_kind_do_not_get_the_hair_of_the_man() -> None:
     for prompt in ("médica com seringa", "mulher zumbi", "vampira", "vovó"):
         assert design_from_prompt(prompt, 1).appearance.hair not in ("short", "spiky", "none")
+
+
+@pytest.mark.parametrize(("prompt", "hair"), [
+    ("homem de gelo", "crystal"), ("mulher de fogo", "flame"), ("homem de água", "long"),
+    ("menino de sombras", "flame"), ("fire man", "flame")])
+def test_somebody_made_of_an_element_is_so_from_head_to_foot(prompt: str, hair: str) -> None:
+    look = design_from_prompt(prompt, 1).appearance
+    usual = design_from_prompt("homem", 1).appearance.materials["skin"]
+    assert (look.rig, look.hair, look.outfit) == ("humanoid", hair, "bare")
+    assert look.materials["skin"] != usual
+
+
+def test_a_man_with_a_weapon_of_ice_keeps_his_own_skin() -> None:
+    ice, plain_one = (design_from_prompt(p, 1).appearance.materials
+                      for p in ("homem com espada de gelo", "homem com espada"))
+    assert ice["skin"] == plain_one["skin"]
+
+
+def test_the_necromancer_holds_a_skull_on_the_staff() -> None:
+    made = design_from_prompt("necromante", 1)
+    assert made.equipment.headgear == "hood" and "skull_staff" in made.appearance.extras
+    spec = spec_of(made)
+    assert any(p.material == "bone" for p in posed(spec, BUILTIN["idle"], 0, Direction.E).scene.prims)
+
+
+@pytest.mark.parametrize(("prompt", "rig", "face", "outfit"), [
+    ("dragão guerreiro de armadura", "humanoid", "lizard", "armor"), ("dragão", "dragon", "human", None),
+    ("dragão com espada", "humanoid", "lizard", "tunic"),
+    ("lutador de boxe com luvas vermelhas", "humanoid", "human", "bare"),
+    ("lutador", "humanoid", "human", "gi"), ("garota mágica", "humanoid", "human", "dress")])
+def test_who_stands_and_what_they_wear(prompt: str, rig: str, face: str, outfit: str | None) -> None:
+    look = design_from_prompt(prompt, 1).appearance
+    assert (look.rig, look.face) == (rig, face) and outfit in (None, look.outfit)
 
 
 def test_a_laser_gun_shoots_light() -> None:

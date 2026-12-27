@@ -25,6 +25,18 @@ def add_hair(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose, hat: bool) 
             tall = 0.30 + 0.24 * np.sin(np.radians((a + 48) / 176 * 180))
             s.ellipsoid(at(0, 0.02 + (0.92 + tall * 0.6) * y, (0.92 + tall * 0.6) * z),
                         (r * 0.17, r * tall, r * 0.26), "hair", "hair", f @ rot_x(-a), "mohawk")
+    elif kind in ("flame", "crystal") and not hat:  # tongues of fire that lick up, or shards of ice
+        fire = kind == "flame"
+        tongues = ((0, 0.35, 0.72), (0.52, 0.05, 0.62), (-0.52, 0.05, 0.62), (0, -0.30, 1.0),
+                   (0.46, -0.52, 0.74), (-0.46, -0.52, 0.74), (0, -0.85, 0.80))
+        for i, (x, z, tall) in enumerate(tongues):
+            lick = 0.16 * np.sin(p["sway"] / 4 + 2.1 * i) if fire else 0.0
+            low = at(x, 0.45 - 0.35 * max(-z - 0.4, 0), z)
+            tip = at(x * 1.25 + lick, 0.80 + tall, z * 1.35 - 0.34 + lick)
+            s.tube(low, tip, r * (0.42 if fire else 0.30), r * 0.05, "hair", "hair", f"tongue{i}")
+            if fire:
+                s.tube(low + f @ vec(0, 0.05 * r, 0.10 * r), low + (tip - low) * 0.62, r * 0.27,
+                       r * 0.05, "glow", "hair", f"heart{i}")
     elif kind == "snakes":
         for i, turn in enumerate(np.linspace(0, 360, 11, endpoint=False)):
             a, high = np.radians(turn), 0.75 + 0.35 * (i % 2)

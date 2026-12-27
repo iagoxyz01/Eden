@@ -120,13 +120,14 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "outfit": "armor", "headgear": "helmet", "weapon": "sword", "off_hand": "shield",
         "bulk": 1.1}),
     (r"lutadora? de rua|street fighter|brawler", {"outfit": "shirt", "headgear": "none"}),
-    (r"\blutador|karate|\bjudo|artes marciais|martial art|kung.?fu|taekwondo|\bfighter", {
+    (r"\blutadora?\b(?! de boxe)|"
+     r"karate|\bjudo|artes marciais|martial art|kung.?fu|taekwondo|\bfighter", {
         "outfit": "gi", "headgear": "headband", "cloth": "#e4e4ea", "pants": "#d4d4de",
         "bulk": 1.1}),
     (r"samurai|\bronin", {
         "outfit": "gi", "weapon": "sword", "hair": "ponytail", "cloth": "#8c2f3a",
         "pants": "#34323f"}),
-    (r"boxeador|boxer|pugilista|luta livre|wrestler", {
+    (r"boxeador|boxer|pugilista|\blutadora? de boxe|luta livre|wrestler", {
         "outfit": "bare", "pants": "#c23b3b", "bulk": 1.25, "hair": "none",
         "gloves": "#c23b3b"}),
     (r"capoeir", {"outfit": "bare", "pants": "#e4e4ea"}),
@@ -803,6 +804,8 @@ def design_from_prompt(
         usual, colours = looks.usual(text + " fuzil" * modern)
     if animal:
         usual, colours = {**usual, **animal[2]}, {**colours, **animal[3]}
+    elif person and (made := looks.made_of(text)):
+        usual, colours = {**usual, **made[0]}, {**colours, **made[1]}
     if re.search(r"pele (?:escura|negra|preta|morena|parda|bronzeada|clara)|"
                  r"(?:dark|black|tann?ed|tan|brown|light|pale) skin", text) and not animal:
         colours.pop("skin", None)  # the text says it better than the trade does
