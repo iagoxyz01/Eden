@@ -560,7 +560,7 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
         weapon = named if named not in {name for name, _ in WORN} else None
         if weapon:
             kind = weapon
-            materials.update(armyware="#5d6b45", fuel="#c23b33")
+            materials.update(armyware="#5d6b45", fuel="#c23b33", straw="#d9b45c")
             # A gun shows its side, everything else leans with its head up.
             lean = rot_y(24) @ rot_z(12) @ GUN_SIDE if weapon in GUNS else rot_y(20) @ rot_z(145)
             add_weapon(scene, weapon, vec(0, 0, 0), lean)
