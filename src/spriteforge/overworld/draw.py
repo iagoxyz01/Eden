@@ -38,13 +38,14 @@ _SHORTEST = 0.42  # of a limb that points at the viewer
 # Weapons that have a painted picture; the others are modelled.
 PAINTED = {"sword": "espada", "axe": "machado", "hammer": "martelo", "dagger": "adaga",
            "spear": "lanca", "staff": "cajado", "pistol": "pistola", "rifle": "fuzil",
-           "katana": "katana", "greatsword": "espada", "scythe": "foice", "trident": "tridente",
+           "katana": "katana", "greatsword": "espadao", "scythe": "foice", "trident": "tridente",
            "mace": "maca", "club": "clava", "bat": "taco", "pipe": "cano", "wrench": "chave",
            "crowbar": "pe_de_cabra", "bottle": "garrafa", "lute": "alaude", "chainsaw": "motosserra"}
-_IN_HAND = {"book": "livro", "tray": "bandeja"}  # flat things that lie in the other hand
-_LARGER = {"greatsword": 1.3}
+# Flat things that lie in the other hand.
+_IN_HAND = {"book": "livro", "tray": "bandeja", "potion": "frasco", "grenade": "bomba"}
 _OTHERS = {"staff": ("cajado_caveira",), "rifle": ("besta", "escopeta"), "lute": ("guitarra",),
-           "club": ("chicote", "cassetete"), "axe": ("cutelo",)}  # the text tells which
+           "club": ("chicote", "cassetete"), "axe": ("cutelo",),
+           "dagger": ("leque", "leques", "kunai")}  # the text tells which
 # How a weapon points when nobody fights: 0 is straight down, 90 ahead and 180 up.
 _CARRIED = {"sword": 38, "katana": 38, "mace": 60, "club": 60, "bat": 60,
             "scythe": 172, "trident": 172, "dagger": 40, "spear": 172, "staff": 172,
@@ -253,7 +254,7 @@ def _gear(kind: str, prompt: str) -> tuple[Gear, float]:
     """The painted weapon and its length in body heights."""
     asked = gear_of(prompt) if kind in _OTHERS else []
     gear = GEAR[next((name for name in _OTHERS.get(kind, ()) if name in asked), PAINTED[kind])]
-    return gear, gear.length * (.72 if gear.name == "chicote" else .9) * _LARGER.get(kind, 1)
+    return gear, gear.length * (.72 if gear.name == "chicote" else .9)
 
 
 def _taut(animation: AnimationSpec, t: float) -> float:
@@ -283,8 +284,8 @@ def _held(kind: str, hand: np.ndarray, way: np.ndarray, spec: CharacterSpec, can
                           reach * unit * float(np.clip(math.hypot(*way), .6, 1)), taut,
                           float(_apply(canvas, np.zeros(2))[1]))
         return links.whip(size, line, unit * 1.15).convert("RGBa")
-    with Image.open(GEAR_FOLDER / f"{gear.art}.webp") as image:
-        art = image.convert("RGBa")
+    named = read_colors(spec.prompt)[0].get("weapon", "")
+    art = Image.fromarray(gear_art(gear.art, "", named)).convert("RGBa")
     axis = json.loads((GEAR_FOLDER / "gear.json").read_text("utf-8"))[gear.art]["y"]
     share = float(np.clip(math.hypot(*way), .4, 1))
     angle = math.degrees(math.atan2(way[1], way[0]))
@@ -300,9 +301,9 @@ def _flat_thing(kind: str, hand: np.ndarray, spec: CharacterSpec, canvas: Matrix
                 size: tuple[int, int]) -> Image.Image:
     """A book or a tray, upright in the hand and in the colour that the text gives to it."""
     gear = GEAR[_IN_HAND[kind]]
-    named = read_colors(spec.prompt)[0].get("book" if kind == "book" else "shield", "")
+    named = read_colors(spec.prompt)[0].get(kind if kind in ("book", "potion") else "shield", "")
     art = Image.fromarray(gear_art(gear.art, "", named)).convert("RGBa")
-    small = gear.length * .95 / art.height
+    small = gear.length * (1.5 if kind in ("potion", "grenade") else .95) / art.height
     matrix = canvas @ _shift(*hand) @ np.diag([small, -small, 1]) @ _shift(
         -art.width / 2, -art.height / 2)
     return art.transform(size, Image.Transform.AFFINE, tuple(np.linalg.inv(matrix)[:2].ravel()),

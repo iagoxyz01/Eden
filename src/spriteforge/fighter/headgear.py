@@ -340,6 +340,24 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(_soft((0.026, -0.032), (0.060, -0.022), (0.078, -0.052), (0.056, -0.082), (0.022, -0.070)),
               "metal", 0.8),
         Shape(((0.060, -0.030), (0.070, -0.052), (0.056, -0.074)), "metal", 0.4, line=True)]),
+    "mascara_tribal": ("Máscara de madeira", r"mascaras? (?:tribal|tribais|xamanica|ritual|"
+                       r"de (?:madeira|xama|ritual|osso))|(?:tribal|wooden) masks?", [
+        *_plume((-0.004, 0.084), 24, 0.105, 0.8), *_plume((0.006, 0.09), 4, 0.125, 1.0),
+        *_plume((0.016, 0.086), -14, 0.1, 0.9),
+        Shape(((-0.05, 0.016), (-0.118, 0.03)), "ink", line=True),
+        Shape(_soft((0.034, 0.104), (-0.012, 0.106), (-0.046, 0.07), (-0.058, 0.0), (-0.044, -0.064),
+                    (-0.004, -0.106), (0.036, -0.112), (0.056, -0.06), (0.066, -0.008), (0.054, 0.05)),
+              "wood"),
+        Shape(_soft((-0.012, 0.104), (-0.046, 0.07), (-0.058, 0.0), (-0.044, -0.064), (-0.004, -0.106),
+                    (-0.016, -0.06), (-0.034, 0.0), (-0.024, 0.06)), "wood", 0.7, ink=False),
+        Shape(((-0.018, 0.02), (0.024, 0.006), (0.026, -0.01), (-0.004, -0.012)), "ink"),
+        Shape(_oval(0.01, -0.001, 0.0065, 0.0055), "fire", 1.3, ink=False),
+        Shape(((-0.014, 0.06), (0.044, 0.046), (0.044, 0.034), (-0.018, 0.044)), "red", ink=False),
+        Shape(((-0.024, -0.034), (0.006, -0.028), (0.002, -0.04), (-0.022, -0.046)), "bone", ink=False),
+        Shape(((-0.018, -0.054), (0.01, -0.044), (0.006, -0.056), (-0.014, -0.066)), "bone", ink=False),
+        Shape(((0.02, -0.06), (0.052, -0.05), (0.046, -0.082), (0.024, -0.086)), "ink"),
+        Shape(((0.026, -0.062), (0.034, -0.06), (0.03, -0.072)), "bone", ink=False),
+        Shape(((0.038, -0.058), (0.046, -0.055), (0.042, -0.068)), "bone", ink=False)]),
     "charuto": ("Charuto", r"charutos?|cigars?", [
         Shape(((0.016, -0.050), (0.074, -0.044), (0.075, -0.057), (0.017, -0.062)), "cigar"),
         Shape(((0.066, -0.045), (0.078, -0.043), (0.079, -0.057), (0.067, -0.058)), "red", 1.2,
@@ -359,7 +377,7 @@ _HATS = {"chapeu": 0.05, "chapeu_pena": 0.05,
          "chapeu_cozinheiro": 0.046,
          "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
-_ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "charuto"}
+_ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "mascara_tribal", "charuto"}
 # Unless the text names another.
 _OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "nemes", "quepe", "chapeu_cozinheiro",
                "touca_enfermeira"}
@@ -368,7 +386,7 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
             "plume": "#f0ece2", "red": "#d8322c", "blue": "#2f62c4", "shell": "#e4e7ee",
             "visor": "#c98a2a", "fire": "#c9352a", "navy": "#2c3862", "rubber": "#4a4e48",
-            "cigar": "#7a4a2a"}
+            "cigar": "#7a4a2a", "wood": "#a8703c"}
 
 
 def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:

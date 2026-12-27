@@ -93,6 +93,7 @@ THINGS = {
     "espada": "weapon", "sword": "weapon", "katana": "weapon", "adaga": "weapon", "dagger": "weapon",
     "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
     "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
+    "frasco": "potion", "pocao": "potion", "potion": "potion", "leque": "weapon",
     "livro": "book", "grimorio": "book", "book": "book", "chicote": "weapon", "guitarra": "weapon",
     "alaude": "weapon", "maca": "weapon", "besta": "weapon",
     "bengala": "weapon", "cutelo": "weapon", "cassetete": "weapon", "corrente": "weapon",

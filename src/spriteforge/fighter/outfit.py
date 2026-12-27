@@ -69,7 +69,8 @@ KINDS = [
     Kind("roupa de necromante", r"necromantes?|necromancers?", "#2f2a3a", None, "#6b7a4a", "#1f1b22"),
     Kind("roupa de druida", r"druidas?|druides\w*|druids?|xam(?:a|as)|shamans?", "#5d7a48", None,
          "#6e4c32", "#4a3020"),
-    Kind("vestes de clérigo", r"clerig[oa]s?|clerics?", "#e9e6df", None, "#d8a93a", "#6e4c32"),
+    Kind("vestes de clérigo", r"clerig[oa]s?|clerics?|curandeir[oa]s?|healers?", "#e9e6df", None,
+         "#d8a93a", "#6e4c32"),
     Kind("roupa de bardo", rf"{_BARD}", None, "#3f3548", "#4a3020", "#5e3f2c", _WHITE, ("shirt",)),
     Kind("roupa de mago", r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|wizards?|witch(?:es)?|"
          r"mages?|sorcer\w+", None, None, "#c8963a", "#3a2c3c"),
@@ -127,7 +128,8 @@ KINDS = [
 _NATIVE = r"indi[oa]s?(?! de)|indigenas?|caciques?|pajes?|native chief"
 _ROBED = (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
           r"padres?|sacerdotes?|bispos?|priests?|necromancers?|druidas?|druides\w*|druids?|"
-          rf"clerig[oa]s?|clerics?|{_SUMMONER}")
+          rf"clerig[oa]s?|clerics?|curandeir[oa]s?|healers?|xam(?:a|as)|shamans?|"
+          rf"{_SUMMONER}")
 # Who, unless the text has one of these, wears what else, in the words that the other readers know.
 _ALSO = [
     (r"princesas?|rainhas?|princess(?:es)?|queens?",
@@ -145,6 +147,10 @@ _ALSO = [
     (r"paladin[oa]s?|paladins?|templari[oa]s?|templars?",
      r"armaduras?|armou?r|vestidos?|tunicas?|roupas?|sem camisa", "armadura"),
     (_RING, r"calcas?|shorts?|sungas?|roupas?", "calça azul"),
+    (r"monges?|monks?", r"cabelos?|capuz|careca|barbas?|chapeus?|hair|hood|bald|loir[oa]|ruiv[oa]|"
+     r"coque|moicano|black power|tranc\w+", "careca"),
+    (r"gladiador(?:es)?|gladiators?", r"calcas?|saias?|shorts?|armaduras?|armou?r", "saia marrom"),
+    (r"gladiador(?:es)?|gladiators?", r"botas?|descalc[oa]|sapatos?|sandalias?", "botas marrons"),
     (r"capoeiristas?", r"calcas?|shorts?|roupas?|uniformes?", "calça branca"),
     (_RING, r"botas?|descalc[oa]|sapatos?", "botas brancas"),
     (_BARD, r"chapeus?|capuz|elmo|coroa|bones?|hats?|hood", "chapéu com pena"),

@@ -21,7 +21,7 @@ from spriteforge.fighter.physique import plain
 from spriteforge.storage.images import Rgba
 from spriteforge.validation.defects import pieces
 
-_WORDS = r"armaduras?|armou?r(?:ed)?|cavaleir[oa]s?|knights?|paladin[oa]?s?|gladiador\w*"
+_WORDS = r"armaduras?|armou?r(?:ed)?|cavaleir[oa]s?|knights?|paladin[oa]?s?"
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _CLOTH, _WRAPS, _SKIN = (MADE_OF.index(n) for n in ("cloth", "wraps", "skin"))
 _NEAR, _FAR, _LEGS = (PARTS.index(n) + 1 for n in ("arm_near", "arm_far", "legs"))
