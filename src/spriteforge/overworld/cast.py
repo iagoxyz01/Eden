@@ -15,7 +15,7 @@ from spriteforge.overworld import skin
 SIZE = 256  # pixels of a frame, unless the request gives another size
 FOE_MOVES = frozenset({"idle", "walk", "run", "attack", "spin_attack", "block", "cast", "shoot", "hurt",
                        "death", "sleep", "roll", "dash"})  # of enemies and bosses
-HATS = frozenset({"ladino", "maga", "mago", "mercador"})  # figures with cloth on the head
+HATS = frozenset({"ladino", "maga", "mago", "mercador", "sacerdotisa"})  # figures with cloth on the head
 SMALLEST = 96  # below this a painted face is only a smudge
 
 
@@ -91,6 +91,7 @@ HEADS = (
     Head("mercador", "Turbante", r"turbantes?|turbans?", beard=True),
     Head("maga", "Chapéu pontudo",
          r"chapeus? (?:pontudos?|de (?:brux[ao]|mag[ao]))|(?:wizard|witch) hat"),
+    Head("sacerdotisa", "Mitra", r"mitras?|chapeus? de (?:sacerdotisa|bispo)|miter"),
     Head("rei", "Coroa e barba", r"coroas?|crowns?", beard=True),
     Head("menina", "Maria-chiquinha", r"marias?.chiquinhas?|chiquinhas?|twintails?|pigtails?"),
     Head("aldea", "Trança", r"trancas?|braids?"),
@@ -105,7 +106,8 @@ _BARE = re.compile(r"\b(?:sem|without)\s+(?:a |o |seu |sua )?(?:elmo|capacete|ch
                    r"coroa|helmet|hat|hood|turban|crown)")
 _WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina", "elfa",
                     "princesa", "sacerdotisa"})
-_COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", "pirata"})
+_COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", "pirata",
+                      "sacerdotisa"})
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
                     r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora")
 

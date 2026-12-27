@@ -97,7 +97,7 @@ def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> Non
 @pytest.mark.parametrize(("prompt", "name"), [
     ("elfa de roupa verde", "elfa"), ("princesa de vestido rosa", "princesa"), ("rainha", "princesa"),
     ("anão ferreiro", "anao"), ("homem-lagarto com lança", "lagarto"), ("rei", "rei"),
-    ("aldeã de vestido", "aldea")])
+    ("aldeã de vestido", "aldea"), ("pirata com pistola", "pirata"), ("sacerdotisa", "sacerdotisa")])
 def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
 

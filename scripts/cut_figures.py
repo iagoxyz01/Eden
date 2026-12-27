@@ -318,6 +318,9 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
             keep(name, mask, _filled(figure, ndimage.binary_dilation(palm, iterations=2) & solid)
                  if view == "E" and "arm_of" in note else figure)
             continue
+        if kind == "arm" and note.get("comb"):  # the outline of long hair is no part of the sleeve
+            wide = ndimage.binary_opening(mask, iterations=6)
+            mask &= ndimage.binary_dilation(wide, iterations=5)
         keep(name, mask)
         if kind == "leg" and "shin" in note:  # the skirt hides it: it goes on in the colour of the sock
             layer = out[name]
