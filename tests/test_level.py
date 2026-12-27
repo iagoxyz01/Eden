@@ -34,9 +34,11 @@ from spriteforge.level import (
     level_data,
     level_pack,
     level_page,
+    placed,
     plan_level,
     saved_character,
 )
+from spriteforge.playthings import LIFT, lifts
 from spriteforge.scenes import SCENES, TRIMMINGS, find_scene
 
 GENRE_NAMES = list(LEVELS)
@@ -65,7 +67,10 @@ def test_a_plan_is_complete(level: Level) -> None:
 @pytest.mark.parametrize("seed", range(1, 9))
 def test_no_hole_is_wider_than_a_jump_and_no_step_is_too_high(genre: str, seed: int) -> None:
     rows = plan_level(genre, seed=seed).rows
-    assert all(rows[6][x] == "#" for x, c in enumerate(rows[5]) if c in "tch^F")  # nothing floats
+    assert all(rows[6][x] == "#" for x, c in enumerate(rows[5]) if c in "tch^Fsk")  # nothing floats
+    for way in lifts(rows, TILE):  # a lift is a floor over all of its way
+        a, b = (round(v / TILE) for v in (way["x"] - LIFT * TILE / 2, way["to_x"] + LIFT * TILE / 2))
+        rows[6] = rows[6][:a] + "=" * (b - a) + rows[6][b:]
     walk = rows[6] * 2 if LEVELS[genre].mode == "run" else rows[6]  # the race starts over at the end
     assert max(map(len, re.findall(" +", walk)), default=0) <= 3
     for x in range(len(rows[0])):
@@ -211,6 +216,29 @@ def test_the_weapon_decides_what_a_blow_throws(hero: str, throws: str) -> None:
     assert not throws or data["things"][throws]["image"] in data["images"]
     for name in ("combo_1", "combo_2", "combo_3", "air_attack"):
         assert any(f["hit"] for f in data["hero"]["clips"][name]["frames"])
+
+
+def test_the_moving_parts_are_drawn_and_placed() -> None:
+    data = level_data("plataforma")
+    rows, things = data["level"]["cells"], data["things"]
+    assert set("smv?!k") <= set("".join(rows))
+    assert {"idle", "push"} == set(things["spring"]["clips"])
+    assert {"idle", "open"} == set(things["box"]["clips"]) and things["box"]["w"] == TILE
+    assert {"idle", "on"} == set(things["checkpoint"]["clips"])
+    assert things["lift"]["w"] == LIFT * TILE and things["lift"]["py"] == 0
+    ways = [{k: v for k, v in o.items() if k != "kind"} for o in placed(rows) if o["kind"] == "lift"]
+    assert ways == data["level"]["lifts"] and len(ways) == 2
+
+
+@pytest.mark.parametrize("genre", ["plataforma", "tiro"])
+def test_a_lift_never_goes_into_the_ground(genre: str) -> None:
+    for seed in range(1, 9):
+        rows = plan_level(genre, seed=seed).rows
+        for way in lifts(rows, TILE):
+            assert way["seconds"] > 1
+            for x, y in ((way["x"], way["y"]), (way["to_x"], way["to_y"])):
+                covered = range((x - LIFT * TILE // 2) // TILE, (x + LIFT * TILE // 2 - 1) // TILE + 1)
+                assert all(rows[y // TILE][c] != "#" for c in covered)
 
 
 def test_every_power_of_a_weapon_has_its_ball() -> None:
