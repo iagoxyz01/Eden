@@ -50,6 +50,8 @@ class Kind:
 
 
 _BARD = r"bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|minstrels?"
+_BUILDER = r"pedreir[oa]s?|construtor(?:a|es)?|operari[oa]s? de obras?|construction workers?|builders?"
+_HARD_HAT = "#f0c02e"
 KINDS = [
     Kind("faixas de múmia", rf"(?:{bandage.WORDS})", bandage.LINEN, None, "#c2b185", None, None,
          arms=bandage.LINEN),
@@ -71,6 +73,7 @@ KINDS = [
          r"mages?|sorcer\w+", None, None, "#c8963a", "#3a2c3c"),
     Kind("batina", r"padres?|sacerdotes?|bispos?|priests?|batinas?", "#26242e", None, "#7a1f2c",
          "#1f1b22"),
+    Kind("colete de obra", _BUILDER, "#e8742a", "#41567e", "#8a5a34", "#8a6238", _WHITE, ("open",)),
     Kind("macacão", r"macac(?:ao|oes)|mecanic[oa]s?|operari[oa]s?|encanador[ae]?s?|mechanics?|jumpsuit",
          "#46658f", None, "#33292a", "#33292a"),
     Kind("roupa de cozinha", r"cozinheir[oa]s?|chefs?|padeir[oa]s?", "#eeeeea", "#3a3a46", "#eeeeea"),
@@ -85,6 +88,8 @@ KINDS = [
          "#4a3020", "#5e3f2c", None, arms="#6e4c32"),
     Kind("roupa de palhaço", _CLOWN, "#e6b93a", "#3f6fc0",
          "#c8382f", "#c8382f", "#c8382f"),
+    Kind("casaco velho", r"mendig[oa]s?(?=.*\b(?:casaco|sobretudo|jaqueta)\b)", "#6f6150", "#4a4238",
+         "#352c28", "#33292a", front=("open",)),
     Kind("roupa velha", r"zumbis?|zombies?|mort[oa]s?.viv[oa]s?|mendig[oa]s?", None, "#4a4238",
          "#352c28", None, None),
     Kind("terno", r"ternos?|paletos?|smoking|blazers?|empresari[oa]s?|executiv[oa]s?|mafios[oa]s?|"
@@ -100,6 +105,8 @@ KINDS = [
          None, "#465a86", "#4a3020", "#5e3f2c", _WHITE, ("shirt",)),
     Kind("roupa de pirata", r"pirat[ae]s?|corsari[oa]s?", "#8c2f3a", "#34303c", "#4a3020", "#3d2a22",
          "cloth", ("shirt",)),
+    Kind("jaqueta de roqueiro", r"roqueir[oa]s?|metaleir[oa]s?|guitarristas?|rockers?|rock ?stars?",
+         "#2d2a36", "#2f3a52", front=("open",)),
     Kind("jaqueta", r"jaquetas?|casacos?|sobretudos?|punks?|roqueir[oa]s?|motoqueir[oa]s?|"
          r"motociclistas?|jackets?|(?<!lab )coats?|bikers?", None, front=("open",)),
     Kind("moletom", r"moletom|moletons|agasalhos?|hoodies?|sweaters?|sueter(?:es)?", None),
@@ -209,6 +216,8 @@ def fuller(prompt: str) -> str:
 
 def street(prompt: str, seed: int) -> str:
     """The text with street clothes, if it names no clothes and nobody who has clothes of their own."""
+    if re.search(rf"\b(?:{_BUILDER})\b", plain(prompt)):  # the helmet of a builder is a hard hat
+        prompt = re.sub(r"\bcapacetes?\b(?! de)", "capacete de obra", prompt, flags=re.IGNORECASE)
     prompt = re.sub(r"\bcapacetes?\b(?! (?:de|da|do|viking|roman[oa]|medieval|espacial|com chifres?))",
                     "capacete de moto", prompt, flags=re.IGNORECASE)
     text = plain(prompt)
@@ -265,6 +274,9 @@ def asked(
             "#6b4a35" if says(r"chapeus?|fedora") else _CAP)
     if "hat" not in named and says(r"capacete de moto\w*"):
         materials["hat"] = _CAP
+    if "hat" not in named and says(rf"capacetes? de (?:obras?|construcao|seguranca)|hard hat|"
+                                   rf"{_BUILDER}"):
+        materials["hat"] = _HARD_HAT
     if kind is None:
         if says(TIE):
             out.front += ["shirt", "tie"]

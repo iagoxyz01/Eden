@@ -1140,6 +1140,7 @@ STYLES = {
     "bengala": _DAGGER,
     "maca": _DAGGER,
     "alaude": _CLUB,
+    "guitarra": _CLUB,
     "besta": replace(_RIFLE, clips=_long_gun(1, 1.0), tempo=1.05),
     "cutelo": _DAGGER,
     "corrente": _DAGGER,

@@ -18,7 +18,9 @@ from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(__file__).parent.parent / "data" / "overworld"
+_SHOE = 40  # a lower leg that is not longer than this was painted as a shoe under a robe
 OVERLAP = 12.0  # how far a borrowed head reaches over the body, in pixels of the layers
+BODIES = {"barbaro": "orc"}  # figures that are the body of another, with a head of their own
 STUFF = ("other", "skin", "hair", "cloth", "accent", "leather", "grey")
 _LUMA = np.array([0.299, 0.587, 0.114], np.float32)
 
@@ -45,7 +47,7 @@ class Skin:
 
 
 def ready(name: str) -> bool:
-    return (FOLDER / f"{name}.json").is_file()
+    return (FOLDER / f"{BODIES.get(name, name)}.json").is_file()
 
 
 def names() -> list[str]:
@@ -105,12 +107,39 @@ def _headless(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
         for part, layer in view.layers.items():
             if part in ("head", "mane"):
                 continue
+            if key == "E" and part == "body" and name in BODIES:
+                layer = _chinless(layer, view.joints["neck"])
             torn = part in ("body", "back") or (part.startswith("arm") and part.endswith("_1"))
             kept = _whole(layer, part != "back") if torn else layer
             if kept:
                 layers[part] = kept
         views[key] = replace(view, layers=layers)
     return replace(body, views=views)
+
+
+def _boot(pixels: np.ndarray, at: tuple[float, float], ankle: float) -> tuple[
+        np.ndarray, tuple[float, float]]:
+    """A shaft over a shoe, up into the robe, so that a step does not leave the shoe alone."""
+    tall, wide = 48, 15
+    columns = np.arange(pixels.shape[1])
+    shaft = (np.abs(columns + at[0] - ankle) < wide) & (pixels[5, :, 3] > 200)
+    if not shaft.any():
+        return pixels, at
+    tone = np.median(pixels[5, shaft], axis=0) * (.82, .82, .82, 1)
+    left, right = np.flatnonzero(shaft)[[0, -1]]
+    out = np.pad(pixels, ((tall, 0), (0, 0), (0, 0)))
+    out[:tall + 4, left:right + 1] = tone.astype(np.uint8)
+    for edge in (left, left + 1, right - 1, right):
+        out[:tall + 4, edge] = (27, 21, 38, 255)
+    out[tall + 4:] = pixels[4:]
+    return out, (at[0], at[1] - tall)
+
+
+def _chinless(layer: Layer, neck: tuple[float, float]) -> Layer:
+    """Without the piece of a big jaw that stays on the chest, ahead of the neck."""
+    pixels = layer.pixels.copy()
+    pixels[:max(0, round(neck[1] - layer.at[1])), round(neck[0] - layer.at[0]) + 12:] = 0
+    return replace(layer, pixels=pixels)
 
 
 def _ends(layer: Layer, x: float) -> tuple[float, float]:
@@ -146,6 +175,7 @@ def _rim(alpha: np.ndarray) -> tuple[tuple[float, float], ...]:
 
 @lru_cache(maxsize=8)
 def load(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
+    name = BODIES.get(name, name)
     note = json.loads((FOLDER / f"{name}.json").read_text("utf-8"))
     with Image.open(FOLDER / f"{name}.webp") as image, Image.open(FOLDER / f"{name}.png") as map_:
         painted, stuff, wanted = np.asarray(image.convert("RGBA")), np.asarray(map_), dict(colours)
@@ -164,6 +194,8 @@ def load(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
             x, y, w, h = spot["box"]
             pixels = np.pad(sheet[y:y + h, x:x + w], ((2, 2), (2, 2), (0, 0)))
             at = (spot["at"][0] - 2, spot["at"][1] - 2)
+            if note["robe"] and part.startswith("leg") and part.endswith("_2") and h < _SHOE:
+                pixels, at = _boot(pixels, at, view["joints"][f"ankle_{part[4]}"][0])
             if part != "back":
                 layers[part] = Layer(pixels, at, _rim(pixels[..., 3]))
                 continue
