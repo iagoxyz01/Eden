@@ -7,17 +7,18 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.pixel.color import parse_hex
 from spriteforge.storage.images import Rgba
 
 FOLDER = Path(__file__).parent.parent / "data" / "overworld"
+OVERLAP = 12.0  # how far a borrowed head reaches over the body, in pixels of the layers
 STUFF = ("other", "skin", "hair", "cloth", "accent", "leather", "grey")
 _LUMA = np.array([0.299, 0.587, 0.114], np.float32)
 
@@ -74,6 +75,69 @@ def dye(image: Rgba, stuff: np.ndarray, colours: Mapping[str, str]) -> Rgba:
     return out
 
 
+@lru_cache(maxsize=16)
+def wear(name: str, colours: tuple[tuple[str, str], ...], head: str,
+         head_colours: tuple[tuple[str, str], ...]) -> Skin:
+    """The body of one figure with the head of another. All were painted over the same mannequin."""
+    body, other = _headless(name, colours), load(head, head_colours)
+    views = {}
+    for key, view in body.views.items():
+        donor = other.views[key]
+        (x, y), (x0, y0) = view.joints["neck"], donor.joints["neck"]
+        layers = dict(view.layers)
+        # A collar that was cut away with the old head leaves the body lower: the new head sinks.
+        gap = _ends(layers["body"], x)[0] - y - (_ends(donor.layers["head"], x0)[1] - y0)
+        shift = x - x0, y - y0 + max(0.0, gap + OVERLAP)
+        for part in ("head", "mane"):
+            if part in donor.layers:
+                taken = donor.layers[part]
+                layers[part] = replace(taken, at=(taken.at[0] + shift[0], taken.at[1] + shift[1]))
+        views[key] = replace(view, layers=layers)
+    return replace(body, views=views)
+
+
+@lru_cache(maxsize=8)
+def _headless(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
+    body = load(name, colours)
+    views = {}
+    for key, view in body.views.items():
+        layers = {}
+        for part, layer in view.layers.items():
+            if part in ("head", "mane"):
+                continue
+            torn = part in ("body", "back") or (part.startswith("arm") and part.endswith("_1"))
+            kept = _whole(layer, part != "back") if torn else layer
+            if kept:
+                layers[part] = kept
+        views[key] = replace(view, layers=layers)
+    return replace(body, views=views)
+
+
+def _ends(layer: Layer, x: float) -> tuple[float, float]:
+    """The top and the bottom of the drawing in the columns around the neck."""
+    middle = round(x - layer.at[0])
+    rows = np.nonzero((layer.pixels[:, max(0, middle - 12):middle + 13, 3] > 128).mean(axis=1) > .6)[0]
+    if not len(rows):
+        return layer.at[1], layer.at[1] + len(layer.pixels)
+    return float(rows[0]) + layer.at[1], float(rows[-1]) + layer.at[1]
+
+
+def _whole(layer: Layer, one: bool = True) -> Layer | None:
+    """Without the tips and outlines of the old hair; ``one`` keeps the largest piece alone."""
+    mask = Image.fromarray(np.where(layer.pixels[..., 3] > 60, 255, 0).astype(np.uint8))
+    solid = mask.filter(ImageFilter.MinFilter(7))
+    ys, xs = np.nonzero(np.asarray(solid))
+    if not len(ys):
+        return None
+    if one:
+        seed = int(np.argmin((ys - np.median(ys)) ** 2 + (xs - np.median(xs)) ** 2))
+        ImageDraw.floodfill(solid, (int(xs[seed]), int(ys[seed])), 128)
+        solid = solid.point(lambda v: 255 if v == 128 else 0)
+    kept = np.asarray(solid.filter(ImageFilter.MaxFilter(11))) > 0
+    pixels = np.where(kept[..., None], layer.pixels, 0).astype(np.uint8)
+    return Layer(pixels, layer.at, _rim(pixels[..., 3]))
+
+
 def _rim(alpha: np.ndarray) -> tuple[tuple[float, float], ...]:
     ys, xs = np.nonzero(alpha > 60)
     ends = [int(way.argmax()) for way in (xs, -xs, ys, -ys, xs + ys, xs - ys, ys - xs, -xs - ys)]
@@ -92,13 +156,24 @@ def load(name: str, colours: tuple[tuple[str, str], ...]) -> Skin:
             there = slice(y, y + h), slice(x, x + w)
             sheet[there] = dye(painted[there], stuff[there], {**wanted, "cloth": wanted["hat"]})
     sheet = np.asarray(Image.fromarray(sheet).convert("RGBa"))
+    hair = np.isin(np.asarray(stuff), [STUFF.index("hair"), STUFF.index("skin")])
     views = {}
     for key, view in note["views"].items():
         layers = {}
         for part, spot in view["layers"].items():
             x, y, w, h = spot["box"]
             pixels = np.pad(sheet[y:y + h, x:x + w], ((2, 2), (2, 2), (0, 0)))
-            layers[part] = Layer(pixels, (spot["at"][0] - 2, spot["at"][1] - 2), _rim(pixels[..., 3]))
+            at = (spot["at"][0] - 2, spot["at"][1] - 2)
+            if part != "back":
+                layers[part] = Layer(pixels, at, _rim(pixels[..., 3]))
+                continue
+            # Behind the body hang a cape, which belongs to it, and hair, which goes with the head.
+            locks = Image.fromarray(np.pad(hair[y:y + h, x:x + w], 2).astype(np.uint8))
+            mane = np.asarray(locks.filter(ImageFilter.ModeFilter(7))) > 0
+            for name_, mine in (("mane", mane), ("back", ~mane)):
+                kept = np.where(mine[..., None], pixels, 0).astype(np.uint8)
+                if (kept[..., 3] > 60).sum() > 40:
+                    layers[name_] = Layer(kept, at, _rim(kept[..., 3]))
         views[key] = View(layers, {k: tuple(v) for k, v in view["joints"].items()},
                           tuple(view["foot"]))
     return Skin(views, note["scale"], note["robe"])

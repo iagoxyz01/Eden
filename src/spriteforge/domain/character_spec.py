@@ -31,7 +31,8 @@ Hair = Literal[
 ]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
                  "fishtail", "swimsuit"]
-Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops"]
+Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops",
+               "bear", "rabbit", "lion", "mouse"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
                 "one_leg", "back_feet", "top", "pipe"]
@@ -45,12 +46,14 @@ Weapon = Literal[
     "katana", "greatsword", "scythe", "mace", "trident", "club",
     "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
     "bat", "pipe", "wrench", "crowbar", "bottle", "racket", "flamethrower",
-    "bazooka", "chainsaw", "halberd", "golf_club", "hockey_stick", "hose",
+    "bazooka", "chainsaw", "halberd", "nunchaku", "frying_pan", "arm_cannon",
+    "golf_club", "hockey_stick", "hose",
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
     "teddy", "flowers", "sack", "ball", "surfboard", "basketball", "case", "bucket", "potion",
-    "grenade", "skull", "mug", "umbrella", "balloon", "kite", "flag", "tray", "magnifier", "camera",
+    "grenade", "skull", "mug", "hook", "umbrella", "balloon", "kite", "flag", "tray", "magnifier",
+    "camera",
     "paintbrush", "bread", "syringe", "harp", "microphone", "phone", "ice_cream", "drum", "gift", "hen",
     "gourd", "volleyball", "football", "fish",
 ]
@@ -143,6 +146,8 @@ class CharacterSpec(SpecModel):
     alpha_policy: Literal["binary", "continuous"] = "binary"
     painted: str | None = Field(default=None, max_length=40, description=(
         "A painted figure of ``spriteforge.overworld`` instead of the modelled body"))
+    painted_head: str | None = Field(default=None, max_length=40, description=(
+        "Another painted figure whose head this one wears"))
     lora_paths: list[str] = Field(default_factory=list, max_length=4)
     reference_hashes: list[str] = Field(default_factory=list)
 

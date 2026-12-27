@@ -55,6 +55,13 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
 
 @pytest.mark.parametrize(("prompt", "wanted"), [
     ("samurai com katana e kabuto", {"weapon": "katana", "headgear": "kabuto"}),
+    ("viking com elmo de chifres", {"headgear": "viking_helmet"}),
+    ("samurai de armadura vermelha", {"headgear": "kabuto", "weapon": "katana"}),
+    ("pirata com chapéu e gancho", {"headgear": "pirate_hat", "off_hand": "hook"}),
+    ("caubói com revólver", {"headgear": "cowboy_hat", "weapon": "pistol"}),
+    ("ninja com nunchaku", {"weapon": "nunchaku"}),
+    ("cozinheiro com frigideira", {"weapon": "frying_pan", "headgear": "chef_hat"}),
+    ("robô com canhão no braço", {"weapon": "arm_cannon"}),
     ("viking com espada gigante", {"weapon": "greatsword", "headgear": "viking_helmet"}),
     ("ninja com foice", {"weapon": "scythe", "extras": ["mask"]}),
     ("pirata com tapa-olho", {"headgear": "bandana", "extras": ["eyepatch"], "weapon": "sword"}),
@@ -81,6 +88,12 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("punk com garrafa quebrada", {"weapon": "bottle", "face": "human"}),
     ("raposa ninja", {"face": "wolf", "weapon": "katana", "tail": True, "extras": ["mask"]}),
     ("gato laranja com espada", {"face": "cat", "weapon": "sword"}),
+    ("gato antropomórfico com luvas de boxe", {"face": "cat", "weapon": "none"}),
+    ("lagarto guerreiro com tridente", {"face": "lizard", "weapon": "trident"}),
+    ("coelho ninja", {"face": "rabbit", "weapon": "katana"}),
+    ("urso com armadura e machado", {"face": "bear", "outfit": "armor", "weapon": "axe"}),
+    ("leão guerreiro", {"face": "lion"}), ("rato mago", {"face": "mouse", "weapon": "staff"}),
+    ("tigre samurai", {"face": "cat", "weapon": "katana"}),
     ("cavaleiro lobo", {"face": "wolf", "weapon": "sword", "outfit": "armor"}),
     ("guerreiro com capa de lobo", {"face": "human", "weapon": "sword"}),
     ("mago sem óculos", {"extras": []}),
@@ -112,9 +125,12 @@ def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> Non
     assert {k: got[k] for k in wanted} == wanted
 
 
-@pytest.mark.parametrize("prompt", ["raposa", "cachorro marrom", "lobo cinza", "gato de olhos verdes"])
+@pytest.mark.parametrize("prompt", [
+    "raposa", "cachorro marrom", "lobo cinza", "gato de olhos verdes", "leão", "urso marrom",
+    "coelho branco"])
 def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
-    assert design_from_prompt(prompt, 1).appearance.rig in ("quadruped", "cat", "dog")
+    assert design_from_prompt(prompt, 1).appearance.rig in (
+        "quadruped", "cat", "dog", "lion", "bear", "rabbit")
 
 
 def test_the_words_choose_the_build() -> None:

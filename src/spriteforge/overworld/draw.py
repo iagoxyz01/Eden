@@ -126,16 +126,16 @@ class _Figure:
         return float(found[2]) / self.size
 
 
-def _colours(spec: CharacterSpec) -> tuple[tuple[str, str], ...]:
+def _colours(spec: CharacterSpec, figure: str) -> tuple[tuple[str, str], ...]:
     m = spec.appearance.materials
     grey = "armor" if spec.appearance.outfit == "armor" else "pants"
     wanted = {"skin": "skin", "hair": "hair", "cloth": "cloth", "accent": "cape",
               "leather": "leather", "grey": grey}
-    if cast.is_creature(spec.painted):  # it keeps the hide that it was painted with
-        hide = cast.hide_of(spec.painted, spec.prompt)
+    if cast.is_creature(figure):  # it keeps the hide that it was painted with
+        hide = cast.hide_of(figure, spec.prompt)
         return (*((stuff, m[name]) for stuff, name in wanted.items() if name in m and stuff != "skin"),
                 *((("skin", hide),) if hide else ()))
-    hat = cast.hat_of(spec.painted, spec.prompt)
+    hat = cast.hat_of(figure, spec.prompt)
     return (*((stuff, m[name]) for stuff, name in wanted.items() if name in m),
             *((("hat", hat),) if hat else ()))
 
@@ -144,7 +144,9 @@ def place(spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Di
         _Figure, dict[str, Matrix], dict[str, np.ndarray], skin.View, bool]:
     """Where every layer goes (from its picture to body heights) and where the hands end up."""
     assert spec.painted
-    body = skin.load(spec.painted, _colours(spec))
+    colours, head = _colours(spec, spec.painted), spec.painted_head
+    body = skin.wear(spec.painted, colours, head, _colours(spec, head)) if head else skin.load(
+        spec.painted, colours)
     who = _Figure(spec, animation, t, direction)
     flip = who.view == "W"
     view = body.views["E" if flip else who.view]
@@ -178,7 +180,7 @@ def place(spec: CharacterSpec, animation: AnimationSpec, t: float, direction: Di
     drop = up - up0 if who.view in "SN" else np.zeros(2)
     tilt = _shift(*(neck + drop * .7)) @ _spin(nod) @ _shift(*-drawn("neck"))
     out["head"] = tilt @ unit
-    out["back"] = tilt @ unit
+    out["back"] = out["mane"] = tilt @ unit
     hands: dict[str, np.ndarray] = {}
     for kind, first, middle, last in (("arm", "shoulder", "elbow", "wrist"), ("leg", "hip", "knee",
                                                                             "ankle")):
@@ -364,6 +366,7 @@ def draw(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: D
             items.append(_Item(name, order, _paste(layer, canvas @ places[part], size, dark)))
 
     add("body", 6 if away else 0, "back")
+    add("head", 6.1 if away else .1, "mane")
     add("body", 5, "body")
     add("head", 7, "head")
     order = {}

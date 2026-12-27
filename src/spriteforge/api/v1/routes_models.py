@@ -24,7 +24,8 @@ from spriteforge.fighter.gear import GEAR
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.level import LEVELS, catalogue, plan_level
 from spriteforge.licenses import load_registry
-from spriteforge.overworld.cast import games
+from spriteforge.overworld import skin
+from spriteforge.overworld.cast import FIGURES, HEADS, HEROES, games
 from spriteforge.pixel.grid import GRID_SIZES
 from spriteforge.storage.artifacts import NotFound
 from spriteforge.storage.images import png_bytes
@@ -54,8 +55,16 @@ def capabilities(forge: Forge) -> Capabilities:
                     "creature": p.creature, "ready": kit.ready(p.name),
                     "heads": [{"name": s, "label": heads.STYLES[s][0]} for s in heads.styles(p.name)]}
                    for p in PHYSIQUES.values()],
+        overworld=overworld_parts(),
         backends=list_backends(forge.settings),
         limits={"max_upload_bytes": forge.settings.max_upload_bytes, "max_size": 1024})
+
+
+def overworld_parts() -> dict[str, list[dict[str, Any]]]:
+    """The painted figures and heads of the games seen from above: ``physique`` and ``head_style``."""
+    return {"figures": [{"name": f.name, "label": f.label, "creature": f.creature}
+                        for f in (*HEROES, *FIGURES) if skin.ready(f.name)],
+            "heads": [{"name": h.name, "label": h.label} for h in HEADS if skin.ready(h.name)]}
 
 
 def genre_info(game: Genre) -> dict[str, Any]:

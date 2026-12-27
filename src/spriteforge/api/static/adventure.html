@@ -93,7 +93,8 @@ class Actor {
   has(name) { return Boolean(this.c.map[name]); }
   /** Plays the first of the names that this character has. */
   play(names, busy = false) {
-    const name = [].concat(names).find((n) => this.has(n)) ?? Object.keys(this.c.map)[0];
+    const all = [].concat(names).flatMap((n) => this.arm ? [`${n}_${this.arm}`, n] : [n]); // with a pipe in the hand
+    const name = all.find((n) => this.has(n)) ?? Object.keys(this.c.map)[0];
     if (this.anim === name && !busy) return;
     Object.assign(this, { anim: name, i: 0, t: 0, over: false, busy, struck: new Set() });
   }
@@ -185,8 +186,11 @@ function brawl() {
   const mobs = foes().filter((c) => c.role !== "boss"), bosses = foes().filter((c) => c.role === "boss");
   const names = Object.keys(place.things);
   for (let x = 700, n = 0; names.length && x < length; x += 520, n += 1) {
-    things.push({ name: names[n % names.length], x, y: horizon + 34 + (n % 2) * 14 });
+    things.push({ name: names[n % names.length], x, y: horizon + 44 + (n % 2) * 14 });
   }
+  const LIGHT = ["barril", "caixa", "cone"], flying = [], found = []; // what can be lifted, what is in the air, what lies there
+  const arms = [...new Set(Object.keys(hero.c.map).map((n) => /^idle_(.+)$/.exec(n)?.[1]).filter(Boolean))];
+  arms.slice(0, 3).forEach((arm, i) => found.push({ arm, x: 520 + i * 1150, y: 610 + i * 20 }));
   let camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
   const size = (y) => 250 * (.86 + .24 * (y - horizon) / (near - horizon));
   const waves = [2, 3, 3].map((n, w) => Array.from({ length: n }, (_, i) => mobs[(w * 2 + i) % Math.max(1, mobs.length)] ?? foes()[0]));
@@ -202,7 +206,8 @@ function brawl() {
       if (to.side === from.side || !to.alive || from.struck.has(to) || to.gone || to.anim === "knockdown" || to.anim === "lying"
         || to.anim === "get_up" || to.anim === "roll") continue;
       const dx = (to.x - from.x) * from.face;
-      if (Math.abs(to.y - from.y) > 34 || dx < -30 || dx > reach || Math.abs(to.up - from.up) > 150) continue;
+      const wide = ["area_attack", "get_up_attack"].includes(from.anim); // these hit on both sides
+      if (Math.abs(to.y - from.y) > (wide ? 60 : 34) || dx < (wide ? -reach : -30) || dx > reach || Math.abs(to.up - from.up) > 150) continue;
       from.struck.add(to);
       const big = from.heavy || !to.alive;
       if (to.anim === "block" && !big) { impact(to.x, to.y - 130, 0, "#9fd4ff"); continue; }
@@ -210,18 +215,71 @@ function brawl() {
     }
   }
   function hurt(to, from, big) {
-    const power = Math.round(from.power * (big ? 1.7 : 1) * (.85 + Math.random() * .3));
-    to.health -= power; to.flash = .1; to.face = -from.face; stop = big ? .09 : .05; shake = big ? 9 : 4;
+    const power = Math.round(from.power * (big ? 1.7 : 1) * (from.arm ? 1.5 : 1) * (.85 + Math.random() * .3));
+    const back = (from.x - to.x) * to.face < 0 && to.has("hit_back"), way = Math.sign(to.x - from.x) || from.face;
+    if (from.arm && (from.uses -= 1) <= 0) from.arm = null; // the pipe is bent
+    let_go(to);
+    to.health -= power; to.flash = .1; if (!back || big) to.face = -way; stop = big ? .09 : .05; shake = big ? 9 : 4;
     impact(to.x, to.y - to.up - size(to.y) * .62, power, from === hero ? "#ffe9a8" : "#ff8d80");
     if (from === hero) { mana = Math.min(100, mana + 8); tally += 1; tallyT = 1.6; }
-    to.vx = from.face * (big ? 330 : 90);
+    to.vx = way * (big ? 330 : 90);
     if (!to.alive) to.play(["death", "knockdown"], true);
     else if (big) { to.play(["knockdown", "hurt"], true); to.rise = 260; }
-    else to.play(pickOne(["hurt", "hit_low"]), true);
+    else to.play(back ? "hit_back" : pickOne(["hurt", "hit_low"]), true);
+  }
+  function let_go(p) { if (p.load) { p.load.x = p.x; p.load.y = p.y; things.push(p.load); p.load = null; } }
+  /** Whoever stands right in front, close enough to be held. */
+  const close = () => living().find((p) => !p.gone && !["knockdown", "lying", "get_up", "thrown"].includes(p.anim)
+    && Math.abs(p.y - hero.y) < 34 && (p.x - hero.x) * hero.face > -20 && (p.x - hero.x) * hero.face < 130);
+  function use(dx) { // one key for everything that lies or stands near
+    if (hero.load) { const t = hero.load; hero.load = null; hero.play(["throw_item", "attack"], true);
+      flying.push({ t, x: hero.x + hero.face * 30, y: hero.y, up: size(hero.y) * .95, rise: 120, vx: hero.face * 760, spin: 0, by: hero, struck: new Set() }); return true; }
+    const p = close();
+    if (p) {
+      const back = dx === -hero.face, slam = !back && p.health < p.full * .5;
+      hero.play([back ? "throw_back" : slam ? "jump_slam" : "throw", "throw", "attack"], true); hero.heavy = true;
+      p.busy = true; p.play(["grabbed", "hurt"], true); p.x = hero.x + hero.face * 62; p.y = hero.y - 1; p.face = -hero.face;
+      hero.hold = { p, way: back ? -hero.face : hero.face }; return true;
+    }
+    const near_by = (list) => list.filter((t) => Math.abs(t.x - hero.x) < 95 && Math.abs(t.y - hero.y) < 90).sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x))[0];
+    const thing = near_by(found);
+    if (thing) { found.splice(found.indexOf(thing), 1);
+      if (thing.arm) { hero.play(["pick_up", "crouch"], true); hero.arm = thing.arm; hero.uses = 12; }
+      else { hero.play(["eat", "pick_up"], true); hero.health = Math.min(hero.full, hero.health + hero.full * .3); }
+      return true; }
+    const heavy = near_by(things.filter((t) => LIGHT.includes(t.name)));
+    if (heavy && hero.has("lift")) { things.splice(things.indexOf(heavy), 1); hero.arm = null; hero.load = heavy; hero.play("lift", true); return true; }
+    return false;
+  }
+  /** An enemy in the arms, and everything that flies through the street. */
+  function carry(dt) {
+    const h = hero.hold;
+    if (h) {
+      const f = hero.frame;
+      if (!hero.busy || !h.p.alive) { if (h.p.alive && h.p.anim === "grabbed") h.p.play("idle"); hero.hold = null; }
+      else if (f.s === "active" || f.s === "recovery") {
+        hero.hold = null; hero.struck.add(h.p); hurt(h.p, hero, true);
+        if (h.p.alive) h.p.play(["thrown", "knockdown"], true);
+        h.p.face = -h.way; h.p.vx = h.way * 620; h.p.up = 60; h.p.rise = 330;
+        flying.push({ body: h.p, by: hero, struck: new Set([h.p]) });
+      } else h.p.up = hero.anim === "jump_slam" ? 40 : 0;
+    }
+    for (let i = flying.length; i--;) {
+      const it = flying[i], who = it.body ?? it;
+      if (it.t) { it.x += it.vx * dt; it.rise -= 1500 * dt; it.up += it.rise * dt; it.spin += dt * 9; }
+      for (const p of people) if (p.side !== it.by.side && p.alive && !it.struck.has(p) && Math.abs(p.x - who.x) < 62 && Math.abs(p.y - who.y) < 50 && who.up < 210) {
+        it.struck.add(p); hurt(p, it.by, true); if (it.t) it.up = -1; }
+      if (it.t && it.up <= 0) { impact(it.x, it.y - 30, 0, "#d8a45c"); flying.splice(i, 1);
+        if (it.t.name !== "cone" && art.food) found.push({ x: it.x, y: it.y }); }
+      else if (it.body && it.body.up <= 0) flying.splice(i, 1);
+    }
   }
   function control(dt) {
     let dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
+    if (["knockdown", "lying"].includes(hero.anim)) hero.angry ||= pressed.has("a"); // it gets up with a kick
     if (!hero.busy && hero.up <= 0) {
+      if ((pressed.has("e") || hero.load && pressed.has("a")) && use(dx)) return;
+      if (hero.load) { if (dx) hero.face = dx; hero.play(dx || dy ? "carry_walk" : "carry_idle"); hero.x += dx * 150 * dt; hero.y += dy * 100 * dt; return; }
       if (pressed.has("a")) {
         const chain = ["light_punch", "medium_punch", "medium_kick", "uppercut"];
         if (held.has("run") && dx) { hero.play(["run_attack", "attack"], true); hero.heavy = true; hero.vx = hero.face * 520; return; }
@@ -229,10 +287,13 @@ function brawl() {
         hero.heavy = hero.combo === 3; hero.play([chain[hero.combo], "attack"], true); hero.comboT = 1; return;
       }
       if (pressed.has("b")) {
+        if (held.has("run") && dx && hero.has("slide")) { hero.heavy = true; hero.play("slide", true); hero.vx = hero.face * 620; return; }
         const behind = living().some((p) => (p.x - hero.x) * hero.face < 0 && Math.abs(p.x - hero.x) < 130 && Math.abs(p.y - hero.y) < 40);
         hero.heavy = true; hero.play([behind ? "back_attack" : "heavy_kick", "heavy_punch"], true); return;
       }
-      if (pressed.has("c") && mana >= 40) { mana -= 40; hero.heavy = true; hero.play(["special_spin_kick", "special_uppercut", "combo"], true); return; }
+      if (pressed.has("c") && mana >= 40) { mana -= 40; hero.heavy = true; 
+        const round = [-1, 1].every((way) => living().some((p) => (p.x - hero.x) * way > 0 && Math.abs(p.x - hero.x) < 190));
+        hero.play([...(round ? ["area_attack"] : []), "special_spin_kick", "special_uppercut", "combo"], true); return; }
       if (pressed.has("jump")) { hero.rise = 620; hero.up = 1; hero.play("jump"); return; }
       if (held.has("d")) { hero.play("block"); return; }
       if (dx) hero.face = dx;
@@ -259,6 +320,14 @@ function brawl() {
     }
     if (gap > wanted + 12) mx = Math.sign(dx); else if (gap < wanted - 30) mx = -Math.sign(dx);
     if (rank < 2 ? Math.abs(dy) > 8 : false) my = Math.sign(dy); else if (rank >= 2) my = Math.sin(performance.now() / 900 + rank * 2) * .6;
+    const boss_ = p.c.role === "boss";
+    if (boss_ && !p.called && p.health < p.full * .55 && mobs.length) { // the gang comes to help
+      p.called = true; p.play(["call", "taunt"], true);
+      [0, 1].forEach((i) => people.push(new Actor(mobs[i % mobs.length], "enemy", i ? camera - 60 : camera + W + 60, horizon + 80 + i * 70)));
+      return;
+    }
+    if (boss_ && p.has("charge") && gap > 260 && gap < 760 && Math.abs(dy) < 26 && p.wait <= 0) {
+      p.heavy = true; p.play("charge", true); p.wait = 1.6; return; }
     if (rank < 2 && gap < 125 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
       const boss = p.c.role === "boss";
       p.heavy = boss ? Math.random() < .5 : Math.random() < .22;
@@ -271,21 +340,27 @@ function brawl() {
   }
   return {
     keys: [["Setas", "andar"], ["Shift", "correr"], ["J", "bater (repita para a sequência)"], ["K", "golpe forte"], ["L", "especial"],
-      ["Espaço", "pular"], ["I", "defender"]],
-    hits: [["a", "Bater"], ["b", "Forte"], ["c", "Especial"], ["jump", "Pular"], ["d", "Defender"], ["run", "Correr"]],
+      ["Espaço", "pular"], ["I", "defender"], ["E", "agarrar, levantar, pegar"], ["Shift + K", "rasteira"]],
+    hits: [["a", "Bater"], ["b", "Forte"], ["c", "Especial"], ["e", "Pegar"], ["jump", "Pular"], ["d", "Defender"], ["run", "Correr"]],
     people, get hero() { return hero; },
     step(dt) {
       if (hero.alive) control(dt);
       for (const p of people) {
         if (p !== hero) think(p, dt);
-        p.tick(dt); strike(p);
+        p.tick(dt); if (!(p === hero && hero.hold)) strike(p);
+        if (p.anim === "charge" && p.frame.s === "active") p.vx = p.face * 560;
+        const wall = p.x < camera - 40 || p.x > camera + W - 50;
+        if (p !== hero && wall && Math.abs(p.vx) > 260 && p.busy && p.alive && p.has("wall_hit") && p.anim !== "wall_hit" && p.anim !== "charge") {
+          p.face = Math.sign(p.vx); p.x = clamp(p.x, camera - 30, camera + W - 60); p.vx = p.up = p.rise = 0; p.play("wall_hit", true); shake = 7; }
         p.x += p.vx * dt; p.vx *= .0008 ** dt;
         if (p.up > 0 || p.rise > 0) { p.up += p.rise * dt; p.rise -= 1700 * dt;
           if (p.up <= 0) { p.up = p.rise = 0; if (p === hero && p.alive && p.anim !== "knockdown") p.play("land", true); } }
         p.y = clamp(p.y, horizon + 40, near); p.x = clamp(p.x, camera + (p === hero ? 40 : -90), p === hero ? camera + W - 40 : length + 400);
-        if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) p.play(["get_up", "idle"], true);
+        if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) {
+          p.play([...(p.angry ? ["get_up_attack"] : []), "get_up", "idle"], true); p.heavy = true; p.angry = false; }
         if (!p.alive && p.over && p !== hero) p.gone += dt;
       }
+      carry(dt);
       for (let i = people.length; i--;) if (people[i].gone > 1.1) people.splice(i, 1);
       tallyT -= dt; if (tallyT < 0) tally = 0;
       if (!living().length && wave < waves.length && hero.x > gate - 300) {
@@ -304,15 +379,27 @@ function brawl() {
         for (let x = -(camera % w); x < W; x += w) pen.drawImage(art.floor, x, horizon - 4, w + 1, h);
         pen.fillStyle = "rgba(22, 26, 72, .42)"; pen.fillRect(0, horizon - 4, W, h);
       }
-      const order = [...things.map((t) => ({ y: t.y, t })), ...people.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
-      for (const { t, p } of order) {
-        if (p) p.draw(p.x - camera, p.y, size(p.y), 1 - clamp(p.up / 400, 0, .7));
-        else { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(t.y), w = h * image.width / image.height;
+      const paint = (t, x, y, turn = 0) => { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(y), w = h * image.width / image.height;
+        pen.save(); pen.translate(x - camera, y - h / 2); pen.rotate(turn); pen.drawImage(image, -w / 2, -h / 2, w, h); pen.restore(); };
+      const order = [...things.map((t) => ({ y: t.y, t })), ...found.map((g) => ({ y: g.y - 1, g })), ...people.map((p) => ({ y: p.y, p })),
+        ...flying.filter((k) => k.t).map((k) => ({ y: k.y + 1, k }))].sort((a, b) => a.y - b.y);
+      for (const { t, p, g, k } of order) {
+        if (p) { p.draw(p.x - camera, p.y, size(p.y), 1 - clamp(p.up / 400, 0, .7));
+          if (p.load && (p.anim !== "lift" || p.i > p.list.length * .7)) paint(p.load, p.x + p.face * 6, p.y - p.up - size(p.y) * .84); }
+        else if (k) paint(k.t, k.x, k.y - k.up, k.spin);
+        else if (g) {
+          if (g.arm) { pen.save(); pen.translate(g.x - camera, g.y - 5); pen.rotate(-.16); pen.lineCap = "round";
+            for (const [w, c] of [[13, "#15171f"], [8, "#9aa4b5"], [3, "#dfe6f0"]]) { pen.lineWidth = w; pen.strokeStyle = c; pen.beginPath(); pen.moveTo(-42, 0); pen.lineTo(42, 0); pen.stroke(); }
+            pen.restore(); }
+          else pen.drawImage(art.food, g.x - camera - 26, g.y - 56 + Math.sin(performance.now() / 260) * 4, 52, 52);
+        } else { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(t.y), w = h * image.width / image.height;
           if (t.x - camera > -w && t.x - camera < W + w) pen.drawImage(image, t.x - camera - w / 2, t.y - h, w, h); }
       }
       loose(dt, camera);
       named(short(hero.c), 34, 46); bar(34, 60, 380, 20, hero.health / hero.full); bar(34, 90, 230, 10, mana / 100, "#5aa9e6");
       living().slice(0, 4).forEach((p, i) => { named(short(p.c), W - 34, 40 + i * 44, "right", 18); bar(W - 254, 48 + i * 44, 220, 9, p.health / p.full, "#c3202f"); });
+      const near_ = !hero.load && !hero.busy && [...found, ...things.filter((t) => LIGHT.includes(t.name))].find((t) => Math.abs(t.x - hero.x) < 95 && Math.abs(t.y - hero.y) < 90);
+      if (near_) named("E", near_.x - camera, near_.y - 74, "center", 26);
       if (tally > 1) named(`${tally} golpes!`, 34, 160, "left", 44);
       if (!living().length && wave && wave < waves.length && Math.floor(performance.now() / 350) % 2) named("Siga em frente ▶", W - 34, H / 2, "right", 40);
     },

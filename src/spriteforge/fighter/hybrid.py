@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from spriteforge.fighter.assemble import MADE_OF, Drawing
-from spriteforge.fighter.keyposes import LEGS_ONLY
+from spriteforge.fighter.keyposes import LEGS_ONLY, TURNED
 from spriteforge.fighter.masks import closed, grow, shrink, waist_of
 from spriteforge.fighter.physique import PHYSIQUES, Physique, plain
 from spriteforge.pixel.color import parse_hex
@@ -205,9 +205,13 @@ def _spot(drawing: Drawing, point: Vec) -> tuple[float, float]:
 
 # --- putting a body together ------------------------------------------------------------------
 def graft(
-    base: Drawing, physique: Physique, donors: Mapping[Part, tuple[Drawing, Physique]]
+    base: Drawing, physique: Physique, donors: Mapping[Part, tuple[Drawing, Physique]],
+    face: Rgba | None = None,
 ) -> Drawing:
-    """Replace parts of a drawing by the same parts of other drawings in the same pose."""
+    """Replace parts of a drawing by the same parts of other drawings in the same pose.
+
+    ``face`` is the head without an arm before it, on a picture of the same size.
+    """
     names = [TORSO, *PARTS]
     labels = _with_whole_hands(base, part_map(base, physique))
     margin = 160  # a donor's part can be longer than the original
@@ -219,7 +223,7 @@ def graft(
     joints = dict(base.joints)
     bare = None  # what the lent arms leave free, painted while its own arms and maps are known
     if all(part.startswith("arm") for part in donors):
-        bare = without_arms(base, physique)
+        bare = without_arms(base, physique, face)
     for part in order:
         if part in donors:
             donor, other = donors[part]  # type: ignore[index]
@@ -278,7 +282,8 @@ def graft(
     return Drawing(np.asarray(canvas.crop(box)), (ground[0] - box[0], ground[1] - box[1]),
                    base.scale, joints, map_[box[1]:box[3], box[0]:box[2]],
                    stuff=None if stuff is None else stuff[box[1]:box[3], box[0]:box[2]],
-                   bare=None if bare is None else (bare, base.ground))
+                   bare=None if bare is None else (bare, base.ground),
+                   unmixed=base if "arm_near" in donors and "arm_far" not in donors else None)
 
 
 def _down_a_leg(drawing: Drawing, shape: tuple[int, ...]) -> np.ndarray:
@@ -406,6 +411,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if face is not None:
             seen = gone & (face[..., 3] > 0)
             out[seen] = face[seen]
+            out[_ahead_of(face, drawing, gone | (labels == names.index("head")))] = 0
         out[~largest(out[..., 3] > 0, 0.06)] = 0
         return out
     if drawing.stuff is not None and not physique.creature:  # sleeveless: the jacket stays
@@ -614,6 +620,9 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
         out[seen] = face[seen]
         made &= ~seen
+        extra = _ahead_of(face, drawing, wide | (labels == names.index("head")))
+        out[extra] = 0
+        made &= ~extra
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back
     if not physique.creature:  # nor lines of ink that stick out where it was
         full = out[..., 3] > 0
@@ -624,6 +633,15 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     inside = np.asarray(Image.fromarray(out[..., 3]).filter(ImageFilter.BoxBlur(2))) > 245
     out[made & ~inside, :3] = (out[made & ~inside, :3] * 0.25).astype(np.uint8)  # its new outline
     return out
+
+
+def _ahead_of(face: Rgba, drawing: Drawing, loose: np.ndarray) -> np.ndarray:
+    """What is left before the nose of an arm that was raised beside the face."""
+    y, x = np.mgrid[: loose.shape[0], : loose.shape[1]]
+    nose = _spot(drawing, drawing.joints["nose"])
+    near = (x > nose[0]) & (y < nose[1] + 0.03 * drawing.scale)
+    near &= np.hypot(x - nose[0], y - nose[1]) < 0.16 * drawing.scale
+    return np.asarray(loose & near & (face[..., 3] == 0))
 
 
 @dataclass(frozen=True)
@@ -1123,9 +1141,18 @@ def combine(
     def lender(pose: str, part: Part, who: Physique) -> str:
         return who.arm_from if part.startswith("arm") and who.arm_from and pose in STANDING else pose
 
+    arms_only = all(part.startswith("arm") for part in donors)
+    whole = base.get("idle") if arms_only and not body.creature else None
+
+    def face(pose: str, drawing: Drawing) -> Rgba | None:
+        if whole is None or pose in TURNED:
+            return None
+        h, w = drawing.image.shape[:2]
+        return turned_head(whole, body, drawing.joints, drawing.ground, drawing.scale, (w, h))
+
     # A pose that a donor lacks is left out, and the moves use its stand-in for the whole body.
     return {pose: graft(drawing, body, {part: (kit[lender(pose, part, who)], who)
-                                        for part, (kit, who) in donors.items()})
+                                        for part, (kit, who) in donors.items()}, face(pose, drawing))
             for pose, drawing in base.items()
             if all(lender(pose, part, who) in kit for part, (kit, who) in donors.items())}
 

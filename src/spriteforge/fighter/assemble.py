@@ -76,6 +76,8 @@ class Drawing:
     chest: tuple[Rgba, tuple[float, float]] | None = None
     # The body of a mixed fighter without any arms, and the ground point on that picture.
     bare: tuple[Rgba, tuple[float, float]] | None = None
+    # The same pose before another body lent it its near arm: its own near arm can play the far one.
+    unmixed: Drawing | None = None
     sunk: float = 0.0  # how far ``settled`` has moved the ground, in pixels
 
     def settled(self, airborne: bool) -> Drawing:

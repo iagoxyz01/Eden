@@ -17,7 +17,14 @@ from spriteforge.animation.wear import (
 )
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.pixel.color import parse_hex
-from spriteforge.render.equipment import GUNS, WEAPON_REACH, add_crown, add_off_hand, add_weapon
+from spriteforge.render.equipment import (
+    GUNS,
+    ONE_HANDED_GUNS,
+    WEAPON_REACH,
+    add_crown,
+    add_off_hand,
+    add_weapon,
+)
 from spriteforge.render.held import SHOWN
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
@@ -152,7 +159,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                     (leg_r * 1.12, leg_r * 0.86, leg_r * 1.75), boot, layer, shin)
         if boot == "boots" and shin_mat == boot:
             s.ellipsoid(knee + (foot - knee) * 0.12, (leg_r * 1.22, leg_r * 0.42, leg_r * 1.22),
-                        "leather", layer, shin, f"cuff_{side}")
+                        "metal" if armor else "leather", layer, shin, f"cuff_{side}")
 
     # torso
     body_mat = {"tunic": "cloth", "armor": "armor", "robe": "cloth", "bare": skin, "gi": "cloth",
@@ -233,6 +240,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         else:
             s.ellipsoid(hips + lean @ vec(0, torso_len * 0.05, 0),
                         (wide * 0.99, 0.034, deep * 1.06), "leather", "body", lean, "belt")
+            for i in range(2 if gear.headgear == "kabuto" else 0):  # plates over the thighs
+                open_ = 1 + abs(p["leg_r"] - p["leg_l"]) / 60 * (0.25 + 0.25 * i)
+                s.ellipsoid(hips - root @ vec(0, b.legs * (0.10 + 0.17 * i), 0),
+                            (wide * (1.03 + 0.10 * i), b.legs * 0.12, deep * (1.10 + 0.12 * i) * open_),
+                            "armor", "body", root, f"plates{i}", (1, 0.2, 1))
 
     # arms
     sleeve = {"tunic": "cloth", "armor": "armor", "robe": "cloth", "bare": skin, "gi": "cloth",
@@ -261,7 +273,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         aim = float(np.clip(p["draw"], 0, 1))
         p = {**p, "arm_r": p["arm_r"] * (1 - aim) + p["aim"] * aim,
              "elbow_r": p["elbow_r"] * (1 - aim), "arm_r_out": p["arm_r_out"] * (1 - aim)}
-        if gear.weapon != "pistol":
+        if gear.weapon not in ONE_HANDED_GUNS:
             p = _low_ready(p, aim)
             p.update({"arm_l": p["arm_l"] * (1 - aim) + (p["aim"] - 14) * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim) + 22 * aim,
@@ -301,7 +313,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     held_from = len(s.prims)
     upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
         abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
-    stowed = p["stow"] > 0.5 and gear.weapon != "none"
+    stowed = p["stow"] > 0.5 and gear.weapon not in ("none", "arm_cannon")
     if stowed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
         tilt = chest_frame @ rot_z(-38)
@@ -405,7 +417,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         shift = root @ vec(0, -0.24, 0) * abs(np.sin(np.radians(p["fall"])))
         posed.move(np.eye(3), vec(0, 0, shift[2]))
         posed.anchors["feet"] = vec(0, 0, 0)
-        if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and gear.weapon != "none" and not stowed:
+        held_loose = gear.weapon not in ("none", "arm_cannon") and not stowed
+        if p["eyes"] < 0.1 and 70 < p["fall"] < 110 and held_loose:
             _drop_weapon(posed)
         for prim in posed.scene.prims:  # nothing may go below the floor
             low = Scene([prim]).min_y()
@@ -530,7 +543,8 @@ def _head(
                         "head", f,
                         "flame")
         return
-    s.ellipsoid(c, (r, r * 0.95, r * 0.94), skin, "head", f, "skull")
+    skull = "armor" if look.face == "robot" else skin
+    s.ellipsoid(c, (r, r * 0.95, r * 0.94), skull, "head", f, "skull")
     helmet = gear.headgear == "helmet"
     animal = look.face != "human"
     dark = max(parse_hex(look.materials.get("skin", "#ffffff"))) < 0x80 and not look.skeletal
@@ -608,7 +622,7 @@ def _head(
     if look.hair == "topknot" and gear.headgear in ("none", "headband") and not animal:
         s.tube(at(0, 0.95, -0.45), at(0, 1.42, -0.30), r * 0.24, r * 0.17, "hair", "hair", "topknot")
         s.ellipsoid(at(0, 1.10, -0.40), (r * 0.27, r * 0.09, r * 0.27), "cape", "hair", f, "tie")
-    if look.hair == "ponytail" and not covered and not animal:
+    if look.hair == "ponytail" and not covered and gear.headgear != "kabuto" and not animal:
         drift = p["sway"] / 45
         s.tube(at(0, 0.55, -0.95), at(0, -0.75, -1.35 - drift), r * 0.32, r * 0.12, "hair", "hair",
                "ponytail")
