@@ -11,6 +11,11 @@
   motosserra e alabarda em pixel art. Nos mapas vistos de cima, cada chefe usa o seu golpe próprio.
 - Bichos selvagens (onça, panda, girafa, zebra, rinoceronte e outros), tiranossauro, triceratops, elementais,
   medusa, ciclope e cavaleiro sem cabeça em pixel art.
+- 13 cenários de fundo novos em pixel art (praia, fundo do mar, castelo, fazenda, selva, fábrica e outros), também à
+  noite e ao entardecer.
+- Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
+  avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
+  cérbero, quimera, minhoca gigante e gênio da lâmpada.
 - Mais de 140 objetos novos em pixel art: comida, móveis, aparelhos, prédios, tesouros, ferramentas, brinquedos,
   roupas e plantas. Cama, moeda, torre de canhão e elmo foram redesenhados.
 - 29 peças novas de interface em pixel art, com os seus estados, e ícones com o objeto pedido dentro da moldura.
@@ -23,6 +28,8 @@
   corpo; pernas de metal inteiras à mostra; calção em todas as criaturas.
 - Roupa rasgada e calça jeans azul pelo texto nos lutadores anime.
 - Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
+- Atrás de um braço que se mexe, a calça sai na cor da calça e não na da jaqueta. O pulso do braço de trás não tem
+  mais buraco na pose parada e no andar. Anéis e chapéu de cozinheiro nos lutadores anime.
 - Múmia enfaixada da cabeça aos pés, astronauta com traje e capacete, bombeiro de capacete e policial de quepe nos
   lutadores anime. A arma apoiada no ombro passa sempre por trás do rosto, e nenhum pedaço de mão sobra no ar.
 - Nas figuras anime vistas de cima, onze cabeças que servem em qualquer corpo de gente (elmo, capuz, turbante, coroa,

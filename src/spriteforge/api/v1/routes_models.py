@@ -10,6 +10,8 @@ from spriteforge.animation.poses import BUILTIN, describe
 from spriteforge.api.deps import Forge
 from spriteforge.api.v1.schemas import Capabilities
 from spriteforge.backends.registry import list_backends
+from spriteforge.battle import GENRE as TURNS
+from spriteforge.battle import plan_battle
 from spriteforge.casting import cast
 from spriteforge.domain.character_spec import Headgear, OffHand, Style, Weapon
 from spriteforge.domain.genres import GENRES, Genre, get_genre
@@ -126,12 +128,17 @@ def levels() -> dict[str, list[dict[str, Any]]]:
 def genre_level(
     name: str, scene: str = "", seed: int = Query(default=1, ge=0),
     foes: str = Query(default="", max_length=400),
-    boss: str = Query(default="", max_length=200),
+    boss: str = Query(default="", max_length=200), hero: str = Query(default="", max_length=2000),
 ) -> dict[str, Any]:
-    """The plan of a level seen from the side: ground, items, enemies and boss, as rows of signs."""
+    """The plan of a level seen from the side: ground, items, enemies and boss, as rows of signs.
+
+    For ``rpg_turnos`` it is the plan of a battle, with the numbers of everyone; ``hero`` is the party.
+    """
     get_genre(name)
+    if name == TURNS:
+        return plan_battle(hero, scene, seed, foes, boss).data()
     if name not in LEVELS:
-        raise NotFound(f"no level for {name!r}; there are levels for: {', '.join(LEVELS)}")
+        raise NotFound(f"no level for {name!r}; there are levels for: {', '.join((*LEVELS, TURNS))}")
     return plan_level(name, scene, seed, foes, boss).data()
 
 

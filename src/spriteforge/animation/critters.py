@@ -175,6 +175,13 @@ def _bird(kind: str) -> Builder:
         s.tube(beak, beak + nod @ vec(0, -0.040, 0.060 if not owl else 0.025), 0.030, 0.008, "gold",
                "face",
                "beak")
+        if kind == "toucan":  # a pale throat, and a beak as long as its body with a dark tip
+            s.ellipsoid(c + lean @ vec(0, size * 0.86, 0.062), (0.074, 0.074, 0.058), "belly", "head",
+                        nod, "throat")
+            for i, along in enumerate(np.linspace(0, 1, 9)):
+                s.ellipsoid(beak + nod @ vec(0, 0.006 - 0.050 * along * along, 0.185 * along),
+                            (0.034 - 0.010 * along, 0.050 - 0.026 * along, 0.024),
+                            "eye" if i > 6 else "gold", "face", nod, f"bill{i > 6}")
         eye = (r * 1.05, r, r * (1.20 if owl else 1.04))
         _creature_eyes(s, head, nod, eye, p, 0.028 if owl else 0.018, 0.040 if owl else 0.028,
                        26 if owl else 40, 10)
@@ -355,6 +362,7 @@ def _pumpkin(spec: CharacterSpec, p: Pose) -> Posed:
 
 CRITTERS: dict[str, Builder] = {
     "gorilla": _ape(True), "monkey": _ape(False), "crocodile": _crocodile, "owl": _bird("owl"),
-    "eagle": _bird("eagle"), "phoenix": _bird("phoenix"), "bee": _insect(True), "ant": _insect(False),
+    "eagle": _bird("eagle"), "phoenix": _bird("phoenix"), "toucan": _bird("toucan"),
+    "bee": _insect(True), "ant": _insect(False),
     "snowman": _snowman, "pumpkin": _pumpkin,
 }

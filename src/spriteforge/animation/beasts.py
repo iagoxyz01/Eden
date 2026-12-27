@@ -50,8 +50,10 @@ SHAPES = {
 }
 
 
-PLAIN_NOSES = ("rat", "deer", "rhino", "hippo", "triceratops", "zebra", "giraffe")  # one colour
-GRAZERS = ("deer", "rhino", "zebra", "giraffe", "triceratops", "capybara")  # these do not bite
+PLAIN_NOSES = ("rat", "deer", "rhino", "hippo", "triceratops", "zebra", "giraffe",
+               "armadillo")  # one colour
+GRAZERS = ("deer", "rhino", "zebra", "giraffe", "triceratops", "capybara", "armadillo", "koala",
+           "sloth", "anteater", "griffin")  # these do not bite
 
 
 def walker(kind: str, shape: Shape | None = None) -> Builder:

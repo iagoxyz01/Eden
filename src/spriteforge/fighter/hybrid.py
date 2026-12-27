@@ -348,6 +348,33 @@ def _left(mask: np.ndarray) -> np.ndarray:
     return out
 
 
+def _trousers_below(
+    drawing: Drawing, out: Rgba, made: np.ndarray, sash: _Sash | None, jacket: np.ndarray,
+    legs: np.ndarray,
+) -> None:
+    """What was made under the sash in the colour of the jacket turns into trousers, in place."""
+    if sash is None or legs.sum() < 200:
+        return
+    seen = drawing.image[legs][:, :3].astype(np.float32)
+    level = seen.max(-1)
+    trousers = np.median(seen[level >= np.median(level)], 0)
+    if np.abs(trousers - jacket).max() < 25:
+        return
+    below = made & (out[..., 3] > 0) & ~sash.above & ~sash.band
+    rgb = out[..., :3].astype(np.float32)
+    light = rgb.max(-1, keepdims=True) / 255
+
+    def off(tone: np.ndarray) -> np.ndarray:
+        return np.asarray(np.abs(rgb - tone / max(float(tone.max()), 1.0) * light * 255).sum(-1))
+
+    if np.abs(trousers / max(trousers.max(), 1) - jacket / max(jacket.max(), 1)).max() > 0.12:
+        below &= off(jacket) < off(trousers)
+    else:  # the same hue, only darker or paler
+        below &= np.abs(rgb.max(-1) - jacket.max()) < np.abs(rgb.max(-1) - trousers.max())
+    share = (rgb.max(-1) / max(float(jacket.max()), 1.0)).clip(0.1, 1.15)
+    out[below, :3] = (trousers * share[below][:, None]).clip(0, 255).astype(np.uint8)
+
+
 def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None) -> Rgba:
     """The body with what its arms were hiding painted in, so that an arm can move away.
 
@@ -541,6 +568,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             band &= (x > wide_[0]) & (x < wide_[-1]) if len(wide_) else False
             if band.sum() >= 30:
                 out[band] = belt.colour[band]
+        if jacket_tone is not None and drawing.stuff is not None and not drawing.belly:
+            _trousers_below(drawing, out, made, _sash(drawing, solid & ~wide), jacket_tone, (
+                solid & ~wide & (labels == names.index("legs"))
+                & (drawing.stuff == MADE_OF.index("cloth"))))
         full, thick = out[..., 3] > 0, 2 * round(0.014 * drawing.scale) + 1
         fin = made & full & ~grow(shrink(full, thick), thick + 2)
         fin &= largest(fin, 0.2) & (under == names.index("legs") + 1)

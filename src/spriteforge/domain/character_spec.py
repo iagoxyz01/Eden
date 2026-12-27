@@ -19,6 +19,9 @@ RigKind = Literal[
     "boar", "bull", "hedgehog", "dog", "squirrel", "peacock", "butterfly", "caterpillar", "mimic",
     "rhino", "hippo", "giraffe", "zebra", "capybara", "jaguar", "panda", "triceratops", "trex",
     "kangaroo", "snail", "flamingo", "elemental",
+    "armadillo", "raccoon", "skunk", "otter", "koala", "sloth", "anteater", "lizard", "chameleon",
+    "ostrich", "toucan", "dragonfly", "whale", "dolphin", "jellyfish", "starfish", "seahorse", "seal",
+    "griffin", "cerberus", "chimera", "worm", "genie",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",

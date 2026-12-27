@@ -29,6 +29,7 @@ FOLDER = Path(__file__).parent.parent / "data" / "fighter_kit"
 # How bright the lit side of each part is in the paintings, 0 to 1.
 LIT = {"skin": 0.80, "hair": 0.93, "cloth": 0.27, "belt": 0.55, "wraps": 0.90}
 FAR_LEG = 0.85  # how bright the leg in the shade is beside the one in the light, in every pose
+_PATCH = 0.003  # the largest patch of cloth in the wrong colour, in squares of the body height
 _INK = 0.2  # lines and deep folds are darker than this and stay as they are
 
 
@@ -117,7 +118,10 @@ def _load(
             joints = {k: np.array(v) for k, v in note["joints"].items()}
             legs = None
             if "trousers" in colours:
-                legs = _trousers(parts, joints, note) & (stuff == MADE_OF.index("cloth"))
+                cloth = stuff == MADE_OF.index("cloth")
+                sash = np.nonzero(stuff == MADE_OF.index("belt"))[0]
+                legs = _one_garment(_trousers(parts, joints, note) & cloth, cloth, note["scale"],
+                                    float(np.median(sash)) if len(sash) else 0.0)
             painted = np.asarray(image.convert("RGBA"))
             if "cloth" in colours:
                 painted = even_legs(painted, stuff, parts >> 4, note["scale"])
@@ -167,6 +171,30 @@ def _trousers(parts: np.ndarray, joints: dict[str, np.ndarray], note: dict[str, 
     if note.get("belly"):  # it hangs over the thighs, so the limbs were marked by hand
         return np.asarray((up < line) | legs)
     return np.asarray((up < line) | (thigh < chest) | legs)
+
+
+def _one_garment(legs: np.ndarray, cloth: np.ndarray, scale: float, sash: float) -> np.ndarray:
+    """The trousers without patches of jacket, and the jacket without patches of trousers.
+
+    A small piece that touches the other garment more than its own belongs to the other one.
+    What lies above the row of the ``sash`` never turns into trousers.
+    """
+    legs, reach = legs.copy(), _odd(0.012 * scale)
+    for mine in (True, False):
+        own = cloth & (legs == mine)
+        marks, sizes = pieces(own)
+        for tag in np.flatnonzero(sizes < _PATCH * scale**2) + 1:
+            rows, cols = np.nonzero(marks == tag)
+            if not mine and rows.mean() < sash:
+                continue
+            box = (slice(max(rows.min() - reach, 0), rows.max() + reach + 1),
+                   slice(max(cols.min() - reach, 0), cols.max() + reach + 1))
+            patch = marks[box] == tag
+            around = grow(patch, reach) & cloth[box] & ~patch
+            others = around & (legs[box] != mine)
+            if others.sum() > 2 * (around.sum() - others.sum()):
+                legs[box][patch] = not mine
+    return legs
 
 
 def even_legs(image: Rgba, stuff: np.ndarray, limbs: np.ndarray, scale: float) -> Rgba:

@@ -132,6 +132,21 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.040, 0.046), (0.050, 0.084), (0.032, 0.112), (0.014, 0.084), (0.018, 0.048)), "gold"),
         Shape(((0.034, 0.056), (0.040, 0.080), (0.031, 0.098), (0.024, 0.080)), "gold", 0.6,
               ink=False)]),
+    "chapeu_cozinheiro": ("Chapéu de cozinheiro", r"cozinheir[oa]s?|chefs?(?: de cozinha)?|padeir[oa]s?|"
+                          r"chapeu de (?:cozinheir[oa]|chef)|chef hat", [
+        Shape(((0.024, 0.090), (0.052, 0.112), (0.056, 0.146), (0.030, 0.170), (0.000, 0.172),
+               (-0.028, 0.190), (-0.066, 0.188), (-0.090, 0.168), (-0.126, 0.164), (-0.146, 0.134),
+               (-0.134, 0.104), (-0.106, 0.084)), "shell"),
+        Shape(((-0.066, 0.188), (-0.090, 0.168), (-0.126, 0.164), (-0.146, 0.134), (-0.134, 0.104),
+               (-0.106, 0.084), (-0.090, 0.090), (-0.108, 0.126), (-0.088, 0.156)), "shell", 0.78,
+              ink=False),
+        Shape(((0.012, 0.098), (0.022, 0.130), (0.014, 0.150)), "shell", 0.55, line=True),
+        Shape(((-0.036, 0.098), (-0.040, 0.132), (-0.030, 0.160)), "shell", 0.55, line=True),
+        Shape(((-0.080, 0.096), (-0.090, 0.128), (-0.078, 0.154)), "shell", 0.55, line=True),
+        Shape(((0.032, 0.040), (0.030, 0.098), (-0.040, 0.100), (-0.116, 0.092), (-0.124, 0.036),
+               (-0.040, 0.038)), "shell"),
+        Shape(((-0.090, 0.094), (-0.116, 0.092), (-0.124, 0.036), (-0.094, 0.037)), "shell", 0.78,
+              ink=False)]),
     "quepe": ("Quepe", r"quepes?|polici(?:al|ais)|police (?:cap|hat|officers?)|police(?:wo)?m[ae]n", [
         Shape(((0.034, 0.044), (0.054, 0.092), (0.040, 0.118), (-0.010, 0.124), (-0.070, 0.112),
                (-0.134, 0.088), (-0.140, 0.072), (-0.124, 0.036)), "navy"),
@@ -143,7 +158,7 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
                (0.040, 0.032)), "ink", 1.5),
         Shape(((0.024, 0.060), (0.038, 0.084), (0.028, 0.106), (0.012, 0.086)), "gold")]),
     "chapeu": ("Chapéu de aba larga", r"chapeus?(?! (?:de palha|japones|conico|chines|pontudo|de "
-               r"(?:brux[oa]|mag[oa])))|cowboys?|cowgirl|vaqueir[oa]|pistoleir[oa]|"
+               r"(?:brux[oa]|mag[oa]|cozinheir[oa]|chef)))|cowboys?|cowgirl|vaqueir[oa]|pistoleir[oa]|"
                r"(?<!straw )(?<!wizard )(?<!witch )hat|fedora", [
         Shape(((0.034, 0.05), (0.03, 0.1), (0.018, 0.138), (-0.004, 0.147), (-0.03, 0.136),
                (-0.062, 0.146), (-0.094, 0.14), (-0.114, 0.104), (-0.126, 0.044)), "hat"),
@@ -209,8 +224,9 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
 _HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "quepe": 0.046,
-         "capacete_bombeiro": 0.046}  # no hair shows above this height
+         "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046}  # no hair shows above this height
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
+_OF_A_TRADE = {"capacete_bombeiro", "quepe", "chapeu_cozinheiro"}  # unless the text names another
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
@@ -229,7 +245,7 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
             found.remove("chapeu_mago")
         elif "chapeu" in found:  # the hat of a witch is one hat
             found.remove("chapeu")
-    own = [name for name in found if name in ("capacete_bombeiro", "quepe")]
+    own = [name for name in found if name in _OF_A_TRADE]
     if own and {"elmo", "chapeu", "bone", "capacete_espacial"} & set(found):
         found = [name for name in found if name not in own]  # the text gives the head something else
     return found

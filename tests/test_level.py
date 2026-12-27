@@ -92,7 +92,7 @@ def test_the_text_cannot_leave_the_data() -> None:
 def test_a_saved_character_keeps_its_look_and_gets_a_gun_only_to_shoot() -> None:
     knight = character_for("cavaleiro com espada e capa verde", 96, "luta", ("idle",))
     for genre, weapon in (("plataforma", "sword"), ("tiro", "rifle")):
-        drawn = saved_character(knight, LEVELS[genre])
+        drawn = saved_character(knight, LEVELS[genre].size, genre, LEVELS[genre].clips)
         assert drawn.appearance == knight.appearance and drawn.equipment.cape
         assert drawn.equipment.weapon == weapon and drawn.width == LEVELS[genre].size
     assert knight.equipment.weapon == "sword"
@@ -207,7 +207,7 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         other = client.get("/v1/genres/plataforma/level?scene=neve&seed=3").json()
         assert other["cells"] != plan["cells"] and other["boss"] != plan["boss"]
         menu = client.get("/v1/levels").json()
-        assert [g["genre"] for g in menu["games"]] == GENRE_NAMES
+        assert [g["genre"] for g in menu["games"]] == [*GENRE_NAMES, "rpg_turnos"]
         assert [s["name"] for s in menu["scenes"]] == list(SCENES)
         assert client.get("/v1/genres/plataforma/level?foes=xyzzy").status_code == 422
         asked = client.get("/v1/genres/plataforma/level?foes=lobo&boss=dragão").json()
