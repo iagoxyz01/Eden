@@ -9,6 +9,7 @@ from spriteforge.animation.critters import CRITTERS
 from spriteforge.animation.flock import FLOCK
 from spriteforge.animation.forest import FOREST
 from spriteforge.animation.garden import GARDEN
+from spriteforge.animation.machines import MACHINES
 from spriteforge.animation.myths import MYTHS
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import pose_character
@@ -47,7 +48,11 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "dragonfly": "libélula", "whale": "baleia azul", "dolphin": "golfinho",
          "jellyfish": "água-viva", "starfish": "estrela-do-mar", "seahorse": "cavalo-marinho",
          "seal": "leão-marinho", "griffin": "grifo", "cerberus": "cão de três cabeças",
-         "chimera": "quimera", "worm": "minhoca gigante", "genie": "gênio da lâmpada"}
+         "chimera": "quimera", "worm": "minhoca gigante", "genie": "gênio da lâmpada",
+         "tank": "tanque de guerra", "helicopter": "helicóptero", "catapult": "catapulta",
+         "ballista": "balista", "beetle": "besouro gigante", "ladybug": "joaninha",
+         "spiderbot": "robô aranha",
+         "fire_snake": "boitatá", "fire_mule": "mula sem cabeça"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -60,7 +65,8 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 
 def test_every_creature_has_words() -> None:
-    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD, *FOREST, *SEA, *MYTHS}
+    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD, *FOREST, *SEA, *MYTHS,
+                          *MACHINES}
 
 
 @pytest.mark.parametrize("rig", WORDS)
@@ -82,7 +88,8 @@ def test_a_creature_moves_inside_its_canvas_and_looks_different_from_each_side(r
     "homem com fantasia de urso", "ninja com máscara de aranha", "fazendeiro com galinhas",
     "mendigo com cachorro",
     "caçador de lobos com arco", "mago com coruja", "lagarto humanoide com lança",
-    "guerreira medusa", "pirata com tatuagem", "mulher com papagaio"])
+    "guerreira medusa", "soldado com tanque", "piloto de helicóptero",
+    "harpia", "pirata com tatuagem", "mulher com papagaio"])
 def test_people_stay_people(prompt: str) -> None:
     assert design_from_prompt(prompt, 1).appearance.rig == "humanoid"
 
@@ -93,6 +100,29 @@ def test_words_that_share_a_beginning_name_different_animals() -> None:
     assert rigs == {"cavalo": "horse", "cavalo-marinho": "seahorse", "leão": "lion",
                     "leão-marinho": "seal", "lagarta": "caterpillar", "lagartixa": "lizard",
                     "arara": "eagle", "tucano": "toucan"}
+
+
+@pytest.mark.parametrize(("prompt", "layer"), [
+    ("tanque", "flash"), ("helicóptero", "flash"), ("robô aranha", "flash")])
+def test_a_machine_fires_when_it_strikes_and_burns_when_it_breaks(prompt: str, layer: str) -> None:
+    spec = spec_of(prompt, 64)
+    seen = {name: {q.layer for i in range(BUILTIN[name].frames) for q in pose_character(
+        spec, sample_pose(BUILTIN[name], i / BUILTIN[name].frames), 0).scene.prims}
+        for name in ("idle", "attack", "death")}
+    assert layer in seen["attack"] and layer not in seen["idle"]
+    assert "fire" in seen["death"] and "fire" not in seen["attack"]
+
+
+def test_the_mule_of_the_legend_has_fire_for_a_head() -> None:
+    layers = {q.layer for q in pose_character(
+        spec_of("mula sem cabeça"), sample_pose(BUILTIN["idle"], 0), 0).scene.prims}
+    assert "fire" in layers and not {"head", "face"} & layers
+    assert [design_from_prompt(p, 1).appearance.rig for p in ("mula", "yeti", "pé grande")] == [
+        "donkey", "gorilla", "gorilla"]
+
+
+def test_the_colour_of_a_machine_is_on_its_plates() -> None:
+    assert design_from_prompt("tanque azul", 1).appearance.materials["armor"] == "#3a68c4"
 
 
 def test_an_element_colours_what_is_made_of_it() -> None:
