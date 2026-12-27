@@ -163,6 +163,11 @@ def _belted(drawing: Drawing, dye: np.ndarray, skin: np.ndarray) -> Drawing:
         r, g, b = (int(v) for v in np.clip(dye * light, 0, 255))
         return r, g, b, 255
 
+    # The cloth that comes up from between the legs.
+    flap = [spot(reach * 0.08, -0.015), spot(reach * 0.98, -0.015), spot(reach * 0.72, 0.055),
+            spot(reach * 0.42, 0.12), spot(reach * 0.2, 0.095)]
+    pen.polygon(flap, fill=ink(0.85))
+    pen.line([*flap, flap[0]], fill=ink(0.25), width=round(0.006 * drawing.scale * _FINE), joint="curve")
     for k in range(5):
         root = reach * (0.14 + 0.19 * k)
         ends = [spot(root, -0.01), spot(root + 0.003 * (k - 2), 0.075 - 0.004 * abs(k - 2))]

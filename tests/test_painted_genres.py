@@ -30,6 +30,7 @@ from spriteforge.fighter import (
     shorts,
     torso,
 )
+from spriteforge.fighter.assemble import MADE_OF
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
@@ -369,6 +370,10 @@ def test_a_sumo_wrestler_wears_a_belt_and_no_trousers(pose: str) -> None:
         col, row = round(worn.ground[0] + x * worn.scale), round(worn.ground[1] - y * worn.scale)
         assert solid[max(row - 20, 0):row + 20, max(col - 20, 0):col + 20].any()
     assert pieces(solid)[1].max() > 0.97 * solid.sum()
+    if pose == "idle":  # cloth hangs before the hips, not cords alone
+        row = round(worn.ground[1] - (worn.joints["hip_r"][1] - .03) * worn.scale)
+        assert max(len(run) for run in "".join("x" if v else " " for v in np.asarray(
+            worn.stuff[row] == MADE_OF.index("belt"))).split()) > 0.05 * worn.scale
 
 
 def _kick(text: str, legs: str):
