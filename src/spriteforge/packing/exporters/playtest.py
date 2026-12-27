@@ -211,14 +211,15 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
                 images[key] = images.get(key) or _data_url(
                     png_bytes(impact(said.element, 192, (age + 1) / 6, age)))
                 burst.append(key)
+        gear = meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))
         characters.append({
             "title": _title(meta.prompt or spec.id, said), "sheet": f"sheet{n}",
             "floor": f"floor_{floor}",
             "layers": layers, "painted": painted, "side": side, "size": size, "land": land,
             "role": meta.request.get("role") or "hero",
-            "villager": spec.painted in ("aldeao", "aldea", "mercador", "crianca", "menina", "rei"),
-            "arrow": "arco" in (
-                meta.request.get("gear") or gear_of(str(meta.request.get("prompt", "")))),
+            "villager": spec.painted in ("aldeao", "aldea", "mercador", "crianca", "menina", "rei")
+            or (not gear and spec.painted in ("princesa", "elfa", "anao", "sacerdotisa")),
+            "arrow": "arco" in gear,
             "smooth": spec.style != "pixel_art",
             "labels": {f.animation: move_label(f.animation, said.names) for f in meta.frames},
             "shot": shot, "burst": burst,

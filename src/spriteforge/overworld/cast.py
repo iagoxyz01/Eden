@@ -38,7 +38,7 @@ FIGURES = (
            1.08, creature=True),
     Figure("lagarto", "Homem-lagarto", r"lagartos?|lizard\w*|crocodilos?|jacares?|repti(?:l|s|le)\b|"
            r"homem.dragao|draconatos?|dragonborn", 1.05, creature=True),
-    Figure("anao", "Anão", r"\banao\b|\banoes\b|\bdwar(?:f|ves)\b", .84, 1.15),
+    Figure("anao", "Anão", r"\banao\b|\banoes\b|\bdwar(?:f|ves)\b", .98, 1.15),
     Figure("pirata", "Pirata", r"piratas?|corsarios?|capitao|bucaneiros?|pirates?"),
     Figure("samurai", "Samurai", r"samurais?|ronin|espadachim japones|kimono|quimono|shogun"),
     Figure("princesa", "Princesa", r"princesas?|rainhas?|imperatriz|princess(?:es)?|queens?"),

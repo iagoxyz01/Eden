@@ -290,6 +290,9 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         trunk &= ndimage.binary_opening(trunk, iterations=7) | (np.abs(xs - at["neck"][0]) < .12 * BODY)
     if view == "E" and "cream" in note:  # the outline of the hand does not stay on the coat
         trunk &= ~ndimage.binary_dilation(np.char.startswith(owner, "arm"), iterations=5)
+    if view == "E" and note.get("clean"):  # nor does a piece of the hand itself
+        trunk &= ~(ndimage.binary_dilation(ndimage.binary_opening(
+            stuff == STUFF.index("skin"), iterations=2), iterations=6) & (ys > at["elbow_r"][1]))
     middle = ndimage.binary_closing(np.pad(trunk, 60), iterations=26)[60:-60, 60:-60]
     sides = np.where(trunk, xs, xs.max()).min(1), np.where(trunk, xs, 0).max(1)
     middle |= (xs >= sides[0][:, None]) & (xs <= sides[1][:, None]) & np.char.startswith(owner, "arm")
