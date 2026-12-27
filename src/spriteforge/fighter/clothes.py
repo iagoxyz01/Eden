@@ -32,7 +32,7 @@ PIECES: dict[Piece, tuple[str, str]] = {  # its name and the words that ask for 
              r"rosto coberto|full mask|masked (?:wrestler|hero|fighter)"),
     "eyemask": ("Máscara nos olhos", r"mascara (?:n[oa]s? olhos?|de (?:bandido|ladrao|zorro|heroi\w*))|"
                 r"eye ?mask|domino mask"),
-    "shoes": ("Calçado", r"botas?|sapat\w+|tenis|coturnos?|boots?|shoes?|sneakers|"
+    "shoes": ("Calçado", r"botas?|sapat\w+|tenis|chuteiras?|coturnos?|boots?|shoes?|sneakers|"
               rf"{_HERO}"),
 }
 _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask", "eyemask": "mask",
@@ -40,6 +40,7 @@ _SLOT: dict[Piece, str] = {"gloves": "gloves", "sleeves": "cloth", "mask": "mask
 
 # What a text can ask for and the ready-made bodies cannot wear yet.
 _NOT_DRAWN = {
+    "sandálias": r"sandalias?|chinelos?|sandals?",
     "tornozeleiras": r"tornozeleiras?|anklets?",
 }
 

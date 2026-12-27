@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageFilter
 
-from spriteforge.fighter import heads, shorts
+from spriteforge.fighter import gaze, heads, shorts
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS as LIMBS
 from spriteforge.fighter.hybrid import Part, box_mean, combine, rough_parts, trace_parts
@@ -60,6 +60,8 @@ def paint(
         "skin": materials["skin"], "hair": materials["hair"], "cloth": materials["cloth"],
         "belt": materials["cape"],  # the same colour as the sash of the drawn fighters
         "wraps": materials.get("gloves", "#dee8f0")}
+    if "gaze" in materials:  # the eyes of a creature, when the text names their colour
+        colours["gaze"] = materials["gaze"]
 
     if poses is not None:  # a mixed body borrows the arms of another pose
         poses = {*poses, *(p.arm_from for p in PHYSIQUES.values() if p.arm_from)}
@@ -123,6 +125,8 @@ def _load(
                 legs = _one_garment(_trousers(parts, joints, note) & cloth, cloth, note["scale"],
                                     float(np.median(sash)) if len(sash) else 0.0)
             painted = np.asarray(image.convert("RGBA"))
+            if "gaze" in colours:
+                painted = gaze.eyed(painted, parts >> 4, physique, colours["gaze"], note["scale"])
             if "cloth" in colours:
                 painted = even_legs(painted, stuff, parts >> 4, note["scale"])
             out[name] = Drawing(
@@ -236,7 +240,21 @@ def even_legs(image: Rgba, stuff: np.ndarray, limbs: np.ndarray, scale: float) -
     # Much more light would also show the squares that the compression left in the dark.
     rgb = image[..., :3].astype(np.float32)
     calm = _calm(rgb, legs & (gain > 1.2))
-    share = (np.clip((gain - 1.25) / 0.6, 0, 1) * 0.9)[legs][:, None]
+    share = np.clip((gain - 1.25) / 0.6, 0, 1) * 0.9
+    # A leg that was nearly black has only a few steps of light: it gets one broad tone, and its lines.
+    deep = legs & (gain > 1.5)
+    if deep.any():
+        layers = np.dstack([rgb * deep[..., None], gain * deep, deep]).astype(np.float32)
+        broad = box_mean(box_mean(layers, 9), 9)
+        broad = broad / np.maximum(broad[..., 4:], 1e-3)
+        lift = broad[..., 3]
+        wide_tone, own_tone = broad[..., :3] * lift[..., None], calm * gain[..., None]
+        apart = np.abs(own_tone - wide_tone).max(-1) / np.maximum(wide_tone.max(-1), 1)
+        flat = np.clip((lift - 1.7) / 0.4, 0, 1) * np.clip((0.65 - apart) / 0.25, 0, 1) * deep
+        calm = calm * (1 - flat[..., None]) + broad[..., :3] * flat[..., None]
+        gain = gain * (1 - flat) + lift * flat
+        share = np.maximum(share, flat)
+    share = share[legs][:, None]
     out[legs, :3] = np.clip(
         (rgb[legs] * (1 - share) + calm[legs] * share) * gain[legs][:, None] + 0.5, 0, 255
     ).astype(np.uint8)

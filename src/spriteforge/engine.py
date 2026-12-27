@@ -45,6 +45,7 @@ from spriteforge.fighter import (
     cloak,
     follow,
     footwear,
+    gaze,
     headgear,
     heads,
     hide,
@@ -620,11 +621,18 @@ class SpriteForge:
                 colours["gloves"] = colours["skin"]
             lent = {} if physique.creature else parts  # a person is dressed first, and mixed after
             alone = parts if physique.creature else {}
-            painted = drawings = kit.paint(
-                colours, drawn, alone, below, poses, head,
-                bool(alone) and physique.creature and shorts.asked(text))
+            looks = parts.get("head", drawn)  # whose eyes are seen
+            stare = named.get("eye") or (named.get("visor") if looks == "robo" else None)
+            if stare and looks in gaze.BODIES:
+                colours["gaze"] = stare
+            bare_beast = bool(alone) and physique.creature and shorts.asked(text)
+            painted = drawings = kit.paint(colours, drawn, alone, below, poses, head, bare_beast)
             drawings = hide.wear(
                 drawings, scales, parts, drawn, hide.second(request.prompt, physique))
+            if scales and "gaze" in colours:
+                plain_eyes = {k: v for k, v in colours.items() if k != "gaze"}
+                drawings = gaze.keep(drawings, painted, kit.paint(
+                    plain_eyes, drawn, alone, below, poses, head, bare_beast))
             if shirtless:
                 drawings = torso.bare(drawings, drawn)
             if armoured:
@@ -654,6 +662,8 @@ class SpriteForge:
             drawings = marks.wear(drawings, drawn_on, beard, face)
             if "eye" in named and own_head and not physique.creature:
                 drawings = marks.eyes(drawings, named["eye"], face)
+            elif "eye" in named and "gaze" not in colours:
+                left.append("cor dos olhos")
             if physique.creature:
                 left += [marks.MARKS[m][0].lower() for m in marks.asked(text)]
             if physique.creature and armour.asked(text):
@@ -685,12 +695,15 @@ class SpriteForge:
                 spec.appearance.materials["skin"]))
             if wrapped:
                 drawings = bandage.wear(drawings, named.get("eye", "#f0c53a"), face)
-            tied = lent.get("legs", drawn) == drawn  # lent trousers come with a sash of their own
-            if worn.sash and tied and not (physique.creature or armoured or dress_or_skirt):
+            tied = worn.sash and not (armoured or dress_or_skirt)
+            borrowed = lent.get("legs", drawn) != drawn  # lent trousers come with a band of their own
+            if tied and not borrowed:
                 drawings = ribbon.wear(drawings, spec.appearance.materials["cape"])
             if lent:
                 drawings = kit.lend(drawings, colours, drawn, lent, poses, bare_shins or (
                     lent.get("legs") == "robo" and not shorts.long_trousers(text)))
+                if tied and borrowed:
+                    drawings = ribbon.wear(drawings, spec.appearance.materials["cape"])
             if packed:  # the last, because it keeps the pose without it
                 drawings = backpack.wear(drawings, outfit.pack(
                     worn, spec.appearance.materials["leather"]), drawn, quiver)

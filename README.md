@@ -332,8 +332,8 @@ spriteforge fighter "lutador" --fisico leao --parte arm_near=gorila --equipar ma
 - **Mulheres de vários corpos:** ágil, musculosa ou gigante ("guerreira musculosa") e gorda ("lutadora gorda"), com 14 cabelos.
 - **Roupa rasgada:** "zumbi com roupa rasgada", "calça jeans rasgada", com os rasgos no mesmo lugar do corpo em todos os golpes.
 - **Calção em criaturas:** "gorila boxeador de calção amarelo", "robô de bermuda", com a canela da cor do pé.
-- **Tom de pele e olhos pelo texto:** "boxeador negro", "mulher morena", "olhos verdes". Nas criaturas a cor dos olhos
-  ainda não muda.
+- **Tom de pele e olhos pelo texto:** "boxeador negro", "mulher morena", "olhos verdes". Também nas
+  criaturas ("lobo de olhos azuis", "robô de visor vermelho", "esqueleto de olhos verdes"), menos no gorila e no dragão.
 - **Arena no celular:** a página de teste mostra botões de toque, aceita dois dedos ao mesmo tempo e carrega só os dois
   personagens em uso. Balas e flechas voam na direção do cano, pelas âncoras `muzzle` e `aim`.
 - **Cajado mágico:** magos e feiticeiras já vêm com um cajado de cristal, usado com os golpes de haste.

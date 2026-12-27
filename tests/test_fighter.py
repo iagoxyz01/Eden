@@ -27,6 +27,7 @@ from spriteforge.fighter import (
     clips,
     clothes,
     follow,
+    gaze,
     gear,
     headgear,
     heads,
@@ -44,6 +45,7 @@ from spriteforge.fighter.assemble import MADE_OF, Assembler, Drawing
 from spriteforge.fighter.elements import icon, impact
 from spriteforge.fighter.gear import GEAR, gear_of
 from spriteforge.fighter.hybrid import (
+    PARTS,
     _capsules,
     _spot,
     graft,
@@ -512,7 +514,7 @@ def test_every_joint_lies_on_its_drawing(body: str) -> None:
 
 def test_a_lifted_knee_wears_the_trousers() -> None:
     materials = {"skin": "#f0c8a0", "hair": "#e8e8f0", "cloth": "#c03030", "cape": "#e0c020"}
-    for body in ("atletico", "feminino", "gigante"):
+    for body in ("atletico", "feminino", "gigante", "leao", "crocodilo", "golem"):
         for name, drawing in kit.paint(materials, body, trousers="#2050c0").items():
             if name not in ("thai_knee", "tuck", "high_kick", "rise", "box_dip"):
                 continue
@@ -1873,7 +1875,7 @@ def test_the_ends_of_the_sash_are_the_same_in_every_pose() -> None:
 
     colours = {"skin": "#c89a70", "hair": "#8a4a20", "cloth": "#2f6fcf", "cape": "#ff2222"}
     names = ["idle", "guard", "walk1", "jab", "crouch", "side_kick"]
-    for body in ("atletico", "feminino", "gigante"):
+    for body in ("atletico", "feminino", "gigante", "leao", "crocodilo", "golem"):
         plain = kit.paint(colours, body, poses=set(names))
         tied = ribbon.wear(plain, "#ff2222")
         sizes = []
@@ -1923,3 +1925,46 @@ def test_no_piece_of_a_raised_arm_stays_before_the_nose() -> None:
     y = round(pose.ground[1] - pose.joints["nose"][1] * pose.scale)
     reach = round(0.06 * pose.scale)
     assert not (body[y - reach:y + round(0.02 * pose.scale), x:x + 2 * reach, 3] > 128).any()
+
+
+@pytest.mark.parametrize("body", gaze.BODIES)
+def test_a_creature_has_eyes_of_the_colour_asked(body: str) -> None:
+    """Only a small spot on the head changes, and never the teeth, the fur or the clothes."""
+    plain = kit.paint(COLOURS, body, poses=["idle", "jab"])
+    green = kit.paint({**COLOURS, "gaze": "#20e040"}, body, poses=["idle", "jab"])
+    for pose, drawing in green.items():
+        before = plain[pose].image[..., :3].astype(int)
+        changed = np.abs(drawing.image[..., :3].astype(int) - before).max(-1) > 40
+        assert 8 < changed.sum() < 0.012 * drawing.scale**2
+        assert drawing.limbs is not None and set(np.unique(drawing.limbs[changed])) == {1}
+        red, high, blue = drawing.image[changed][:, :3].astype(int).T
+        assert np.median(high - np.maximum(red, blue)) > 30
+
+
+def test_a_new_hide_does_not_dye_the_eyes(tmp_path: Path) -> None:
+    forge = SpriteForge(Settings(home=tmp_path))
+    take = forge.fighter_take(GenerationRequest(
+        task="fighter", backend="kit", prompt="demônio verde de olhos vermelhos", seed=1),
+        only=["fight_idle"])
+    body = take.frames[0].image.astype(int)
+    top = body[: body.shape[0] // 2]
+    red = (top[..., 0] > 150) & (top[..., 0] > 1.8 * top[..., 1]) & (top[..., 3] > 200)
+    assert 5 < red.sum() < 0.01 * (top[..., 3] > 0).sum()
+
+
+def test_white_trousers_show_no_blocks_in_the_shade() -> None:
+    """The far leg of the crocodile was painted nearly black, and its few tones became squares."""
+    made = kit.paint({**COLOURS, "pants": "#f0f0f0"}, "crocodilo", poses=["idle"])["idle"]
+    assert made.stuff is not None and made.limbs is not None
+    level = made.image[..., :3].astype(float).mean(-1)
+    leg = (made.stuff == MADE_OF.index("cloth")) & (made.limbs == PARTS.index("legs") + 1)
+    y, x = (int(v) for v in (made.image.shape[0] * 0.72, made.image.shape[1] * 0.60))
+    patch = (slice(y - 14, y + 14), slice(x - 10, x + 10))
+    assert leg[patch].all() and level[patch].std() < 5
+
+
+@pytest.mark.parametrize("text, colour", [("lutadora de tênis vermelho", "#c23b3b"),
+                                          ("lutador de chuteira verde", "#3f9a4a")])
+def test_the_colour_of_the_shoes_stays_on_the_shoes(text: str, colour: str) -> None:
+    assert read_colors(text) == ({"boots": colour}, None)
+    assert read_colors("jogador de tênis de mesa azul")[1]

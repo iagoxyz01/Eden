@@ -569,6 +569,10 @@ def read_colors(text: str) -> tuple[dict[str, str], str | None]:
     text = re.sub(r"rabo de cavalo|pony ?tail", "cabelo", text)
     text = re.sub(r"guarda.?chuvas?", "sombrinha", text)
     text = re.sub(r"moto.?ss?erras?|chain.?saws?", "motosserra", text)
+    # The game of the racket is no shoe.
+    text = re.sub(r"(?<!raquete de )(?<!bola de )(?<!jogador de )(?<!jogadora de )\btenis\b(?! de mesa)|"
+                  r"\b(?:chuteira|sandalia|chinelo|sneaker|sandal)s?\b",
+                  "sapato", text)
     words = re.findall(r"[a-z]+", text)
     over = any(w.startswith(_OVER_A_SHIRT) for w in words)
     bound: dict[str, str] = {}
