@@ -276,8 +276,7 @@ function brawl() {
   }
   function control(dt) {
     let dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
-    if (["knockdown", "lying"].includes(hero.anim) && hero.over && hero.has("get_up_attack") && pressed.has("a")) {
-      hero.heavy = true; hero.play("get_up_attack", true); return; }
+    if (["knockdown", "lying"].includes(hero.anim)) hero.angry ||= pressed.has("a"); // it gets up with a kick
     if (!hero.busy && hero.up <= 0) {
       if ((pressed.has("e") || hero.load && pressed.has("a")) && use(dx)) return;
       if (hero.load) { if (dx) hero.face = dx; hero.play(dx || dy ? "carry_walk" : "carry_idle"); hero.x += dx * 150 * dt; hero.y += dy * 100 * dt; return; }
@@ -357,7 +356,8 @@ function brawl() {
         if (p.up > 0 || p.rise > 0) { p.up += p.rise * dt; p.rise -= 1700 * dt;
           if (p.up <= 0) { p.up = p.rise = 0; if (p === hero && p.alive && p.anim !== "knockdown") p.play("land", true); } }
         p.y = clamp(p.y, horizon + 40, near); p.x = clamp(p.x, camera + (p === hero ? 40 : -90), p === hero ? camera + W - 40 : length + 400);
-        if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) p.play(["get_up", "idle"], true);
+        if (p === hero && p.over && ["knockdown", "lying"].includes(p.anim) && p.alive) {
+          p.play([...(p.angry ? ["get_up_attack"] : []), "get_up", "idle"], true); p.heavy = true; p.angry = false; }
         if (!p.alive && p.over && p !== hero) p.gone += dt;
       }
       carry(dt);
