@@ -63,7 +63,7 @@ from spriteforge.fighter.masks import closed
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
-from spriteforge.fighter.puppet import Puppet, _drawn_back, _leaning
+from spriteforge.fighter.puppet import Layer, Puppet, _before_back, _drawn_back, _leaning
 from spriteforge.fighter.talents import (
     _MOVES,
     ELEMENTS,
@@ -2051,3 +2051,17 @@ def test_nothing_floats_before_the_nose_when_the_shoulder_leaves_the_chin() -> N
     y = round(kick.ground[1] - kick.joints["nose"][1] * kick.scale)
     ahead = body[y - 10:y + 10, x:, 3]
     assert not ahead.any()
+
+
+def test_the_far_elbow_does_not_stick_out_behind_a_back_that_leans() -> None:
+    joints = {"neck": (-0.2, 0.8), "nose": (-0.15, 0.85), "hip_r": (0.0, 0.5), "hip_l": (0.0, 0.5),
+              "elbow_l": (-0.1, 0.55), "wrist_l": (0.2, 0.7)}
+    spots = {name: np.array([*spot, 0.0]) for name, spot in joints.items()}
+    chest, arm = np.zeros((20, 40, 4), np.float32), np.zeros((20, 40, 4), np.float32)
+    chest[5:, 15:25] = arm[:, 5:35] = 255
+    shown = _before_back(Layer(arm, 0, 0), Layer(chest, 0, 0, True), spots, "l").pixels[..., 3]
+    assert not shown[5:, :15].any()  # behind the back
+    assert (shown[5:, 15:35] == 255).all()
+    assert (shown[:5, 5:35] == 255).all()  # a fist above the shoulder
+    spots["wrist_l"][0] = -0.4  # an arm that swings back stays whole
+    assert (_before_back(Layer(arm, 0, 0), Layer(chest, 0, 0, True), spots, "l").pixels == arm).all()
