@@ -8,11 +8,21 @@ As medidas são em pixels, com o zero no canto de cima à esquerda e o y crescen
 | `view` | Largura e altura da tela do jogo |
 | `level` | A planta: `mode` (`jump`, `run` ou `fly`), `tile`, `columns`, `rows`, `cells` (o mapa em texto) e `signs` (o que cada sinal quer dizer) |
 | `level.scenery` | Os enfeites do chão: `thing` (o nome em `things`), `x` e `y`. Ninguém esbarra neles |
-| `solids` | O chão em retângulos `[x, y, largura, altura]`, prontos para a colisão |
+| `level.lifts` | Os elevadores: vão de (`x`, `y`) até (`to_x`, `to_y`) em `seconds` segundos e voltam. O ponto é o meio da tábua de cima |
+| `solids` | O chão em retângulos `[x, y, largura, altura]`, prontos para a colisão. Caixas ficam em `objects` |
 | `objects` | Tudo o que está na fase: `kind`, `x` (meio) e `y` (onde toca o chão da célula). Um inimigo traz `foe`, o número dele em `foes` |
 | `hero`, `boss`, `foes`, `things` | Os desenhos de cada um |
 | `layers` | Quantas camadas de fundo há: `back0` é a mais distante |
 | `images` | O arquivo de cada imagem |
+
+## Peças que reagem
+
+| `kind` | O que faz | Desenho em `things` |
+|---|---|---|
+| `spring` | Joga para o alto quem cai em cima (620 pixels por segundo na página) | `spring`: `idle`, e `push` ao jogar |
+| `lift` | Leva quem está em cima. Traz também `to_x`, `to_y` e `seconds` | `lift` |
+| `coin_box`, `heart_box` | Bloco sólido. A cabeçada por baixo solta uma moeda ou um coração, uma vez só | `box`: `idle`, e `open` depois |
+| `checkpoint` | Quem morre volta daqui | `checkpoint`: `idle`, e `on` depois de tocada |
 
 `ground` é o chão inteiro já desenhado, na posição (0, 0). A fase de nave não tem chão.
 

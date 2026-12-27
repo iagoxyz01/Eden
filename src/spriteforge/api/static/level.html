@@ -61,7 +61,7 @@ kbd { font: 600 .82rem/1 ui-monospace, Consolas, monospace; color: var(--text); 
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const { level: LEVEL, hero: HERO, things: THINGS, foes: FOES, boss: BOSS } = DATA;
 const T = LEVEL.tile, COLS = LEVEL.columns, WIDE = COLS * T, [W, H] = DATA.view, MODE = LEVEL.mode;
-const GUN = "shoot" in HERO.clips, STEP = 1 / 60, GRAVITY = 1000, JUMP = 390;
+const GUN = "shoot" in HERO.clips, STEP = 1 / 60, GRAVITY = 1000, JUMP = 390, SPRING = 620;
 const COMBO = ["combo_1", "combo_2", "combo_3"], THROWS = HERO.throws || "";
 const find = id => document.getElementById(id);
 const canvas = find("view"), ctx = canvas.getContext("2d");
@@ -84,7 +84,7 @@ function beep(from, to, seconds, type = "square", loud = .05) {
 const SOUND = {
   jump: () => beep(260, 560, .14), coin: () => beep(880, 1320, .1), gem: () => beep(660, 1760, .22),
   hit: () => beep(220, 90, .12, "sawtooth"), hurt: () => beep(300, 70, .3, "sawtooth", .07),
-  shot: () => beep(720, 240, .07, "square", .025), boom: () => beep(140, 35, .4, "sawtooth", .08),
+  spring: () => beep(180, 900, .22, "triangle", .08), shot: () => beep(720, 240, .07, "square", .025), boom: () => beep(140, 35, .4, "sawtooth", .08),
   swing: () => beep(420, 180, .09, "triangle", .07), win: () => [523, 659, 784, 1047].forEach((f, i) =>
     setTimeout(() => beep(f, f, .22), i * 130)) };
 
@@ -133,21 +133,28 @@ const sign = (c, r) => (r < 0 || r >= LEVEL.rows ? " " : LEVEL.cells[r][wrap(c)]
 const ground = (c, r) => sign(c, r) === "#";
 /* A thin ledge lets the hero jump through it from below. */
 const ledge = (c, r) => ground(c, r) && !ground(c, r + 1) && r + 1 < LEVEL.rows;
-const wall = (c, r) => (ground(c, r) && !ledge(c, r)) || (sign(c, r) === "c" && !g.broken.has(c + ":" + r));
+const boxed = (c, r) => sign(c, r) === "?" || sign(c, r) === "!";
+const wall = (c, r) => (ground(c, r) && !ledge(c, r)) || boxed(c, r) || (sign(c, r) === "c" && !g.broken.has(c + ":" + r));
 const floor = (c, r) => ground(c, r) || wall(c, r);
 
-function begin() {
+/* Without a mark the game starts over; with one, the hero goes on from the last flag. */
+function begin(mark = null) {
   const start = LEVEL.cells.findIndex(row => row.includes("@"));
   const stand = GUN || MODE === "fly" ? .15 : .2;
-  g = { state: "play", time: 0, cam: 0, coins: 0, total: 0, foes: [], items: [], shots: [], sparks: [], broken: new Set(),
-    seen: 0, boss: null, locked: false, shake: 0, end: 0, down: 0, score: 0 };
+  g = { state: "play", time: 0, cam: 0, coins: 0, total: 0, foes: [], items: [], shots: [], sparks: [], broken: new Set(mark?.broken),
+    taken: new Set(mark?.taken), opened: new Set(mark?.opened), bumps: new Map(), mark,
+    lifts: LEVEL.lifts.map(l => ({ ...l, ax: l.x, ay: l.y, dx: 0 })), seen: 0, boss: null, locked: false, shake: 0, end: 0, down: 0, score: 0 };
   const s = shape(HERO, stand);
   if (MODE !== "fly") { const half = Math.round(HERO.w * (GUN ? .1 : .13)); s.l = -half; s.r = half; s.b = 0; }
   g.hero = { x: LEVEL.cells[start].indexOf("@") * T + T / 2, y: (start + 1) * T, vx: 0, vy: 0, way: 1, s, tall: s.t,
     clip: new Clip(HERO), life: MODE === "jump" && !GUN ? 4 : 5, most: MODE === "jump" && !GUN ? 4 : 5,
     safe: 0, coyote: 0, wish: 0, jumps: 0, air: false, hit: 0, struck: new Set(), swing: false, next: false, chain: 0, since: 9, thrown: false, wait: 0, low: false, dead: false };
   g.hero.safe = g.hero.x;
-  for (const row of LEVEL.cells) for (const c of row) if (c === "o" || c === "g") g.total++;
+  for (const row of LEVEL.cells) for (const c of row) if (c === "o" || c === "g" || c === "?") g.total++;
+  if (mark) {
+    g.coins = mark.coins; g.time = mark.time; g.down = mark.down;
+    resume(mark);
+  }
   wake();
 }
 /* Bring in the columns that are about to be seen. */
@@ -156,10 +163,16 @@ function wake() {
   for (; g.seen <= last && (MODE === "run" || g.seen < COLS); g.seen++) {
     for (let r = 0; r < LEVEL.rows; r++) {
       const c = sign(g.seen, r), x = g.seen * T + T / 2, y = (r + 1) * T;
-      const item = { o: "coin", g: "gem", h: "heart" }[c];
-      if (item) g.items.push({ kind: item, x, y: y - 5, way: 1, s: shape(THINGS[item], 0), clip: new Clip(THINGS[item]) });
+      const item = { o: "coin", g: "gem", h: "heart" }[c], key = g.seen + ":" + r;
+      if (item && !g.taken.has(key)) g.items.push({ kind: item, key, x, y: y - 5, way: 1, s: shape(THINGS[item], 0), clip: new Clip(THINGS[item]) });
       if (c >= "0" && c <= "9" && FOES[c]) g.foes.push(foe(FOES[c], x, y));
       if (c === "^") g.items.push({ kind: "spikes", x, y, way: 1, s: shape(THINGS.spikes, .2), clip: new Clip(THINGS.spikes) });
+      if (c === "s") g.items.push({ kind: "spring", x, y, way: 1, s: shape(THINGS.spring, .1), clip: new Clip(THINGS.spring) });
+      if (c === "k") {
+        const post = { kind: "checkpoint", x, y, way: 1, s: shape(THINGS.checkpoint, 0), clip: new Clip(THINGS.checkpoint) };
+        if (g.mark && x <= g.mark.x) { post.on = true; post.clip.play("on"); }
+        g.items.push(post);
+      }
       if (c === "F") g.flag = { x, y, way: 1, s: shape(THINGS.flag, 0), clip: new Clip(THINGS.flag) };
       if (c === "B" && BOSS) g.boss = { ...foe(BOSS, x, y), boss: true, asleep: true };
     }
@@ -171,6 +184,30 @@ const foe = (kind, x, y) => ({ kind, x, y, home: y, vy: 0, way: -1, s: shape(kin
 function spark(name, x, y) { g.sparks.push({ x, y, way: 1, clip: new Clip(THINGS[name]) }); }
 function shoot(name, x, y, vx, vy, mine, harm = 1) {
   g.shots.push({ x, y, vx, vy, way: vx < 0 ? -1 : 1, mine, harm, s: shape(THINGS[name], .1), clip: new Clip(THINGS[name]), left: 2.4 });
+}
+
+function resume(mark) {
+  const h = g.hero;
+  h.x = h.safe = mark.x; h.y = mark.y; h.hit = 1;
+  g.cam = Math.max(0, Math.min(WIDE - W, h.x - W / 2));
+}
+/* Lifts go to and fro, slower near the ends. */
+function carry() {
+  for (const l of g.lifts) {
+    const k = .5 - .5 * Math.cos(Math.PI * g.time / l.seconds), x = l.x + (l.to_x - l.x) * k;
+    l.dx = x - l.ax; l.ax = x; l.was = l.ay; l.ay = l.y + (l.to_y - l.y) * k;
+  }
+}
+/* The box above the head gives what it holds, once. */
+function open(c, r) {
+  const key = c + ":" + r;
+  g.bumps.set(key, .14);
+  if (g.opened.has(key)) return SOUND.hit();
+  g.opened.add(key);
+  const kind = sign(c, r) === "!" ? "heart" : "coin";
+  g.sparks.push({ x: c * T + T / 2, y: r * T - 4, way: 1, rise: 70, clip: new Clip(THINGS[kind]) });
+  if (kind === "heart") { g.hero.life = Math.min(g.hero.most, g.hero.life + 1); SOUND.gem(); }
+  else { g.coins++; SOUND.coin(); }
 }
 
 /* Moves a body with gravity against the cells. */
@@ -186,15 +223,31 @@ function move(o, dt, drop = false) {
   o.vy = Math.min(o.vy + GRAVITY * dt, 520);
   const before = o.y, y = o.y + o.vy * dt, l = Math.floor((o.x + hitbox.l - hitbox.l + o.s.l * .8) / T),
     r = Math.floor((o.x + o.s.r * .8) / T);
-  o.air = true;
+  const rode = o.lift;
+  o.air = true; o.lift = null;
   if (o.vy >= 0) {
+    if (o === g.hero && !drop) for (const l of g.lifts) {
+      const half = THINGS.lift.w / 2;
+      if (o.x + o.s.r * .8 < l.ax - half || o.x + o.s.l * .8 > l.ax + half) continue;
+      if (rode === l || (before <= l.was + 2 && y >= l.ay)) {
+        o.y = l.ay; o.vy = 0; o.air = false; o.lift = l; o.x += l.dx;
+        return;
+      }
+    }
     const row = Math.floor(y / T);
     for (let c = l; c <= r; c++) {
       if (floor(c, row) && before <= row * T + 1 && !(drop && ledge(c, row))) { o.y = row * T; o.vy = 0; o.air = false; return; }
     }
   } else {
     const row = Math.floor((y + o.s.t) / T);
-    for (let c = l; c <= r; c++) if (wall(c, row)) { o.vy = 0; return; }
+    for (let c = l; c <= r; c++) if (wall(c, row)) {
+      o.vy = 0;
+      if (o === g.hero) { // of two boxes, the one nearer to the head
+        const near = Math.floor(o.x / T), hit = boxed(near, row) ? near : c;
+        if (boxed(hit, row)) open(hit, row);
+      }
+      return;
+    }
   }
   o.y = y;
 }
@@ -398,6 +451,8 @@ function touch(e) {
 function step(dt) {
   const h = g.hero;
   g.time += dt; g.shake -= dt; h.hit -= dt;
+  carry();
+  for (const [key, left] of g.bumps) left > dt ? g.bumps.set(key, left - dt) : g.bumps.delete(key);
   if (!h.dead && g.state === "play") (MODE === "fly" ? heroFly : heroRun)(h, dt);
   else if (MODE !== "fly") { h.vx = 0; h.s.t = h.tall; if (h.y < H + 60) move(h, dt); }
   h.clip.tick(dt);
@@ -437,12 +492,24 @@ function step(dt) {
     if (i.x < g.cam - 60 && MODE !== "jump") return false;
     if (h.dead || !meet(me, box(i))) return true;
     if (i.kind === "spikes") { if (h.hit <= 0) { hurt(); if (!h.dead) { h.vy = -JUMP * .8; h.bounce = true; } } return true; }
+    if (i.kind === "spring") {
+      if (h.vy > 60) { h.vy = -SPRING; h.bounce = true; h.air = true; h.jumps = 1; h.swing = false; i.clip.play("push", true); SOUND.spring(); }
+      return true;
+    }
+    if (i.kind === "checkpoint") {
+      if (!i.on && !h.air) {
+        i.on = true; i.clip.play("on"); SOUND.gem();
+        g.mark = { x: i.x, y: i.y, coins: g.coins, time: g.time, down: g.down, taken: new Set(g.taken), broken: new Set(g.broken), opened: new Set(g.opened) };
+      }
+      return true;
+    }
+    if (i.key) g.taken.add(i.key);
     if (i.kind === "heart") h.life = Math.min(h.most, h.life + 1);
     else { if (!i.extra) g.coins++; g.score += i.kind === "gem" ? 100 : 10; }
     i.kind === "coin" ? SOUND.coin() : SOUND.gem();
     return false;
   });
-  for (const s of g.sparks) s.clip.tick(dt);
+  for (const s of g.sparks) { s.clip.tick(dt); if (s.rise) s.y -= s.rise * dt; }
   g.sparks = g.sparks.filter(s => !s.clip.done && s.clip.ms + s.clip.at < 1e4 && (s.age = (s.age ?? 0) + dt) < .55);
   g.flag?.clip.tick(dt);
 
@@ -476,7 +543,13 @@ function draw() {
   }
   for (let c = first; c <= last; c++) for (let r = 0; r < LEVEL.rows; r++) {
     if (sign(c, r) === "c" && !g.broken.has(c + ":" + r)) still("crate", c, r);
+    if (boxed(c, r)) {
+      const key = c + ":" + r, b = new Clip(THINGS.box);
+      if (g.opened.has(key)) b.play("open");
+      b.draw(c * T + T / 2, (r + 1) * T - Math.sin((g.bumps.get(key) ?? 0) / .14 * Math.PI) * 5);
+    }
   }
+  for (const l of g.lifts) new Clip(THINGS.lift).draw(l.ax, l.ay);
   if (g.flag && (!BOSS || g.boss?.dying)) g.flag.clip.draw(g.flag.x, g.flag.y);
   for (const i of g.items) i.clip.draw(i.x, i.y);
   for (const e of [g.boss, ...g.foes]) {
@@ -525,7 +598,7 @@ function show() {
     ready: [LEVEL.title, `${title(HERO.title)}. ${GOAL}`, "Jogar"],
     paused: ["Pausa", GOAL, "Continuar"],
     won: ["Fase vencida!", (MODE === "fly" ? `${g.down} inimigos destruídos` : `${g.coins} de ${g.total} moedas`) + ` em ${Math.round(g.time)} segundos.`, "Jogar de novo"],
-    lost: [MODE === "run" ? `${Math.floor(g.hero.x / T)} metros` : "Fim de jogo", MODE === "run" ? `${g.coins} moedas. Tente ir mais longe.` : "Tente outra vez.", "Tentar de novo"],
+    lost: [MODE === "run" ? `${Math.floor(g.hero.x / T)} metros` : "Fim de jogo", MODE === "run" ? `${g.coins} moedas. Tente ir mais longe.` : g.mark ? "Você continua da última bandeira." : "Tente outra vez.", g.mark ? "Continuar" : "Tentar de novo"],
   }[g.state] ?? [];
   const card = find("card");
   card.hidden = !big;
@@ -536,7 +609,8 @@ function show() {
 function go() {
   audio ??= window.AudioContext ? new AudioContext() : null;
   audio?.resume();
-  if (g.state === "won" || g.state === "lost") begin();
+  if (g.state === "won") begin();
+  if (g.state === "lost") begin(g.mark);
   g.state = "play"; show(); held.clear(); fresh.clear(); document.activeElement?.blur();
 }
 function pause() { if (g.state === "play") { g.state = "paused"; show(); } else if (g.state === "paused") go(); }

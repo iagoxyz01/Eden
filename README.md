@@ -120,6 +120,9 @@ botão "Jogar uma fase". O personagem salvo é redesenhado em pixel art no taman
 um fuzil se não tiver arma de fogo. A API entrega a planta em `GET /v1/genres/{tipo}/level` e as páginas em
 `/v1/genres/{tipo}/level.html?hero=...` e `/v1/characters/{id}/level.html?genre=...`.
 
+As fases de plataforma e de tiro têm elevadores e bandeiras: quem morre continua da última que tocou. A de plataforma
+tem ainda molas e caixas surpresa, que soltam moeda ou coração com uma cabeçada.
+
 O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no deserto"`, ou `--scene` (na API,
 `scene=`) com `floresta`, `deserto`, `neve`, `caverna`, `vulcao`, `noite`, `cidade`, `praia`,
 `pantano`, `castelo`, `cemiterio`, `selva`, `fabrica`, `nuvens` ou `outono`. Cada um troca chão, fundo,

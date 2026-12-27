@@ -13,6 +13,7 @@ import math
 import random
 import re
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -30,6 +31,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.packing.atlas import SpriteFrame
+from spriteforge.playthings import box, checkpoint, lift, lifts, spring
 from spriteforge.render.character import fit_body_scale, render_character
 from spriteforge.render.equipment import GUNS
 from spriteforge.scenes import LIGHT, SCENES, TRIMMINGS, find_place, find_scene
@@ -47,7 +49,8 @@ Behaviour = Literal["walk", "fly", "still"]
 
 # What each sign of a plan means. Digits are enemies, in the order of ``Level.foes``.
 SIGNS = {"#": "ground", "c": "crate", "^": "spikes", "o": "coin", "g": "gem", "h": "heart", "t": "decor",
-         "F": "flag", "B": "boss", "@": "start"}
+         "F": "flag", "B": "boss", "@": "start", "s": "spring", "m": "lift", "v": "lift",
+         "?": "coin_box", "!": "heart_box", "k": "checkpoint"}
 
 
 @dataclass(frozen=True)
@@ -89,7 +92,8 @@ class Level:
             "schema": "eden/level@1", "genre": self.genre, "title": self.title, "mode": self.mode,
             "tile": TILE, "columns": len(self.rows[0]), "rows": ROWS, "cells": self.rows, "signs": SIGNS,
             "hero": self.hero, "foes": [vars(f) for f in self.foes],
-            "boss": vars(self.boss) if self.boss else None, "scenery": self.scenery()}
+            "boss": vars(self.boss) if self.boss else None, "scenery": self.scenery(),
+            "lifts": lifts(self.rows, TILE)}
 
     def scenery(self) -> list[dict[str, Any]]:
         """Where the trimmings of the place lie: on free ground, never at the edge of a hole."""
@@ -102,7 +106,7 @@ class Level:
         taken = [-9] * ROWS
         for x in range(1, len(rows[0]) - 1):
             for y in range(1, ROWS):
-                free = all(rows[y][i] == "#" and rows[y - 1][i] not in "#^tcFB@"
+                free = all(rows[y][i] == "#" and rows[y - 1][i] not in "#^tcFB@skmv"
                            for i in (x - 1, x, x + 1))
                 hidden = any(rows[i][x] in "ogh" for i in range(max(y - 2, 0), y))  # behind a coin
                 if not free or hidden or x - taken[y] < 3 or rng.random() > 0.5:
@@ -119,7 +123,7 @@ _MEADOW = (
     "                ",
     "                ",
     "          ooo   ",
-    "         #####  ",
+    "    ??   #####  ",
     "                ",
     " @    t      0  ",
     "################",
@@ -169,13 +173,40 @@ _WALL = (
     "  1     ###  ^^   0 ",
     "####################",
     "####################")
+_BRIDGE = (  # a hole that only the lift crosses
+    "                        ",
+    "                        ",
+    "         ooooo          ",
+    "                        ",
+    "                        ",
+    "  k        m         1  ",
+    "######          ########",
+    "######          ########")
+_SPRINGS = (
+    "                    ",
+    "         ogo        ",
+    "        #####       ",
+    "   ?!?              ",
+    "                    ",
+    "  0    s      1   2 ",
+    "####################",
+    "####################")
+_TOWER = (
+    "                    ",
+    "           ooo      ",
+    "           ####     ",
+    "                 3  ",
+    "    o               ",
+    " 2     v      ^^  0 ",
+    "#####     ##########",
+    "#####     ##########")
 _THRONE = (
     "                        ",
     "                        ",
     "                        ",
     "    o              o    ",
     "   ###            ###   ",
-    "h t             B     F ",
+    "hkt             B     F ",
     "########################",
     "########################")
 _STREET = (
@@ -252,7 +283,8 @@ _SPACE = (
     "                                                                                    ")
 
 # What fills the middle of a level when another seed asks for another way through it.
-_POOLS = {"plataforma": (_PITS, _THORNS, _CAVES, _STAIRS, _WALL), "tiro": (_STREET, _ROOFS, _NEST),
+_POOLS = {"plataforma": (_PITS, _THORNS, _CAVES, _STAIRS, _WALL, _BRIDGE, _SPRINGS, _TOWER),
+          "tiro": (_STREET, _ROOFS, _NEST, _BRIDGE),
           "corrida_infinita": (_HURDLES, _LEAPS, _FLOCK)}
 _JUMPER = ("idle", "run", "jump", "fall", "double_jump", "attack", "combo_1", "combo_2", "combo_3",
            "air_attack", "hurt", "death", "victory")
@@ -262,12 +294,13 @@ _RUNNER = ("idle", "run", "jump", "fall", "double_jump", "slide", "hurt", "death
 
 LEVELS: dict[str, Level] = {level.genre: level for level in (
     Level("plataforma", "Reino dos cogumelos", "jump", GENRES["plataforma"].example, 64, _JUMPER,
-          "floresta", "grama sobre terra", (_MEADOW, _PITS, _THORNS, _CAVES, _PITS, _CAVES, _THRONE), (
+          "floresta", "grama sobre terra", (_MEADOW, _PITS, _SPRINGS, _THORNS, _BRIDGE, _CAVES, _TOWER,
+                                         _THRONE), (
               Foe("cogumelo", "walk"), Foe("tartaruga", "walk", 56, 2, spiked=True),
               Foe("slime verde", "walk", 56), Foe("morcego", "fly", 56)),
           Foe("rei cogumelo", "walk", 128, 21)),
     Level("tiro", "Cidade sitiada", "jump", GENRES["tiro"].example, 96, _SOLDIER,
-          "cidade", "tijolo", (_STREET, _ROOFS, _NEST, _STREET, _ROOFS, _NEST, _THRONE), (
+          "cidade", "tijolo", (_STREET, _ROOFS, _NEST, _BRIDGE, _ROOFS, _NEST, _THRONE), (
               Foe("torreta", "still", 56, 3, shoots=True), Foe("zumbi sem arma", "walk", 80, 3),
               Foe("drone vermelho", "fly", 56, 2, shoots=True)),
           Foe("mecha verde", "walk", 160, 30, shoots=True), ("barril", 36, 40)),
@@ -552,6 +585,11 @@ def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
             ("decor", "t", *level.decor), ("flag", "F", "bandeira vermelha tremulando", 48, 72)):
         if sign in signs:
             things[name] = draw_thing("object", prompt, w, h)
+    moving: dict[str, tuple[str, Callable[[], list[SpriteFrame]]]] = {
+        "spring": ("s", lambda: spring(draw_thing)), "box": ("?!", lambda: box(TILE)),
+        "lift": ("mv", lambda: lift(TILE, steel=genre == "tiro")),
+        "checkpoint": ("k", lambda: checkpoint(draw_thing))}
+    parts = {name: make() for name, (marks, make) in moving.items() if any(m in signs for m in marks)}
     for n, (prompt, w, h) in enumerate(TRIMMINGS.get(level.background, ())):
         things[f"trim{n}"] = draw_thing("object", prompt, w, h)
         for frame in things[f"trim{n}"].frames:
@@ -562,7 +600,8 @@ def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
     if level.boss:
         boss = {**vars(level.boss), **sheet(images, "boss", _foe_frames(level.boss, genre))}
     return images, {"level": level.data(), "view": VIEW, "layers": len(layers),
-                    "things": {k: sheet(images, k, v.frames) for k, v in things.items()},
+                    "things": {k: sheet(images, k, v) for k, v in
+                               ({k: v.frames for k, v in things.items()} | parts).items()},
                     "foes": foes, "boss": boss}
 
 
@@ -671,6 +710,7 @@ def solids(rows: list[str]) -> list[list[int]]:
 def placed(rows: list[str]) -> list[dict[str, Any]]:
     """What stands in the level: the point where each thing touches the bottom of its cell."""
     out = []
+    paths = iter(lifts(rows, TILE))  # in the same order as here
     for x in range(len(rows[0])):
         for y, row in enumerate(rows):
             sign = row[x]
@@ -678,7 +718,8 @@ def placed(rows: list[str]) -> list[dict[str, Any]]:
                 continue
             what: dict[str, Any] = {"kind": "foe", "foe": int(sign)} if sign.isdigit() else {
                 "kind": SIGNS[sign]}
-            out.append({**what, "x": x * TILE + TILE // 2, "y": (y + 1) * TILE})
+            out.append({**what, "x": x * TILE + TILE // 2, "y": (y + 1) * TILE,
+                        **(next(paths) if sign in "mv" else {})})
     return out
 
 
