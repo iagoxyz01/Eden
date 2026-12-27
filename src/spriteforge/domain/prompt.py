@@ -191,6 +191,64 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"peg(?:aso|asus)s?|(?:cavalos?|unicornios?) (?:alados?|com asas|voador(?:es)?)|winged horses?",
+     "pegasus", 1.1, {
+        "skin": "#eef0f6", "hair": "#a9c4ec", "belly": "#d8e4f4", "wing": "#f4f6fb",
+        "boots": "#8a90b0"}),
+    (r"manti[ck]o(?:ras?|res?)", "manticore", 1.1, {
+        "skin": "#cf7a45", "hair": "#6a2632", "belly": "#f0cda0", "wing": "#a2404a", "gape": "#7a2438",
+        "eye": "#2a1a24"}),
+    (r"basiliscos?|basilisks?|cocatri(?:z|ces?)", "basilisk", 1.1, {
+        "skin": "#4f8f5a", "hair": "#2f6350", "belly": "#d8d08a", "gold": "#e8b53a", "gape": "#c8483c",
+        "eye": "#ffd23a"}),
+    (r"banshees?|(?:mulher(?:es)?|dama|noiva)s?.fantasmas?|dama de branco|loira do banheiro", "banshee",
+     1.0, {
+        "skin": "#b9d8dc", "hair": "#e6f0f4", "belly": "#7fa9bc", "gape": "#1f2a40", "eye": "#1f2a40"}),
+    (r"(?:espectros?|fantasmas?|almas? penadas?)(?: \w+)? (?:com|de) (?:correntes?|capuz)|wraiths?|"
+     r"aparic(?:ao|oes)|assombrac(?:ao|oes)", "wraith", 1.05, {
+        "skin": "#4a4668", "hair": "#322f4c", "glow": "#8ff0e0", "metal": "#a9b0c2"}),
+    (r"cact(?:os?|us)(?: (?:monstros?|gigantes?|vivos?|inimigos?|bravos?))?|cactuar", "cactus", 1.0, {
+        "skin": "#4f9f52", "hair": "#35764a", "bone": "#f0ecc8", "blush": "#ec6a94", "gold": "#f2c53a"}),
+    (r"(?:livros?|grimorios?)(?: \w+)? (?:voador(?:es)?|monstros?|vivos?|possuidos?|amaldicoados?|"
+     r"mordedor(?:es)?)|(?:flying|living|cursed) (?:spell ?)?books?", "grimoire", 0.95, {
+        "skin": "#7a2f58", "hair": "#4a2040", "belly": "#f0e4c4", "gold": "#dba93a", "glow": "#e8542e",
+        "blush": "#d8486a"}),
+    (r"espadas?(?: \w+)? (?:possuidas?|vivas?|voador(?:as?|es)|fantasmas?|flutuantes?|animadas?)|"
+     r"(?:living|possessed|flying|animated) (?:swords?|blades?)", "living_blade", 1.0, {
+        "skin": "#6a3a78", "hair": "#40264e", "metal": "#b8c2d4", "gold": "#c8963a", "glow": "#e0483a",
+        "wing": "#53406e", "eye": "#c8262e"}),
+    (r"cubos? (?:gelatinosos?|de (?:gelatina|geleia|gosma))|gelatinous cubes?|(?:slimes?|gosmas?) "
+     r"(?:cubos?|cubic[oa]s?|quadrad[oa]s?)", "gel_cube", 1.0, {
+        "skin": "#58b8a0", "hair": "#378a80", "belly": "#a8ecd0"}),
+    (r"olhos? (?:flutuantes?|monstros?|gigantes?|demoniacos?)|floating eyes?", "eye", 1.0, {
+        "skin": "#a8465a", "hair": "#7a2f4a", "wing": "#8c3a54", "glow": "#5fb84a"}),
+    (r"(?:lhamas?|alpacas?|vicunhas?)|llamas?", "llama", 1.05, {
+        "skin": "#c89a68", "hair": "#f0e4cc", "belly": "#e6cfa8", "cloth": "#c8404e", "gold": "#f0c04a",
+        "boots": "#5a4238"}),
+    (r"alces?|moose|elks?", "moose", 1.15, {
+        "skin": "#6f4c38", "hair": "#4a3228", "belly": "#a88468", "bone": "#dcc49a"}),
+    (r"hienas?|hyenas?", "hyena", 0.98, {
+        "skin": "#b89868", "hair": "#5a4434", "belly": "#dcc79c"}),
+    (r"hamsters?|porquinhos? da india|guinea pigs?|gerbos?", "hamster", 0.72, {
+        "skin": "#e8b878", "hair": "#c98644", "belly": "#fbf2e2"}),
+    (r"morsas?|walrus(?:es)?", "walrus", 1.1, {
+        "skin": "#9a6e5a", "hair": "#6e4a40", "belly": "#d6b096"}),
+    (r"enguias?|moreias?|poraques?|(?:electric )?eels?", "eel", 1.05, {
+        "skin": "#3f6f8f", "hair": "#2f4f78", "belly": "#d8dc9a", "gold": "#f0d04a", "glow": "#fff27a",
+        "eye": "#f4e8a0"}),
+    (r"lagost(?:as?|ins?|im)|camar(?:ao|oes)|lobsters?|crayfish|shrimps?", "lobster", 1.0, {
+        "skin": "#d8452e", "hair": "#a32c2c", "belly": "#f0a070"}),
+    (r"louva.?a.?deus(?:es)?|(?:praying )?mantis(?:es)?", "mantis", 1.0, {
+        "skin": "#7fbf45", "hair": "#4c8a35", "belly": "#b9d86a", "wing": "#5fa840", "gold": "#e8d84a"}),
+    (r"sanguessugas?|leech(?:es)?", "leech", 0.95, {
+        "skin": "#6a3a52", "hair": "#4a2640", "belly": "#a8606a", "gold": "#c8923a", "gape": "#8a1f34",
+        "glow": "#ffd84a"}),
+    (r"(?:centopeias?|lacraias?)|centipedes?|millipedes?", "centipede", 1.05, {
+        "skin": "#8a3a30", "hair": "#5e2830", "belly": "#c87a4a", "gold": "#e8a03a", "gape": "#3a1a28",
+        "eye": "#ffe04a"}),
+    (r"pomb[oa]s?|rolinhas?|pigeons?|doves?", "eagle", 0.8, {
+        "skin": "#8f98ae", "hair": "#5f7f94", "belly": "#a9b2c4", "wing": "#747e98", "gold": "#d88a7a",
+        "eye": "#e8743a"}),
     (r"mulas?.sem.cabeca|headless mules?", "fire_mule", 1.1, {
         "skin": "#6e4a3a", "hair": "#3a2a2e", "belly": "#8a5f4a", "boots": "#2f2630"}),
     (r"boi.?tatas?|cobras? de fogo|serpentes? de fogo|fire (?:snakes?|serpents?)", "fire_snake", 1.15, {
@@ -362,7 +420,7 @@ CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
         "skin": "#2f63c4", "hair": "#2f8f6a", "belly": "#e0d8c4", "wing": "#8a7a5c", "gold": "#e0b23a"}),
     (r"borboletas?|mariposas?|butterfl(?:y|ies)|moths?", "butterfly", 0.9, {
         "skin": "#e8812f", "hair": "#2f2a3a", "belly": "#ffe08a"}),
-    (r"lagartas?(?! humanoide)|centopeias?|caterpillars?", "caterpillar", 0.95, {
+    (r"lagartas?(?! humanoide)|caterpillars?", "caterpillar", 0.95, {
         "skin": "#7fc04a", "hair": "#4f9440", "belly": "#c9803a", "gold": "#f0c23a"}),
     (r"mimicos?(?! (?:de )?(?:rua|frances|teatro))|bau (?:monstro|vivo|mimico)|mimics?", "mimic", 1.0, {
         "skin": "#8a5530", "gape": "#4a1830", "gold": "#d9a63a", "eye": "#ffd84a", "blush": "#d8486a"}),
@@ -788,7 +846,9 @@ def design_from_prompt(
                 materials.update({"hair": free, "wing": ramp(free)[1]})
             if rig in ("dog", "squirrel", "caterpillar", "cat", "octopus", "bear", "rat", "frog",
                        "rabbit", "elephant", "seahorse", "seal", "whale", "dolphin", "jellyfish",
-                       "starfish", "armadillo", "lizard", "chameleon", "dragonfly", "worm"):
+                       "starfish", "armadillo", "lizard", "chameleon", "dragonfly", "worm",
+                       "basilisk", "wraith", "cactus", "grimoire", "hamster", "walrus", "eel",
+                       "lobster", "mantis", "leech", "centipede", "gel_cube", "manticore"):
                 materials["hair"] = ramp(free)[1]
         elif outfit == "armor":
             materials.update({"armor": free, "shield": bound.get("shield", free)})
@@ -805,7 +865,7 @@ def design_from_prompt(
     hair = _pick(HAIR_WORDS, text) or preset.get("hair") or rng.choice(["short", "spiky", "long"])
     weapon = _pick(WEAPON_WORDS, text) or preset.get("weapon") or (
         weapon_hint if rig == "humanoid" else None) or "none"
-    if _denied("armas?|weapon|espada|sword", text):
+    if rig == "living_blade" or _denied("armas?|weapon|espada|sword", text):  # it is the weapon
         weapon = "none"
     off_hand = _pick(OFF_WORDS, text) or preset.get("off_hand", "none")
     pair = _pick(TWO_BLADES, text)

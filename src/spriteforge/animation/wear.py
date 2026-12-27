@@ -422,6 +422,31 @@ def add_extras(
             s.ellipsoid(neck - chest @ vec(0, 0.262, 0) + turn @ vec(0, 0.010 * (-1) ** i, 0.120),
                         (0.040, 0.020, 0.110), "eye_white" if i % 2 else "cloth", "body", turn,
                         f"frill{i % 2}")
+    if "shell" in extras:  # the shell of a turtle, and a dish of water on the head
+        back = neck + chest @ vec(0, -0.150, -deep * 1.35)
+        s.ellipsoid(back, (wide * 1.22, 0.175, deep * 0.62), "leather", "backpack", chest, "rim")
+        s.ellipsoid(back - chest @ vec(0, 0, deep * 0.30), (wide * 1.02, 0.148, deep * 0.72), "cape",
+                    "backpack", chest, "dome")
+        for x, y in ((0, 0), (-0.62, 0.45), (0.62, 0.45), (-0.62, -0.45), (0.62, -0.45)):
+            s.ellipsoid(back + chest @ vec(x * wide, y * 0.145, -deep * (0.96 - 0.25 * abs(x))),
+                        (wide * 0.30, 0.040, 0.020), "leather", "backpack", chest, f"plate{x}{y}")
+        s.ellipsoid(neck + chest @ vec(0, -0.150, deep * 0.55), (wide * 0.80, 0.135, deep * 0.62),
+                    "stripe", "body", chest, "plastron")
+        for i in range(10):
+            a = 2 * np.pi * i / 10
+            s.ellipsoid(at(0.70 * np.sin(a), 0.84, 0.70 * np.cos(a)), (r * 0.27, r * 0.15, r * 0.27),
+                        "outline", "headgear", f, f"lock{i % 2}")
+        s.ellipsoid(at(0, 0.98, 0), (r * 0.54, r * 0.12, r * 0.54), "glow", "headgear", f, "water")
+    if "fox_tails" in extras:  # five that can be told apart, spread like a fan
+        root = neck + chest @ vec(0, -0.300, -deep * 0.95)
+        for i, spread in enumerate((-58, -29, 0, 29, 58)):
+            sway = 5 * np.sin(p["sway"] / 9 + i)
+            fan = chest @ rot_z(spread + sway)
+            for t in np.linspace(0, 1, 11):
+                size = 0.030 + 0.048 * float(np.sin(np.pi * min(0.12 + 0.76 * t, 1)))
+                s.ellipsoid(root + fan @ vec(0, 0.36 * t ** 1.3, 0) - chest @ vec(
+                    0, 0, 0.15 * np.sin(2.2 * t)), (size,) * 3, "eye_white" if t > 0.72 else "hair",
+                    "tail", group=f"tail{i}")
     if "crutches" in extras:
         for sign in (-1, 1):
             top = neck + chest @ vec(sign * wide * 1.42, -0.095, 0.01)

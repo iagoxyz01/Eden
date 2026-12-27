@@ -6,9 +6,11 @@ import pytest
 from spriteforge.animation.beasts import BEASTS
 from spriteforge.animation.creatures import CREATURES
 from spriteforge.animation.critters import CRITTERS
+from spriteforge.animation.fauna import FAUNA
 from spriteforge.animation.flock import FLOCK
 from spriteforge.animation.forest import FOREST
 from spriteforge.animation.garden import GARDEN
+from spriteforge.animation.haunts import HAUNTS
 from spriteforge.animation.machines import MACHINES
 from spriteforge.animation.myths import MYTHS
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
@@ -52,7 +54,13 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "tank": "tanque de guerra", "helicopter": "helicóptero", "catapult": "catapulta",
          "ballista": "balista", "beetle": "besouro gigante", "ladybug": "joaninha",
          "spiderbot": "robô aranha",
-         "fire_snake": "boitatá", "fire_mule": "mula sem cabeça"}
+         "fire_snake": "boitatá", "fire_mule": "mula sem cabeça",
+         "pegasus": "pégaso", "manticore": "manticora", "basilisk": "basilisco", "banshee": "banshee",
+         "wraith": "espectro com corrente", "cactus": "cacto monstro", "grimoire": "livro mágico voador",
+         "living_blade": "espada possuída", "gel_cube": "cubo gelatinoso", "llama": "lhama",
+         "moose": "alce", "hyena": "hiena", "hamster": "hamster", "walrus": "morsa",
+         "eel": "enguia elétrica", "lobster": "lagosta", "mantis": "louva-a-deus",
+         "leech": "sanguessuga", "centipede": "centopeia"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -66,7 +74,7 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 def test_every_creature_has_words() -> None:
     assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD, *FOREST, *SEA, *MYTHS,
-                          *MACHINES}
+                          *MACHINES, *HAUNTS, *FAUNA}
 
 
 @pytest.mark.parametrize("rig", WORDS)
