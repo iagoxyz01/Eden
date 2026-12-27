@@ -16,6 +16,8 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- 54 objetos do dia a dia em pixel art: instrumentos (violino, sanfona, pandeiro, berimbau), comidas e bebidas, frutas,
+  cozinha, ferramentas, limpeza, costura e escritório.
 - 112 objetos e lugares novos em pixel art: parque de diversões (roda-gigante, carrossel, montanha-russa), praia, templos
   do mundo (esfinge, pagode, torii, oca), armadilhas, laboratório, obras, espaço, cassino, hospital, polícia, esportes e
   coisas da casa. Veículos grandes em todas as direções: trem, metrô, navio pirata, submarino, zepelim, canoa, carruagem,

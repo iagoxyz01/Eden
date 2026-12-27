@@ -13,6 +13,7 @@ from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise
 from spriteforge.render.equipment import GUNS, add_weapon
 from spriteforge.render.goods import GOODS
 from spriteforge.render.items import ITEMS
+from spriteforge.render.kitchen import KITCHEN
 from spriteforge.render.landmarks import LANDMARKS
 from spriteforge.render.machinery import MACHINERY, MOVING
 from spriteforge.render.oddments import ODDMENTS
@@ -21,6 +22,7 @@ from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
 from spriteforge.render.trinkets import TRINKETS
 from spriteforge.render.vehicles import VEHICLES
+from spriteforge.render.workshop import WORKSHOP
 
 Builder = Callable[[Scene, random.Random], dict[str, str]]
 
@@ -419,10 +421,11 @@ def _shown(builder: Builder, angle: float) -> Builder:
     return build
 
 
+SHELVES = [*KITCHEN, *WORKSHOP]
 # Named before the rest, so that "castelo de areia" is not a castle.
 SIGHTS: list[tuple[str, str, Builder]] = [
     (name, pattern, _shown(builder, angle))
-    for name, pattern, angle, builder in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS)]
+    for name, pattern, angle, builder in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS, *SHELVES)]
 
 PROPS: list[tuple[str, str, Builder]] = [
     *SIGHTS, *PLACES, *ITEMS, *GOODS, *VEHICLES, *THINGS,
@@ -494,7 +497,7 @@ DISPLAY_TURN: dict[str, float] = {
                                                                                  -30),
     **dict.fromkeys(("bed", "shopping_cart"), -34), "temple": -22, "bathtub": 20, "wall": 18,
     "bridge": 18,
-    **{name: angle for name, _, angle, _ in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS)},
+    **{name: angle for name, _, angle, _ in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS, *SHELVES)},
     "barrier": 16, "rug": 24, "raft": 24, "drone": 28, "skateboard": 28,
 }
 

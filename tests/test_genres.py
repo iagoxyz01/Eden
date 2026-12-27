@@ -152,7 +152,11 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("bola de fogo", "fireball"), ("bola de boliche", "bowling_ball"), ("caça-níquel", "slot_machine"),
     ("tabuleiro de xadrez", "chessboard"), ("urso de pelúcia", "teddy_bear"), ("caveira", "skull"),
     ("pote de ouro", "pot_of_gold"), ("rocket launcher", "bazooka"), ("motosserra", "chainsaw"),
-    ("canhão de braço", "arm_cannon"), ("canhão", "cannon")])
+    ("canhão de braço", "arm_cannon"), ("canhão", "cannon"),
+    ("ovo frito", "fried_egg"), ("ovo", "egg"), ("faca de cozinha", "kitchen_knife"), ("faca", "dagger"),
+    ("bateria musical", "drum_kit"), ("bateria", "battery"), ("muro de tijolo", "wall"),
+    ("tijolo", "brick"), ("batata frita", "fries"), ("pá dourada", "shovel"),
+    ("limão", "lemon"), ("pá", "shovel"), ("garrafa", "bottle"), ("bola de lã", "yarn")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
@@ -160,7 +164,7 @@ def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
 @pytest.mark.parametrize("text, colour", [
     ("escudo de ouro", "#e8b838"), ("estátua de ouro", "#e8b838"), ("castelo de gelo", "#9adcf6"),
     ("porta de ferro", "#98a2b4"), ("ponte de pedra", "#8d8f9c"), ("muro de tijolo", "#b0563c"),
-    ("saco de ouro", None), ("anel de rubi", None), ("mina de ouro", None),
+    ("saco de ouro", None), ("anel de rubi", None), ("balde de gelo", None), ("mina de ouro", None),
     ("torre de gelo", None), ("bola de cristal", None), ("buraco negro", None), ("laranja", None)])
 def test_what_a_thing_is_made_of_colours_it(text: str, colour: str | None) -> None:
     """Gold in a sack does not make the sack golden, and a colour in the text goes first."""
@@ -208,7 +212,10 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
             "montanha russa", "esteira rolante", "painel de controle", "capsula criogenica", "corais",
             "caminhao dos bombeiros", "balao de ar quente", "torre de petroleo", "nunchaku", "alga",
             "mina terrestre", "relogio de pulso", "videogame", "pote de ouro", "prancha de surfe",
-            "patins", "ar condicionado", "maca de hospital", "tubo de ensaio", "bola de fogo"]
+            "patins", "ar condicionado", "maca de hospital", "tubo de ensaio", "bola de fogo",
+            "sanfona", "bateria musical", "novelo", "tijolo", "mouse", "balde", "furadeira",
+            "fone de ouvido", "batata frita", "ovo frito", "limao", "camarao",
+            "carrinho de mao", "ferro de passar", "prato de comida", "coco"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))
