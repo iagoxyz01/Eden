@@ -9,9 +9,10 @@ from spriteforge.animation.poses import BUILTIN
 from spriteforge.animation.rig import Posed
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.view_spec import Direction
-from spriteforge.level import character_for
+from spriteforge.level import character_for, draw_cast
 from spriteforge.render.character import posed
 from spriteforge.render.raster import Scene
+from spriteforge.validation.metrics import clipped_pixels
 
 
 def made(prompt: str) -> CharacterSpec:
@@ -59,3 +60,33 @@ def test_a_somersault_is_a_ball_and_a_crawler_looks_ahead() -> None:
     crawling = posed(who, BUILTIN["crawl"], 0, Direction.E)
     nose, head = crawling.joints["nose"], crawling.anchors["head"]
     assert float(nose[0] - head[0]) > 2 * abs(float(nose[1] - head[1]))
+
+
+@pytest.mark.parametrize(("prompt", "ahead", "down"), [
+    ("soldado com lança", True, False), ("ladrão com adaga", True, False),
+    ("anão com martelo", False, True), ("cavaleiro com espada gigante", False, True)])
+def test_each_weapon_has_its_own_blow(prompt: str, ahead: bool, down: bool) -> None:
+    spec, clip = character_for(prompt, 96, "plataforma", ("attack",)), BUILTIN["attack"]
+    tips = [posed(spec, clip, i, Direction.E).anchors["weapon_tip"] for i in range(clip.frames)]
+    hands = [posed(spec, clip, i, Direction.E).anchors["hand_r"] for i in range(clip.frames)]
+    hit = next(i for i in range(clip.frames) if clip.phase(i) == "active")
+    reach, drop = tips[hit][0] - hands[hit][0], abs(tips[hit][1] - hands[hit][1])
+    if ahead:  # a push: the point leads and stays level
+        assert reach > 2 * drop
+    if down:  # a blow from over the head to the ground
+        assert max(t[1] for t in tips[:hit]) - min(t[1] for t in tips[hit:]) > 0.6 * spec.body.height
+
+
+def test_the_light_of_a_spell_is_at_the_end_of_the_staff() -> None:
+    spec, clip = character_for("mago com cajado", 96, "plataforma", ("attack",)), BUILTIN["attack"]
+    hit = next(i for i in range(clip.frames) if clip.phase(i) == "active")
+    figure = posed(spec, clip, hit, Direction.E)
+    light = next(p.center for p in figure.scene.prims if p.layer == "energy")
+    assert np.linalg.norm(light - figure.anchors["weapon_tip"]) < 0.12
+
+
+@pytest.mark.parametrize("prompt", ["minotauro com machado", "orc com porrete", "soldado com lança"])
+def test_no_drawing_of_a_blow_is_cut_at_the_border(prompt: str) -> None:
+    clips = ("idle", "attack")
+    for frame in draw_cast(character_for(prompt, 96, "plataforma", clips), clips):
+        assert clipped_pixels(frame.image) == 0

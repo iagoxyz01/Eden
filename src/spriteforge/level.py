@@ -517,7 +517,7 @@ def character_for(
         id=slugify(prompt, "character"), prompt=prompt, seed=seed, backend="procedural",
         model_id="spriteforge/procedural-v1", width=size, height=size, view=view,
         appearance=design.appearance, equipment=design.equipment, body=design.body)
-    spec.body_scale = fit_body_scale(spec, [BUILTIN[c] for c in clips])
+    spec.body_scale = fit_body_scale(spec, [fluid(BUILTIN[c]) for c in clips])
     return spec
 
 
