@@ -119,6 +119,7 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
          r"trovador\w*|minstrels?"),
     Gear("guitarra", "Guitarra", "smash", .66, .16,
          r"guitarras?(?: eletricas?)?|baixo eletrico|guitarristas?|(?:electric )?guitars?|guitarists?"),
+    Gear("skate", "Skate", "smash", .5, .14, r"skates?|skateboards?|skatistas?|skaters?"),
     Gear("bengala", "Bengala", "smash", .56, .1, r"bengalas?|walking (?:cane|stick)|canes?"),
     Gear("seringa", "Seringa gigante", "thrust", .5, .2,
          r"seringas?|syringes?|enfermeir[oa]s?|nurses?"),
@@ -221,7 +222,7 @@ def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
 # The part of a thing that takes the colour of the text, where that is not its metal: the painted
 # field of a shield, the case of a chainsaw, the cloth of an umbrella.
 _FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "guarda_chuva": (2, 0),
-                                      "livro": (2, 1)}
+                                      "livro": (2, 1), "skate": (0, 2)}
 
 
 @lru_cache(maxsize=32)

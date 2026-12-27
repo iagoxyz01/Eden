@@ -51,7 +51,7 @@ SLOTS = {
     "agasalho": "cloth", "jacket": "cloth", "vest": "cloth", "hoodie": "cloth", "coat": "cloth",
     "gravata": "tie", "necktie": "tie", "colar": "necklace", "necklace": "necklace",
     "macac": "cloth", "traje": "cloth", "batina": "cloth", "vestes": "cloth",
-    "cinto": "cape", "belt": "cape",
+    "cinto": "cape", "belt": "cape", "mawashi": "cape",
     "robe": "cloth", "outfit": "cloth", "armadura": "armor", "armor": "armor",
     "armour": "armor", "calca": "pants", "pants": "pants", "trousers": "pants",
     "short": "pants", "tanga": "cloth", "bermuda": "pants", "calcao": "pants", "calcoes": "pants",
@@ -97,7 +97,7 @@ THINGS = {
     "alaude": "weapon", "maca": "weapon", "besta": "weapon",
     "bengala": "weapon", "cutelo": "weapon", "cassetete": "weapon", "corrente": "weapon",
     "taco": "weapon", "cano": "weapon", "garrafa": "weapon", "bottle": "weapon",
-    "motosserra": "weapon", "sombrinha": "weapon", "umbrella": "weapon",
+    "motosserra": "weapon", "skate": "weapon", "sombrinha": "weapon", "umbrella": "weapon",
     "foice": "weapon", "scythe": "weapon", "lamina": "weapon", "blade": "weapon",
     "pistola": "weapon", "pistol": "weapon", "arma": "weapon", "weapon": "weapon",
 }

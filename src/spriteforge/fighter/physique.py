@@ -119,7 +119,7 @@ PHYSIQUES = {p.name: p for p in (
              r"motoqu|grafit|faxin)eira|garconete|chefona|empresaria|mafiosa|"
              r"(?:policial|soldado|pirata|ninja|astronauta|zumbi|motociclista|"
              r"cientista|mercenari[oa]) feminina|(?<!clinica )medica|"
-             r"(?:\w{3,}(?:ista|ante|ente)|policial) (?:loir|ruiv|moren|alt|magr|baixinh)a|"
+             r"(?:\w{3,}(?:ista|ante|ente)|policial) (?:loir|ruiv|moren|negr|alt|magr|baixinh)a|"
              r"paladina|cleriga|barda|barbara|templaria|camponesa|duquesa|baronesa|druidesa|"
              r"sorceress|priestess|huntress|enchantress|"
              r"professora|imperatriz|noiva|freira|"

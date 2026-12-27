@@ -145,6 +145,7 @@ _ALSO = [
     (r"paladin[oa]s?|paladins?|templari[oa]s?|templars?",
      r"armaduras?|armou?r|vestidos?|tunicas?|roupas?|sem camisa", "armadura"),
     (_RING, r"calcas?|shorts?|sungas?|roupas?", "calça azul"),
+    (r"capoeiristas?", r"calcas?|shorts?|roupas?|uniformes?", "calça branca"),
     (_RING, r"botas?|descalc[oa]|sapatos?", "botas brancas"),
     (_BARD, r"chapeus?|capuz|elmo|coroa|bones?|hats?|hood", "chapéu com pena"),
     (r"ferreir[oa]s?|blacksmiths?|carpinteir[oa]s?|carpenters?", r"avental|apron|armaduras?|armou?r",

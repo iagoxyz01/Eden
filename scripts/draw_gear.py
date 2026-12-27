@@ -494,6 +494,24 @@ def guitarra() -> Sheet:
     return s
 
 
+def skate() -> Sheet:
+    """A skateboard held by its tail, with the painted underside towards the viewer."""
+    s = Sheet(210, 8)
+    for x in (178, 520):  # the far wheels
+        s.ball(x, 40, 21, (214, 206, 186))
+    deck = [(14, 104), (24, 66), (70, 46), (140, 48), (560, 48), (630, 46), (676, 66), (688, 104),
+            (676, 142), (630, 162), (560, 160), (140, 160), (70, 162), (24, 142)]
+    s.shape(curve(deck), (204, 44, 52), 22, 9)
+    s.shape([(262, 58), (318, 58), (278, 150), (222, 150)], (244, 240, 230), 0)
+    s.shape([(344, 58), (366, 58), (326, 150), (304, 150)], (244, 240, 230), 0)
+    for x in (178, 520):
+        s.shape([(x - 22, 78), (x + 22, 78), (x + 22, 130), (x - 22, 130)], STEEL, 8, 4)
+        s.bar(x - 9, x + 9, 104, 62, (150, 160, 178))
+        s.ball(x, 170, 24, (240, 234, 214))
+        s.ball(x, 170, 9, STEEL)
+    return s
+
+
 def besta() -> Sheet:
     """A crossbow, loaded. Its bow is seen from the side, so it is short."""
     s = Sheet(300, 7)

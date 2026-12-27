@@ -68,6 +68,9 @@
 - Mais rua em anime: enfermeira com touca e seringa gigante, garçom de colete com bandeja, e boxeador com faixas nas mãos
   no lugar das luvas. No chute lateral, a faixa da cintura, a calça e as pernas de quem usa bermuda ficam inteiras quando
   o braço sai da frente. O elenco ganhou enfermeira e garçom.
+- Mais rua em anime: lutador de sumô com mawashi na cor pedida e pernas nuas (antes usava calça e faixa), capoeirista sem
+  camisa e de calça branca, e skatista que luta com o skate. O elenco ganhou capoeirista e o chefe lutador de sumô. Quem
+  luta sem camisa não fica mais com um resto claro de gola no pescoço.
 - RPG visto de cima em anime: chicote enrolado na mão que estica no golpe, livro de magia e bandeja na outra mão (o livro
   na cor pedida), invocador de capuz, faraó e cleópatra de branco e dourado, e bandoleiro de capuz. "Domadora",
   "caçadora" e "ruiva" dão uma mulher.
