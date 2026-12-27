@@ -145,6 +145,12 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     boot = "bone" if bone else ("skin" if (bare and not look.beard) or look.outfit in ("gi", "swimsuit")
                                       else "boots")
     shin_mat = "pants" if look.outfit == "gi" else boot
+    if "shorts" in look.extras and not bone:
+        shin_mat = skin
+    if "sandals" in look.extras:
+        boot = "bone" if bone else skin
+        shin_mat = boot if shin_mat == "boots" and "shorts" in look.extras else (
+            "pants" if shin_mat == "boots" else shin_mat)
     for side, sign in (("r", -1), ("l", 1)):
         hip = hips + root @ vec(sign * half_sh * 0.50 * ("one_leg" not in look.extras), 0.0, 0)
         layer = f"leg_{side}"
@@ -169,6 +175,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                 s.ellipsoid(foot + shin @ vec(0, -leg_r * 0.55, leg_r * (1.7 + 2.2 * t)),
                             (leg_r * (0.9 + 0.7 * t), leg_r * 0.26, leg_r * 0.95), boot, layer, shin,
                             f"fin_{side}")
+        if "sandals" in look.extras:
+            sole = foot + shin @ vec(0, -leg_r * 0.72, leg_r * toes)
+            s.ellipsoid(sole, (leg_r * 1.30, leg_r * 0.36, leg_r * 1.95), "boots", layer, shin, "sole")
+            s.ellipsoid(foot + shin @ vec(0, leg_r * 0.22, leg_r * 1.15),
+                        (leg_r * 1.20, leg_r * 0.62, leg_r * 0.42), "boots", layer, shin, "strap")
         if boot == "boots" and shin_mat == boot:
             s.ellipsoid(knee + (foot - knee) * 0.12, (leg_r * 1.22, leg_r * 0.42, leg_r * 1.22),
                         "metal" if armor else "leather", layer, shin, f"cuff_{side}")

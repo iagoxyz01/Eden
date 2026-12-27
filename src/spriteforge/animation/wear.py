@@ -122,6 +122,14 @@ def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None
                    "headgear", f"horn{sign}")  # forward too, so that they show from the side
             s.tube(at(sign * 1.62, 0.78, 0.30), at(sign * 1.66, 1.62, 0.62), r * 0.22, r * 0.04, "bone",
                    "headgear", f"horn{sign}")
+    elif kind == "top_hat":
+        s.ellipsoid(at(0, 0.60, -0.14), (r * 1.34, r * 0.10, r * 1.28), "hat", "headgear", back, "brim",
+                    (0.3, 1, 0.3))
+        for y in np.linspace(0.66, 2.02, 12):  # a little wider at the top
+            s.ellipsoid(at(0, y, -0.18), (r * (0.72 + 0.09 * y), r * 0.12, r * (0.70 + 0.09 * y)), "hat",
+                        "headgear", back, "crown", (1, 0.15, 1))
+        s.ellipsoid(at(0, 0.80, -0.17), (r * 0.90, r * 0.12, r * 0.88), "cape", "headgear", back, "band",
+                    (1, 0.15, 1))
     elif kind == "chef_hat":
         s.ellipsoid(at(0, 0.62, -0.10), (r * 0.96, r * 0.42, r * 0.92), "eye_white", "headgear", back,
                     "band", (1, 0, 1))
@@ -391,6 +399,36 @@ def add_extras(
         for sign in (-1, 1):
             s.ellipsoid(at(sign * 1.06, -0.06, 0.0), (r * 0.22, r * 0.36, r * 0.34), "toy", "headgear",
                         f, f"cup{sign}")
+    if "obi" in extras:  # the collar crosses over the chest, above a wide sash with a knot behind
+        for i, sign in enumerate((1, -1)):
+            s.tube(neck + chest @ vec(sign * wide * 0.52, 0.0, deep * 0.80),
+                   neck + chest @ vec(-sign * wide * 0.34, -0.135, deep * (1.12 + 0.06 * i)),
+                   0.018, 0.018, "eye_white", "body", f"fold{sign}")
+        s.ellipsoid(neck - chest @ vec(0, 0.215, 0), (wide * 1.10, 0.056, deep * 1.14), "scarf", "body",
+                    chest, "obi", (1, 0.1, 1))
+        for sign in (-1, 1):
+            s.ellipsoid(neck + chest @ vec(sign * 0.052, -0.200, -deep * 1.22), (0.058, 0.042, 0.032),
+                        "scarf", "body", chest @ rot_z(sign * 16), f"knot{sign}")
+    if "shawl" in extras:
+        for t in np.linspace(0, 1, 6):
+            s.ellipsoid(neck - chest @ vec(0, 0.015 + 0.115 * t, 0),
+                        (wide * (0.80 + 0.62 * t), 0.034, deep * (1.02 + 0.40 * t)), "scarf", "body",
+                        chest, "shawl", (1, 0.3, 1))
+        s.ellipsoid(neck - chest @ vec(0, 0.045, -deep * 1.16), (0.024,) * 3, "gold", "body", chest,
+                    "pin")
+    if "tutu" in extras:
+        for i in range(24):
+            turn = chest @ rot_y(15 * i)
+            s.ellipsoid(neck - chest @ vec(0, 0.262, 0) + turn @ vec(0, 0.010 * (-1) ** i, 0.120),
+                        (0.040, 0.020, 0.110), "eye_white" if i % 2 else "cloth", "body", turn,
+                        f"frill{i % 2}")
+    if "crutches" in extras:
+        for sign in (-1, 1):
+            top = neck + chest @ vec(sign * wide * 1.42, -0.095, 0.01)
+            foot = vec(top[0], 0.012, top[2] + 0.05) + chest @ vec(sign * 0.045, 0, 0)
+            s.tube(top, foot, 0.014, 0.012, "wood", "body", f"crutch{sign}")
+            s.ellipsoid(top, (0.024, 0.020, 0.052), "leather", "body", chest, f"pad{sign}")
+            s.ellipsoid(foot, (0.020,) * 3, "outline", "body", group=f"tip{sign}")
     long = 0.30
     if "tie" in extras:
         s.tube(neck + chest @ vec(0, -0.035, deep * 1.12), neck + chest @ vec(0, -0.18, deep * 1.20),

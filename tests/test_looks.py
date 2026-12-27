@@ -253,6 +253,14 @@ def test_a_black_knight_wears_black() -> None:
     ("carteiro com bolsa", "off_hand", "case"), ("policial com cassetete", "weapon", "club"),
     ("golfista com taco", "weapon", "golf_club"), ("cangaceiro", "weapon", "rifle"),
     ("bruxa montada em vassoura", "mount", "broom"), ("bruxo voando numa vassoura", "mount", "broom"),
+    ("maestro", "off_hand", "wand"), ("mágico com varinha", "off_hand", "wand"),
+    ("mago com varinha", "weapon", "staff"), ("mágico", "headgear", "top_hat"),
+    ("homem de cartola", "headgear", "top_hat"), ("violinista", "off_hand", "violin"),
+    ("sanfoneiro", "off_hand", "accordion"), ("velho com bengala", "off_hand", "cane"),
+    ("criança com pirulito", "off_hand", "lollipop"), ("entregador de pizza", "off_hand", "pizza"),
+    ("cabeleireira", "off_hand", "scissors"), ("homem com cachorro na coleira", "off_hand", "dog"),
+    ("guerreiro com cachorro", "off_hand", "none"), ("repórter com microfone", "off_hand", "microphone"),
+    ("gato de botas", "headgear", "cowboy_hat"), ("gari", "weapon", "broom"),
     ("cavaleiro montado com lança", "mount", "horse"), ("faxineira com vassoura", "weapon", "broom"),
 ])
 def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> None:
@@ -260,6 +268,11 @@ def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> No
 
 
 @pytest.mark.parametrize(("text", "slot", "value"), [
+    ("gueixa", "extras", ["obi"]), ("menina de kimono azul", "outfit", "robe"),
+    ("karateca de kimono branco", "outfit", "gi"), ("bailarina", "extras", ["tutu"]),
+    ("homem de bermuda e chinelo", "extras", ["shorts", "sandals"]),
+    ("guerreiro com short sword", "extras", []), ("homem com muletas", "extras", ["crutches"]),
+    ("senhora de xale verde", "extras", ["shawl"]),
     ("medusa", "hair", "snakes"), ("ciclope com porrete", "face", "cyclops"),
     ("cavaleiro sem cabeça", "extras", ["headless"]),
     ("mímico de rua", "rig", "humanoid"), ("baú mímico", "rig", "mimic"), ("peixe", "rig", "fish"),

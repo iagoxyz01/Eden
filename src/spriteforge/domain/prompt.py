@@ -58,6 +58,7 @@ SLOTS = {
     "pele": "skin", "skin": "skin",
     "olho": "eye", "eye": "eye", "chapeu": "hat", "hat": "hat", "capuz": "hat", "hood": "hat",
     "turbante": "hat", "turban": "hat",
+    "cartola": "hat", "xale": "scarf", "shawl": "scarf",
     "elmo": "hat", "capacete": "hat", "helmet": "hat", "bone": "hat",
     "prancha": "board", "surfboard": "board", "bola": "ball", "ball": "ball",
     "gorro": "hat", "touca": "hat", "beanie": "hat", "quepe": "hat",
@@ -841,8 +842,10 @@ def design_from_prompt(
             "hair" in fine or re.search(r"\bcabelo|\bhair|\bloir[oa]|\bruiv[oa]", text)):
         headgear = "none"  # hair that the text describes should be seen
     if animal and not named:
-        headgear = fine.get("headgear", "none")
-    if off_hand == "none" and usual.get("off_hand") and not fine.get("weapon"):
+        headgear = fine.get("headgear") or (  # it sits between the ears
+            "cowboy_hat" if usual.get("headgear") == "cowboy_hat" else "none")
+    if off_hand == "none" and usual.get("off_hand") and not fine.get("weapon") and not (
+            person and _pick(looks.SHOWN, text)):  # the thing named comes before the usual one
         off_hand = usual["off_hand"]
     if person and not pair:
         if re.search(r"(?:duas|2|two|dual) (?:pistolas|armas|pistols|guns|revolveres)", text):
@@ -861,6 +864,8 @@ def design_from_prompt(
         materials.setdefault("gloves", "#c23b3b" if boxing else "#e9e4d8")
     if person and headgear == "pirate_hat" and "hat" not in {*bound, *colours}:
         materials["hat"] = "#2f2d3d"
+    if person and headgear == "top_hat" and "hat" not in {*bound, *colours}:
+        materials["hat"] = "#343248"
     if person and headgear == "straw_hat" and "hat" not in {*bound, *preset, *colours}:
         materials["hat"] = "#d9b45c"
     if not person:
