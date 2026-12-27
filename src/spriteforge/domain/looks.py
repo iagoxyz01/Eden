@@ -388,7 +388,7 @@ HATS = [
     (r"oculos de (?:aviador|protecao)|goggles", "goggles"),
 ]
 WEAPONS = [
-    (r"canhao no (?:lugar do )?braco|braco.?canhao|braco de canhao|arm cannon", "arm_cannon"),
+    (r"canhao (?:de |no (?:lugar do )?)braco|braco.?canhao|braco de canhao|arm cannon", "arm_cannon"),
     (r"\bnunchakus?\b|\bnunchacos?\b|nunchucks?", "nunchaku"),
     (r"\bfrigideiras?\b|frying pan", "frying_pan"),
     (r"mangueiras?|fire ?hose|\bhose\b", "hose"), (r"taco de hoquei|hockey stick", "hockey_stick"),
