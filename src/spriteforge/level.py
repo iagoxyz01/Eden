@@ -659,6 +659,7 @@ def saved_character(spec: CharacterSpec, size: int, genre: str, clips: tuple[str
 
 
 THROWN = {"bow": "arrow", "gun": "shot", "spell": "laser"}  # what leaves the weapon with every blow
+OWN_SHOT = {"crossbow": "arrow", "slingshot": "shot"}
 # The ball of a staff with a power, by the colour of that power in ``looks.ENCHANTED``.
 POWERS = {"#ff8a2e": "de fogo", "#8fe0ff": "de gelo", "#ffe84a": "amarelo", "#8fdc3a": "de veneno",
           "#a06bff": "roxo", "#e0304a": "vermelho", "#fff0a0": "amarelo", "#c9a0ff": "lilas"}
@@ -706,7 +707,7 @@ def level_data(
     shown = {"title": title, **sheet(images, "hero", frames)}
     if level.mode == "jump" and "attack" in level.clips:
         weapon, colour = who.equipment.weapon, who.appearance.materials.get("enchant", "")
-        thrown = "arrow" if weapon == "crossbow" else THROWN.get(WAYS.get(weapon, ""), "")
+        thrown = OWN_SHOT.get(weapon) or THROWN.get(WAYS.get(weapon, ""), "")
         more = {}
         if thrown == "arrow":
             more = {thrown: sheet(images, thrown, [_arrow()])}

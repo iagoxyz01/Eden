@@ -61,6 +61,9 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("pirata com chapéu e gancho", {"headgear": "pirate_hat", "off_hand": "hook"}),
     ("caubói com revólver", {"headgear": "cowboy_hat", "weapon": "pistol"}),
     ("ninja com nunchaku", {"weapon": "nunchaku"}),
+    ("domadora com chicote", {"weapon": "whip"}), ("menino com estilingue", {"weapon": "slingshot"}),
+    ("cozinheiro com rolo de massa", {"weapon": "rolling_pin"}),
+    ("coelho com cenoura", {"off_hand": "carrot", "weapon": "none"}),
     ("cozinheiro com frigideira", {"weapon": "frying_pan", "headgear": "chef_hat"}),
     ("robô com canhão no braço", {"weapon": "arm_cannon"}),
     ("viking com espada gigante", {"weapon": "greatsword", "headgear": "viking_helmet"}),
@@ -184,6 +187,35 @@ def test_a_torn_cape_has_gaps() -> None:
 def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
     assert design_from_prompt(prompt, 1).appearance.rig in (
         "quadruped", "cat", "dog", "lion", "bear", "rabbit")
+
+
+@pytest.mark.parametrize(("prompt", "face"), [
+    ("sapo ninja", "frog"), ("sapo mago com cajado", "frog"), ("tartaruga ninja com nunchaku", "turtle"),
+    ("tartaruga guerreira com espada", "turtle")])
+def test_a_frog_or_a_turtle_with_a_trade_stands_on_two_legs(prompt: str, face: str) -> None:
+    look = design_from_prompt(prompt, 1).appearance
+    assert (look.rig, look.face, look.tail) == ("humanoid", face, False)
+
+
+def test_the_hood_takes_the_colour_of_the_cape() -> None:
+    made = design_from_prompt("menina de capa vermelha com capuz", 1)
+    colours = made.appearance.materials
+    assert made.equipment.headgear == "hood" and made.equipment.cape
+    assert colours["hat"] == colours["cape"] != colours["cloth"]
+
+
+def test_a_whip_flies_out_only_in_the_blow() -> None:
+    made = design_from_prompt("domadora com chicote", 1)
+    spec = cs.CharacterSpec(id="t", width=96, height=96, appearance=made.appearance, body=made.body,
+                            equipment=made.equipment, view=ViewSpec.preset("side"), genre="plataforma")
+    fit_character(spec, [BUILTIN["idle"], BUILTIN["attack"]])
+
+    def width(clip: str) -> int:
+        drawn = (render_character(spec, BUILTIN[clip], i, Direction.E).rendered.rgba[..., 3].any(axis=0)
+                 for i in range(BUILTIN[clip].frames))
+        return max(int(np.ptp(np.nonzero(columns)[0])) for columns in drawn)
+
+    assert width("attack") > width("idle") + 12
 
 
 def test_the_words_choose_the_build() -> None:

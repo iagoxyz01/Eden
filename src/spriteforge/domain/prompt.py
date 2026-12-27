@@ -862,6 +862,8 @@ def design_from_prompt(
             materials["cloth"] = free
             if preset.get("headgear") in ("wizard_hat", "hood") and "hat" not in bound:
                 materials["hat"] = free
+    if person and "cape" in bound and "hat" not in bound and re.search(r"\bcapuz|\bhood", text):
+        materials["hat"] = bound["cape"]  # the hood belongs to the cape
     if "cloth" in bound and preset.get("headgear") == "wizard_hat" and "hat" not in bound:
         materials["hat"] = bound["cloth"]
 

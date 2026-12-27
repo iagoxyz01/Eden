@@ -73,7 +73,8 @@ def _like(name: str, *keys: Keyframe) -> AnimationSpec:
 
 # The frames of combo_1 and combo_2 are at 0, .25, .5, .75 and 1, and they hit at .5 and .75.
 # Those of combo_3 are at sixths and hit at 3/6 and 4/6.
-_PUSHED = {"arm_r": 56.0, "elbow_r": 38.0, "wrist": -6.0, "twist": 26.0, "lean": 9.0, "leg_l": 36.0,
+_PUSHED = {"draw": 1.0,
+           "arm_r": 56.0, "elbow_r": 38.0, "wrist": -6.0, "twist": 26.0, "lean": 9.0, "leg_l": 36.0,
            "knee_l": 28.0, "leg_r": -26.0, "arm_l": -26.0, "sway": 14.0}
 _PULLED = {"arm_r": -34.0, "elbow_r": 112.0, "wrist": 10.0, "twist": -36.0, "lean": -6.0,
            "arm_l": 56.0, "elbow_l": 10.0, "leg_l": 20.0, "knee_r": 20.0, "leg_r": -14.0}
@@ -120,8 +121,8 @@ COMBOS: dict[Way, dict[str, AnimationSpec]] = {
         "air_attack": _like(  # down and ahead
             "air_attack", _on(0, _TUCKED, arm_r=-20, elbow_r=110, wrist=10, twist=-34, lean=-6),
             _on(0.25, _TUCKED, arm_r=-10, elbow_r=100, wrist=4, twist=-20, lean=2),
-            _on(0.5, _TUCKED, arm_r=44, elbow_r=22, wrist=-16, twist=26, lean=14, arm_l=-30),
-            _on(1, _TUCKED, arm_r=40, elbow_r=30, wrist=-15, twist=22, lean=14, arm_l=-24))},
+            _on(0.5, _TUCKED, draw=1, arm_r=44, elbow_r=22, wrist=-16, twist=26, lean=14, arm_l=-30),
+            _on(1, _TUCKED, draw=1, arm_r=40, elbow_r=30, wrist=-15, twist=22, lean=14, arm_l=-24))},
     "smash": {
         "combo_1": _like(
             "combo_1", _k(0), _k(0.25, arm_r=160, elbow_r=56, wrist=8, arm_l=154, elbow_l=56, lean=-14,
@@ -193,7 +194,8 @@ COMBOS: dict[Way, dict[str, AnimationSpec]] = {
                             _on(0.75, {**AIM, **_TUCKED}, lean=-2), _on(1, {**AIM, **_TUCKED}))},
 }
 WAYS: dict[str, Way] = {
-    "bow": "bow", "spear": "push", "trident": "push", "dagger": "push", "hammer": "smash",
+    "bow": "bow", "slingshot": "bow", "whip": "push", "rolling_pin": "smash",
+    "spear": "push", "trident": "push", "dagger": "push", "hammer": "smash",
     "greatsword": "smash", "club": "smash", "mace": "smash", "axe": "smash", "staff": "spell",
     "scepter": "spell", **dict.fromkeys(GUNS, "gun")}
 _ATTACK: dict[Way, AnimationSpec] = {"push": STAB, "smash": SMASH, "spell": SPELL, "bow": BOW_SHOT,

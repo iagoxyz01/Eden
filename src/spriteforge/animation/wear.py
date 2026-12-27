@@ -243,6 +243,21 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
             y, z = float(np.cos(np.radians(a))), -float(np.sin(np.radians(a)))
             s.ellipsoid(at(0, 1.10 * y, 1.10 * z), (r * 0.08, r * 0.34, r * 0.24), "hair", "head",
                         f @ rot_x(-float(a)), "crest")
+    elif kind == "frog":  # a wide mouth under two big eyes that stand on the head
+        s.ellipsoid(at(0, -0.34, 0.42), (r * 0.92, r * 0.44, r * 0.72), "skin", "head", f, "muzzle")
+        s.ellipsoid(at(0, -0.56, 0.42), (r * 0.86, r * 0.32, r * 0.70), "belly", "head", f, "jaw")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 0.12, -0.10, 1.12), (r * 0.05,) * 3, "outline", "head", f, "muzzle")
+            s.ellipsoid(at(sign * 0.56, 0.78, 0.26), (r * 0.36,) * 3, "skin", "head", f, f"brow{sign}")
+            if p["eyes"] > 0.5:
+                s.ellipsoid(at(sign * 0.66, 0.82, 0.46), (r * 0.26,) * 3, "eye_white", "face", f,
+                            f"brow{sign}")
+                s.ellipsoid(at(sign * 0.74, 0.82, 0.64), (r * 0.12, r * 0.18, r * 0.12), "outline",
+                            "face", f, f"brow{sign}")
+    elif kind == "turtle":  # a bald head with a beak
+        s.ellipsoid(at(0, -0.30, 0.62), (r * 0.58, r * 0.40, r * 0.62), "skin", "head", f, "muzzle")
+        s.tube(at(0, -0.24, 0.98), at(0, -0.40, 1.34), r * 0.30, r * 0.12, "belly", "head", "beak")
+        s.ellipsoid(at(0, -0.60, 0.56), (r * 0.48, r * 0.18, r * 0.56), "belly", "head", f, "jaw")
     elif kind == "crocodile":  # a long flat snout, teeth on its edge, eyes on top
         s.ellipsoid(at(0, -0.16, 1.02), (r * 0.44, r * 0.20, r * 0.92), "skin", "head", f, "muzzle")
         s.ellipsoid(at(0, -0.02, 1.76), (r * 0.26, r * 0.17, r * 0.18), "skin", "head", f, "muzzle")
@@ -377,7 +392,7 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
 
 def add_extras(
     s: Scene, extras: list[Any], at: At, f: Vec, r: float, p: Pose, neck: Vec, chest: Vec,
-    wide: float, deep: float,
+    wide: float, deep: float, dish: bool = True,
 ) -> None:
     if "glasses" in extras:
         for sign in (-1, 1):
@@ -444,14 +459,16 @@ def add_extras(
                     "backpack", chest, "dome")
         for x, y in ((0, 0), (-0.62, 0.45), (0.62, 0.45), (-0.62, -0.45), (0.62, -0.45)):
             s.ellipsoid(back + chest @ vec(x * wide, y * 0.145, -deep * (0.96 - 0.25 * abs(x))),
-                        (wide * 0.30, 0.040, 0.020), "leather", "backpack", chest, f"plate{x}{y}")
+                        (wide * (0.30 if dish else 0.17), 0.040 if dish else 0.026, 0.020), "leather",
+                        "backpack", chest, f"plate{x}{y}")
         s.ellipsoid(neck + chest @ vec(0, -0.150, deep * 0.55), (wide * 0.80, 0.135, deep * 0.62),
                     "stripe", "body", chest, "plastron")
-        for i in range(10):
-            a = 2 * np.pi * i / 10
-            s.ellipsoid(at(0.70 * np.sin(a), 0.84, 0.70 * np.cos(a)), (r * 0.27, r * 0.15, r * 0.27),
-                        "outline", "headgear", f, f"lock{i % 2}")
-        s.ellipsoid(at(0, 0.98, 0), (r * 0.54, r * 0.12, r * 0.54), "glow", "headgear", f, "water")
+        if dish:
+            for i in range(10):
+                a = 2 * np.pi * i / 10
+                s.ellipsoid(at(0.70 * np.sin(a), 0.84, 0.70 * np.cos(a)), (r * 0.27, r * 0.15, r * 0.27),
+                            "outline", "headgear", f, f"lock{i % 2}")
+            s.ellipsoid(at(0, 0.98, 0), (r * 0.54, r * 0.12, r * 0.54), "glow", "headgear", f, "water")
     if "fox_tails" in extras:  # five that can be told apart, spread like a fan
         root = neck + chest @ vec(0, -0.300, -deep * 0.95)
         for i, spread in enumerate((-58, -29, 0, 29, 58)):
