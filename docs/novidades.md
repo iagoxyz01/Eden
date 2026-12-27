@@ -16,6 +16,10 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- Mais 21 coisas na mão das pessoas em pixel art (guarda-chuva, balão, pipa, bandeira, bandeja, lupa, câmera, pincel,
+  pão, seringa, harpa, microfone, celular, sorvete, tambor, presente, galinha, chimarrão, bola de vôlei, peixe e taco
+  de golfe) e pessoas novas: pintor, fotógrafo, DJ, baterista, cantora, cangaceiro, gaúcho, baiana, sambista, juiz de
+  toga, mímico de rua, capoeirista e bebê.
 - Mais de 140 objetos novos em pixel art: comida, móveis, aparelhos, prédios, tesouros, ferramentas, brinquedos,
   roupas e plantas. Cama, moeda, torre de canhão e elmo foram redesenhados.
 - 29 peças novas de interface em pixel art, com os seus estados, e ícones com o objeto pedido dentro da moldura.

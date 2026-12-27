@@ -6,6 +6,7 @@ import itertools
 
 import numpy as np
 
+from spriteforge.render.held import HELD
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka"})
@@ -13,7 +14,8 @@ WEAPON_REACH = {"pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 
                 "halberd": 0.56, "racket": 0.46,
                 "greatsword": 0.62, "trident": 0.56, "katana": 0.50,
                 "fishing_rod": 0.46, "scepter": 0.30,
-                "bat": 0.44, "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
+                "golf_club": 0.50, "bat": 0.44,
+                "pipe": 0.40, "wrench": 0.34, "crowbar": 0.40, "bottle": 0.24}
 
 
 def add_flash(s: Scene, tip: Vec, ahead: Vec, up: Vec, size: float) -> None:
@@ -122,6 +124,10 @@ def add_weapon(
         s.tube(at(0, -0.11), at(0, 0.05), 0.017, 0.019, "leather", layer, "grip")
         s.tube(at(0, 0.05), at(0, 0.22), 0.020, 0.044, "wood", layer, "shaft")
         s.tube(at(0, 0.22), at(0, 0.42), 0.044, 0.046, "wood", layer, "shaft")
+    elif kind == "golf_club":
+        s.tube(at(0, -0.10), at(0, 0.06), 0.020, 0.018, "leather", layer, "grip")
+        shaft(0.06, 0.45, 0.012, "metal")
+        s.tube(at(0, 0.45), at(0.085, 0.475, 0.02), 0.028, 0.034, "gunmetal", layer, "head")
     elif kind == "pipe":
         shaft(-0.12, 0.36, 0.024, "metal")
         s.tube(at(0, 0.34), at(0.075, 0.37), 0.030, 0.030, "metal", layer, "elbow")
@@ -295,7 +301,9 @@ def add_weapon(
 
 def add_off_hand(s: Scene, kind: str, hand: Vec, f: Vec, chest: Vec) -> None:
     layer = "off_hand"
-    if kind == "shield":
+    if kind in HELD:
+        HELD[kind](s, hand, chest)
+    elif kind == "shield":
         frame = chest @ rot_y(32)
         c = hand + frame @ vec(0.015, 0.035, 0.055)
         s.ellipsoid(c, (0.140, 0.165, 0.030), "metal", layer, frame, "rim")

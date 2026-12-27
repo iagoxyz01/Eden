@@ -29,6 +29,52 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
 ]
 # What one pictures for a kind of person, unless the text says something else.
 PEOPLE: list[tuple[str, Changes]] = [
+    (r"\bbebes?\b|\bbaby\b|nenem", {
+        "outfit": "overalls", "cloth": "#8fc4e8", "inner": "#f4f1ea", "boots": "#f4f1ea",
+        "weapon": "none"}),
+    (r"\bpintor|artista plastic|\bpainter", {
+        "outfit": "overalls", "headgear": "beanie", "hat": "#c23b4a", "cloth": "#e8e4da",
+        "inner": "#6f9ccc", "off_hand": "paintbrush", "weapon": "none"}),
+    (r"fotograf|photographer|cinegrafista|\breporter|jornalista|paparazz", {
+        "outfit": "coat", "headgear": "cap", "hat": "#4a4550", "cloth": "#8a7a55", "inner": "#eeeaf0",
+        "pants": "#4a5a80", "off_hand": "camera", "weapon": "none"}),
+    (r"\bdjs?\b|disc jockey|\brappers?\b", {
+        "outfit": "shirt", "cloth": "#7a3fb0", "pants": "#34323f",
+        "extras": ["headphones"], "weapon": "none"}),
+    (r"baterista|percussionista|\bdrummer|tocador[a]? de tambor", {
+        "outfit": "shirt", "headgear": "headband", "cloth": "#34323f", "pants": "#4a5a80",
+        "off_hand": "drum", "weapon": "none"}),
+    (r"\bcantora?(?:es|s)?\b|\bsinger|vocalista", {
+        "outfit": "coat", "cloth": "#a83a6a", "inner": "#f0eef4", "pants": "#34323f",
+        "off_hand": "microphone", "weapon": "none"}),
+    (r"cangaceir|lampiao e maria|\bjagunco", {
+        "outfit": "coat", "headgear": "cowboy_hat", "hat": "#8a5a34", "cloth": "#b08a54",
+        "inner": "#5f7f9a", "pants": "#8f7048", "extras": ["scarf"], "scarf": "#c23b33",
+        "weapon": "rifle"}),
+    (r"\bgauch[oa]", {
+        "outfit": "shirt", "headgear": "cowboy_hat", "hat": "#34323f", "cloth": "#eeeaf0",
+        "pants": "#5a5048", "extras": ["scarf"], "scarf": "#c23b33", "off_hand": "gourd",
+        "weapon": "none"}),
+    (r"\bbaianas?\b|acaraje", {
+        "outfit": "dress", "headgear": "bandana", "hat": "#f4f1f4", "cloth": "#f4f1f4",
+        "skin": "#8a5636", "hair_color": "#2a2030", "extras": ["scarf"], "scarf": "#e0b23a",
+        "off_hand": "tray", "weapon": "none"}),
+    (r"sambista|passista|\bsamba\b|carnaval", {
+        "outfit": "dress", "headgear": "feathers", "cloth": "#e0a62e", "skin": "#a8683f",
+        "hair_color": "#2a2030",
+        "weapon": "none"}),
+    (r"juiz[a]?\b.*(?:toga|martelo|tribunal|de direito)|magistrad|\bjudge\b", {
+        "outfit": "robe", "cloth": "#2f2b3a", "extras": ["scarf"], "scarf": "#f0eef4",
+        "hair_color": "#dcd8e0", "weapon": "hammer"}),
+    (r"mimico (?:de )?(?:rua|frances|teatro)|\bmime\b", {
+        "outfit": "shirt", "headgear": "beanie", "hat": "#2f2b3a", "cloth": "#f0eef4",
+        "stripe": "#2f2b3a", "pants": "#2f2b3a", "skin": "#f6f0ec", "gloves": "#f4f1ea",
+        "extras": ["stripes"], "weapon": "none"}),
+    (r"capoeirist", {"outfit": "bare", "pants": "#f0eee8", "skin": "#a8683f",
+                      "hair_color": "#2a2030", "weapon": "none"}),
+    (r"sorveteir|ice cream (?:man|seller)", {
+        "outfit": "shirt", "headgear": "cap", "hat": "#f08aa8", "cloth": "#f4f1f4",
+        "extras": ["apron"], "off_hand": "ice_cream", "weapon": "none"}),
     (r"alienigena|extraterrestre|\bets?\b|marcian[oa]|\balien", {
         "face": "alien", "outfit": "shirt", "skin": "#7cc46a", "eye": "#1f1a2b", "cloth": "#6a5f8c"}),
     (r"\brobos?\b|\brobots?\b|androide|\bandroid\b", {
@@ -122,7 +168,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "weapon": "none"}),
     (r"golfista|golfer", {
         "outfit": "shirt", "headgear": "cap", "hat": "#eeeaf0", "cloth": "#5fa8d0", "pants": "#e4ddcb",
-        "gloves": "#eeeaf0"}),
+        "gloves": "#eeeaf0", "weapon": "golf_club"}),
     (r"leiteir[oa]|milk ?maid", {
         "outfit": "dress", "headgear": "bandana", "hat": "#f0eef4", "cloth": "#6f9ccc",
         "extras": ["apron"], "off_hand": "bucket", "weapon": "none"}),
@@ -149,7 +195,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "inner": "#eeeaf0", "hat": "#3f74bd", "scarf": "#f0c23a", "pants": "#34405e", "weapon": "none"}),
     (r"padeir[oa]|confeiteir[oa]|\bbaker", {
         "outfit": "shirt", "headgear": "chef_hat", "extras": ["apron"], "cloth": "#d9b184",
-        "weapon": "none"}),
+        "off_hand": "bread", "weapon": "none"}),
     (r"mergulhador|scuba|\bdiver\b", {
         "outfit": "shirt", "headgear": "goggles", "cloth": "#2c3550", "pants": "#2c3550",
         "gloves": "#2c3550", "leather": "#e0b52e", "boots": "#e0b52e", "backpack": True,
@@ -216,7 +262,7 @@ PEOPLE: list[tuple[str, Changes]] = [
         "extras": ["stripes"], "weapon": "none"}),
     (r"garcom|garconete|waiter|waitress|mordomo|butler", {
         "outfit": "coat", "cloth": "#34323f", "pants": "#34323f", "inner": "#eeeaf0",
-        "extras": ["tie"], "weapon": "none"}),
+        "extras": ["tie"], "off_hand": "tray", "weapon": "none"}),
     (r"professor|teacher|estudante|student|alun[oa]\b", {"outfit": "shirt", "weapon": "none"}),
     (r"\bbrux|\bwitch", {"hair": "long"}),
     (r"(?:soldad\w*|guerrilheir\w*|soldier).*"
@@ -293,6 +339,7 @@ WEAPONS = [
      r"(?:big|giant|huge) sword", "greatsword"),
     (r"\bfoice|scythe", "scythe"), (r"\bmaca (?:de guerra|com|de ferro)|\bmace\b", "mace"),
     (r"tridente|trident", "trident"), (r"porrete|\btacape|\bclava|\bclub\b", "club"),
+    (r"\btacos? de golfe|golf club", "golf_club"), (r"cassetetes?|\bbaton\b", "club"),
     (r"\btacos?\b|baseball bat|bastao de (?:beisebol|baseball)", "bat"),
     (r"\bcanos?\b|(?:lead|iron) pipe", "pipe"),
     (r"\bchaves? (?:inglesas?|grifo|de cano)|\bwrench", "wrench"),
@@ -304,7 +351,24 @@ OUTFITS = [
     (r"jaleco|casaco|sobretudo|\bterno|smoking|\bpalet|blazer|jaqueta|\bcoat\b|jacket|lab coat", "coat"),
     (r"macacao|jardineira|overalls", "overalls"),
 ]
+SHOWN = [  # things that the arm holds up, so that they are seen
+    (r"sombrinha|umbrella|parasol", "umbrella"), (r"\bbal(?:ao|oes)\b|\bballoons?\b", "balloon"),
+    (r"\bpipas?\b|\bpapagaio de papel|\bkite", "kite"), (r"\bbandeiras?\b|\bflag\b|estandarte", "flag"),
+    (r"\bbandejas?\b|\btray\b", "tray"), (r"\blupas?\b|magnifying glass", "magnifier"),
+    (r"\bcameras?\b|maquina fotografica|filmadora", "camera"),
+    (r"\bpinc(?:el|eis)\b|paleta de (?:cores|tintas?)|paint ?brush", "paintbrush"),
+    (r"\bpa(?:o|es)\b|baguete|\bbread|\bloaf", "bread"), (r"\bseringas?\b|syringe", "syringe"),
+    (r"\bharpas?\b|\bharp\b", "harp"), (r"\bmicrofones?\b|microphone", "microphone"),
+    (r"\bcelular(?:es)?\b|\bsmart ?phone|\bphone\b", "phone"),
+    (r"\bsorvetes?\b|\bpicoles?\b|ice cream", "ice_cream"), (r"\btambor(?:es)?\b|\bdrums?\b", "drum"),
+    (r"\b(?:com|segurando|with) (?:um |a )?(?:presente|gift)\b|caixa de presente", "gift"),
+    (r"\b(?:com|segurando|with) (?:uma? |a )?(?:galinha|galo|chicken|hen)\b", "hen"),
+    (r"chimarrao|\bcuia\b", "gourd"), (r"\bvoleibol|\bvolei\b|volleyball", "volleyball"),
+    (r"\b(?:com|segurando|with) (?:um |a )?(?:peixe|fish)\b", "fish"),
+]
 HELD = [
+    *SHOWN,
+    (r"\bfrascos?\b|tubo de ensaio|\bflask", "potion"), (r"\bbolsas?\b|\bpasta\b|handbag", "case"),
     (r"lanterna|lampiao|lantern|flashlight", "lantern"), (r"\bcesta|\bbasket\b", "basket"),
     (r"ursinho|urso de pelucia|teddy", "teddy"), (r"\bflores\b|\bbuque|\bflowers|bouquet", "flowers"),
     (r"\bsac[oa]s?\b|\bsacola|money ?bag|\bsack\b", "sack"),
@@ -318,7 +382,8 @@ HELD = [
     (r"\bprancha|surfboard", "surfboard"),
 ]
 EXTRAS = [
-    (r"papagaio|\barara\b|parrot", "parrot"),
+    (r"papagaio(?! de papel)|\barara\b|parrot", "parrot"),
+    (r"\bfones?\b|head ?phones?|headset", "headphones"),
     (r"mascara (?:de )?gas|gas mask", "gas_mask"), (r"\bgravata|\btie\b", "tie"),
     (r"\bavental|\bapron", "apron"), (r"\blistr|\bstriped?", "stripes"),
     (r"\boculos\b(?! de (?:aviador|protecao))|\bglasses", "glasses"),
@@ -357,7 +422,7 @@ _COLOUR = r"(?: (?!com\b|sem\b)[a-z]+)?"
 _HOLDS = (r"(?:com|de|with) (?:\w+ )?(?:espad|katana|machado|martelo|adaga|lanca|cajado|arco|rifle|"
           r"fuzil|pistola|escudo|foice|taco|sword|axe|hammer|dagger|spear|staff|bow|gun|shield)")
 _MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants", "armor", "glow", "gloves",
-              "shield", "trim", "stripe", "visor", "mask", "scarf"}
+              "shield", "trim", "stripe", "visor", "mask", "scarf", "boots"}
 
 
 def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
@@ -493,6 +558,8 @@ def plain(text: str) -> str:
     text = re.sub(r"\bcachorr[oa] pastor[a]?\b", "cachorro", text)
     text = re.sub(r"\bcapa (?:de camuflagem|camuflada)", "capa verde escuro", text)
     text = re.sub(r"\bcapa de chuva|\braincoat", "casaco", text)
+    text = re.sub(r"\bguarda.?(?:chuva|sol)s?\b", "sombrinha", text)  # nobody who guards
+    text = re.sub(r"\bgolfista(.*)\btaco\b(?! de)", r"golfista\1taco de golfe", text)
     text = skinned(text)
     return text
 

@@ -13,6 +13,7 @@ from spriteforge.domain.genres import GENRES
 from spriteforge.domain.prompt import Design, design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.render.character import fit_body_scale, fit_character, posed, render_character
+from spriteforge.render.held import HELD
 from spriteforge.validation import metrics as m
 
 
@@ -190,7 +191,7 @@ def test_a_long_weapon_does_not_shrink_the_body() -> None:
 
 @pytest.mark.parametrize(("prompt", "same"), [
     ("boxeador negro", "boxeador de pele escura"), ("black boxer", "boxer with dark skin"),
-    ("mulher morena", "mulher de pele morena"),
+    ("mulher morena", "mulher de pele morena"), ("baiana de pele clara", "mulher de pele clara"),
 ])
 def test_a_person_of_a_colour_has_that_skin(prompt: str, same: str) -> None:
     asked, meant = (design_from_prompt(text, 1).appearance.materials for text in (prompt, same))
@@ -213,7 +214,20 @@ def test_a_black_knight_wears_black() -> None:
     ("ciclista", "mount", "bicycle"), ("menina de bicicleta", "mount", "bicycle"),
     ("motoqueiro barbudo", "mount", "motorcycle"), ("velhinha em cadeira de rodas", "mount",
                                                     "wheelchair"),
-    ("médica com maleta", "off_hand", "case"),
+    ("médica com maleta", "off_hand", "case"), ("mulher com guarda-chuva", "off_hand", "umbrella"),
+    ("menina com balão", "off_hand", "balloon"), ("menino com pipa", "off_hand", "kite"),
+    ("soldado com bandeira", "off_hand", "flag"), ("garçom", "off_hand", "tray"),
+    ("detetive com lupa", "off_hand", "magnifier"), ("fotógrafa", "off_hand", "camera"),
+    ("pintor", "off_hand", "paintbrush"), ("padeiro", "off_hand", "bread"),
+    ("médica com seringa", "off_hand", "syringe"), ("cantora", "off_hand", "microphone"),
+    ("menina com celular", "off_hand", "phone"), ("menina com sorvete", "off_hand", "ice_cream"),
+    ("baterista", "off_hand", "drum"), ("menino com presente", "off_hand", "gift"),
+    ("fazendeira com galinha", "off_hand", "hen"), ("gaúcho", "off_hand", "gourd"),
+    ("jogador de vôlei", "off_hand", "volleyball"), ("pescador com peixe", "off_hand", "fish"),
+    ("anjo com harpa", "off_hand", "harp"), ("anjo com harpa", "weapon", "none"),
+    ("mulher com guarda-chuva", "weapon", "none"), ("cientista com frasco", "off_hand", "potion"),
+    ("carteiro com bolsa", "off_hand", "case"), ("policial com cassetete", "weapon", "club"),
+    ("golfista com taco", "weapon", "golf_club"), ("cangaceiro", "weapon", "rifle"),
     ("bruxa montada em vassoura", "mount", "broom"), ("bruxo voando numa vassoura", "mount", "broom"),
     ("cavaleiro montado com lança", "mount", "horse"), ("faxineira com vassoura", "weapon", "broom"),
 ])
@@ -224,6 +238,9 @@ def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> No
 @pytest.mark.parametrize(("text", "slot", "value"), [
     ("medusa", "hair", "snakes"), ("ciclope com porrete", "face", "cyclops"),
     ("cavaleiro sem cabeça", "extras", ["headless"]),
+    ("mímico de rua", "rig", "humanoid"), ("baú mímico", "rig", "mimic"), ("peixe", "rig", "fish"),
+    ("pescador com peixe", "rig", "humanoid"), ("juiz com toga", "outfit", "robe"),
+    ("DJ", "extras", ["headphones"]),
     ("pirata com papagaio no ombro", "rig", "humanoid"), ("elemental de gelo", "rig", "elemental"),
     ("urso pardo", "rig", "bear"), ("tigre", "rig", "tiger"), ("onça pintada", "rig", "jaguar"),
 ])
@@ -241,3 +258,18 @@ def test_a_lantern_does_not_bring_the_axe_of_the_game() -> None:
 def test_paws_are_no_ducks_and_a_gargoyle_has_wings() -> None:
     assert design_from_prompt("urso com patas brancas").appearance.rig == "bear"
     assert design_from_prompt("gárgula de pedra").appearance.wings == "bat"
+
+
+@pytest.mark.parametrize("thing", sorted(HELD))
+def test_a_thing_in_the_hand_is_drawn_and_fits_the_canvas(thing: str) -> None:
+    drawn = []
+    for held in ("none", thing):
+        spec = plain()
+        spec.equipment = spec.equipment.model_copy(update={"off_hand": held, "weapon": "none"})
+        fit_character(spec)
+        drawn.append([render_character(spec, BUILTIN["walk"], 2, way).rendered.rgba
+                      for way in (Direction.S, Direction.E, Direction.W)])
+    for bare, full in zip(*drawn, strict=True):
+        assert (bare != full).any(-1).sum() > 6
+        alpha = full[..., 3] > 0
+        assert not (alpha[0].any() or alpha[:, 0].any() or alpha[:, -1].any())

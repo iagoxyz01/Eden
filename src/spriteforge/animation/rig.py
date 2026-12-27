@@ -18,6 +18,7 @@ from spriteforge.animation.wear import (
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.equipment import GUNS, WEAPON_REACH, add_crown, add_off_hand, add_weapon
+from spriteforge.render.held import SHOWN
 from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 Pose = dict[str, float]
@@ -245,6 +246,9 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         elif gear.off_hand == "pistol":
             p.update({"arm_l": p["arm_l"] * (1 - aim) + p["aim"] * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim), "arm_l_out": p["arm_l_out"] * (1 - aim)})
+    if gear.off_hand in SHOWN and gear.weapon not in ("bow", "lute", *GUNS):
+        up, bend, out = SHOWN[gear.off_hand]  # the arm that shows a thing hardly swings
+        p = {**p, "arm_l": up + 0.12 * p["arm_l"], "elbow_l": bend, "arm_l_out": out}
     hands: dict[str, tuple[Vec, Vec]] = {}
     for side, sign in (("r", -1), ("l", 1)):
         sh = neck + chest_frame @ vec(sign * half_sh * 1.02, -torso_len * 0.20, 0)

@@ -305,6 +305,14 @@ def add_extras(
         for sign in (-1, 1):
             s.ellipsoid(at(sign * 0.40, -0.06, 1.02), (r * 0.27, r * 0.27, r * 0.12), "glow",
                         "headgear", f, f"lens{sign}")
+    if "headphones" in extras:
+        for i in range(13):
+            a = np.radians(-84 + 14 * i)
+            s.ellipsoid(at(1.10 * np.sin(a), 0.18 + 1.02 * np.cos(a), -0.05), (r * 0.12,) * 3, "outline",
+                        "headgear", f, "band")
+        for sign in (-1, 1):
+            s.ellipsoid(at(sign * 1.06, -0.06, 0.0), (r * 0.22, r * 0.36, r * 0.34), "toy", "headgear",
+                        f, f"cup{sign}")
     long = 0.30
     if "tie" in extras:
         s.tube(neck + chest @ vec(0, -0.035, deep * 1.12), neck + chest @ vec(0, -0.18, deep * 1.20),
