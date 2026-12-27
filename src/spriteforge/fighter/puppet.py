@@ -137,7 +137,7 @@ class Puppet:
                 below.alpha_composite(Image.fromarray(cloth), (
                     round(stood.ground[0] - x), round(stood.ground[1] - y)))
                 body = np.array(below)
-            head = cut_part(body, labels == HEAD)
+            head = _without_crumbs(cut_part(body, labels == HEAD), _CRUMBS * drawing.scale**2)
             if pack:
                 body = layered(pack.under, body, pack.over)
             solid = drawing.image[..., 3] > 0  # the parts go on over the empty background
@@ -994,6 +994,13 @@ def _cut_beyond(art: Rgba, arm: Sequence[Vec], before: float) -> Rgba:
     along = (x - arm[2][0]) * way[0] + (y - arm[2][1]) * way[1] + before
     out = art.copy()
     out[..., 3] = (out[..., 3] * np.clip(1 - along / 2, 0, 1)).round()
+    # Of a fist that is turned up, a corner lies before the wrist: only what is as wide as the arm stays.
+    length = float(np.hypot(*(arm[2] - arm[1])))
+    aside = (y - arm[2][1]) * way[0] - (x - arm[2][0]) * way[1]
+    narrow = (along < -0.2 * length) & (along > -0.32 * length) & (art[..., 3] > 128)
+    if narrow.sum() > 30:
+        low, high = np.quantile(aside[narrow], (0.01, 0.99))
+        out[(along > -0.2 * length) & ((aside < low - 2) | (aside > high + 2))] = 0
     return out
 
 
