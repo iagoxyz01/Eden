@@ -12,14 +12,16 @@ import numpy as np
 import pytest
 
 from spriteforge.animation.poses import BUILTIN, JOINTS, describe
+from spriteforge.domain import looks
 from spriteforge.domain.animation_spec import AnimationSpec, Keyframe
 from spriteforge.domain.genres import FOE_CLIPS, GENRES, find_genre
 from spriteforge.domain.metadata import GenerationRequest
-from spriteforge.domain.prompt import DEFAULT_MATERIALS, design_from_prompt, normalise
+from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.packing.atlas import SpriteFrame, pack
 from spriteforge.render.effects import find_effect
+from spriteforge.render.equipment import add_weapon
 from spriteforge.render.goods import GOODS
 from spriteforge.render.items import ITEMS
 from spriteforge.render.places import PLACES
@@ -176,6 +178,14 @@ def test_what_a_thing_is_made_of_colours_it(text: str, colour: str | None) -> No
                                           ("cajado de fogo", "glow"), ("arco de ouro", "wood")])
 def test_weapons_take_their_material_on_the_blade(text: str, target: str) -> None:
     assert build_prop(text, 1)[1][target] != build_prop(text.split()[0], 1)[1][target]
+
+
+def test_every_weapon_has_its_colours_without_a_hand() -> None:
+    known = set(build_prop("espada", 1)[1])
+    for _, kind in (*looks.WEAPONS, *WEAPON_WORDS):
+        alone = Scene()
+        add_weapon(alone, kind, np.zeros(3), np.eye(3))
+        assert alone.prims and {p.material for p in alone.prims} <= known, kind
 
 
 def test_a_gun_alone_lies_on_its_side() -> None:
