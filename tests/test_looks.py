@@ -34,7 +34,8 @@ PIECES = [
     *[("appearance", "outfit", v) for v in get_args(cs.Outfit) if v != "tunic"],
     *[("appearance", "face", v) for v in get_args(cs.Face) if v != "human"],
     *[("appearance", "wings", v) for v in ("feather", "bat")],
-    *[("appearance", "extras", [v]) for v in get_args(cs.Extra)],
+    *[("appearance", "extras", [v]) for v in get_args(cs.Extra)
+      if v not in ("enchanted", "torn_cape")],  # these change a weapon and a cape
     *[("equipment", "headgear", v) for v in get_args(cs.Headgear) if v != "none"],
     *[("equipment", "off_hand", v) for v in get_args(cs.OffHand) if v != "none"],
     *[("equipment", "weapon", v) for v in get_args(cs.Weapon) if v != "none"],
@@ -94,7 +95,7 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("urso com armadura e machado", {"face": "bear", "outfit": "armor", "weapon": "axe"}),
     ("leão guerreiro", {"face": "lion"}), ("rato mago", {"face": "mouse", "weapon": "staff"}),
     ("mulher musculosa de regata", {"outfit": "tank_top"}), ("homem de regata", {"outfit": "tank_top"}),
-    ("mergulhador com arpão", {"weapon": "spear", "extras": ["fins"]}),
+    ("mergulhador com arpão", {"weapon": "spear", "extras": ["fins", "air_tank"]}),
     ("onça guerreira", {"face": "jaguar", "weapon": "sword"}), ("pantera ninja", {"face": "cat"}),
     ("jacaré pirata", {"face": "crocodile", "weapon": "sword"}),
     ("tigre samurai", {"face": "tiger", "weapon": "katana"}),
@@ -120,6 +121,26 @@ def test_a_piece_shows_from_most_sides(part: str, key: str, value: Any) -> None:
     ("cavaleiro montado em cavalo branco", {"mount": "horse", "outfit": "armor"}),
     ("orc montado em lobo com lança", {"mount": "wolf", "weapon": "spear"}),
     ("piloto com capacete azul", {"headgear": "space_helmet"}),
+    ("homem-peixe", {"face": "fish", "weapon": "spear", "hair": "none"}),
+    ("homem-rato ladrão", {"face": "mouse", "weapon": "dagger"}),
+    ("rato mago com cajado", {"face": "mouse", "weapon": "staff"}),
+    ("soldado com besta", {"weapon": "crossbow"}),
+    ("caçador de vampiros", {"weapon": "crossbow", "headgear": "cowboy_hat"}),
+    ("androide com braço de lâmina", {"face": "robot", "weapon": "arm_blade"}),
+    ("gladiador com rede e tridente", {"weapon": "trident", "off_hand": "net", "headgear": "helmet"}),
+    ("soldado com escudo balístico", {"off_hand": "riot_shield"}),
+    ("cavaleiro com escudo", {"off_hand": "shield"}),
+    ("hacker", {"off_hand": "notebook", "headgear": "hood"}),
+    ("sacerdotisa com sino", {"off_hand": "bell"}),
+    ("cientista maluco", {"off_hand": "potion", "hair": "spiky", "outfit": "coat"}),
+    ("astronauta com mochila a jato", {"extras": ["jetpack"], "backpack": False}),
+    ("menino com mochila", {"extras": [], "backpack": True}),
+    ("apicultora", {"extras": ["veil"], "headgear": "straw_hat"}),
+    ("ciborgue", {"extras": ["cyborg"], "headgear": "none"}),
+    ("bebê engatinhando", {"extras": ["crawl"]}), ("bebê", {"extras": []}),
+    ("cavaleiro com capa rasgada", {"extras": ["torn_cape"], "cape": True}),
+    ("anjo com espada de fogo", {"extras": ["enchanted"], "weapon": "sword", "wings": "feather"}),
+    ("mago de fogo com cajado", {"extras": [], "weapon": "staff"}),
     ("pescador com capa de chuva amarela", {"outfit": "coat", "cape": False, "weapon": "fishing_rod"}),
 ])
 def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> None:
@@ -127,6 +148,34 @@ def test_the_words_choose_the_pieces(prompt: str, wanted: dict[str, Any]) -> Non
     assert design.appearance.rig == "humanoid" and not design.unmatched
     got = {**design.appearance.model_dump(), **design.equipment.model_dump()}
     assert {k: got[k] for k in wanted} == wanted
+
+
+@pytest.mark.parametrize(("prompt", "colour"), [
+    ("guerreiro com espada de fogo", "#ff8a2e"), ("guerreiro com machado flamejante", "#ff8a2e"),
+    ("cavaleiro com lança de gelo", "#8fe0ff"), ("ninja com katana envenenada", "#8fdc3a"),
+    ("knight with a flaming sword", "#ff8a2e"), ("arqueira com arco de raio", "#ffe84a")])
+def test_the_power_in_a_weapon_colours_it_and_its_trail(prompt: str, colour: str) -> None:
+    spec = spec_of(design_from_prompt(prompt, 1))
+    assert spec.appearance.materials["enchant"] == spec.appearance.materials["slash"] == colour
+    figure = posed(spec, BUILTIN["idle"], 0, Direction.S)
+    assert "enchant" in {p.material for p in figure.scene.prims if p.layer == "weapon"}
+
+
+def test_a_baby_crawls_on_hands_and_knees() -> None:
+    baby, crawler = (spec_of(design_from_prompt(text, 1)) for text in ("bebê", "bebê engatinhando"))
+    for i in range(BUILTIN["walk"].frames):
+        up, low = (posed(spec, BUILTIN["walk"], i, Direction.E) for spec in (baby, crawler))
+        assert low.anchors["head"][1] < 0.75 * up.anchors["head"][1]
+        assert min(low.anchors["hand_r"][1], low.anchors["hand_l"][1]) < 0.075
+
+
+def test_a_torn_cape_has_gaps() -> None:
+    whole, torn = (spec_of(design_from_prompt(text, 1)) for text in (
+        "cavaleiro com capa", "cavaleiro com capa rasgada"))
+    torn.body_scale = whole.body_scale
+    one, two = (
+        render_character(s, BUILTIN["idle"], 0, Direction.N).rendered.rgba for s in (whole, torn))
+    assert (one != two).any()
 
 
 @pytest.mark.parametrize("prompt", [

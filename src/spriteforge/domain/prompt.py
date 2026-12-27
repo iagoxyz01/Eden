@@ -873,6 +873,8 @@ def design_from_prompt(
     pair = _pick(TWO_BLADES, text)
     if pair:
         weapon = off_hand = pair
+    if off_hand == "shield" and person and _pick(looks.HELD, text) == "riot_shield":
+        off_hand = "riot_shield"
     if (_denied("escudo|shield", text) and off_hand == "shield") or weapon == "bow":
         off_hand = "none"
     named = _pick(HEAD_WORDS, text)
@@ -923,6 +925,10 @@ def design_from_prompt(
         if _pick(HAIR_WORDS, text) is None and not ({"hair"} & {*fine, *usual, *preset}) and (
                 looks.feminine(text)):
             hair = ("long", "ponytail", "long", "bun", "braid")[seed % 5]
+    power_in = looks.enchantment(text) if person and weapon != "none" else None
+    if power_in:
+        materials.update(enchant=power_in, slash=power_in)
+        fine["extras"] = [*fine.get("extras", []), "enchanted"]
     if off_hand == "umbrella" and "weapon" in bound:
         materials["toy"] = bound["weapon"]
     if person and re.search(r"\bluvas?\b|\bgloves?\b", text):
@@ -971,7 +977,7 @@ def design_from_prompt(
 
     extras = [*build.get("extras", [])]
     if person and outfit == "bare" and looks.feminine(text) and not animal:
-        extras = ["top", *extras][:4]
+        extras = ["top", *extras[-3:]]
     return Design(
         appearance=Appearance(
             rig=rig, hair=hair, outfit=outfit, materials=materials,  # type: ignore[arg-type]
@@ -982,12 +988,13 @@ def design_from_prompt(
             tail=preset.get("tail", usual.get("tail", False)),
             skeletal=preset.get("skeletal", usual.get("skeletal", False)),
             face=animal[1] if animal else usual.get("face", "human"),  # type: ignore[arg-type]
-            wings=build.get("wings", "none"), extras=extras,
+            wings=build.get("wings", "none"), extras=extras[-4:],
         ),
         equipment=Equipment(
             weapon=weapon, off_hand=off_hand, headgear=headgear,  # type: ignore[arg-type]
             cape=cape or preset.get("cape", False) or usual.get("cape", False),
-            backpack=bool(re.search(r"mochila|backpack", text)) or preset.get("backpack", False),
+            backpack="jetpack" not in extras and (
+                bool(re.search(r"mochila|backpack", text)) or preset.get("backpack", False)),
             mount=mount,  # type: ignore[arg-type]
         ),
         body=body,
