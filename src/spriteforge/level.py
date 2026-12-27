@@ -31,7 +31,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.packing.atlas import SpriteFrame
-from spriteforge.playthings import box, checkpoint, lift, lifts, spring
+from spriteforge.playthings import box, bubble, checkpoint, lift, lifts, spring
 from spriteforge.render.character import fit_body_scale, render_character
 from spriteforge.render.equipment import GUNS
 from spriteforge.scenes import (
@@ -59,7 +59,8 @@ Behaviour = Literal["walk", "fly", "still"]
 # What each sign of a plan means. Digits are enemies, in the order of ``Level.foes``.
 SIGNS = {"#": "ground", "c": "crate", "^": "spikes", "o": "coin", "g": "gem", "h": "heart", "t": "decor",
          "F": "flag", "B": "boss", "@": "start", "s": "spring", "m": "lift", "v": "lift",
-         "?": "coin_box", "!": "heart_box", "k": "checkpoint"}
+         "?": "coin_box", "!": "heart_box", "k": "checkpoint",
+         "w": "power", "u": "shield", "a": "magnet"}
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,7 @@ class Level:
             for y in range(1, ROWS):
                 free = all(rows[y][i] == "#" and rows[y - 1][i] not in "#^tcFB@skmv"
                            for i in (x - 1, x, x + 1))
-                hidden = any(rows[i][x] in "ogh" for i in range(max(y - 2, 0), y))  # behind a coin
+                hidden = any(rows[i][x] in "oghwua" for i in range(max(y - 2, 0), y))  # behind a coin
                 if not free or hidden or x - taken[y] < 3 or rng.random() > 0.5:
                     continue
                 if not bag:
@@ -276,26 +277,35 @@ _LEAPS = (
 _FLOCK = (
     "                        ",
     "    2             g     ",
-    "            oo          ",
+    "  u         oo          ",
     "           ####         ",
     "      1                 ",
     "  c        ^^^^   0     ",
     "########################",
     "########################")
+_BOUNCE = (  # the magnet, and a spring that throws the runner up to the coins
+    "                        ",
+    "         ooo            ",
+    "        o   o     oo    ",
+    "             o   o  o   ",
+    "                        ",
+    "  a    s ^^           t ",
+    "########################",
+    "########################")
 _SPACE = (
     "                                                                                    ",
     "              0           2     3         0       3     4      0   3                ",
-    "                   o               0                 0      3           h           ",
+    "                   o             u 0                 0      3           h           ",
     "          0         o     3    o        1    4   o       1     0     3              ",
-    " @                 o            o  0               o  0      4                  B   ",
-    "              0            1   o        0       3     3     0      1                ",
+    " @           w     o            o  0            w  o  0      4                  B   ",
+    "              0            1   o        0       3     3     0      1  u             ",
     "                      3           4        0               2       3                ",
     "                                                                                    ")
 
 # What fills the middle of a level when another seed asks for another way through it.
 _POOLS = {"plataforma": (_PITS, _THORNS, _CAVES, _STAIRS, _WALL, _BRIDGE, _SPRINGS, _TOWER),
           "tiro": (_STREET, _ROOFS, _NEST, _BRIDGE),
-          "corrida_infinita": (_HURDLES, _LEAPS, _FLOCK)}
+          "corrida_infinita": (_HURDLES, _LEAPS, _BOUNCE, _FLOCK)}
 _JUMPER = ("idle", "run", "jump", "fall", "double_jump", "attack", "combo_1", "combo_2", "combo_3",
            "air_attack", "hurt", "death", "victory")
 _SOLDIER = ("idle", "run", "jump", "fall", "shoot", "run_shoot", "jump_shoot", "crouch_shoot",
@@ -315,7 +325,8 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
               Foe("drone vermelho", "fly", 56, 2, shoots=True)),
           Foe("mecha verde", "walk", 160, 30, shoots=True), ("barril", 36, 40)),
     Level("corrida_infinita", "Corrida no pôr do sol", "run", GENRES["corrida_infinita"].example, 64,
-          _RUNNER, "por do sol", "pedra", (_START_RUN, _HURDLES, _LEAPS, _FLOCK, _HURDLES, _LEAPS), (
+          _RUNNER, "por do sol", "pedra",
+          (_START_RUN, _HURDLES, _BOUNCE, _LEAPS, _FLOCK, _HURDLES, _LEAPS), (
               Foe("ouriço", "walk", 56, spiked=True), Foe("morcego", "fly", 56),
               Foe("drone vermelho", "fly", 48)), decor=("arvore seca", 72, 80)),
     Level("nave_lateral", "Cinturão de asteroides", "fly", "nave espacial azul", 64, (),
@@ -323,7 +334,7 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
               Foe("nave espacial vermelha", "fly", 56, 2, shoots=True),
               Foe("ovni verde", "fly", 56, 3, shoots=True), Foe("drone", "fly", 56, 2),
               Foe("asteroide girando", "fly", 40, 3), Foe("missil", "fly", 36, fast=True)),
-          Foe("encouraçado espacial", "fly", 160, 40, shoots=True)),
+          Foe("encouraçado espacial", "fly", 160, 75, shoots=True)),
 )}
 
 
@@ -610,13 +621,15 @@ def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
     signs = "".join(level.rows)
     for name, sign, prompt, w, h in (
             ("spikes", "^", "espinhos", 32, 24), ("crate", "c", "caixa", 38, 40),
-            ("decor", "t", *level.decor), ("flag", "F", "bandeira vermelha tremulando", 48, 72)):
+            ("decor", "t", *level.decor), ("flag", "F", "bandeira vermelha tremulando", 48, 72),
+            ("power", "w", "bateria", 26, 28), ("shield", "u", "escudo azul", 28, 28),
+            ("magnet", "a", "imã", 28, 28)):
         if sign in signs:
             things[name] = draw_thing("object", prompt, w, h)
     moving: dict[str, tuple[str, Callable[[], list[SpriteFrame]]]] = {
         "spring": ("s", lambda: spring(draw_thing)), "box": ("?!", lambda: box(TILE)),
         "lift": ("mv", lambda: lift(TILE, steel=genre == "tiro")),
-        "checkpoint": ("k", lambda: checkpoint(draw_thing))}
+        "bubble": ("u", lambda: bubble(64)), "checkpoint": ("k", lambda: checkpoint(draw_thing))}
     parts = {name: make() for name, (marks, make) in moving.items() if any(m in signs for m in marks)}
     for n, (prompt, w, h) in enumerate(TRIMMINGS.get(level.background, ())):
         things[f"trim{n}"] = draw_thing("object", prompt, w, h)
@@ -646,6 +659,7 @@ def saved_character(spec: CharacterSpec, size: int, genre: str, clips: tuple[str
 
 
 THROWN = {"bow": "arrow", "gun": "shot", "spell": "laser"}  # what leaves the weapon with every blow
+OWN_SHOT = {"crossbow": "arrow", "slingshot": "shot"}
 # The ball of a staff with a power, by the colour of that power in ``looks.ENCHANTED``.
 POWERS = {"#ff8a2e": "de fogo", "#8fe0ff": "de gelo", "#ffe84a": "amarelo", "#8fdc3a": "de veneno",
           "#a06bff": "roxo", "#e0304a": "vermelho", "#fff0a0": "amarelo", "#c9a0ff": "lilas"}
@@ -693,7 +707,7 @@ def level_data(
     shown = {"title": title, **sheet(images, "hero", frames)}
     if level.mode == "jump" and "attack" in level.clips:
         weapon, colour = who.equipment.weapon, who.appearance.materials.get("enchant", "")
-        thrown = "arrow" if weapon == "crossbow" else THROWN.get(WAYS.get(weapon, ""), "")
+        thrown = OWN_SHOT.get(weapon) or THROWN.get(WAYS.get(weapon, ""), "")
         more = {}
         if thrown == "arrow":
             more = {thrown: sheet(images, thrown, [_arrow()])}

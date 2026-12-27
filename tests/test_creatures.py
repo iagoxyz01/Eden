@@ -13,10 +13,12 @@ from spriteforge.animation.garden import GARDEN
 from spriteforge.animation.haunts import HAUNTS
 from spriteforge.animation.machines import MACHINES
 from spriteforge.animation.myths import MYTHS
+from spriteforge.animation.oddities import ODDITIES
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import pose_character
 from spriteforge.animation.sea import SEA
 from spriteforge.animation.wild import WILD
+from spriteforge.animation.zoo import ZOO
 from spriteforge.config import Settings
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.prompt import design_from_prompt
@@ -60,7 +62,25 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "living_blade": "espada possuída", "gel_cube": "cubo gelatinoso", "llama": "lhama",
          "moose": "alce", "hyena": "hiena", "hamster": "hamster", "walrus": "morsa",
          "eel": "enguia elétrica", "lobster": "lagosta", "mantis": "louva-a-deus",
-         "leech": "sanguessuga", "centipede": "centopeia"}
+         "leech": "sanguessuga", "centipede": "centopeia",
+         "badger": "texugo", "beaver": "castor", "platypus": "ornitorrinco", "ferret": "furão",
+         "tapir": "anta", "lemur": "lêmure", "bison": "bisão", "antelope": "antílope", "lynx": "lince",
+         "panther": "pantera", "axolotl": "axolote", "stegosaurus": "estegossauro",
+         "ankylosaurus": "anquilossauro", "brachiosaurus": "braquiossauro",
+         "spinosaurus": "espinossauro", "pterodactyl": "pterodáctilo", "swan": "cisne",
+         "wader": "cegonha", "songbird": "bem-te-vi", "hummingbird": "beija-flor",
+         "pelican": "pelicano", "dodo": "dodô", "fly": "mosca", "mosquito": "mosquito",
+         "firefly": "vaga-lume", "cockroach": "barata", "grasshopper": "gafanhoto", "ray": "arraia",
+         "puffer": "baiacu", "narwhal": "narval", "sphinx": "esfinge", "stalker": "xenomorfo",
+         "wyvern": "wyvern", "sea_serpent": "leviatã", "naga": "naga", "brain": "cérebro flutuante",
+         "flying_skull": "caveira voadora", "virus": "vírus", "germ": "bactéria",
+         "wisp": "fogo-fátuo", "storm_cloud": "nuvem com raiva", "giant_hand": "mão gigante",
+         "shade": "sombra viva", "tentacle": "tentáculo", "cocoon": "casulo",
+         "living_carrot": "cenoura viva", "living_potato": "batata viva",
+         "living_tomato": "tomate assassino", "living_egg": "ovo com pernas",
+         "living_bomb": "bomba com pernas", "living_rock": "pedra viva", "owlbear": "urso-coruja",
+         "winged_pig": "porco voador", "long_dragon": "dragão chinês", "squid": "lula",
+         "clownfish": "peixe-palhaço"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -74,7 +94,7 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 def test_every_creature_has_words() -> None:
     assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD, *FOREST, *SEA, *MYTHS,
-                          *MACHINES, *HAUNTS, *FAUNA}
+                          *MACHINES, *HAUNTS, *FAUNA, *ZOO, *ODDITIES}
 
 
 @pytest.mark.parametrize("rig", WORDS)
@@ -108,6 +128,33 @@ def test_words_that_share_a_beginning_name_different_animals() -> None:
     assert rigs == {"cavalo": "horse", "cavalo-marinho": "seahorse", "leão": "lion",
                     "leão-marinho": "seal", "lagarta": "caterpillar", "lagartixa": "lizard",
                     "arara": "eagle", "tucano": "toucan"}
+
+
+@pytest.mark.parametrize(("prompt", "rig"), [
+    ("suçuarana", "panther"), ("leoa", "panther"), ("jaguatirica", "jaguar"), ("coiote", "quadruped"),
+    ("suricato", "ferret"), ("tanuki", "raccoon"), ("orangotango", "gorilla"), ("búfalo", "bison"),
+    ("cisne negro", "swan"), ("garça branca", "wader"), ("pardal", "songbird"), ("gaivota", "eagle"),
+    ("sucuri", "snake"), ("grilo", "grasshopper"), ("larva", "caterpillar"), ("minhocão", "worm"),
+    ("serpente marinha", "sea_serpent"), ("homem cobra", "naga"), ("gênio", "genie"),
+    ("ameba", "slime"), ("caixa mímica", "mimic"), ("tartaruga dragão", "shell"),
+    ("tartaruga", "shell"), ("piranha", "fish"), ("kraken", "octopus")])
+def test_a_relative_borrows_the_body_that_is_closest(prompt: str, rig: str) -> None:
+    assert design_from_prompt(prompt, 1).appearance.rig == rig
+
+
+@pytest.mark.parametrize("prompt", [
+    "guerreiro com espada barata", "menino gênio", "mago da nuvem", "cozinheiro com batata",
+    "caçador de panteras", "cientista com vírus", "sátiro", "anúbis", "gnoll com machado", "yokai"])
+def test_a_word_of_the_bestiary_does_not_turn_a_person_into_a_beast(prompt: str) -> None:
+    assert design_from_prompt(prompt, 1).appearance.rig == "humanoid"
+
+
+def test_bones_and_size_change_the_beast() -> None:
+    plain, bones = (design_from_prompt(p, 1) for p in ("cavalo", "cavalo esqueleto"))
+    assert (plain.appearance.rig, bones.appearance.rig) == ("horse", "horse")
+    assert plain.appearance.materials["skin"] != bones.appearance.materials["skin"] == "#e4dcc6"
+    assert design_from_prompt("galinha gigante", 1).body.height >= 1.1 > design_from_prompt(
+        "galinha", 1).body.height
 
 
 @pytest.mark.parametrize(("prompt", "layer"), [

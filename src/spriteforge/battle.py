@@ -32,7 +32,7 @@ from spriteforge.level import (
     sheet,
     zipped,
 )
-from spriteforge.render.equipment import GUNS
+from spriteforge.render.equipment import BOWS, GUNS
 from spriteforge.scenes import SCENES, find_place, find_scene
 from spriteforge.storage.images import Rgba
 from spriteforge.tiles.seamless import material_texture
@@ -153,7 +153,7 @@ def _job(prompt: str, weapon: str) -> Job:
         return "healer"
     if weapon in ("staff", "wand") or re.search(_MAGE, text):
         return "mage"
-    return "archer" if weapon == "bow" or weapon in GUNS else "fighter"
+    return "archer" if weapon in BOWS or weapon in GUNS else "fighter"
 
 
 def _member(prompt: str, weapon: str | None = None) -> tuple[Job, Fighter]:
@@ -177,7 +177,7 @@ def _foe(prompt: str, boss: bool = False) -> Fighter:
     stats = Stats(640, 0, 30, 0, 10) if boss else Stats(78, 0, 20, 0, 9) if person else Stats(
         50, 0, 16, 0, 12) if flies else Stats(66, 0, 17, 0, 7)
     return Fighter(_name(prompt), prompt, 160 if boss else SIZE if person else 80, stats, weak, flies,
-                   design.equipment.weapon in GUNS or design.equipment.weapon == "bow")
+                   design.equipment.weapon in GUNS | BOWS)
 
 
 def plan_battle(

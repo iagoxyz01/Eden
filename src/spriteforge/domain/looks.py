@@ -18,6 +18,12 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
     (rf"lobisome[mn]s?|werewol(?:f|ves)|{_WHO}(?:lobo|wolf)", "wolf",
      {"outfit": "bare", "bulk": 1.4, "height": 1.08, "tail": True, "weapon": "none"},
      {"skin": "#6c6f82", "hair": "#4b4d60", "belly": "#b9b4b4", "eye": "#f0c23a", "pants": "#4d3b34"}),
+    (r"gnolls?|homens? hiena|homem hiena|hyena ?m[ae]n", "wolf",
+     {"outfit": "bare", "bulk": 1.2, "height": 1.05, "tail": True, "weapon": "axe"},
+     {"skin": "#b08a56", "hair": "#5a4034", "belly": "#e0cba0", "eye": "#e8432e", "pants": "#5a4034"}),
+    (rf"anubis|{_WHO}(?:chacal|jackal)", "wolf",
+     {"outfit": "bare", "bulk": 1.2, "height": 1.1, "weapon": "staff", "headgear": "none"},
+     {"skin": "#3a3648", "hair": "#2a2636", "belly": "#565068", "eye": "#ffd23a", "pants": "#e0b040"}),
     (rf"cat ?(?:girl|boy)|{_WHO}(?:gato|cat)", "cat", {"tail": True, "weapon": "none"},
      {"skin": "#d98f4a", "hair": "#a8622f", "belly": "#f2dcc0", "eye": "#3f8f4a"}),
     (rf"{_WHO}(?:porco|javali|pig)|pigm[ae]n", "pig",
@@ -80,10 +86,14 @@ PEOPLE: list[tuple[str, Changes]] = [
      r"(?:living|animated|haunted) armou?rs?", {
         "outfit": "armor", "headgear": "helmet", "armor": "#7a8298", "cloth": "#4a4668",
         "skin": "#2b2638", "eye": "#ff5a3a", "hair": "none", "weapon": "greatsword", "bulk": 1.2}),
-    (r"\bonis?\b", {
+    (r"\b(?:onis?|yokais?)\b", {
         "outfit": "bare", "headgear": "horns", "skin": "#c8402f", "hair": "long",
         "hair_color": "#2e2836", "pants": "#d9a23a", "eye": "#ffe04a", "pointy_ears": True,
         "bulk": 1.45, "height": 1.08, "weapon": "club"}),
+    (r"\b(?:satiros?|faunos?|satyrs?|fauns?)\b", {
+        "outfit": "bare", "headgear": "horns", "hair": "short", "hair_color": "#6a4028", "beard": True,
+        "pointy_ears": True, "skin": "#d69a6c", "pants": "#6a4430", "boots": "#3a2c2c",
+        "weapon": "staff"}),
     (r"\bkappas?\b", {
         "outfit": "bare", "skin": "#6aa84a", "hair": "none", "pants": "#4f8a3c", "leather": "#8a6a3a",
         "cape_color": "#5f7a36", "stripe": "#e0d892", "glow": "#7fd0f0", "extras": ["shell"],
@@ -517,6 +527,9 @@ HATS = [
 WEAPONS = [
     (r"\b(?:com|e|with|de) (?:uma |sua |a )?bestas?\b(?! d)|balestr|crossbow|besteir", "crossbow"),
     (r"bracos? (?:de |com |em )?lamina|laminas? n(?:o|os) bracos?|blade arms?|arm blades?", "arm_blade"),
+    (r"\bchicotes?\b|\b(?:bull)?whips?\b", "whip"),
+    (r"\bestilingues?\b|atiradeira|sling ?shot", "slingshot"),
+    (r"\brolos? de (?:massa|macarrao|pastel)|rolling pin", "rolling_pin"),
     (r"\barpao\b|\barpoes\b|harpoon", "spear"),
     (r"canhao (?:de |no (?:lugar do )?)braco|braco.?canhao|braco de canhao|arm cannon", "arm_cannon"),
     (r"\bnunchakus?\b|\bnunchacos?\b|nunchucks?", "nunchaku"),
@@ -560,7 +573,8 @@ SHOWN = [  # things that the arm holds up, so that they are seen
     (r"bengala|walking (?:stick|cane)", "cane"), (r"\bcoleira|na guia\b|walking (?:a|the) dog", "dog"),
     (r"\bviolinos?\b|\brabeca|\bviolin\b|\bfiddle", "violin"),
     (r"\bsanfonas?\b|acordeao|accordion", "accordion"), (r"\bpirulitos?\b|lollipop", "lollipop"),
-    (r"\bpizzas?\b", "pizza"), (r"\btesouras?\b|scissors", "scissors"),
+    (r"\bpizzas?\b", "pizza"), (r"\bcenouras?\b|\bcarrots?\b", "carrot"),
+    (r"\btesouras?\b|scissors", "scissors"),
     (r"\bbatuta\b", "wand"),
     (r"sombrinha|umbrella|parasol", "umbrella"), (r"\bbal(?:ao|oes)\b|\bballoons?\b", "balloon"),
     (r"\bpipas?\b|\bpapagaio de papel|\bkite", "kite"), (r"\bbandeiras?\b|\bflag\b|estandarte", "flag"),
@@ -662,6 +676,11 @@ _ANIMALS = [
         "skin": "#4b8a4c", "hair": "#2f5f3c", "belly": "#d9d79a", "eye": "#e8b52a"}),
     (r"lagart[oa]|iguana|camaleao|lizard", "lizard", {
         "skin": "#4f9a5a", "hair": "#c9793a", "belly": "#d8d08e", "eye": "#e8b52a"}),
+    (r"tartarugas?|jabuti|cagado|turtle|tortoise", "turtle", {
+        "skin": "#6aa84a", "hair": "#3f7038", "belly": "#d8cf8a", "eye": "#241c33",
+        "cape": "#4f7a34", "stripe": "#d8cf8a"}),
+    (r"sapos?|ras?|pererecas?|frog|toad", "frog", {
+        "skin": "#58a83e", "hair": "#2f6f34", "belly": "#e6e29a", "eye": "#241c33"}),
     (r"porc[oa]s?|javalis?|pig|boar", "pig", {"skin": "#dc9488", "hair": "#7a4a40", "belly": "#f0b6a8"}),
     (r"touros?|bull", "bull", {"skin": "#8a5636", "hair": "#4a2c22", "belly": "#d9b08c"}),
     (r"aguias?|corujas?|corvos?|falc(?:ao|oes)|eagle|owl|crow|hawk", "bird", {
@@ -673,7 +692,7 @@ _TRADE = (r"(?:ninja|samurai|guerreir[oa]|cavaleir[oa]|mag[oa]|brux[oa]|pirata|s
           r"ladin[oa]|warrior|knight|wizard|mage|pirate|soldier|archer)")
 _COLOUR = r"(?: (?!com\b|sem\b)[a-z]+)?"
 _HOLDS = (r"(?:com|de|with) (?:\w+ )?(?:espad|katana|machado|martelo|adaga|lanca|cajado|arco|rifle|"
-          r"fuzil|pistola|escudo|foice|taco|tridente|nunchaku|frigideira|canhao|luva|armadura|"
+          r"fuzil|pistola|escudo|foice|taco|tridente|nunchaku|frigideira|chicote|estilingue|cenoura|carrot|whip|slingshot|canhao|luva|armadura|"
           r"capa\b|bota|mochila|oculos|chapeu|cartola|roupa|terno|vestido|gravata|cachecol|"
           r"trident|glove|armou?r|cape|boots|backpack|glasses|hat\b|suit\b|sword|axe|hammer|dagger|spear|staff|bow|gun|shield)")
 _MATERIALS = {"cloth", "inner", "skin", "eye", "wing", "hat", "pants", "armor", "glow", "gloves",
@@ -692,7 +711,9 @@ def beast(text: str) -> tuple[str, str, Changes, dict[str, str]] | None:
         if not found:
             rest, found = re.subn(rf"\b(?<!de )({_TRADE}) (?:{words})\b", r"\1", text, count=1)
         if found:
-            return rest, face, {"tail": face != "bird"}, colours
+            return rest, face, {
+                "tail": face not in ("bird", "frog", "rabbit", "turtle"),
+                **({"extras": ["shell"]} if face == "turtle" else {})}, colours
     return None
 
 

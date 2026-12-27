@@ -19,6 +19,7 @@ from spriteforge.animation.wear import (
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.pixel.color import parse_hex
 from spriteforge.render.equipment import (
+    BOWS,
     GUNS,
     ONE_HANDED_GUNS,
     WEAPON_REACH,
@@ -65,15 +66,17 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.machines import MACHINES
     from spriteforge.animation.mount import ride
     from spriteforge.animation.myths import MYTHS
+    from spriteforge.animation.oddities import ODDITIES
     from spriteforge.animation.sea import SEA
     from spriteforge.animation.sidefoes import SIDE_FOES
     from spriteforge.animation.wild import WILD
+    from spriteforge.animation.zoo import ZOO
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
         **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS, **MACHINES,
-        **HAUNTS, **FAUNA,
+        **HAUNTS, **FAUNA, **ZOO, **ODDITIES,
     }[spec.appearance.rig]
     toward = 38 if spec.appearance.rig == "bat" else (
         SHOWS_FACE.get(spec.appearance.rig, 0) if spec.view.kind == "side" else 0)
@@ -295,7 +298,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
             "skirt": skin, "fishtail": skin, "swimsuit": skin, "tank_top": skin}[look.outfit]
     if p["stow"] > 0.5:
         pass
-    elif gear.weapon == "bow":
+    elif gear.weapon in BOWS:
         aim = max(p["draw"], 0.0)
         p = {**p, "arm_l": max(p["arm_l"], 0) * (1 - aim) + 88 * aim,
              "elbow_l": p["elbow_l"] * (1 - aim),
@@ -321,7 +324,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         elif gear.off_hand == "pistol":
             p.update({"arm_l": p["arm_l"] * (1 - aim) + p["aim"] * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim), "arm_l_out": p["arm_l_out"] * (1 - aim)})
-    if gear.off_hand in SHOWN and gear.weapon not in ("bow", "lute", *GUNS):
+    if gear.off_hand in SHOWN and gear.weapon not in ("lute", *BOWS, *GUNS):
         up, bend, out = SHOWN[gear.off_hand]  # the arm that shows a thing hardly swings
         p = {**p, "arm_l": up + 0.12 * p["arm_l"], "elbow_l": bend, "arm_l_out": out}
     hands: dict[str, tuple[Vec, Vec]] = {}
@@ -364,8 +367,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
         tilt = chest_frame @ rot_z(-38)
         add_weapon(s, gear.weapon, back + tilt @ vec(0, 0.16, 0), tilt)
-    elif gear.weapon == "bow":
-        add_weapon(s, "bow", hand_l, frame_l @ rot_x(-90), p["draw"], hand_r)
+    elif gear.weapon in BOWS:
+        add_weapon(s, gear.weapon, hand_l, frame_l @ rot_x(-90), p["draw"], hand_r)
     elif gear.weapon in GUNS:
         add_weapon(s, gear.weapon, hand_r, frame_r, flash=p["flash"])
     elif gear.weapon == "lute":
@@ -382,11 +385,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
         if gear.weapon == "arm_blade":
             grip = frame_r  # it goes on where the forearm ends
-        add_weapon(s, gear.weapon, hand_r, grip)
+        add_weapon(s, gear.weapon, hand_r, grip, p["draw"])
     if "enchanted" in look.extras and gear.weapon != "none":
         enchant(s, p["sway"], look.materials.get("enchant") == "#ff8a2e")
     length = min(1.0, b.weapon_length * (1.25 if upright else 1))
-    if length < 1 and not stowed and gear.weapon not in ("none", "bow", "watering_can",
+    if length < 1 and not stowed and gear.weapon not in ("none", *BOWS, "watering_can",
                                                                  "lute"):
         # Shorter, but as thick as before.
         held = frame_r if gear.weapon in GUNS else grip
@@ -428,7 +431,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     _head(s, spec, head, head_frame, head_r, p, skin)
     if look.extras:
         add_extras(s, look.extras, lambda x, y, z: head + head_frame @ (vec(x, y, z) * head_r),
-                   head_frame, head_r, p, neck, chest_frame, wide, deep)
+                   head_frame, head_r, p, neck, chest_frame, wide, deep, dish=look.face != "turtle")
         add_kit(s, [*look.extras], lambda x, y, z: head + head_frame @ (vec(x, y, z) * head_r),
                 head_frame, head_r, p["sway"], neck, chest_frame, wide, deep)
     if look.wings != "none":
@@ -456,7 +459,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         "hand_r": hand_r, "hand_l": hand_l, "head": head, "chest": (hips + neck) / 2,
         "feet": vec(0, 0, 0),
     }
-    if gear.weapon not in ("none", "bow") and not stowed:
+    if gear.weapon not in ("none", *BOWS) and not stowed:
         held = frame_r if gear.weapon in GUNS else frame_r @ rot_z(-16) @ rot_x(-p["wrist"])
         far = WEAPON_REACH.get(gear.weapon, 0.4) * b.weapon_length
         anchors["weapon_tip"] = hand_r + held @ vec(0, -far, 0)
@@ -624,7 +627,7 @@ def _head(
 
     for sign in (-1, 1):
         eye = _face_point(c, f, r * 0.99, sign * (24 + _profile(p)), -9)
-        if look.face in ("cyclops", "crocodile"):  # these have their own eyes
+        if look.face in ("cyclops", "crocodile", "frog"):  # these have their own eyes
             break
         if p["eyes"] > 0.5 and dark:  # dark eyes need a white to show on dark skin
             s.ellipsoid(_face_point(c, f, r * 0.97, sign * (24 + _profile(p)), -8),

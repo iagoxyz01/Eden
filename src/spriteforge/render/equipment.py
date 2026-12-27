@@ -13,7 +13,9 @@ from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka", "arm_cannon", "hose",
                   "crossbow"})
 ONE_HANDED_GUNS = frozenset({"pistol", "arm_cannon"})
-WEAPON_REACH = {"arm_cannon": 0.13, "crossbow": 0.34, "arm_blade": 0.42,
+BOWS = frozenset({"bow", "slingshot"})  # held up by the left hand and pulled by the right one
+WEAPON_REACH = {"whip": 0.53, "rolling_pin": 0.40,
+                "arm_cannon": 0.13, "crossbow": 0.34, "arm_blade": 0.42,
                 "nunchaku": 0.40, "frying_pan": 0.38,
                 "hose": 0.26, "hockey_stick": 0.52,
                 "pistol": 0.17, "rifle": 0.40, "flamethrower": 0.36, "bazooka": 0.40, "chainsaw": 0.40,
@@ -254,6 +256,37 @@ def add_weapon(
                         layer, f, "chain")
         s.tube(at(0.065, 0.205, 0.04), at(0.13, 0.40, 0.07), 0.024, 0.026, "wood", layer, "end")
         s.ellipsoid(at(0.068, 0.212, 0.042), (0.030, 0.018, 0.030), "gold", layer, f, "cap2")
+    elif kind == "rolling_pin":
+        shaft(-0.08, 0.42, 0.020)
+        s.tube(at(0, 0.08), at(0, 0.35), 0.046, 0.046, "straw", layer, "roll")
+    elif kind == "whip":
+        shaft(-0.07, 0.11, 0.021, "leather")
+        out = float(np.clip((draw - 0.3) / 0.7, 0, 1))
+        if out > 0:  # it flies out, with a wave that dies at the hand
+            line = [at(0, 0.11 + 0.42 * out * t, 0.055 * np.sin(6.5 * t + 0.6) * t * (1.6 - out))
+                    for t in np.linspace(0, 1, 15)]
+        else:  # rolled up under the fist
+            low = hand + vec(0.02, -0.095, 0)
+            line = [at(0, 0.11)] + [low + 0.075 * vec(0.25 * np.sin(a), np.cos(a), np.sin(a))
+                                    for a in np.linspace(0.6, 4.2 * np.pi, 26)]
+        for i, (near, far) in enumerate(pairwise(line)):
+            thick = 0.019 - 0.009 * i / len(line)
+            s.tube(near, far, thick, thick, "leather", layer, "lash")
+    elif kind == "slingshot":  # the fork stands up from the fist, and the band goes to the other hand
+        up = 1 if float((f @ vec(0, 1, 0))[1]) >= 0 else -1
+
+        def fork(x: float, y: float, z: float = 0.0) -> Vec:
+            return hand + f @ vec(x, up * y, z)
+
+        s.tube(fork(0, -0.07), fork(0, 0.09), 0.024, 0.022, "wood", layer, "fork")
+        ends = [fork(0.06 * side, 0.20, 0.055 * side) for side in (-1, 1)]
+        pouch = fork(0, 0.13, -0.07)
+        if draw > 0.5 and string_hand is not None:
+            pouch = string_hand
+        for end in ends:
+            s.tube(fork(0, 0.08), end, 0.022, 0.020, "wood", layer, "fork")
+            s.tube(end, pouch, 0.010, 0.010, "cape", layer, "band")
+        s.ellipsoid(pouch, (0.030,) * 3, "outline", layer, group="pouch")
     elif kind == "frying_pan":
         shaft(-0.08, 0.17, 0.019, "leather")
         s.ellipsoid(at(0, 0.28), (0.112, 0.112, 0.030), "gunmetal", layer, f, "pan")

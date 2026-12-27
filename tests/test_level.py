@@ -261,6 +261,18 @@ def test_a_lift_never_goes_into_the_ground(genre: str) -> None:
                 assert all(rows[y // TILE][c] != "#" for c in covered)
 
 
+def test_every_part_of_a_level_has_a_drawing() -> None:
+    drawn = {"ground", "start", "boss", "coin_box", "heart_box"}  # these have pictures of their own
+    for genre in LEVELS:
+        data = level_data(genre)
+        kinds = {SIGNS[c] for row in data["level"]["cells"] for c in row if c in SIGNS}
+        assert kinds - drawn <= set(data["things"]), genre
+        assert ("shield" in kinds) == ("bubble" in data["things"])
+    assert {"power", "shield"} <= {SIGNS.get(c) for c in "".join(LEVELS["nave_lateral"].rows)}
+    assert {"magnet", "shield", "spring"} <= {
+        SIGNS.get(c) for c in "".join(LEVELS["corrida_infinita"].rows)}
+
+
 def test_every_power_of_a_weapon_has_its_ball() -> None:
     assert {colour for _, _, colour in ENCHANTED} == set(POWERS)
 
