@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.armed import armed
+from spriteforge.animation.armed import CHEER, armed
 from spriteforge.animation.poses import BUILTIN, CORE, fluid, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
@@ -110,6 +110,8 @@ def _in_hand(spec: CharacterSpec, clip: AnimationSpec) -> AnimationSpec:
     if spec.appearance.rig != "humanoid":
         return clip
     weapon = spec.equipment.weapon
+    if weapon == "none" and clip.name == "victory":
+        return CHEER
     if weapon == "none":
         return BUILTIN[_BARE_HANDS[clip.name]] if clip.name in _BARE_HANDS else clip
     return armed(weapon, clip, mounted=spec.equipment.mount != "none")

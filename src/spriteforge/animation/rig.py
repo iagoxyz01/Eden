@@ -209,7 +209,8 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                         body_mat, "body", frame, "torso", (1, 0.12, 1))
         if look.outfit in ("robe", "tunic", "gi"):
             depth = b.legs * {"robe": 0.86, "tunic": 0.36, "gi": 0.17}[look.outfit]
-            flare = 1.42 if robe else 1.12
+            flare = (1.42 if robe else 1.12) + 0.22 * p["gust"]
+            depth *= 1 - 0.18 * p["gust"]
             sway = rot_x(-p["sway"] * 0.25)
             for t in np.linspace(0, 1, 8 if robe else 4):
                 spread = 1 + (flare - 1) * t
@@ -544,7 +545,7 @@ def _low_ready(p: Pose, aim: float) -> Pose:
 def _cape(
     s: Scene, neck: Vec, frame: Vec, half: float, deep: float, length: float, p: Pose
 ) -> None:
-    swing = np.radians(6 + max(p["sway"], -4) * 1.1)
+    swing = np.radians(6 + max(p["sway"], -4) * 1.1 + 100 * p["gust"])
     top = neck + frame @ vec(0, -0.02, -deep * 0.95)
     for t in np.linspace(0, 1, 15):
         angle = swing * (0.35 + 0.65 * t)
@@ -659,17 +660,18 @@ def _head(
             s.tube(at(x * 0.55, y * 0.5, z * 0.5), at(x * 1.12, y * 1.1, z * 1.1), r * 0.34,
                    r * 0.05, "hair", "hair", "hair")
     if look.hair == "long" and gear.headgear != "helmet" and not animal:
-        drift = p["sway"] / 90
+        drift, up = p["sway"] / 90, p["gust"]
         for t in np.linspace(0, 1, 7):
-            s.ellipsoid(at(0, 0.0 - 1.15 * t, -0.62 - drift * t), (r * (0.92 - 0.12 * t), r * 0.3,
-                        r * 0.34), "hair", "hair", f, shade=(1, 0, 1))
+            s.ellipsoid(at(0, (1.75 * up - 1.15) * t, -0.62 - (drift + 0.95 * up) * t),
+                        (r * (0.92 - (0.12 + 0.35 * up) * t), r * 0.3, r * (0.34 - 0.1 * up * t)),
+                        "hair", "hair", f, shade=(1, 0, 1))
     if look.hair == "topknot" and gear.headgear in ("none", "headband") and not animal:
         s.tube(at(0, 0.95, -0.45), at(0, 1.42, -0.30), r * 0.24, r * 0.17, "hair", "hair", "topknot")
         s.ellipsoid(at(0, 1.10, -0.40), (r * 0.27, r * 0.09, r * 0.27), "cape", "hair", f, "tie")
     if look.hair == "ponytail" and not covered and gear.headgear != "kabuto" and not animal:
-        drift = p["sway"] / 45
-        s.tube(at(0, 0.55, -0.95), at(0, -0.75, -1.35 - drift), r * 0.32, r * 0.12, "hair", "hair",
-               "ponytail")
+        drift, up = p["sway"] / 45, p["gust"]
+        s.tube(at(0, 0.55, -0.95), at(0, 1.9 * up - 0.75, -1.35 - drift - 0.45 * up),
+               r * 0.32, r * 0.12, "hair", "hair", "ponytail")
 
     head = gear.headgear
     if helmet and look.outfit != "armor":  # a soldier's or miner's helmet leaves the face open
@@ -728,8 +730,9 @@ def _head(
         s.ellipsoid(at(0, 0.34, 0), (r * 1.12, r * 0.13, r * 1.06), "cape", "headgear", f, "band")
         drift = p["sway"] / 60
         for sign in (-1, 1):
-            s.tube(at(sign * 0.12, 0.30, -1.0), at(sign * 0.35, -0.25, -1.45 - drift), r * 0.13,
-                   r * 0.09, "cape", "headgear", "tails")
+            s.tube(at(sign * 0.12, 0.30, -1.0),
+                   at(sign * 0.35, 0.85 * p["gust"] - 0.25, -1.45 - drift), r * 0.13, r * 0.09,
+                   "cape", "headgear", "tails")
     elif head == "cap":
         s.ellipsoid(at(0, 0.42, -0.04), (r * 1.08, r * 0.70, r * 1.04), "hat", "headgear", f, "crown")
         s.ellipsoid(at(0, 0.30, 0.95), (r * 0.70, r * 0.09, r * 0.62), "hat", "headgear", f, "brim")
