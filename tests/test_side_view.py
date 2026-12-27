@@ -17,6 +17,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.engine import SpriteForge
+from spriteforge.level import character_for
 from spriteforge.render.background import find_theme
 from spriteforge.render.character import (
     CharacterFrame,
@@ -236,3 +237,19 @@ def test_side_games_in_pixel_art_come_out_fluid(tmp_path: Path) -> None:
         task="character_animation", character_id="ninja", animations=["idle"], directions=[Direction.E],
         fluid=on)).metadata.frames) for on in (False, True)]
     assert counts == [4, 8]
+
+
+def test_each_place_has_its_own_earth() -> None:
+    inside = [make("tileset", f"{crust} sobre terra").frames[MASK_TO_TILE[255]].image
+              for crust in ("grama", "areia", "neve")]
+    red, blue = ([float(tile[..., c].mean()) for tile in inside] for c in (0, 2))
+    assert red[1] - blue[1] > red[0] - blue[0] + 20  # sandstone is more yellow than soil
+    assert blue[2] > red[2]  # cold soil under the snow
+
+
+@pytest.mark.parametrize("clip", ["jump", "fall"])
+def test_the_hand_leaves_the_face_free_in_the_air(clip: str) -> None:
+    spec = character_for("ninja sem arma", 96, "plataforma", (clip,))
+    for i in range(1, BUILTIN[clip].frames):
+        joints = render_character(spec, BUILTIN[clip], i, Direction.E).joints
+        assert joints["wrist_l"][1] > joints["nose"][1] + 2

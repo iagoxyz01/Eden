@@ -17,12 +17,14 @@ Ints = NDArray[np.int64]
 INK = "#1b1526"
 SOFT = frozenset({"grass", "snow", "sand", "dirt"})  # these lie on soil with an uneven lower edge
 LIQUID = frozenset({"water", "lava", "swamp"})
+# The earth under a crust belongs to the same place: sandstone in the desert, cold soil in the snow.
+EARTH = {"sand": "#c08a4e", "snow": "#6d6f8c"}
 PEBBLE = ("011110", "122221", "123321", "012210")
 
 
-def _tones(material: str) -> NDArray[np.uint8]:
+def _tones(material: str, colour: str = "") -> NDArray[np.uint8]:
     """Line, deep, shade, base, light."""
-    colours = ramp(MATERIAL_COLORS[material], 5, 0.8 if material in ("snow", "sand") else 1.0)
+    colours = ramp(colour or MATERIAL_COLORS[material], 5, 0.8 if material in ("snow", "sand") else 1.0)
     table = np.array([parse_hex(c) for c in colours], dtype=np.float64)
     table[0] = table[0] * 0.55 + np.array(parse_hex(INK)) * 0.45
     return table.astype(np.uint8)
@@ -47,6 +49,21 @@ def _soil(size: int, unit: int, rng: np.random.Generator) -> Ints:
     for _ in range(max(2, n * n // 200)):  # short light dashes
         x, y = rng.integers(0, n, 2)
         level[y, (x + np.arange(2)) % n] = 3
+    return np.repeat(np.repeat(level, unit, 0), unit, 1)
+
+
+def _strata(size: int, unit: int) -> Ints:
+    """Sandstone: uneven beds, one above the other. It repeats in both directions."""
+    n = size // unit
+    y, x = np.mgrid[0:n, 0:n]
+    turn = x / n * 2 * np.pi
+    row = (y + np.rint(n * 0.03 * np.sin(turn) + n * 0.02 * np.sin(3 * turn + 1)).astype(int)) % n
+    level = np.full((n, n), 2)
+    for bed, start in enumerate((0.0, 0.36, 0.62)):
+        first = round(n * start)
+        level[(row == first) & ((x + bed * n // 3) % n > n // 6)] = 1
+        level[(row == (first + 1) % n) & ((x + bed * n // 4) % n > n // 2)] = 3
+    level[(row > n * 0.62) & (level == 2) & ((x + 2 * y) % 7 == 0) & (y % 3 == 0)] = 1
     return np.repeat(np.repeat(level, unit, 0), unit, 1)
 
 
@@ -140,8 +157,9 @@ def side_tiles(spec: TilesetSpec) -> tuple[list[tuple[str, Rgba]], dict[str, Any
     unit = max(1, size // 48) if size % max(1, size // 48) == 0 else 1
     rng = np.random.default_rng([spec.seed, 47])
     under = spec.material if spec.material in LIQUID else spec.base or spec.material
-    tones = _tones(under)
-    soil = (tones[_soil(size, unit, rng)] if under in SOFT
+    tones = _tones(under, EARTH.get(spec.material, "") if under == "dirt" else "")
+    beds = spec.material == "sand" and under == "dirt"
+    soil = (tones[_strata(size, unit) if beds else _soil(size, unit, rng)] if under in SOFT
             else material_texture(under, size, spec.seed))
     hang = _fringe(size, unit, spec.material, rng)
     crust = _tones(spec.material)

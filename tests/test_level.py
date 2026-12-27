@@ -27,6 +27,7 @@ from spriteforge.level import (
     SIGNS,
     Level,
     character_for,
+    draw_ground,
     find_scene,
     level_pack,
     level_page,
@@ -241,3 +242,10 @@ def test_a_crow_is_dark_and_a_hedgehog_wears_its_colour_on_the_spines() -> None:
     assert crow["hair"] == crow["skin"] != eagle["skin"]
     blue, plain = (design_from_prompt(t, 1).appearance.materials for t in ("ouriço azul", "ouriço"))
     assert blue["skin"] == plain["skin"] and blue["hair"] != plain["hair"]
+
+
+def test_the_light_of_the_place_falls_on_its_ground() -> None:
+    day, night = (draw_ground(plan_level("plataforma", s)) for s in ("floresta", "noite"))
+    assert day is not None and night is not None
+    assert (day[..., 3] == night[..., 3]).all()
+    assert night[..., :3].sum() < day[..., :3].sum() * 0.8
