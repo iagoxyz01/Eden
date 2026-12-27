@@ -35,11 +35,13 @@ Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot",
                "bear", "rabbit", "lion", "mouse"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
-                "one_leg", "back_feet", "top", "pipe"]
+                "one_leg", "back_feet", "top", "pipe", "obi", "shawl", "shorts", "sandals", "tutu",
+                "crutches"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
     "space_helmet", "police_cap", "nurse_cap", "antlers", "feathers", "beanie", "jester_hat",
+    "top_hat",
 ]
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
@@ -55,7 +57,8 @@ OffHand = Literal[
     "grenade", "skull", "mug", "hook", "umbrella", "balloon", "kite", "flag", "tray", "magnifier",
     "camera",
     "paintbrush", "bread", "syringe", "harp", "microphone", "phone", "ice_cream", "drum", "gift", "hen",
-    "gourd", "volleyball", "football", "fish",
+    "gourd", "volleyball", "football", "fish", "cane", "wand", "violin", "accordion", "lollipop",
+    "pizza", "scissors", "dog",
 ]
 Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair",
                 "skateboard"]
