@@ -50,6 +50,8 @@ class Kind:
 
 
 _BARD = r"bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|minstrels?"
+_PHARAOH = r"farao|faraos|pharaohs?|cleopatra"
+_SUMMONER = r"invocador[ae]?s?|conjurador[ae]?s?|summoners?"
 _BUILDER = r"pedreir[oa]s?|construtor(?:a|es)?|operari[oa]s? de obras?|construction workers?|builders?"
 _HARD_HAT = "#f0c02e"
 KINDS = [
@@ -71,6 +73,8 @@ KINDS = [
     Kind("roupa de bardo", rf"{_BARD}", None, "#3f3548", "#4a3020", "#5e3f2c", _WHITE, ("shirt",)),
     Kind("roupa de mago", r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|wizards?|witch(?:es)?|"
          r"mages?|sorcer\w+", None, None, "#c8963a", "#3a2c3c"),
+    Kind("roupa de faraó", _PHARAOH, "#ece6d6", None, "#e0ac35", "#c8963a", None),
+    Kind("roupa de invocador", _SUMMONER, "#46407c", None, "#c8963a", "#3a2c3c"),
     Kind("batina", r"padres?|sacerdotes?|bispos?|priests?|batinas?", "#26242e", None, "#7a1f2c",
          "#1f1b22"),
     Kind("colete de obra", _BUILDER, "#e8742a", "#41567e", "#8a5a34", "#8a6238", _WHITE, ("open",)),
@@ -121,12 +125,15 @@ KINDS = [
 _NATIVE = r"indi[oa]s?(?! de)|indigenas?|caciques?|pajes?|native chief"
 _ROBED = (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
           r"padres?|sacerdotes?|bispos?|priests?|necromancers?|druidas?|druides\w*|druids?|"
-          r"clerig[oa]s?|clerics?")
+          rf"clerig[oa]s?|clerics?|{_SUMMONER}")
 # Who, unless the text has one of these, wears what else, in the words that the other readers know.
 _ALSO = [
     (r"princesas?|rainhas?|princess(?:es)?|queens?",
      r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|guerreir[oa]", "vestido longo"),
     (r"princesas?|princess(?:es)?", r"coroa|crown|tiara|chapeu|elmo", "coroa"),
+    (_PHARAOH, r"cabelos?|hair|careca", "careca"),
+    (_PHARAOH, r"colar|necklace|sem camisa", "colar dourado"),
+    (_PHARAOH, r"saias?|vestidos?|calcas?|tunicas?|skirt|dress", "saia branca"),
     (_ROBED,
      r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|robes?|batinas?|"
      r"tunicas? (?:longas?|curtas?)", "túnica longa"),

@@ -157,6 +157,7 @@
    {"id": "guarda_chuva", "name": "Guarda-chuva", "words": "guarda-chuva", "art": "guarda_chuva"},
    {"id": "cassetete", "name": "Cassetete", "words": "cassetete", "art": "cassetete"},
    {"id": "corrente", "name": "Corrente", "words": "corrente", "art": "corrente"},
+   {"id": "chicote", "name": "Chicote", "words": "chicote", "art": "chicote"},
    {"id": "bengala", "name": "Bengala", "words": "bengala", "art": "bengala"},
    {"id": "guitarra", "name": "Guitarra", "words": "guitarra", "art": "guitarra"},
    {"id": "cutelo", "name": "Cutelo", "words": "cutelo", "art": "cutelo"},

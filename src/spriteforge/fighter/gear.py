@@ -68,7 +68,8 @@ _ROLES = re.compile(
     r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|paladin[oa]?s?|templari[oa]s?|templars?|"
     r"viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
-    r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
+    r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|invocador[ae]?s?|conjurador[ae]?s?|"
+    r"summoners?|domador[ae]?s?|"
     r"acougueir[oa]s?|butchers?|clerig[oa]s?|clerics?|bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|"
     r"minstrels?|guitarristas?|guitarists?|necromantes?|necromancers?|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
@@ -84,7 +85,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("foice", "Foice", "slash", .95, .24, r"foices?|scythe|ceifador\w*"),
     Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|staff|bo"),
     Gear("cajado", "Cajado mágico", "thrust", 1.05, .34,
-         r"cajados?|mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage"),
+         r"cajados?|mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
+         r"invocador[ae]?s?|conjurador[ae]?s?|summoners?"),
     Gear("cajado_caveira", "Cajado de caveira", "thrust", 1.05, .34,
          r"cajados? (?:de|com) (?:uma )?caveiras?|skull staff|necromantes?|necromancers?"),
     Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
@@ -123,6 +125,7 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("corrente", "Corrente", "smash", .56, .09,
          r"correntes?(?! (?:de ouro|de prata|dourad|pratead|n[oa] pescoco))|"
          r"(?<!gold )(?<!silver )chains?(?!.?saw)"),
+    Gear("chicote", "Chicote", "smash", .92, .07, r"chicotes?|domador[ae]?s?|(?:bull)?whips?"),
     Gear("pistola", "Pistola", "thrust", .24, .15,
          r"pistola|revolver|pistol|handgun|gun|pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger",
          muzzle=.058),
@@ -137,6 +140,9 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
          r"arcos?(?![- ]iris)(?: e flechas?)?|flechas?|bow|arqueir[oa]s?|archer|robin hood"),
     Gear("escudo", "Escudo", "shield", .4, 0,
          r"escudos?|broquel|shield|buckler|espartan[oa]s?|spartans?"),
+    Gear("livro", "Livro de magia", "shield", .25, 0,
+         r"livros?(?: (?:de )?(?:magias?|feiticos?|magicos?))?|grimorios?|(?:spell ?)?books?|"
+         r"grimoires?"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -210,7 +216,8 @@ def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
 
 # The part of a thing that takes the colour of the text, where that is not its metal: the painted
 # field of a shield, the case of a chainsaw, the cloth of an umbrella.
-_FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "guarda_chuva": (2, 0)}
+_FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "guarda_chuva": (2, 0),
+                                      "livro": (2, 1)}
 
 
 @lru_cache(maxsize=32)
@@ -304,7 +311,8 @@ def dress(
     gears = [replace(GEAR[n], tint=tint) if tint and n in born else GEAR[n] for n in names]
     own = colours or {}
     of_kind = {"wing": "wings", "tail": "tail", "shield": "shield"}
-    gears = [replace(g, colour=own.get("weapon" if g.weapon else of_kind.get(g.kind, ""), ""),
+    gears = [replace(g, colour=own.get(
+        "weapon" if g.weapon else "book" if g.name == "livro" else of_kind.get(g.kind, ""), ""),
                      element=element if g.weapon else "") for g in gears]
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
@@ -328,7 +336,7 @@ def dress(
             beats = cloak.BEATS if cloths else 4
             beat = round(beats * clock / total) % beats if behind or cloths else 0
             clock += step.ms
-            taut = _taut(step, clip) if weapon and weapon.name == "corrente" else None
+            taut = _taut(step, clip) if weapon and weapon.name in _SUPPLE else None
             look = (step.pose, step.into, step.share, step.hold, step.ends, beat, taut)
             if look not in known:
                 known[look] = key = f"{step.pose}~{len(known)}"
@@ -355,6 +363,10 @@ def _bow(at: tuple[float, float], angle: float, scale: float, pull: float, nocke
     return _cropped(bow.draw((2 * r, 2 * r), (at[0] - x, at[1] - y), angle, scale, pull, nocked), x, y)
 
 
+_SUPPLE = {"corrente": (links.TONES, links.path, links.draw),
+           "chicote": (links.LEATHER, links.lash, links.whip)}
+
+
 def _taut(step: Step, clip: Clip) -> float:
     """How far a chain is stretched while this step lasts."""
     if step.phase == "active" and (step.strike or clip.strike or "").startswith("blade"):
@@ -371,10 +383,10 @@ def _blade(gear: Gear, at: tuple[float, float], angle: float, scale: float,
     size, hand = (2 * r, 2 * r), (at[0] - x, at[1] - y)
     way = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
     root, tip = (tuple(np.array(hand) + way * long * share) for share in (0.24, 0.96 - gear.hold))
-    if gear.name == "corrente":
-        line = links.path(hand, angle, long * (1 - gear.hold), taut, floor - y - 0.012 * scale)
-        tones = _coloured(links.TONES, gear.colour) if gear.colour else links.TONES
-        picture = links.draw(size, line, scale, tones)
+    if gear.name in _SUPPLE:
+        tones, line_of, picture_of = _SUPPLE[gear.name]
+        line = line_of(hand, angle, long * (1 - gear.hold), taut, floor - y - 0.012 * scale)
+        picture = picture_of(size, line, scale, _coloured(tones, gear.colour) if gear.colour else tones)
         root, tip = tuple(line[6]), tuple(line[-1] if taut else line[27])
     else:
         picture = _put(gear, size, hand, angle, long)
@@ -394,7 +406,8 @@ def _shield(
 ) -> Layer:
     """A shield strapped to the far forearm, which leans with the back."""
     far = "l" if near_side(joints) == "r" else "r"
-    at = joints[f"elbow_{far}"][:2] * 0.3 + joints[f"wrist_{far}"][:2] * 0.7
+    out = 1.05 if gear.name == "livro" else 0.7  # a book lies in the hand
+    at = joints[f"elbow_{far}"][:2] * (1 - out) + joints[f"wrist_{far}"][:2] * out
     art = _art(gear.art, "", gear.colour)
     if joints["nose"][0] < joints["neck"][0]:
         art = art[:, ::-1]

@@ -30,7 +30,7 @@ PIECES: dict[Piece, tuple[str, str]] = {  # its name and the words that ask for 
              r"mascara (?:inteira|completa)|(?:lutador\w*|heroi|heroina|mexican[oa]) (?:\w+ )?"
              r"mascarad[oa]|"
              r"rosto coberto|full mask|masked (?:wrestler|hero|fighter)"),
-    "eyemask": ("Máscara nos olhos", r"(?:ladrao|ladra|bandid[oa]|assaltante) (?:de|com) "
+    "eyemask": ("Máscara nos olhos", r"(?:ladrao|ladra|bandid[oa]|assaltante|bandoleir[oa]) (?:de|com) "
                 r"(?:uma )?mascara(?! de gas)|"
                 r"mascara (?:n[oa]s? olhos?|de (?:bandido|ladrao|zorro|heroi\w*))|"
                 r"eye ?mask|domino mask"),

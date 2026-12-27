@@ -630,6 +630,8 @@ class SpriteForge:
             if dress_or_skirt and dress_or_skirt.label == "avental" and worn.trousers:
                 under = worn.trousers
             below = named.get("pants") or (under if dress_or_skirt else worn.trousers)
+            if armoured and not below and "cloth" not in named:  # dark trousers go with any armour
+                below = colours["cloth"] = "#3b3a48"
             # A hand that holds a weapon has to close around it, so it keeps the thin glove.
             boxer = (not physique.creature and boxing.asked(text)
                      and not any(GEAR[g].weapon for g in gear))
