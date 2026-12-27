@@ -31,6 +31,40 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
 _KIMONO = (r"(?:mulher|menina|moca|garota|dama|senhora|princesa)\b.*\b(?:quimono|kimono)|"
            r"(?:woman|girl|lady)\b.*\bkimono")
 PEOPLE: list[tuple[str, Changes]] = [
+    (r"\blich(?:e|es)?\b|(?:rei|mago|feiticeiro) esqueleto|skeleton (?:king|mage)", {
+        "skeletal": True, "outfit": "robe", "headgear": "crown", "cape": True, "cape_color": "#3a2a56",
+        "cloth": "#54407c", "skin": "#dcd8c0", "hair": "none", "eye": "#5ef0c8", "glow": "#5ef0c8",
+        "weapon": "staff"}),
+    (r"armaduras? (?:vivas?|animadas?|possuidas?|assombradas?|amaldicoadas?)|"
+     r"(?:living|animated|haunted) armou?rs?", {
+        "outfit": "armor", "headgear": "helmet", "armor": "#7a8298", "cloth": "#4a4668",
+        "skin": "#2b2638", "eye": "#ff5a3a", "hair": "none", "weapon": "greatsword", "bulk": 1.2}),
+    (r"\bonis?\b", {
+        "outfit": "bare", "headgear": "horns", "skin": "#c8402f", "hair": "long",
+        "hair_color": "#2e2836", "pants": "#d9a23a", "eye": "#ffe04a", "pointy_ears": True,
+        "bulk": 1.45, "height": 1.08, "weapon": "club"}),
+    (r"\bkappas?\b", {
+        "outfit": "bare", "skin": "#6aa84a", "hair": "none", "pants": "#4f8a3c", "leather": "#8a6a3a",
+        "cape_color": "#5f7a36", "stripe": "#e0d892", "glow": "#7fd0f0", "extras": ["shell"],
+        "height": 0.84, "weapon": "none"}),
+    (r"kitsunes?|raposas? de nove caudas|nine.tailed fox", {
+        "outfit": "robe", "face": "wolf", "skin": "#e8843a", "hair_color": "#d06a2c",
+        "cloth": "#b83848", "scarf": "#f0c04a", "eye": "#3a2a24", "extras": ["obi", "fox_tails"],
+        "weapon": "none"}),
+    (r"\bgnom[oa]s?\b|\bgnomes?\b", {
+        "headgear": "wizard_hat", "hat": "#d03a32", "beard": True, "hair_color": "#f0ece6",
+        "cloth": "#3f74bd", "pants": "#7a5a3a", "height": 0.70, "bulk": 1.18, "weapon": "none"}),
+    (r"diabret[ea]s?|diabinh[oa]s?|capetinhas?|\bimps?\b", {
+        "outfit": "bare", "headgear": "horns", "tail": True, "wings": "bat", "wing": "#7a2438",
+        "hair": "none", "skin": "#d8483a", "pants": "#5a2a3a", "eye": "#ffe04a", "pointy_ears": True,
+        "height": 0.70, "weapon": "trident"}),
+    (r"wendigos?", {
+        "face": "wolf", "headgear": "antlers", "outfit": "bare", "skin": "#8f8478",
+        "hair_color": "#3a3038", "pants": "#4a3a36", "eye": "#ffd84a", "bulk": 0.84, "height": 1.14,
+        "weapon": "none"}),
+    (r"(?:trolls?|ogros?) d[ea] (?:pedra|rocha|caverna)|(?:stone|rock|cave) trolls?", {
+        "skin": "#878c9a", "outfit": "bare", "pants": "#5f5040", "hair": "none", "pointy_ears": True,
+        "bulk": 1.5, "height": 1.1, "weapon": "club", "eye": "#ffd84a"}),
     (r"^(?:um |o |a |uma )?magic[oa]s?\b|ilusionista|\bmagician", {
         "outfit": "coat", "headgear": "top_hat", "hat": "#343248", "cloth": "#34323f",
         "pants": "#34323f", "inner": "#eeeaf0", "extras": ["tie"], "tie": "#c8323a", "cape": True,

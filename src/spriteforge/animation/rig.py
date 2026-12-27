@@ -46,7 +46,8 @@ class Posed:
 # Degrees that these turn to the viewer in games seen from the side: a crab walks sideways, and the
 # face of a round body would sit on its very edge. The wings of a bat need width in every view.
 SHOWS_FACE = {"crab": 64, "scorpion": 24, "spider": 26, "slime": 48, "eye": 24, "mushroom": 26,
-              "ghost": 38, "octopus": 34, "jellyfish": 26}
+              "ghost": 38, "octopus": 34, "jellyfish": 26, "grimoire": 48, "living_blade": 48,
+              "gel_cube": 38}
 
 
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
@@ -54,10 +55,12 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.bosses import BOSSES  # these build on this module
     from spriteforge.animation.creatures import CREATURES
     from spriteforge.animation.critters import CRITTERS
+    from spriteforge.animation.fauna import FAUNA
     from spriteforge.animation.flock import FLOCK
     from spriteforge.animation.forest import FOREST
     from spriteforge.animation.garden import GARDEN
     from spriteforge.animation.giants import GIANTS
+    from spriteforge.animation.haunts import HAUNTS
     from spriteforge.animation.machines import MACHINES
     from spriteforge.animation.mount import ride
     from spriteforge.animation.myths import MYTHS
@@ -69,6 +72,7 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
         **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS, **MACHINES,
+        **HAUNTS, **FAUNA,
     }[spec.appearance.rig]
     toward = 38 if spec.appearance.rig == "bat" else (
         SHOWS_FACE.get(spec.appearance.rig, 0) if spec.view.kind == "side" else 0)

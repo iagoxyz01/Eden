@@ -368,7 +368,8 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
 
 
 FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee", "toucan",
-          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse", "helicopter"}
+          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse", "helicopter",
+          "banshee", "wraith", "grimoire", "living_blade", "eel"}
 _GUNNERS = {"drone", "helicopter", "tank", "spiderbot"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
 MAX_FOES = 6
