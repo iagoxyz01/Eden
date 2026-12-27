@@ -51,7 +51,8 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "chimera": "quimera", "worm": "minhoca gigante", "genie": "gênio da lâmpada",
          "tank": "tanque de guerra", "helicopter": "helicóptero", "catapult": "catapulta",
          "ballista": "balista", "beetle": "besouro gigante", "ladybug": "joaninha",
-         "spiderbot": "robô aranha"}
+         "spiderbot": "robô aranha",
+         "fire_snake": "boitatá", "fire_mule": "mula sem cabeça"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -110,6 +111,14 @@ def test_a_machine_fires_when_it_strikes_and_burns_when_it_breaks(prompt: str, l
         for name in ("idle", "attack", "death")}
     assert layer in seen["attack"] and layer not in seen["idle"]
     assert "fire" in seen["death"] and "fire" not in seen["attack"]
+
+
+def test_the_mule_of_the_legend_has_fire_for_a_head() -> None:
+    layers = {q.layer for q in pose_character(
+        spec_of("mula sem cabeça"), sample_pose(BUILTIN["idle"], 0), 0).scene.prims}
+    assert "fire" in layers and not {"head", "face"} & layers
+    assert [design_from_prompt(p, 1).appearance.rig for p in ("mula", "yeti", "pé grande")] == [
+        "donkey", "gorilla", "gorilla"]
 
 
 def test_the_colour_of_a_machine_is_on_its_plates() -> None:

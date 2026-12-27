@@ -163,6 +163,16 @@ def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None
         s.ellipsoid(at(0, 0.52, -0.08), (r * 1.08, r * 0.62, r * 1.06), "hat", "headgear", back, "cap")
         s.ellipsoid(at(0, 0.44, -0.02), (r * 1.14, r * 0.20, r * 1.12), "hat", "headgear", back, "roll")
         s.ellipsoid(at(0, 1.18, -0.10), (r * 0.26,) * 3, "eye_white", "headgear", group="pompom")
+    elif kind == "jester_hat":
+        s.ellipsoid(at(0, 0.50, -0.08), (r * 1.08, r * 0.58, r * 1.06), "hat", "headgear", back, "cap")
+        s.ellipsoid(at(0, 0.30, -0.02), (r * 1.13, r * 0.14, r * 1.11), "gold", "headgear", back, "rim")
+        for i, (side, rear) in enumerate(((-1.0, 0.15), (1.0, 0.15), (0.0, -1.0))):
+            mat = ("cloth", "gold", "cape")[i]
+            mid, end = at(0.95 * side, 1.25, 0.95 * rear), at(1.75 * side, 0.72, 1.75 * rear)
+            s.tube(at(0.45 * side, 0.72, 0.45 * rear), mid, r * 0.44, r * 0.30, mat, "headgear",
+                   f"horn{i}")
+            s.tube(mid, end, r * 0.30, r * 0.12, mat, "headgear", f"horn{i}")
+            s.ellipsoid(end, (r * 0.20,) * 3, "eye_white", "headgear", group=f"bell{i}")
     elif kind == "feathers":
         s.ellipsoid(at(0, 0.44, 0), (r * 1.07, r * 0.15, r * 1.07), "leather", "headgear", back, "band")
         for i, a in enumerate(np.linspace(-1.25, 1.25, 7)):
@@ -305,6 +315,10 @@ def add_extras(
         for sign in (-1, 1):
             s.ellipsoid(at(sign * 0.40, -0.06, 1.02), (r * 0.27, r * 0.27, r * 0.12), "glow",
                         "headgear", f, f"lens{sign}")
+    if "pipe" in extras:
+        s.tube(at(0.22, -0.52, 0.86), at(0.52, -0.66, 1.42), r * 0.09, r * 0.09, "wood", "head", "stem")
+        s.ellipsoid(at(0.55, -0.52, 1.50), (r * 0.19, r * 0.24, r * 0.19), "wood", "head", f, "bowl")
+        s.ellipsoid(at(0.55, -0.28, 1.50), (r * 0.12, r * 0.07, r * 0.12), "flame", "head", f, "ember")
     if "headphones" in extras:
         for i in range(13):
             a = np.radians(-84 + 14 * i)

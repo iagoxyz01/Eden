@@ -16,6 +16,9 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- Folclore brasileiro em pixel art: saci, curupira, boitatá, mula sem cabeça, iara, cuca e chupacabra, e também yeti e
+  pé grande. Pessoas novas: boneca assombrada, carrasco, bobo da corte, sacerdotisa, caçador de recompensas, jogador de
+  futebol americano, jogador de hóquei e bombeiro com mangueira que joga água.
 - Máquinas de guerra em pixel art com animação própria: tanque com esteiras, helicóptero, catapulta e balista, que
   andam, atiram e pegam fogo ao quebrar. Também robô aranha, besouro, joaninha, skatista no skate, roupa de banho,
   perna de pau, quem não tem um braço, cavaleiro da morte, harpia, rainha do gelo e soldado futurista.

@@ -17,7 +17,7 @@ SHOWN = {"umbrella": (24, 92, 4), "flag": (34, 70, 14), "tray": (30, 96, 16), "k
          "paintbrush": (30, 82, 8), "microphone": (36, 118, -10), "phone": (34, 92, 0),
          "ice_cream": (32, 92, 4), "harp": (30, 78, -4), "drum": (22, 70, -16), "gift": (26, 74, -12),
          "bread": (28, 74, -4), "hen": (28, 76, -18), "gourd": (28, 86, 0), "syringe": (30, 80, 6),
-         "volleyball": (26, 74, -4), "fish": (24, 62, 10)}
+         "volleyball": (26, 74, -4), "football": (26, 74, -4), "fish": (24, 62, 10)}
 
 
 def _ball(s: Scene, at: Vec, r: float, mat: str, group: str) -> None:
@@ -230,6 +230,14 @@ def _volleyball(s: Scene, hand: Vec, f: Vec) -> None:
                         (0.012, 0.012, 0.012), mat, LAYER, group="ball")
 
 
+def _football(s: Scene, hand: Vec, f: Vec) -> None:
+    c, way = hand + f @ vec(0.0, 0.050, 0.045), f @ rot_x(64)
+    s.ellipsoid(c, (0.058, 0.098, 0.058), "wood", LAYER, way, "ball")
+    for y in (-0.055, 0.055):
+        s.ellipsoid(c + way @ vec(0, y, 0), (0.050, 0.009, 0.050), "eye_white", LAYER, way, f"ring{y}")
+    s.box(c + f @ vec(0, 0.055, 0), (0.008, 0.010, 0.030), "eye_white", LAYER, f, "lace")
+
+
 def _fish(s: Scene, hand: Vec, f: Vec) -> None:
     s.tube(hand, hand - vec(0, 0.045, 0), 0.007, 0.007, "eye_white", LAYER, "line")
     c = hand - vec(0, 0.135, 0)
@@ -246,5 +254,5 @@ HELD: dict[str, Holder] = {
     "magnifier": _magnifier, "camera": _camera, "paintbrush": _paintbrush, "bread": _bread,
     "syringe": _syringe, "harp": _harp, "microphone": _microphone, "phone": _phone,
     "ice_cream": _ice_cream, "drum": _drum, "gift": _gift, "hen": _hen, "gourd": _gourd,
-    "volleyball": _volleyball, "fish": _fish,
+    "volleyball": _volleyball, "football": _football, "fish": _fish,
 }

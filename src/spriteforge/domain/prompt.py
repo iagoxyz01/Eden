@@ -188,6 +188,16 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"mulas?.sem.cabeca|headless mules?", "fire_mule", 1.1, {
+        "skin": "#6e4a3a", "hair": "#3a2a2e", "belly": "#8a5f4a", "boots": "#2f2630"}),
+    (r"boi.?tatas?|cobras? de fogo|serpentes? de fogo|fire (?:snakes?|serpents?)", "fire_snake", 1.15, {
+        "skin": "#d9502a", "hair": "#8c2a2a", "belly": "#ffd86a", "eye": "#fff2b0"}),
+    (r"yetis?|(?:abominavel )?homem das? neves?|homem de neve yeti", "gorilla", 1.2, {
+        "skin": "#e9eef6", "hair": "#cdd8ea", "belly": "#8fb0d0"}),
+    (r"pe.grande|bigfoot|sasquatch|mapinguari", "gorilla", 1.2, {
+        "skin": "#7a5236", "hair": "#5a3a2a", "belly": "#b98a64"}),
+    (r"homem de pedra|gigante de pedra|stone (?:man|giant)", "golem", 1.1, {
+        "skin": "#848a99", "hair": "#5f9b50", "glow": "#66e0f0"}),
     (r"robos? aranhas?|aranhas? (?:robos?|roboticas?|mecanicas?|ciborgues?)|"
      r"(?:robot|mechanical) spiders?|spider ?(?:ro)?bots?", "spiderbot", 1.05, {
         "armor": "#7d8aa3", "cape": "#c8463a", "eye": "#ff4a3a", "flame": "#ff7a3a"}),
@@ -881,17 +891,20 @@ def design_from_prompt(
     if re.search(r"\bbebes?\b|\bbaby\b|nenem", text):  # mostly a head, on short legs
         body = body.model_copy(update={"height": 0.62, "legs": 0.17, "arm_length": 0.20, "belly": 0.45})
 
+    extras = [*build.get("extras", [])]
+    if person and outfit == "bare" and looks.feminine(text) and not animal:
+        extras = ["top", *extras][:4]
     return Design(
         appearance=Appearance(
             rig=rig, hair=hair, outfit=outfit, materials=materials,  # type: ignore[arg-type]
-            beard=bool(re.search(r"\bbarba|\bbeard|barbud", text)) or preset.get("beard",
-                                                                                 False) or usual.get(
-                "beard", False),
+            beard=bool(re.search(r"\bbarbas?\b|\bbeard|barbud", text)) or ((
+                preset.get("beard", False) or usual.get("beard", False)) and not (
+                person and looks.feminine(text))),
             pointy_ears=preset.get("pointy_ears", usual.get("pointy_ears", False)),
             tail=preset.get("tail", usual.get("tail", False)),
             skeletal=preset.get("skeletal", usual.get("skeletal", False)),
             face=animal[1] if animal else usual.get("face", "human"),  # type: ignore[arg-type]
-            wings=build.get("wings", "none"), extras=build.get("extras", []),
+            wings=build.get("wings", "none"), extras=extras,
         ),
         equipment=Equipment(
             weapon=weapon, off_hand=off_hand, headgear=headgear,  # type: ignore[arg-type]

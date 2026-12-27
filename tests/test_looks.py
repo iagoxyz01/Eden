@@ -212,6 +212,9 @@ def test_a_black_knight_wears_black() -> None:
     ("terrorista com granada", "off_hand", "grenade"), ("necromante com caveira", "off_hand", "skull"),
     ("vendedor de poções", "off_hand", "potion"), ("anão com caneca", "off_hand", "mug"),
     ("cavaleiro da morte", "off_hand", "none"), ("skatista", "mount", "skateboard"),
+    ("bombeiro com mangueira", "weapon", "hose"), ("clérigo com maça", "weapon", "mace"),
+    ("jogador de hóquei", "weapon", "hockey_stick"), ("bobo da corte", "headgear", "jester_hat"),
+    ("jogador de futebol americano", "off_hand", "football"),
     ("ciclista", "mount", "bicycle"), ("menina de bicicleta", "mount", "bicycle"),
     ("motoqueiro barbudo", "mount", "motorcycle"), ("velhinha em cadeira de rodas", "mount",
                                                     "wheelchair"),
@@ -241,6 +244,11 @@ def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> No
     ("cavaleiro sem cabeça", "extras", ["headless"]),
     ("mímico de rua", "rig", "humanoid"), ("baú mímico", "rig", "mimic"), ("peixe", "rig", "fish"),
     ("pescador com peixe", "rig", "humanoid"), ("juiz com toga", "outfit", "robe"),
+    ("saci", "extras", ["one_leg", "pipe"]), ("curupira", "extras", ["back_feet"]),
+    ("cuca", "face", "lizard"), ("iara", "outfit", "fishtail"), ("índia com arco", "outfit", "dress"),
+    ("boxeadora", "extras", ["top"]), ("boxeador", "extras", []),
+    ("bárbara com machado", "beard", False),
+    ("bárbaro com machado", "beard", True), ("boneca assombrada", "hair", "twintails"),
     ("DJ", "extras", ["headphones"]), ("pirata com perna de pau", "extras", ["peg_leg"]),
     ("zumbi sem braço", "extras", ["one_arm"]), ("nadadora", "outfit", "swimsuit"),
     ("mulher de biquíni", "outfit", "swimsuit"), ("nadador", "outfit", "bare"),
@@ -277,3 +285,13 @@ def test_a_thing_in_the_hand_is_drawn_and_fits_the_canvas(thing: str) -> None:
         assert (bare != full).any(-1).sum() > 6
         alpha = full[..., 3] > 0
         assert not (alpha[0].any() or alpha[:, 0].any() or alpha[:, -1].any())
+
+
+def test_the_saci_has_one_leg_and_the_hose_sprays_water() -> None:
+    saci = spec_of(design_from_prompt("saci", 1))
+    layers = {q.layer for q in posed(saci, BUILTIN["walk"], 2, Direction.E).scene.prims}
+    assert "leg_r" in layers and "leg_l" not in layers
+    hose = spec_of(design_from_prompt("bombeiro com mangueira", 1))
+    drawn = {q.material for i in range(BUILTIN["shoot"].frames)
+             for q in posed(hose, BUILTIN["shoot"], i, Direction.E).scene.prims}
+    assert "water" in drawn

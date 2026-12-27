@@ -108,6 +108,10 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     head_r = b.head / 2
     torso_len = 1 - b.head - b.legs + head_r * 0.12
 
+    if "one_leg" in look.extras:  # it hops on the one it has
+        hop = abs(p["leg_r"] - p["leg_l"]) / 60
+        p = {**p, "leg_r": 0.35 * p["leg_r"], "leg_out": 0.0, "lift": p["lift"] + 0.07 * hop,
+             "knee_r": p["knee_r"] * 0.5 + 16 * hop}
     root = rot_x(-p["fall"])
     lean = root @ rot_x(p["lean"])
     hips = vec(0, b.legs + p["bob"], 0)
@@ -128,7 +132,7 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                                       else "boots")
     shin_mat = "pants" if look.outfit == "gi" else boot
     for side, sign in (("r", -1), ("l", 1)):
-        hip = hips + root @ vec(sign * half_sh * 0.50, 0.0, 0)
+        hip = hips + root @ vec(sign * half_sh * 0.50 * ("one_leg" not in look.extras), 0.0, 0)
         layer = f"leg_{side}"
         knee, foot, shin = _limb(
             s, hip, root, p[f"leg_{side}"], -p[f"knee_{side}"], sign * p["leg_out"],
@@ -140,7 +144,11 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                    "peg")
             s.ellipsoid(knee, (leg_r * 1.15, leg_r * 0.6, leg_r * 1.15), "leather", layer, shin, "cup")
             continue
-        s.ellipsoid(foot + shin @ vec(0, -leg_r * 0.1, leg_r * 0.6),
+        if side == "l" and "one_leg" in look.extras:
+            s.prims = [q for q in s.prims if q.layer != layer]
+            continue
+        toes = -0.9 if "back_feet" in look.extras else 0.6
+        s.ellipsoid(foot + shin @ vec(0, -leg_r * 0.1, leg_r * toes),
                     (leg_r * 1.12, leg_r * 0.86, leg_r * 1.75), boot, layer, shin)
         if boot == "boots" and shin_mat == boot:
             s.ellipsoid(knee + (foot - knee) * 0.12, (leg_r * 1.22, leg_r * 0.42, leg_r * 1.22),
@@ -189,6 +197,13 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
                 s.ellipsoid(neck + chest_frame @ vec(sign * wide * 0.40, -torso_len * 0.42, deep * 0.55),
                             (wide * 0.42, 0.042, deep * 0.60), "cloth", "body", chest_frame,
                             f"top{sign}")
+        if "one_leg" in look.extras:
+            s.ellipsoid(hips - root @ vec(0, 0.012, 0), (wide * 0.92, 0.050, deep * 1.02), "pants",
+                        "body", root, "shorts")
+        if "top" in look.extras:
+            for up in (0.50, 0.62, 0.74):
+                s.ellipsoid(hips + (neck - hips) * up, (wide * 1.10, torso_len * 0.13, deep * 1.18),
+                            "pants", "body", chest_frame, "top", (1, 0.12, 1))
         if look.outfit in ("tunic", "robe"):
             s.ellipsoid(hips + root @ sway @ vec(0, -depth, 0),
                         (wide * flare * 0.975, 0.022, deep * flare * (1 + stride * 0.6) * 1.02),

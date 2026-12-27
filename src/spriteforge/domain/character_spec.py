@@ -23,6 +23,7 @@ RigKind = Literal[
     "ostrich", "toucan", "dragonfly", "whale", "dolphin", "jellyfish", "starfish", "seahorse", "seal",
     "griffin", "cerberus", "chimera", "worm", "genie",
     "tank", "helicopter", "catapult", "ballista", "beetle", "ladybug", "spiderbot",
+    "fire_snake", "fire_mule",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
@@ -32,25 +33,26 @@ Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat
                  "fishtail", "swimsuit"]
 Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
-                "parrot", "headless", "headphones", "peg_leg", "one_arm"]
+                "parrot", "headless", "headphones", "peg_leg", "one_arm",
+                "one_leg", "back_feet", "top", "pipe"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
-    "space_helmet", "police_cap", "nurse_cap", "antlers", "feathers", "beanie",
+    "space_helmet", "police_cap", "nurse_cap", "antlers", "feathers", "beanie", "jester_hat",
 ]
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
     "katana", "greatsword", "scythe", "mace", "trident", "club",
     "laser_sword", "scepter", "broom", "hoe", "fishing_rod", "watering_can", "lute",
     "bat", "pipe", "wrench", "crowbar", "bottle", "racket", "flamethrower",
-    "bazooka", "chainsaw", "halberd", "golf_club",
+    "bazooka", "chainsaw", "halberd", "golf_club", "hockey_stick", "hose",
 ]
 OffHand = Literal[
     "none", "shield", "torch", "book", "sword", "dagger", "pistol", "lantern", "basket",
     "teddy", "flowers", "sack", "ball", "surfboard", "basketball", "case", "bucket", "potion",
     "grenade", "skull", "mug", "umbrella", "balloon", "kite", "flag", "tray", "magnifier", "camera",
     "paintbrush", "bread", "syringe", "harp", "microphone", "phone", "ice_cream", "drum", "gift", "hen",
-    "gourd", "volleyball", "fish",
+    "gourd", "volleyball", "football", "fish",
 ]
 Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair",
                 "skateboard"]
