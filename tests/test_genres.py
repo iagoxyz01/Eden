@@ -157,16 +157,18 @@ def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
 @pytest.mark.parametrize("text, colour", [
     ("escudo de ouro", "#e8b838"), ("estátua de ouro", "#e8b838"), ("castelo de gelo", "#9adcf6"),
     ("porta de ferro", "#98a2b4"), ("ponte de pedra", "#8d8f9c"), ("muro de tijolo", "#b0563c"),
-    ("saco de ouro", None), ("mina de ouro", None),
+    ("saco de ouro", None), ("anel de rubi", None), ("mina de ouro", None),
     ("torre de gelo", None), ("bola de cristal", None), ("buraco negro", None), ("laranja", None)])
 def test_what_a_thing_is_made_of_colours_it(text: str, colour: str | None) -> None:
     """Gold in a sack does not make the sack golden, and a colour in the text goes first."""
     kind = find_prop(normalise(text))
-    build = next(build for name, _, build in PROPS if name == kind)
-    plain = build(Scene(), random.Random(1))
-    assert build_prop(text, 1)[1]["main"] == (colour or plain["main"])
-    if colour:
-        assert build_prop(f"{text} roxo", 1)[1]["main"] == build_prop("cristal roxo", 1)[1]["main"]
+    if colour is None:
+        build = next(build for name, _, build in PROPS if name == kind)
+        colour = build(Scene(), random.Random(1))["main"]
+        assert build_prop(text, 1)[1]["main"] == colour
+        return
+    assert build_prop(text, 1)[1]["main"] == colour
+    assert build_prop(f"{text} roxo", 1)[1]["main"] == build_prop("cristal roxo", 1)[1]["main"]
 
 
 @pytest.mark.parametrize("text, target", [("espada de gelo", "metal"), ("espada dourada", "metal"),
