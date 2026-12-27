@@ -2,6 +2,9 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Lutadores com braços em movimento mais limpos: as costas atrás do braço não têm mais degrau nem ponta quadrada,
+  a pele da nuca não sobe junto com o ombro, e o braço erguido na frente do rosto aparece inteiro. A criança perdeu a
+  borda clara no braço na pose de vitória, e o gigante sem camisa tem as costas inteiras quando se agacha.
 - 55 coisas de casa, esporte e brinquedos em pixel art: abajur, beliche, escrivaninha, torradeira, cafeteira, torneira,
   halter, esteira, saco de pancada, jukebox, roleta, globo de neve, máquina de escrever, robô de brinquedo, disquete,
   fogos de artifício, avião e barco de papel e outras.
