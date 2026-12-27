@@ -83,6 +83,8 @@ def _soft(*points: Point) -> tuple[Point, ...]:
     return points
 
 
+_TURNED = r"(?: \w+)? (?:virad[oa]|para tras|ao contrario)"
+
 GEAR: dict[str, tuple[str, str, list[Shape]]] = {
     "chifres": ("Chifres", r"chifres?|chifrud[oa]|horns?|horned", [
         *_horn((0.022, 0.034), 0.72, True), *_horn((-0.014, 0.036), 1.0, False)]),
@@ -220,6 +222,16 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
         Shape(((0.092, 0.03), (0.082, 0.044), (0.03, 0.056), (-0.012, 0.046), (-0.012, 0.032),
                (0.034, 0.036)), "hat", 0.82)]),
+    "bone_virado": ("Boné virado para trás", rf"bones?{_TURNED}|backwards? (?:baseball )?cap", [
+        Shape(((-0.150, 0.004), (-0.182, -0.026), (-0.176, -0.040), (-0.136, -0.018), (-0.108, 0.012),
+               (-0.120, 0.034)), "hat", 0.82),
+        Shape(((0.03, 0.036), (0.03, 0.068), (0.012, 0.1), (-0.024, 0.12), (-0.066, 0.12),
+               (-0.104, 0.098), (-0.124, 0.056), (-0.130, 0.012), (-0.112, 0.008), (-0.04, 0.034)),
+              "hat"),
+        Shape(((-0.066, 0.12), (-0.104, 0.098), (-0.124, 0.056), (-0.130, 0.012), (-0.112, 0.008),
+               (-0.092, 0.028), (-0.09, 0.08)), "hat", 0.72, ink=False),
+        Shape(((-0.012, 0.117), (-0.03, 0.08), (-0.034, 0.036)), "hat", 0.5, line=True),
+        Shape(((0.03, 0.036), (0.031, 0.052), (-0.006, 0.050), (-0.006, 0.034)), "hat", 0.6)]),
     "capuz": ("Capuz", r"(?<!moletom com )(?<!moletom de )(?<!casaco com )(?<!jaqueta com )"
               r"(?:capuz(?:es)?(?! (?:de )?ninja)|hood)|encapuzad[oa]s?|hooded", [
         Shape(_soft((0.036, 0.038), (0.034, 0.080), (0.010, 0.116), (-0.034, 0.136), (-0.088, 0.134),
@@ -250,7 +262,7 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 }
 # From the nose joint to the painted eye of each body, ahead and up, in body heights.
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
-_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "quepe": 0.046,
+_HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "bone_virado": 0.046, "quepe": 0.046,
          "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046,
          "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
@@ -276,8 +288,10 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
             found.remove("chapeu")
     if "capuz" in found:  # one thing on the head: a wizard with a hood goes without the hat
         found = [name for name in found if name == "capuz" or name not in _HATS]
+    if "bone_virado" in found and "bone" in found:
+        found.remove("bone")
     own = [name for name in found if name in _OF_A_TRADE]
-    if own and {"elmo", "chapeu", "bone", "capacete_espacial"} & set(found):
+    if own and {"elmo", "chapeu", "bone", "bone_virado", "capacete_espacial"} & set(found):
         found = [name for name in found if name not in own]  # the text gives the head something else
     return found
 

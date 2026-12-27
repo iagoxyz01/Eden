@@ -7,6 +7,9 @@
   virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
 - Briga de rua: a gangue agarra por trás e atira garrafas, o herói se solta com golpes, e barris, caixas e cones quebram
   e soltam comida ou uma arma. Os inimigos gerados para esse jogo ganharam os movimentos `grab_hold` e `toss`.
+- Personagens de rua em anime: cassetete, corrente, cutelo e soco inglês; avental, calça camuflada, boné virado, jaqueta
+  de couro, colete jeans e chapéu na cor do terno. Na briga de rua, quem não tem roupa no pedido sai com roupa de rua.
+  O elenco ganhou skatista, policial corrupto, açougueiro e lutadora de rua.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,

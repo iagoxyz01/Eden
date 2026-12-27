@@ -358,14 +358,23 @@ def _trousers_below(
     legs: np.ndarray,
 ) -> None:
     """What was made under the sash in the colour of the jacket turns into trousers, in place."""
-    if sash is None or legs.sum() < 200:
+    if legs.sum() < 200:
         return
     seen = drawing.image[legs][:, :3].astype(np.float32)
     level = seen.max(-1)
     trousers = np.median(seen[level >= np.median(level)], 0)
     if np.abs(trousers - jacket).max() < 25:
         return
-    below = made & (out[..., 3] > 0) & ~sash.above & ~sash.band
+    below = made & (out[..., 3] > 0)
+    if sash is not None:
+        below &= ~sash.above & ~sash.band
+    else:  # a hand hides it: what hangs below the hips is no jacket
+        y, x = np.mgrid[: below.shape[0], : below.shape[1]]
+        neck, right, left = (np.array(_spot(drawing, drawing.joints[n]))
+                             for n in ("neck", "hip_r", "hip_l"))
+        hips = (right + left) / 2
+        way = (neck - hips) / max(float(np.hypot(*(neck - hips))), 1.0)
+        below &= (x - hips[0]) * way[0] + (y - hips[1]) * way[1] < 0
     rgb = out[..., :3].astype(np.float32)
     light = rgb.max(-1, keepdims=True) / 255
 
@@ -549,7 +558,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     else:  # a jacket has no window where an arm was, nor a step in its side
         full = out[..., 3] > 0
         open_ = ~full
-        pin = arms & _enclosed(full)
+        pin = arms & enclosed(full)
         notch = closed(full, 2 * round(0.025 * drawing.scale) + 1) & open_ & arms
         pin |= notch & (under == names.index(TORSO) + 1)
         if pin.any():
@@ -1074,10 +1083,10 @@ def cut_part(image: Rgba, mask: np.ndarray) -> Rgba:
 
 def _pinholes(mask: np.ndarray, side: int) -> np.ndarray:
     """The holes with the body all around them that are narrower than ``side``."""
-    return np.asarray(closed(mask, side) & _enclosed(mask))
+    return np.asarray(closed(mask, side) & enclosed(mask))
 
 
-def _enclosed(mask: np.ndarray) -> np.ndarray:
+def enclosed(mask: np.ndarray) -> np.ndarray:
     """What the mask goes all the way around."""
     marks, _ = pieces(~np.pad(mask, 1))
     return np.asarray((marks > 0) & (marks != marks[0, 0]))[1:-1, 1:-1]
