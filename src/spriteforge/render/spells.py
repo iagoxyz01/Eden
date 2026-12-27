@@ -361,7 +361,7 @@ SPELLS: list[tuple[str, str, str, bool, Spell]] = [
     ("splash", r"respingo|jato d.?agua|\bagua|\bonda d.?agua|mergulho|splash|\bwater", "#4fa8f0", False,
      splash),
     ("ice", r"\bgelo|congel|\bice\b|freez|frost", "#7fd4f8", False, ice),
-    ("poison", r"veneno|toxic|\bacido|poison|\bacid\b", "#7ac943", True, poison),
+    ("poison", r"veneno|envenen|toxic|\bacido|poison|\bacid\b", "#7ac943", True, poison),
     ("snowfall", r"\bneve|nevasca|\bsnow|blizzard", "#cfe6fa", True, snowfall),
     ("rain", r"\bchuva|tempestade|\brain\b", "#5f9fe0", True, rain),
     ("hearts", r"coracao|coracoes|\bamor\b|\bhearts?\b|\blove", "#f0507a", True, hearts),

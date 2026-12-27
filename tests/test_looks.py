@@ -189,6 +189,31 @@ def test_an_animal_without_a_trade_keeps_its_four_legs(prompt: str) -> None:
         "quadruped", "cat", "dog", "lion", "bear", "rabbit")
 
 
+@pytest.mark.parametrize(("prompt", "wings", "headgear", "extras"), [
+    ("fada com varinha", "butterfly", "none", []), ("anjo com espada", "feather", "none", []),
+    ("cangaceiro com espingarda", "none", "cangaceiro_hat", ["scarf"]),
+    ("menino de roupa rasgada", "none", "none", ["torn"]),
+    ("vovó com guarda-chuva", "none", "none", ["glasses", "shawl"]),
+    ("vovô com bengala", "none", "none", ["glasses"])])
+def test_what_makes_them_known_at_a_glance(
+    prompt: str, wings: str, headgear: str, extras: list[str],
+) -> None:
+    made = design_from_prompt(prompt, 1)
+    assert (made.appearance.wings, made.equipment.headgear, made.appearance.extras) == (
+        wings, headgear, extras)
+
+
+def test_women_of_a_trade_or_a_kind_do_not_get_the_hair_of_the_man() -> None:
+    for prompt in ("médica com seringa", "mulher zumbi", "vampira", "vovó"):
+        assert design_from_prompt(prompt, 1).appearance.hair not in ("short", "spiky", "none")
+
+
+def test_a_laser_gun_shoots_light() -> None:
+    laser, powder = (design_from_prompt(p, 1).appearance.materials
+                     for p in ("astronauta com pistola laser", "policial com pistola"))
+    assert "flame" in laser and "flame" not in powder
+
+
 @pytest.mark.parametrize(("prompt", "face"), [
     ("sapo ninja", "frog"), ("sapo mago com cajado", "frog"), ("tartaruga ninja com nunchaku", "turtle"),
     ("tartaruga guerreira com espada", "turtle")])
@@ -370,7 +395,7 @@ def test_what_the_text_puts_in_the_hands(text: str, slot: str, value: str) -> No
     ("bárbara com machado", "beard", False),
     ("bárbaro com machado", "beard", True), ("boneca assombrada", "hair", "twintails"),
     ("DJ", "extras", ["headphones"]), ("pirata com perna de pau", "extras", ["peg_leg"]),
-    ("zumbi sem braço", "extras", ["one_arm"]), ("nadadora", "outfit", "swimsuit"),
+    ("zumbi sem braço", "extras", ["torn", "one_arm"]), ("nadadora", "outfit", "swimsuit"),
     ("mulher de biquíni", "outfit", "swimsuit"), ("nadador", "outfit", "bare"),
     ("harpia", "wings", "feather"), ("cavaleiro da morte", "outfit", "armor"),
     ("pirata com papagaio no ombro", "rig", "humanoid"), ("elemental de gelo", "rig", "elemental"),

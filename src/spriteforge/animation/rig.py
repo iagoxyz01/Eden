@@ -324,6 +324,14 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         elif gear.off_hand == "pistol":
             p.update({"arm_l": p["arm_l"] * (1 - aim) + p["aim"] * aim,
                       "elbow_l": p["elbow_l"] * (1 - aim), "arm_l_out": p["arm_l_out"] * (1 - aim)})
+    upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
+        abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
+    if upright and spec.view.kind != "side" and p["stow"] <= 0.5:
+        # Seen sideways, a pole beside the hip is lost against the body: the hand goes in front of it.
+        ahead = float(np.clip((55 - abs(p["arm_r"])) / 25, 0, 1))
+        p = {**p, "arm_r": p["arm_r"] * (1 - 0.7 * ahead) + 62 * ahead,
+             "elbow_r": p["elbow_r"] * (1 - ahead) + 26 * ahead,
+             "arm_r_out": p["arm_r_out"] + 4 * ahead}
     if gear.off_hand in SHOWN and gear.weapon not in ("lute", *BOWS, *GUNS):
         up, bend, out = SHOWN[gear.off_hand]  # the arm that shows a thing hardly swings
         p = {**p, "arm_l": up + 0.12 * p["arm_l"], "elbow_l": bend, "arm_l_out": out}
@@ -360,8 +368,6 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
     hand_r, frame_r = hands["r"]
     hand_l, frame_l = hands["l"]
     held_from = len(s.prims)
-    upright = (gear.weapon == "halberd" or (gear.weapon == "spear" and spec.view.kind != "side")) and (
-        abs(p["arm_r"]) < 55 and p["draw"] < 0.05)
     stowed = p["stow"] > 0.5 and gear.weapon not in ("none", "arm_cannon", "arm_blade")
     if stowed:
         back = neck + chest_frame @ vec(0.05, -torso_len * 0.30, -deep * 1.25)
@@ -380,12 +386,13 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         # The wrist tilts items outwards so that they stay readable from the front.
         grip = frame_r @ rot_z(-16) @ rot_x(-p["wrist"])
         if upright:
-            grip = chest_frame @ rot_z(5) @ rot_x(184)  # at rest it stands beside its guard
+            grip = chest_frame @ rot_z(5) @ rot_x(184 if spec.view.kind == "side" else 199)  # at rest
         if gear.weapon in ("halberd", "axe", "hammer", "pickaxe", "scythe", "hoe", "racket"):
             grip = grip @ rot_y(55)  # turn wide heads so that no view sees them edge-on
         if gear.weapon == "arm_blade":
             grip = frame_r  # it goes on where the forearm ends
-        add_weapon(s, gear.weapon, hand_r, grip, p["draw"])
+        low = 0.11 if upright and spec.view.kind != "side" else 0.0  # no taller than it was
+        add_weapon(s, gear.weapon, hand_r - chest_frame @ vec(0, low, 0), grip, p["draw"])
     if "enchanted" in look.extras and gear.weapon != "none":
         enchant(s, p["sway"], look.materials.get("enchant") == "#ff8a2e")
     length = min(1.0, b.weapon_length * (1.25 if upright else 1))

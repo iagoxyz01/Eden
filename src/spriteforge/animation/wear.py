@@ -123,6 +123,19 @@ def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None
                    "headgear", f"horn{sign}")  # forward too, so that they show from the side
             s.tube(at(sign * 1.62, 0.78, 0.30), at(sign * 1.66, 1.62, 0.62), r * 0.22, r * 0.04, "bone",
                    "headgear", f"horn{sign}")
+    elif kind == "cangaceiro_hat":  # leather, the brim turned up in front and behind like a half moon
+        s.ellipsoid(at(0, 0.66, -0.12), (r * 0.98, r * 0.56, r * 0.98), "hat", "headgear", back, "crown")
+        for a in np.linspace(-90, 90, 13):
+            across, high = float(np.sin(np.radians(a))), float(np.cos(np.radians(a)))
+            for sign, tall in ((1, 0.44), (-1, 0.26)):
+                s.ellipsoid(at(1.30 * across, 0.62 + tall * high, -0.12 + sign * 0.96 * high ** 0.5),
+                            (r * 0.25, r * (0.22 + tall * high), r * 0.15), "hat", "headgear",
+                            back @ rot_x(sign * 10), f"flap{sign}")
+        for side, up in ((0.0, 0.98), (-0.60, 0.80), (0.60, 0.80)):  # the stars sewn on the front
+            s.ellipsoid(at(side, up, 1.04), (r * 0.17, r * 0.17, r * 0.13), "gold", "headgear", back,
+                        f"star{side}")
+        s.ellipsoid(at(0, 0.42, -0.10), (r * 1.08, r * 0.12, r * 1.08), "leather", "headgear", back,
+                    "band")
     elif kind == "top_hat":
         s.ellipsoid(at(0, 0.60, -0.14), (r * 1.34, r * 0.10, r * 1.28), "hat", "headgear", back, "brim",
                     (0.3, 1, 0.3))
@@ -402,6 +415,13 @@ def add_extras(
                         f, f"lens{sign}")
             s.tube(at(sign * 0.66, -0.08, 0.72), at(sign * 1.0, -0.04, -0.05), r * 0.06, r * 0.06,
                    "outline", "headgear", "frame")
+    if "torn" in extras:  # the skin shows through the holes, and the hem hangs in rags
+        holes = ((0.45, -0.075, 0.80, 0.42, 0.040), (-0.45, -0.185, 0.80, 0.42, 0.034),
+                 (0.84, -0.200, 0.05, 0.30, 0.048), (-0.84, -0.115, 0.05, 0.30, 0.044),
+                 (0.25, -0.120, -0.80, 0.46, 0.040))
+        for i, (x, y, z, w, h) in enumerate(holes):
+            s.ellipsoid(neck + chest @ vec(x * wide, y, z * deep), (wide * w, h, deep * 0.44), "skin",
+                        "body", chest @ rot_z(24 - 17 * i), f"hole{i}")
     if "eyepatch" in extras:
         s.ellipsoid(at(-0.40, -0.12, 0.90), (r * 0.27, r * 0.29, r * 0.14), "outline", "headgear", f,
                     "patch")
@@ -531,6 +551,19 @@ def add_extras(
 def add_wings(s: Scene, kind: str, neck: Vec, frame: Vec, deep: float, p: Pose) -> None:
     """Folded beside the back when still; they open with the pose."""
     lift = p["wing"] * 0.5 + abs(p["sway"]) * 0.4
+    if kind == "butterfly":  # two pairs of thin round wings with a pale heart, shut and open again
+        for sign in (-1, 1):
+            w = frame @ rot_y(sign * (52 - lift))
+            root = neck + frame @ vec(sign * 0.03, -0.09, -deep * 1.0)
+            for name, out, high, long, wide, tilt in (("fore", 0.165, 0.110, 0.180, 0.092, 36),
+                                                      ("rear", 0.115, -0.090, 0.125, 0.074, -34)):
+                turn = w @ rot_z(sign * tilt)
+                at = root + w @ vec(sign * out, high, -0.02)
+                layer = f"wing_{'l' if sign > 0 else 'r'}"
+                s.ellipsoid(at, (long, wide, 0.014), "wing", layer, turn, layer + name)
+                s.ellipsoid(at + turn @ vec(sign * 0.045, 0, 0), (long * 0.48, wide * 0.52, 0.020),
+                            "eye_white", layer, turn, layer + name + "heart")
+        return
     for sign in (-1, 1):
         w = frame @ rot_y(sign * 34) @ rot_z(sign * (8 + lift))
         root = neck + frame @ vec(sign * 0.045, -0.07, -deep * 0.95)

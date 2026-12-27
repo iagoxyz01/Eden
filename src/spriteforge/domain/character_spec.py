@@ -49,12 +49,12 @@ Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apro
                 "parrot", "headless", "headphones", "peg_leg", "one_arm",
                 "one_leg", "back_feet", "fins", "top", "pipe", "obi", "shawl", "shorts", "sandals",
                 "tutu", "crutches", "shell", "fox_tails", "veil", "jetpack", "air_tank",
-                "ghillie", "cyborg", "torn_cape", "enchanted", "crawl"]
+                "ghillie", "cyborg", "torn_cape", "torn", "enchanted", "crawl"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
     "space_helmet", "police_cap", "nurse_cap", "antlers", "feathers", "beanie", "jester_hat",
-    "top_hat",
+    "top_hat", "cangaceiro_hat",
 ]
 Weapon = Literal[
     "none", "sword", "axe", "hammer", "dagger", "spear", "staff", "bow", "pickaxe", "pistol", "rifle",
@@ -112,7 +112,7 @@ class Appearance(SpecModel):
     skeletal: bool = False
     outfit: Outfit = "tunic"
     face: Face = Field(default="human", description="Head of an animal on a human body")
-    wings: Literal["none", "feather", "bat"] = "none"
+    wings: Literal["none", "feather", "bat", "butterfly"] = "none"
     extras: list[Extra] = Field(default_factory=list, max_length=4)
     materials: dict[str, str] = Field(default_factory=dict, description="material -> base hex")
 

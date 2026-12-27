@@ -262,6 +262,19 @@ def _background(request: GenerationRequest, seed: int, refiner: Refiner | None) 
 
 
 MATERIAL_WORDS = [
+    ("cracked", ("terra rachada", "terra seca", "chao rachado", "chao seco", "sertao", "cracked")),
+    ("ash", ("cinzas", "terra queimada", "carvao", "vulcanic", "ashes", "volcanic", "burnt")),
+    ("gravel", ("cascalho", "brita", "pedrinhas", "gravel", "pebbles")),
+    ("crystal", ("cristal", "cristais", "ametista", "crystal")),
+    ("candy", ("doces", "de doce", "glace", "chiclete", "candy", "icing")),
+    ("tatami", ("tatame", "tatami", "dojo")),
+    ("hexes", ("hexagon", "futurist", "ficcao cientifica", "sci-fi", "sci fi", "cyberpunk", "neon")),
+    ("circuit", ("circuito eletr", "placa de circuito", "chip", "circuit")),
+    ("bones", ("ossos", "caveiras", "ossada", "bones", "skulls")),
+    ("flowers", ("flores", "florid", "flowers")),
+    ("gold", ("moedas", "tesouro", "ouro", "gold", "treasure")),
+    ("coral", ("coral", "corais", "recife", "fundo do mar", "reef")),
+    ("blood", ("sangue", "blood")), ("acid", ("acido", "toxic", "radioativ", "gosma", "acid", "slime")),
     ("swamp", ("pantano", "brejo", "agua suja", "swamp", "marsh")), ("mud", ("lama", "lodo", "mud ")),
     ("moss", ("musgo", "ruinas", "moss", "ruins")),
     ("gloom", ("grama roxa", "grama escura", "assombrad", "sombri", "haunted", "gloom")),
@@ -294,8 +307,13 @@ def tileset_from_prompt(prompt: str, seed: int, tile_size: int) -> TilesetSpec:
     # Two names of one ground: "piso de mármore", "pedra com musgo", "grama roxa", "água suja".
     for words, general in ((r"(?:piso|floor) (?:de|of) (?!masmorra|laje)", "floor"),
                            (r"pedras? com musgo", "stone"),
-                           (r"grama (?:roxa|escura|assombrada|sombria)", "grass"), (r"agua suja",
-                                                                                    "water")):
+                           (r"grama (?:roxa|escura|assombrada|sombria)", "grass"),
+                           (r"agua suja", "water"),
+                           (r"terra (?:rachada|seca|queimada)", "dirt"), (r"fundo do mar", "water"),
+                           (r"(?:grama|relva|gramado) (?:com|cheia)[^,]*flor|grama florida",
+                            "grass"),
+                           (r"placa de circuito", "metal"), (r"areia vulcanica", "sand"),
+                           (r"(?:pedra|rocha) vulcanica", "stone")):
         if len(order) > 1 and general in order and re.search(words, text):
             order.remove(general)
     top = order[0] if order else "grass"

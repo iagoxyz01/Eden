@@ -705,7 +705,8 @@ def design_from_prompt(
     ``tall`` and ``weapon_hint`` come from a game genre and yield to what the text says.
     ``creatures`` off keeps to two legs, for fighters, whose animals stand like people.
     """
-    text = fix_typos(prompt)
+    # Without its accent "vovó" is the same word as "vovô".
+    text = fix_typos(re.sub(r"(?i)\b(vov|av)ó\b", r"\1ó senhora", prompt))
     text = looks.plain(text) if creatures else looks.skinned(text)
     mount, coat = looks.mount(text) if creatures else "none", None
     if mount in ("horse", "wolf", "broom"):
@@ -937,9 +938,14 @@ def design_from_prompt(
             off_hand = _pick(looks.HELD, text) or "none"
             if _pick(looks.SHOWN, text) and not (_pick(WEAPON_WORDS, text) or fine.get("weapon")):
                 weapon = "none"  # an angel with a harp has put the sword away
-        if _pick(HAIR_WORDS, text) is None and not ({"hair"} & {*fine, *usual, *preset}) and (
+        given = {preset.get("hair", "short"), usual.get("hair", "short")}
+        if _pick(HAIR_WORDS, text) is None and "hair" not in fine and given == {"short"} and (
                 looks.feminine(text)):
             hair = ("long", "ponytail", "long", "bun", "braid")[seed % 5]
+    if weapon in ("pistol", "rifle", "arm_cannon", "bazooka") and re.search(
+            r"\blaser|\bplasma|ray ?gun|blaster", text):
+        beam = bound.get("weapon", "#35c8f0")
+        materials.update({"flame": beam, "flame_core": "#eafcff"})  # light, and not burnt powder
     power_in = looks.enchantment(text) if person and weapon != "none" else None
     if power_in:
         materials.update(enchant=power_in, slash=power_in)

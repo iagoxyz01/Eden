@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from spriteforge.domain.prompt import normalise
 from spriteforge.pixel.color import parse_hex, ramp
+from spriteforge.render import scapes
 from spriteforge.render.noise import periodic_noise
 from spriteforge.render.vistas import LAND, PLACES, VISTAS, draw_layer
 
@@ -17,6 +18,7 @@ Rgba = NDArray[np.uint8]
 Floats = NDArray[np.float64]
 # sky (top to horizon), silhouettes (far to near), what stands on them
 THEMES: list[tuple[str, str, Theme]] = [
+    *scapes.FIRST,
     *PLACES,
     ("night", r"noite|noturn|night|lua\b|moon",
      (["#0d1030", "#1a1d4a", "#2c2f66", "#454a86"], ["#3a4180", "#28305e", "#171c3c"], "pines")),
@@ -34,6 +36,7 @@ THEMES: list[tuple[str, str, Theme]] = [
      (["#3a2a62", "#8a3f74", "#dd6a5c", "#f8b45e"], ["#8a4a72", "#5a3260", "#331f45"], "pines")),
     ("space", r"espaco|espacial|galaxia|\bspace|galaxy|nebulosa",
      (["#0a0a1e", "#120f30", "#1d1544", "#2a1c58"], ["#4a3a86", "#6a4a8c", "#5c5670"], "stars")),
+    *scapes.LAST,
     ("forest", r"floresta|bosque|forest|campo|montanha|mountain|field|colina|hill",
      (["#4f9fd6", "#7fc0e2", "#aedcea", "#dbf0e4"], ["#7fb0b8", "#4d8c74", "#3f7f45"], "woods")),
 ]
@@ -41,7 +44,7 @@ BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 
 
 HOURS = ("night", "sunset")
-CLOSED = ("sea", "cave", "space")  # places that keep their own light
+CLOSED = ("sea", "cave", "space", *scapes.CLOSED)  # places that keep their own light
 
 
 def find_theme(prompt: str) -> tuple[str, Theme, bool]:
@@ -252,7 +255,7 @@ def background_layers(
     sky, hills, kind = theme
     back = _sky(sky, w, h, kind, rng)
     dark = sum(parse_hex(sky[0])) < 160
-    if kind not in ("spikes", "sea"):
+    if kind not in ("spikes", "sea", *scapes.OWN_SKY):
         x, y, r = w * 0.74, h * 0.22, h * (0.085 if dark else 0.075)
         glow = np.array(parse_hex(sky[-1]), float)
         disc = np.array([246, 240, 214] if dark else [255, 246, 200], float)
