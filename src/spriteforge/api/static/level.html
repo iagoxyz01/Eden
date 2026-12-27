@@ -127,6 +127,7 @@ const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 /* ---- the world ---- */
 let g; // everything that changes during a game
 const wrap = c => MODE === "run" ? ((c % COLS) + COLS) % COLS : c;
+const SCENERY = LEVEL.scenery.map(s => ({ ...s, clip: new Clip(THINGS[s.thing]) }));
 const sign = (c, r) => (r < 0 || r >= LEVEL.rows ? " " : LEVEL.cells[r][wrap(c)] ?? " ");
 const ground = (c, r) => sign(c, r) === "#";
 /* A thin ledge lets the hero jump through it from below. */
@@ -448,6 +449,7 @@ function draw() {
   ctx.save(); ctx.translate(shake - cam, 0);
   const first = Math.floor(cam / T) - 2, last = first + W / T + 4;
   for (let c = first; c <= last; c++) for (let r = 0; r < LEVEL.rows; r++) if (sign(c, r) === "t") still("decor", c, r);
+  for (const s of SCENERY) for (let x = s.x + Math.floor((cam - 99 - s.x) / WIDE + 1) * WIDE; x < cam + W + 99; x += WIDE) s.clip.draw(x, s.y);
   if (PICTURES.ground) {
     for (let c = first; c <= last; c++) { // a hole goes dark, so it is not taken for a floor
       if (!ground(c, 6)) for (let k = 0; k < 4; k++) { ctx.fillStyle = "rgba(10, 8, 20, .38)"; ctx.fillRect(c * T, 6 * T + 4 + k * 14, T, H); }
