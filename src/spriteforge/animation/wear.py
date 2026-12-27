@@ -118,9 +118,9 @@ def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None
         s.ellipsoid(at(0, 0.46, -0.12), (r * 1.17, r * 0.12, r * 1.08), "gold", "headgear", f, "band")
         s.box(at(0, 0.12, 1.00), (r * 0.08, r * 0.24, r * 0.08), "gold", "headgear", f, "nose")
         for sign in (-1, 1):
-            s.tube(at(sign * 1.02, 0.48, 0), at(sign * 1.62, 0.72, 0.05), r * 0.26, r * 0.20, "bone",
-                   "headgear", f"horn{sign}")
-            s.tube(at(sign * 1.62, 0.72, 0.05), at(sign * 1.74, 1.40, 0.12), r * 0.20, r * 0.04, "bone",
+            s.tube(at(sign * 1.02, 0.48, 0), at(sign * 1.62, 0.78, 0.30), r * 0.28, r * 0.22, "bone",
+                   "headgear", f"horn{sign}")  # forward too, so that they show from the side
+            s.tube(at(sign * 1.62, 0.78, 0.30), at(sign * 1.66, 1.62, 0.62), r * 0.22, r * 0.04, "bone",
                    "headgear", f"horn{sign}")
     elif kind == "chef_hat":
         s.ellipsoid(at(0, 0.62, -0.10), (r * 0.96, r * 0.42, r * 0.92), "eye_white", "headgear", back,
@@ -225,6 +225,32 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
                    "head", f"inner{sign}")
             s.ellipsoid(at(sign * 0.92, -0.34, 0.10), (r * 0.30, r * 0.40, r * 0.36), "skin", "head", f,
                         f"cheek{sign}")
+    elif kind in ("bear", "lion", "mouse", "rabbit"):
+        long = {"bear": 0.50, "lion": 0.54, "mouse": 0.62, "rabbit": 0.34}[kind]
+        thick = 0.30 if kind in ("mouse", "rabbit") else 0.46
+        s.ellipsoid(at(0, -0.36, 0.56 + long * 0.42), (r * thick, r * thick * 0.72, r * long), "belly",
+                    "head", f, "muzzle")
+        s.ellipsoid(at(0, -0.22, 0.60 + long * 1.38), (r * 0.15, r * 0.12, r * 0.10), "outline", "head",
+                    f, "nose")
+        for sign in (-1, 1):
+            if kind == "rabbit":  # tall, and swept back so that the pair shows from the side
+                s.tube(at(sign * 0.36, 0.72, -0.05), at(sign * 0.52, 1.95, -0.30 - 0.22 * sign),
+                       r * 0.25, r * 0.15, "skin", "head", f"ear{sign}")
+                s.tube(at(sign * 0.38, 0.86, 0.14), at(sign * 0.52, 1.80, -0.10 - 0.22 * sign), r * 0.13,
+                       r * 0.08, "belly", "head", f"inner{sign}")
+                continue
+            size: float = {"bear": 0.33, "lion": 0.27, "mouse": 0.56}[kind]
+            x, y = (0.92, 0.88) if kind == "mouse" else (0.70, 0.82)
+            s.ellipsoid(at(sign * x, y, -0.10), (r * size, r * size, r * 0.22), "skin", "head",
+                        f @ rot_y(sign * 38), f"ear{sign}")
+            s.ellipsoid(at(sign * x, y, 0.06), (r * size * 0.62, r * size * 0.62, r * 0.16), "belly",
+                        "head", f @ rot_y(sign * 38), f"inner{sign}")
+        if kind == "lion":
+            for i in range(14):
+                around = i * 2 * np.pi / 14
+                s.ellipsoid(at(1.02 * np.sin(around), 0.02 + 1.02 * np.cos(around), -0.22),
+                            (r * 0.36, r * 0.36, r * 0.40), "hair", "hair", f, f"mane{i}")
+            s.ellipsoid(at(0, -0.06, -0.52), (r * 1.10, r * 1.16, r * 0.74), "hair", "hair", f, "mane")
     elif kind == "pig":
         s.tube(at(0, -0.30, 0.70), at(0, -0.30, 1.24), r * 0.40, r * 0.36, "belly", "head", "muzzle")
         for sign in (-1, 1):
