@@ -15,7 +15,7 @@ from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import camouflage, follow, headgear, kit, links, marks, outfit, torso
+from spriteforge.fighter import camouflage, clothes, follow, headgear, kit, links, marks, outfit, torso
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
@@ -300,6 +300,9 @@ def test_tamers_summoners_and_pharaohs_are_read_from_the_text() -> None:
         dressed = outfit.fuller(text)
         assert headgear.gear_of(dressed) == ["nemes"] and "saia branca" in dressed
     assert headgear.gear_of("faraó com coroa") != ["nemes"]
+    bandit = "bandoleiro mascarado com pistola"
+    worn = clothes.pieces_of(bandit, dict(design_from_prompt(bandit, 1).appearance.materials))
+    assert "eyemask" in worn and "mask" not in worn
     assert physique_of("cleópatra").name == "feminino" != physique_of("faraó").name
 
 
