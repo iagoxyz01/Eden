@@ -188,10 +188,10 @@ function brawl() {
   for (let x = 700, n = 0; names.length && x < length; x += 520, n += 1) {
     things.push({ name: names[n % names.length], x, y: horizon + 44 + (n % 2) * 14 });
   }
-  const LIGHT = ["barril", "caixa", "cone"], flying = [], found = []; // what can be lifted, what is in the air, what lies there
+  const LIGHT = ["barril", "caixa", "cone"], flying = [], found = [], shards = []; // what can be lifted, what is in the air, what lies there
   const arms = [...new Set(Object.keys(hero.c.map).map((n) => /^idle_(.+)$/.exec(n)?.[1]).filter(Boolean))];
   arms.slice(0, 3).forEach((arm, i) => found.push({ arm, x: 520 + i * 1150, y: 610 + i * 20 }));
-  let camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
+  let drops = 0, camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
   const size = (y) => 250 * (.86 + .24 * (y - horizon) / (near - horizon));
   const waves = [2, 3, 3].map((n, w) => Array.from({ length: n }, (_, i) => mobs[(w * 2 + i) % Math.max(1, mobs.length)] ?? foes()[0]));
   waves.push([bosses[0] ?? foes()[0], mobs[0]].filter(Boolean));
@@ -219,6 +219,7 @@ function brawl() {
     const back = (from.x - to.x) * to.face < 0 && to.has("hit_back"), way = Math.sign(to.x - from.x) || from.face;
     if (from.arm && (from.uses -= 1) <= 0) from.arm = null; // the pipe is bent
     let_go(to);
+    if (to.captor && !big) { to.health -= power; to.flash = .1; shake = 4; impact(to.x, to.y - size(to.y) * .62, power, "#ff8d80"); if (to.alive) return; to.health += power; }
     to.health -= power; to.flash = .1; if (!back || big) to.face = -way; stop = big ? .09 : .05; shake = big ? 9 : 4;
     impact(to.x, to.y - to.up - size(to.y) * .62, power, from === hero ? "#ffe9a8" : "#ff8d80");
     if (from === hero) { mana = Math.min(100, mana + 8); tally += 1; tallyT = 1.6; }
@@ -269,12 +270,44 @@ function brawl() {
       if (it.t) { it.x += it.vx * dt; it.rise -= 1500 * dt; it.up += it.rise * dt; it.spin += dt * 9; }
       for (const p of people) if (p.side !== it.by.side && p.alive && !it.struck.has(p) && Math.abs(p.x - who.x) < 62 && Math.abs(p.y - who.y) < 50 && who.up < 210) {
         it.struck.add(p); hurt(p, it.by, true); if (it.t) it.up = -1; }
-      if (it.t && it.up <= 0) { impact(it.x, it.y - 30, 0, "#d8a45c"); flying.splice(i, 1);
-        if (it.t.name !== "cone" && art.food) found.push({ x: it.x, y: it.y }); }
+      if (it.t && it.up <= 0) { impact(it.x, it.y - 30, 0, it.t.name === "garrafa" ? "#8fe0a0" : "#d8a45c"); flying.splice(i, 1);
+        if (it.t.name !== "garrafa") broken({ name: it.t.name, x: it.x, y: it.y }); }
       else if (it.body && it.body.up <= 0) flying.splice(i, 1);
     }
   }
+  /** Somebody holds the hero from behind: every key pressed helps to get loose. */
+  function caught(dt) {
+    const p = hero.captor, free = !p.alive || p.anim !== "grab_hold" || !hero.alive;
+    if (!free) {
+      hero.pull += [...pressed].filter((k) => k !== "d").length; p.hug -= dt;
+      p.x = hero.x - hero.face * 34; p.y = hero.y - 1; p.face = hero.face;
+      if (hero.pull < 7 && p.hug > 0) return true;
+    }
+    hero.captor = null; hero.busy = false; if (p.anim === "grab_hold") { p.busy = false; p.play("idle"); } p.wait = 2;
+    if (!hero.alive) return true;
+    if (!free && hero.pull >= 7) { hero.face = -hero.face; hero.play(["break_free", "back_attack", "attack"], true); hero.struck.add(p); hero.face = -hero.face; hurt(p, hero, true); }
+    else hero.play("idle");
+    return true;
+  }
+  /** A blow also breaks the light things that stand in its way. */
+  function smash() {
+    const f = hero.frame; if (!hero.busy || hero.load || f.s !== "active") return;
+    const reach = Math.max(70, f.hit ? (f.hit[2] - f.px) * size(hero.y) / hero.c.size : 0) + 14;
+    for (const t of things.filter((t) => LIGHT.includes(t.name) && Math.abs(t.y - hero.y) < 46 && !hero.struck.has(t))) {
+      const dx = (t.x - hero.x) * hero.face; if (dx < -20 || dx > reach) continue;
+      hero.struck.add(t); t.dents = (t.dents ?? 0) + (hero.heavy ? 2 : 1); shake = 4; stop = .04; impact(t.x, t.y - 45, 0, "#d8a45c");
+      if (t.dents >= 2) { things.splice(things.indexOf(t), 1); broken(t); }
+    }
+  }
+  function broken(t) {
+    for (let i = 0; i < 9; i += 1) shards.push({ x: t.x, y: t.y, up: 20 + Math.random() * 60, rise: 180 + Math.random() * 260, vx: (Math.random() - .5) * 420,
+      turn: Math.random() * 6, life: 1.4, w: 12 + Math.random() * 20, colour: t.name === "cone" ? "#ee7a2c" : t.name === "caixa" ? "#c08a4e" : "#a35a34" });
+    if (t.name === "cone") return;
+    drops += 1; // the same order every time: food, a pipe or a bottle, food...
+    if (drops % 2 === 0 && arms.length) found.push({ arm: arms[(drops / 2) % arms.length], x: t.x, y: t.y + 24 }); else if (art.food) found.push({ x: t.x, y: t.y + 24 });
+  }
   function control(dt) {
+    if (hero.captor) { caught(dt); return; }
     let dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
     if (["knockdown", "lying"].includes(hero.anim)) hero.angry ||= pressed.has("a"); // it gets up with a kick
     if (!hero.busy && hero.up <= 0) {
@@ -328,6 +361,11 @@ function brawl() {
     }
     if (boss_ && p.has("charge") && gap > 260 && gap < 760 && Math.abs(dy) < 26 && p.wait <= 0) {
       p.heavy = true; p.play("charge", true); p.wait = 1.6; return; }
+    const back = (p.x - hero.x) * hero.face < 0;
+    if (back && gap < 86 && Math.abs(dy) < 20 && p.wait <= 0 && p.has("grab_hold") && !hero.captor && hero.up <= 0 && !hero.load && !hero.hold && hero.alive
+      && ["idle", "walk", "block", "hurt", "hit_low"].includes(hero.anim) && p.c.role !== "boss" && Math.random() < .5) {
+      p.play("grab_hold", true); p.hug = 2.6; hero.play(["grabbed", "hurt"], true); hero.captor = p; hero.pull = 0; hero.vx = 0; return; }
+    if (gap > (rank < 2 ? 330 : 180) && gap < 640 && p.x > camera + 30 && p.x < camera + W - 30 && p.has("toss") && p.wait <= 0 && hero.alive) { p.tossed = false; p.play("toss", true); p.wait = 3 + Math.random() * 3; return; }
     if (rank < 2 && gap < 125 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
       const boss = p.c.role === "boss";
       p.heavy = boss ? Math.random() < .5 : Math.random() < .22;
@@ -349,6 +387,8 @@ function brawl() {
         if (p !== hero) think(p, dt);
         p.tick(dt); if (!(p === hero && hero.hold)) strike(p);
         if (p.anim === "charge" && p.frame.s === "active") p.vx = p.face * 560;
+        if (p.anim === "toss" && p.busy && !p.tossed && p.frame.s === "active") { p.tossed = true; const far = Math.abs(hero.x - p.x), time = .75;
+          flying.push({ t: { name: "garrafa" }, x: p.x + p.face * 30, y: hero.y, up: size(p.y) * .85, rise: 1500 * time / 2 - size(p.y) * .85 / time, vx: p.face * far / time, spin: 0, by: p, struck: new Set() }); }
         const wall = p.x < camera - 40 || p.x > camera + W - 50;
         if (p !== hero && wall && Math.abs(p.vx) > 260 && p.busy && p.alive && p.has("wall_hit") && p.anim !== "wall_hit" && p.anim !== "charge") {
           p.face = Math.sign(p.vx); p.x = clamp(p.x, camera - 30, camera + W - 60); p.vx = p.up = p.rise = 0; p.play("wall_hit", true); shake = 7; }
@@ -360,7 +400,9 @@ function brawl() {
           p.play([...(p.angry ? ["get_up_attack"] : []), "get_up", "idle"], true); p.heavy = true; p.angry = false; }
         if (!p.alive && p.over && p !== hero) p.gone += dt;
       }
-      carry(dt);
+      carry(dt); if (hero.alive) smash();
+      for (const s of shards) { s.x += s.vx * dt; s.rise -= 1300 * dt; s.up += s.rise * dt; s.life -= dt; if (s.up < 0) { s.up = 0; s.rise *= -.35; s.vx *= .5; } else if (s.up > 1) s.turn += dt * 9; }
+      for (let i = shards.length; i--;) if (shards[i].life <= 0) shards.splice(i, 1);
       for (let i = people.length; i--;) if (people[i].gone > 1.1) people.splice(i, 1);
       tallyT -= dt; if (tallyT < 0) tally = 0;
       if (!living().length && wave < waves.length && hero.x > gate - 300) {
@@ -379,12 +421,18 @@ function brawl() {
         for (let x = -(camera % w); x < W; x += w) pen.drawImage(art.floor, x, horizon - 4, w + 1, h);
         pen.fillStyle = "rgba(22, 26, 72, .42)"; pen.fillRect(0, horizon - 4, W, h);
       }
-      const paint = (t, x, y, turn = 0) => { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(y), w = h * image.width / image.height;
+      const paint = (t, x, y, turn = 0) => {
+        if (t.name === "garrafa") { pen.save(); pen.translate(x - camera, y); pen.rotate(turn * 1.6); pen.fillStyle = "#4fae6a"; pen.strokeStyle = "#12251a"; pen.lineWidth = 3;
+          pen.beginPath(); pen.moveTo(-8, 18); pen.lineTo(8, 18); pen.lineTo(8, -4); pen.lineTo(3.5, -12); pen.lineTo(3.5, -24); pen.lineTo(-3.5, -24); pen.lineTo(-3.5, -12); pen.lineTo(-8, -4); pen.closePath(); pen.fill(); pen.stroke();
+          pen.fillStyle = "#f0e6c8"; pen.fillRect(-7, 1, 14, 9); pen.restore(); return; }
+        const image = art[`thing_${t.name}`], h = place.things[t.name] * size(y), w = h * image.width / image.height;
         pen.save(); pen.translate(x - camera, y - h / 2); pen.rotate(turn); pen.drawImage(image, -w / 2, -h / 2, w, h); pen.restore(); };
       const order = [...things.map((t) => ({ y: t.y, t })), ...found.map((g) => ({ y: g.y - 1, g })), ...people.map((p) => ({ y: p.y, p })),
         ...flying.filter((k) => k.t).map((k) => ({ y: k.y + 1, k }))].sort((a, b) => a.y - b.y);
       for (const { t, p, g, k } of order) {
         if (p) { p.draw(p.x - camera, p.y, size(p.y), 1 - clamp(p.up / 400, 0, .7));
+          const hand = p.anim === "toss" && p.frame.s === "startup" && p.frame.p.hand_r;
+          if (hand) { const k = size(p.y) / p.c.size; paint({ name: "garrafa" }, p.x + p.face * (hand[0] - p.frame.px) * k, p.y + (hand[1] - p.frame.py) * k, -.3 * p.face); }
           if (p.load && (p.anim !== "lift" || p.i > p.list.length * .7)) paint(p.load, p.x + p.face * 6, p.y - p.up - size(p.y) * .84); }
         else if (k) paint(k.t, k.x, k.y - k.up, k.spin);
         else if (g) {
@@ -395,6 +443,9 @@ function brawl() {
         } else { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(t.y), w = h * image.width / image.height;
           if (t.x - camera > -w && t.x - camera < W + w) pen.drawImage(image, t.x - camera - w / 2, t.y - h, w, h); }
       }
+      for (const s of shards) { pen.save(); pen.globalAlpha = clamp(s.life * 2, 0, 1); pen.translate(s.x - camera, s.y - s.up); pen.rotate(s.turn); pen.fillStyle = s.colour; pen.strokeStyle = "#1a1013"; pen.lineWidth = 2.5;
+        pen.beginPath(); pen.rect(-s.w / 2, -5, s.w, 10); pen.fill(); pen.stroke(); pen.restore(); }
+      if (hero.captor) { const x = clamp(hero.x - camera, 160, W - 160); named("Aperte J para se soltar!", x, hero.y - size(hero.y) * 1.16, "center", 24); bar(x - 60, hero.y - size(hero.y) * 1.12, 120, 8, hero.pull / 7); }
       loose(dt, camera);
       named(short(hero.c), 34, 46); bar(34, 60, 380, 20, hero.health / hero.full); bar(34, 90, 230, 10, mana / 100, "#5aa9e6");
       living().slice(0, 4).forEach((p, i) => { named(short(p.c), W - 34, 40 + i * 44, "right", 18); bar(W - 254, 48 + i * 44, 220, 9, p.health / p.full, "#c3202f"); });
@@ -526,14 +577,49 @@ function battle() {
   };
 }
 
+// --- what the places seen from above share ----------------------------------------------------
+const WAY = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+const turn = (p, dx, dy) => { p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "E" : "W") : dy > 0 ? "S" : "N"; };
+const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const placer = (things, tall) => (name, x, y) => { if (place.things[name]) { const image = art[`thing_${name}`], h = place.things[name] * tall;
+  things.push({ name, image, x, y, h, w: h * image.width / image.height }); } };
+/** Moves somebody around the things that stand in the way. */
+const walker = (things, world) => function go(p, dx, dy, pace, dt) {
+  const step = Math.hypot(dx, dy) || 1; let x = p.x + dx / step * pace * dt, y = p.y + dy / step * pace * .82 * dt;
+  for (const t of things) { const rx = t.name === "casa" ? t.w * .44 : t.name === "arvore" ? 24 : t.w * .36, ry = t.name === "casa" ? 70 : 16;
+    const top = t.name === "casa" ? t.y - 60 : t.y - 8, nx = (x - t.x) / (rx + 16), ny = (y - top) / (ry + 10);
+    const d = Math.hypot(nx, ny); if (d < 1 && d > 0) { x = t.x + nx / d * (rx + 16); y = top + ny / d * (ry + 10); } }
+  p.x = clamp(x, 40, world[0] - 40); p.y = clamp(y, 150, world[1] - 20);
+};
+/** Grass with flowers; ``paths`` paints what lies on it and ``bare`` says where nothing grows. */
+function meadow(world, rnd, bare, paths = () => {}) {
+  const field = document.createElement("canvas"); [field.width, field.height] = world;
+  const g = field.getContext("2d"); g.fillStyle = "#79b356"; g.fillRect(0, 0, ...world);
+  for (let i = 0; i < 260; i += 1) { g.fillStyle = i % 2 ? "rgba(150, 205, 98, .25)" : "rgba(70, 130, 62, .18)"; g.beginPath();
+    g.ellipse(rnd() * world[0], rnd() * world[1], 60 + rnd() * 120, 30 + rnd() * 50, 0, 0, 7); g.fill(); }
+  paths(g);
+  for (let i = 0; i < 1500; i += 1) { const x = rnd() * world[0], y = rnd() * world[1]; if (bare(x, y)) continue;
+    if (i % 9 === 0) { g.fillStyle = ["#fff3c8", "#f7a8b8", "#ffe06a"][i % 3]; for (let k = 0; k < 5; k += 1) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 4, y + Math.sin(k * 1.26) * 4, 2.8, 0, 7); g.fill(); }
+      g.fillStyle = "#d98b2b"; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); continue; }
+    g.strokeStyle = i % 2 ? "#4f8d3d" : "#a3d36c"; g.lineWidth = 2.5; g.beginPath();
+    for (const s of [-6, 0, 6]) { g.moveTo(x + s * .4, y); g.quadraticCurveTo(x + s * .6, y - 6, x + s, y - 10 - Math.abs(s) * -.3); } g.stroke(); }
+  return field;
+}
+/** Draws a thing with its shadow; it turns clear while the hero is behind it. */
+function stand(t, hero, ox, oy) {
+  if (t.x - ox < -t.w || t.x - ox > W + t.w || t.y - oy < 0 || t.y - oy > H + t.h) return;
+  const covers = t.h > 200 && hero.y < t.y && hero.y > t.y - t.h * .8 && Math.abs(hero.x - t.x) < t.w * .4;
+  const sway = t.sway > 0 ? Math.sin(t.sway * 60) * t.sway * 20 : 0;
+  pen.fillStyle = "rgba(20, 50, 20, .28)"; pen.beginPath(); pen.ellipse(t.x - ox, t.y - oy - 3, t.w * .42, Math.min(26, t.h * .1), 0, 0, 7); pen.fill();
+  pen.globalAlpha = covers ? .55 : 1; pen.drawImage(t.image, t.x - ox - t.w / 2 + sway, t.y - oy - t.h, t.w, t.h); pen.globalAlpha = 1;
+}
+
 // --- a village seen from above --------------------------------------------------------------
 function village() {
   const world = [2600, 1900], tall = 148, hero = new Actor(chosen(), "hero", 1000, 950);
   hero.full = hero.health = 100;
   const things = [], people = [hero];
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const put = (name, x, y) => { if (place.things[name]) { const image = art[`thing_${name}`], h = place.things[name] * tall;
-    things.push({ name, image, x, y, h, w: h * image.width / image.height }); } };
+  const put = placer(things, tall), rnd = dice(7);
   put("casa", 760, 760); put("casa", 1330, 720); put("placa", 1130, 860); put("barril", 960, 790); put("barril", 1000, 805); put("bau", 2050, 420);
   const path = (x, y) => Math.abs(y - (930 + Math.sin(x / 260) * 60)) < 62 || (Math.abs(x - 1080) < 50 && y > 760 && y < 960);
   for (let n = 0; n < 130; n += 1) {
@@ -551,28 +637,12 @@ function village() {
   list.concat(list.filter((c) => c.role !== "boss")).slice(0, 7).forEach((c, i) => {
     const [x, y] = c.role === "boss" ? [2300, 480] : nests[i]; const p = new Actor(c, "enemy", x, y); p.home = [x, y];
     if (!c.stats) { p.health = p.full = c.role === "boss" ? 140 : 32; } people.push(p); });
-  const field = document.createElement("canvas"); [field.width, field.height] = world;
-  { const g = field.getContext("2d"); g.fillStyle = "#79b356"; g.fillRect(0, 0, ...world);
-    for (let i = 0; i < 260; i += 1) { g.fillStyle = i % 2 ? "rgba(150, 205, 98, .25)" : "rgba(70, 130, 62, .18)"; g.beginPath();
-      g.ellipse(rnd() * world[0], rnd() * world[1], 60 + rnd() * 120, 30 + rnd() * 50, 0, 0, 7); g.fill(); }
+  const field = meadow(world, rnd, path, (g) => {
     for (const [grow, colour] of [[9, "#9a7a48"], [0, "#d5b57c"]]) { g.fillStyle = colour;
       for (let x = -20; x < world[0] + 20; x += 14) { g.beginPath(); g.ellipse(x, 930 + Math.sin(x / 260) * 60, 34, 56 + grow + Math.sin(x / 31) * 5, 0, 0, 7); g.fill(); }
-      for (let y = 760; y < 930; y += 14) { g.beginPath(); g.ellipse(1080, y, 46 + grow + Math.sin(y / 23) * 4, 26, 0, 0, 7); g.fill(); } }
-    for (let i = 0; i < 1500; i += 1) { const x = rnd() * world[0], y = rnd() * world[1]; if (path(x, y)) continue;
-      if (i % 9 === 0) { g.fillStyle = ["#fff3c8", "#f7a8b8", "#ffe06a"][i % 3]; for (let k = 0; k < 5; k += 1) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 4, y + Math.sin(k * 1.26) * 4, 2.8, 0, 7); g.fill(); }
-        g.fillStyle = "#d98b2b"; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); continue; }
-      g.strokeStyle = i % 2 ? "#4f8d3d" : "#a3d36c"; g.lineWidth = 2.5; g.beginPath();
-      for (const s of [-6, 0, 6]) { g.moveTo(x + s * .4, y); g.quadraticCurveTo(x + s * .6, y - 6, x + s, y - 10 - Math.abs(s) * -.3); } g.stroke(); } }
+      for (let y = 760; y < 930; y += 14) { g.beginPath(); g.ellipse(1080, y, 46 + grow + Math.sin(y / 23) * 4, 26, 0, 0, 7); g.fill(); } } });
   let ox = 0, oy = 0, mana = 60, coins = 0, shots = [], quiet = 0;
-  const WAY = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
-  const turn = (p, dx, dy) => { p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "E" : "W") : dy > 0 ? "S" : "N"; };
-  function go(p, dx, dy, pace, dt) {
-    const step = Math.hypot(dx, dy) || 1; let x = p.x + dx / step * pace * dt, y = p.y + dy / step * pace * .82 * dt;
-    for (const t of things) { const rx = t.name === "casa" ? t.w * .44 : t.name === "arvore" ? 24 : t.w * .36, ry = t.name === "casa" ? 70 : 16;
-      const top = t.name === "casa" ? t.y - 60 : t.y - 8, nx = (x - t.x) / (rx + 16), ny = (y - top) / (ry + 10);
-      const d = Math.hypot(nx, ny); if (d < 1 && d > 0) { x = t.x + nx / d * (rx + 16); y = top + ny / d * (ry + 10); } }
-    p.x = clamp(x, 40, world[0] - 40); p.y = clamp(y, 150, world[1] - 20);
-  }
+  const go = walker(things, world);
   function hurt(to, from, share) {
     const amount = Math.round(from.power * share * (.85 + Math.random() * .3) * (from === hero ? 1.2 : .7));
     if (to === hero && to.anim === "block") { impact(to.x, to.y - 60, 0, "#9fd4ff"); return; }
@@ -686,10 +756,7 @@ function village() {
         if (p) { p.draw(p.x - ox, p.y - oy, tall * (p.c.role === "boss" ? 1.25 : 1));
           if (p.side === "enemy" && p.alive && p.health < p.full) bar(p.x - ox - 34, p.y - oy - tall * 1.2, 68, 7, p.health / p.full, "#c3202f");
           if (p.side === "friend" && Math.hypot(p.x - hero.x, p.y - hero.y) < 170 && p.anim !== "talk") named("E", p.x - ox, p.y - oy - tall * 1.15, "center", 24);
-        } else if (t.x - ox > -t.w && t.x - ox < W + t.w && t.y - oy > 0 && t.y - oy < H + t.h) {
-          const covers = t.h > 200 && hero.y < t.y && hero.y > t.y - t.h * .8 && Math.abs(hero.x - t.x) < t.w * .4;
-          pen.fillStyle = "rgba(20, 50, 20, .28)"; pen.beginPath(); pen.ellipse(t.x - ox, t.y - oy - 3, t.w * .42, Math.min(26, t.h * .1), 0, 0, 7); pen.fill();
-          pen.globalAlpha = covers ? .55 : 1; pen.drawImage(t.image, t.x - ox - t.w / 2, t.y - oy - t.h, t.w, t.h); pen.globalAlpha = 1; }
+        } else stand(t, hero, ox, oy);
       }
       for (const s of shots) {
         if (s.kind !== "spell") { pen.save(); pen.translate(s.x - ox, s.y - oy); pen.rotate(Math.atan2(s.wy, s.wx));
@@ -708,8 +775,156 @@ function village() {
   };
 }
 
+// --- a farm seen from above ------------------------------------------------------------------
+const CROPS = [["tomate", 12, "#d8382f"], ["milho", 15, "#f2c43c"], ["abóbora", 20, "#ee8226"]];
+function farm() {
+  const world = [2100, 1500], tall = 148, cell = 78, plot = { x: 760, y: 620, w: 7, h: 4 };
+  const hero = new Actor(chosen(), "hero", 700, 590), people = [hero], things = [];
+  const put = placer(things, tall), go = walker(things, world), rnd = dice(11);
+  const pond = { x: 1640, y: 900, rx: 230, ry: 150 }, site = { x: 420, y: 960, built: false }, stall = { x: 1000, y: 470 };
+  put("casa", 560, 470); put("caixa", stall.x - 60, stall.y); put("caixa", stall.x + 62, stall.y + 4); put("barril", 690, 440); put("placa", site.x, site.y);
+  const free = (x, y) => !(x > 330 && x < 1400 && y > 380 && y < 1330) && !(Math.abs(x - pond.x) < pond.rx + 130 && y > pond.y && y < 1430) && ((x - pond.x) / (pond.rx + 90)) ** 2 + ((y - pond.y) / (pond.ry + 90)) ** 2 > 1
+    && Math.hypot(x - site.x, y - site.y) > 230 && !things.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.4) < 130);
+  for (let n = 0; n < 110; n += 1) { const x = 70 + rnd() * (world[0] - 140), y = 190 + rnd() * (world[1] - 220);
+    if (free(x, y)) put(["arvore", "arvore", "pedra", "arbusto", "pedra", "cogumelo"][Math.floor(rnd() * 6)], x, y); }
+  for (const [name, x, y] of [["arvore", 1330, 560], ["arvore", 1440, 640], ["pedra", 1390, 1010], ["pedra", 1300, 1080]]) put(name, x, y);
+  const soil = Array.from({ length: plot.w * plot.h }, (_, i) => ({ i, x: plot.x + (i % plot.w + .5) * cell, y: plot.y + (Math.floor(i / plot.w) + .5) * cell,
+    tilled: i < 7, crop: null, age: 0, wet: 0 }));
+  const field = meadow(world, rnd, (x, y) => ((x - pond.x) / (pond.rx + 24)) ** 2 + ((y - pond.y) / (pond.ry + 24)) ** 2 < 1);
+  { const g = field.getContext("2d"); for (const [grow, colour] of [[26, "#c9a467"], [12, "#8b6a3f"], [0, "#3f8fc4"], [-26, "#58abd8"]]) { g.fillStyle = colour;
+      g.beginPath(); g.ellipse(pond.x, pond.y, pond.rx + grow, pond.ry + grow, 0, 0, 7); g.fill(); } }
+  const WORDS = ["Que dia bonito! Vou ajudar a regar a horta.", "A lagoa está cheia de peixes hoje.", "Com madeira e pedra dá para erguer um celeiro.", "Venda a colheita na banca, perto da casa."];
+  DATA.characters.filter((c) => c !== hero.c).forEach((c, i) => people.push(Object.assign(new Actor(c, "friend", 900 + (i % 4) * 130, 560 + (i % 2) * 380), { line: WORDS[i % WORDS.length] })));
+  const bag = { seeds: 8, wood: 0, stone: 0, fish: 0, goods: 0, worth: 0 };
+  let coins = 10, energy = 100, drinks = 4, ox = 0, oy = 0, line = null;
+  const AIM = 200;
+  /** One pass of a clip; ``then`` happens when the tool arrives. */
+  function work(p, clip, then) {
+    p.play([clip, "interact", "idle"], true);
+    const all = p.list.reduce((sum, f) => sum + f.ms, 0) / 1000;
+    p.work = { t: 0, all: Math.max(.5, all), then };
+  }
+  function working(p, dt) {
+    const w = p.work; if (!w) return;
+    w.t += dt;
+    if (w.then && w.t >= w.all * .6) { const then = w.then; w.then = null; then(); }
+    if (p.work === w && w.t >= w.all) { p.work = null; p.busy = false; p.play("idle"); }
+  }
+  const pop = (text, colour = "#ffe9a8", x = hero.x, y = hero.y - 120) => numbers.push({ x, y, text, life: 1.3, colour });
+  const ahead = (far) => [hero.x + WAY[hero.dir][0] * far, hero.y + WAY[hero.dir][1] * far];
+  function bed() { const [x, y] = ahead(46), c = Math.floor((x - plot.x) / cell), r = Math.floor((y - plot.y) / cell);
+    return c >= 0 && r >= 0 && c < plot.w && r < plot.h ? soil[r * plot.w + c] : null; }
+  const thing = (name) => { const [x, y] = ahead(50); return things.filter((t) => t.name === name && Math.hypot(t.x - x, (t.y - y) * 1.2) < 72)[0]; };
+  const shore = () => { const [x, y] = ahead(100); return ((x - pond.x) / pond.rx) ** 2 + ((y - pond.y) / pond.ry) ** 2 < 1; };
+  const face = (t) => turn(hero, t.x - hero.x, t.y - hero.y);
+  /** What the one key does here: [label, action]. */
+  function chance() {
+    if (Math.hypot(hero.x - stall.x, hero.y - stall.y) < 125) return bag.goods + bag.fish ? ["Vender tudo", sell] : ["Comprar 5 sementes (10 moedas)", buy];
+    const near = people.filter((p) => p.side === "friend" && Math.hypot(p.x - hero.x, p.y - hero.y) < 95)[0], b = bed();
+    if (!b && near) return ["Falar", () => { face(near); turn(near, hero.x - near.x, hero.y - near.y); near.work = null; near.busy = false; near.play(["talk", "idle"]); near.wait = 4; hero.play("idle"); say(`${short(near.c)}: ${near.line}`); }];
+    if (Math.hypot(hero.x - site.x, hero.y - site.y) < 120 && !site.built) return ["Construir o celeiro (6 madeiras, 4 pedras)", build];
+    if (b) {
+      if (!b.tilled) return ["Capinar", () => tired(3) && work(hero, "till", () => { b.tilled = true; })];
+      if (!b.crop) return [bag.seeds ? "Plantar" : "Sem sementes: compre na banca", () => bag.seeds && work(hero, "plant", () => { bag.seeds -= 1; b.crop = CROPS[(b.i % plot.w) % 3]; b.age = 0; b.wet = 0; })];
+      if (b.age >= 3) return ["Colher", () => work(hero, "pick_up", () => { bag.goods += 1; bag.worth += b.crop[1]; pop(`+1 ${b.crop[0]}`); b.crop = null; b.wet = 0; })];
+      if (b.wet <= 0) return ["Regar", () => tired(1) && work(hero, "water", () => { b.wet = 1; })];
+    }
+    const tree = thing("arvore"), rock = thing("pedra");
+    if (tree) return ["Cortar", () => { face(tree); if (tired(4)) work(hero, "chop", () => fell(tree, "wood", "madeira")); }];
+    if (rock) return ["Minerar", () => { face(rock); if (tired(4)) work(hero, "mine", () => fell(rock, "stone", "pedra")); }];
+    if (shore()) return ["Pescar", () => work(hero, "fish_cast", () => { hero.next = () => { hero.play(["fish_wait", "idle"], true); line = { wait: 1.2 + Math.random() * 2.5, bite: 0 }; }; })];
+    return null;
+  }
+  function tired(cost) { if (energy >= cost) { energy -= cost; return true; } say("Você está sem energia. Beba algo com a tecla K."); return false; }
+  function fell(t, what, name) { t.hits = (t.hits ?? 3) - 1; t.sway = .3; shake = 4;
+    if (t.hits <= 0) { things.splice(things.indexOf(t), 1); bag[what] += 3; pop(`+3 ${name}`); } }
+  function sell() { const sum = bag.worth + bag.fish * 10; coins += sum; bag.goods = bag.fish = bag.worth = 0; pop(`+${sum} moedas`); work(hero, "item_get"); }
+  function buy() { if (coins < 10) { say("Sementes custam 10 moedas. Colha, pesque e venda!"); return; } coins -= 10; bag.seeds += 5; pop("+5 sementes"); work(hero, "interact"); }
+  function build() { if (bag.wood < 6 || bag.stone < 4) { say(`Faltam materiais: ${bag.wood}/6 madeiras, ${bag.stone}/4 pedras.`); return; }
+    site.left = (site.left ?? 3); work(hero, "build", () => { site.left -= 1; shake = 3; if (site.left) { hero.next = build; return; }
+      bag.wood -= 6; bag.stone -= 4; site.built = true; things.splice(things.findIndex((t) => t.name === "placa"), 1); put("casa", site.x, site.y - 70); hero.y = Math.max(hero.y, site.y + 20); pop("Celeiro pronto!"); }); }
+  function reel() { const caught = line.bite > 0; line = null; hero.busy = false;
+    if (caught) { bag.fish += 1; pop("+1 peixe", "#9fe0ff"); hero.dir = "S"; work(hero, "item_get"); } else { pop("Escapou...", "#c9c9c9"); hero.play("idle"); } }
+  const loaded = () => bag.goods >= 5 && hero.has("carry_walk");
+  function control(dt) {
+    if (line) { if (pressed.has("e") || pressed.has("a")) reel(); return; }
+    if (hero.busy) return;
+    if (hero.next) { const then = hero.next; hero.next = null; then(); return; }
+    const dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
+    if (dx || dy) turn(hero, dx * 1.01, dy);
+    if (pressed.has("e") || pressed.has("a")) { say(""); const c = chance(); if (c) { c[1](); return; } }
+    if (pressed.has("b")) { if (drinks > 0) { drinks -= 1; work(hero, "drink", () => { energy = 100; }); } else say("As canecas acabaram. A energia volta aos poucos."); return; }
+    if (pressed.has("c")) { hero.dir = "S"; work(hero, "wave"); return; }
+    if (dx || dy) { const run = held.has("run") && !loaded(); hero.play(loaded() ? "carry_walk" : run ? ["run", "walk"] : "walk"); wade(hero, dx, dy, run ? 330 : 190, dt); if (!$("#say").hidden) say(""); }
+    else hero.play("idle");
+  }
+  function wade(p, dx, dy, pace, dt) { go(p, dx, dy, pace, dt); // nobody walks on the water
+    const nx = (p.x - pond.x) / (pond.rx + 22), ny = (p.y - pond.y) / (pond.ry + 22), d = Math.hypot(nx, ny);
+    if (d < 1 && d > 0) { p.x = pond.x + nx / d * (pond.rx + 22); p.y = pond.y + ny / d * (pond.ry + 22); } }
+  function think(p, dt) { // the others walk about and water what is dry
+    if (p.busy) return;
+    p.wait -= dt;
+    if (p.anim === "talk") { if (p.wait <= 0) { p.play("idle"); say(""); } return; }
+    if (p.job) { const b = p.job, side = p.x < b.x ? -1 : 1, x = b.x + side * 62;
+      if (!b.crop || b.wet > 0 || b.age >= 3) { p.job = null; return; }
+      if (Math.hypot(x - p.x, b.y - p.y) < 14) { p.dir = side < 0 ? "E" : "W"; work(p, "water", () => { b.wet = 1; }); p.job = null; p.wait = 5; return; }
+      turn(p, x - p.x, b.y - p.y); p.play("walk"); wade(p, x - p.x, b.y - p.y, 100, dt); return; }
+    if (p.wait <= 0) { const dry = soil.filter((b) => b.crop && b.wet <= 0 && b.age < 3 && !people.some((q) => q.job === b));
+      p.job = p.has("water") && dry.length && Math.random() < .6 ? pickOne(dry) : null; p.goal = Math.random() < .5 ? pickOne(["N", "S", "E", "W"]) : null; p.wait = 1.5 + Math.random() * 2; }
+    if (p.goal && !p.job) { p.dir = p.goal; p.play("walk"); wade(p, ...WAY[p.goal], 70, dt); } else if (!p.job) p.play("idle");
+  }
+  function plant(b) { // stage 0 is seeds, 3 is ripe
+    const [name, , colour] = b.crop, stage = Math.floor(b.age), x = b.x - ox, y = b.y - oy + 16;
+    const blob = (cx, cy, rx, ry, fill) => { pen.fillStyle = fill; pen.strokeStyle = "#1d1613"; pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(cx, cy, rx, ry, 0, 0, 7); pen.fill(); pen.stroke(); };
+    const leaf = (cx, cy, angle, long) => { pen.save(); pen.translate(cx, cy); pen.rotate(angle); pen.fillStyle = "#5fae45"; pen.strokeStyle = "#1d3a17"; pen.lineWidth = 2.5;
+      pen.beginPath(); pen.moveTo(0, 0); pen.quadraticCurveTo(long * .5, -long * .34, long, 0); pen.quadraticCurveTo(long * .5, long * .22, 0, 0); pen.fill(); pen.stroke(); pen.restore(); };
+    if (!stage) { for (const [dx, dy] of [[-14, -14], [4, -8], [16, -20]]) blob(x + dx, y + dy, 4, 3, "#f0d27a"); return; }
+    const high = stage === 1 ? 14 : name === "milho" ? 62 : name === "tomate" ? 42 : 18;
+    pen.strokeStyle = "#1d3a17"; pen.lineWidth = 8; pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x, y - high); pen.stroke(); pen.strokeStyle = "#5fae45"; pen.lineWidth = 4; pen.stroke();
+    for (let k = 0; k < (stage === 1 ? 2 : 6); k += 1) leaf(x, y - high * (.3 + .7 * k / 6) - (stage === 1 ? 8 : 0), k % 2 ? -.5 : Math.PI + .5, stage === 1 ? 18 : 30);
+    if (stage < 3) return;
+    if (name === "milho") for (const s of [-1, 1]) blob(x + s * 9, y - 38 - s * 5, 7, 14, colour);
+    else if (name === "tomate") for (const [dx, dy] of [[-12, -16], [12, -22], [-4, -36]]) blob(x + dx, y + dy, 9, 8, colour);
+    else { blob(x, y - 9, 25, 18, colour); pen.lineWidth = 2; for (const s of [-9, 9]) { pen.beginPath(); pen.ellipse(x, y - 9, Math.abs(s), 17, 0, 0, 7); pen.stroke(); } blob(x, y - 28, 4, 5, "#5fae45"); }
+  }
+  return {
+    keys: [["Setas", "andar"], ["Shift", "correr"], ["E", "trabalhar, falar ou vender"], ["K", "beber (energia)"], ["L", "acenar"]],
+    hits: [["e", "Usar"], ["b", "Beber"], ["c", "Acenar"]],
+    people, soil, bag, site, pond, stall, things, get hero() { return hero; }, get coins() { return coins; }, get line() { return line; }, get label() { return chance()?.[0]; },
+    step(dt) {
+      energy = Math.min(100, energy + dt * .6); control(dt);
+      for (const p of people) { if (p !== hero) think(p, dt); p.tick(dt); p.busy = Boolean(p.work) || (p === hero && Boolean(line)); working(p, dt); }
+      for (const b of soil) if (b.crop && b.wet > 0 && b.age < 3) { const stage = Math.floor(b.age); b.age = Math.min(stage + 1, b.age + dt / 7); if (Math.floor(b.age) > stage) b.wet = 0; }
+      for (const t of things) if (t.sway > 0) t.sway -= dt;
+      if (line) { line.wait -= dt; if (line.bite > 0) { line.bite -= dt; if (line.bite <= 0) line.wait = 1 + Math.random() * 2; } else if (line.wait <= 0) line.bite = 1.1; }
+      if (coins >= AIM && site.built && !hero.busy) { hero.dir = "S"; hero.play(["dance", "item_get", "idle"], true); finish("A fazenda prosperou!"); }
+    },
+    draw(dt) {
+      ox = clamp(hero.x - W / 2, 0, world[0] - W); oy = clamp(hero.y - 60 - H / 2, 0, world[1] - H);
+      pen.drawImage(field, ox, oy, W, H, 0, 0, W, H);
+      pen.strokeStyle = "rgba(225, 245, 255, .55)"; pen.lineWidth = 3;
+      for (let i = 0; i < 7; i += 1) { const a = i * 2.4, w = 22 + 8 * Math.sin(game.time * 2 + i); pen.beginPath(); pen.moveTo(pond.x + Math.cos(a) * 140 - w - ox, pond.y + Math.sin(a) * 85 - oy); pen.lineTo(pond.x + Math.cos(a) * 140 + w - ox, pond.y + Math.sin(a) * 85 - oy); pen.stroke(); }
+      for (const b of soil) { const x = b.x - ox - cell / 2, y = b.y - oy - cell / 2;
+        if (!b.tilled) { pen.fillStyle = "rgba(120, 84, 44, .22)"; pen.beginPath(); pen.roundRect(x + 4, y + 4, cell - 8, cell - 8, 12); pen.fill(); continue; }
+        pen.fillStyle = b.wet > 0 ? "#4f3420" : "#7d5633"; pen.strokeStyle = b.wet > 0 ? "#38230f" : "#5b3c20"; pen.lineWidth = 3; pen.beginPath(); pen.roundRect(x + 2, y + 2, cell - 4, cell - 4, 10); pen.fill(); pen.stroke();
+        for (let k = 1; k < 4; k += 1) { pen.beginPath(); pen.moveTo(x + 10, y + k * cell / 4); pen.lineTo(x + cell - 10, y + k * cell / 4); pen.stroke(); } }
+      const aim = bed(); if (aim && !hero.busy) { pen.strokeStyle = "#fff3c8"; pen.lineWidth = 3; pen.beginPath(); pen.roundRect(aim.x - ox - cell / 2 + 1, aim.y - oy - cell / 2 + 1, cell - 2, cell - 2, 10); pen.stroke(); }
+      const order = [...things.map((t) => ({ y: t.y, t })), ...people.map((p) => ({ y: p.y, p })), ...soil.filter((b) => b.crop).map((b) => ({ y: b.y + 16, b }))].sort((a, b) => a.y - b.y);
+      for (const { t, p, b } of order) if (p) p.draw(p.x - ox, p.y - oy, tall); else if (b) plant(b); else stand(t, hero, ox, oy);
+      loose(dt, ox, oy);
+      if (line?.bite > 0) named("!", hero.x - ox, hero.y - oy - tall * 1.05, "center", 54);
+      const c = !hero.busy && !game.done && chance(); if (c) named(`E · ${c[0]}`, hero.x - ox, hero.y - oy + 40, "center", 20);
+      if (line) named(line.bite > 0 ? "E · Puxar!" : "Espere o peixe morder", hero.x - ox, hero.y - oy + 40, "center", 20);
+      pen.fillStyle = "rgba(12, 11, 13, .55)"; for (const [x, w] of [[18, 296], [W - 372, 354]]) { pen.beginPath(); pen.roundRect(x, 14, w, 104, 10); pen.fill(); }
+      named(short(hero.c), 34, 46); bar(34, 60, 260, 14, energy / 100, "#7fc25a"); named(`Canecas: ${drinks}`, 34, 104, "left", 18);
+      named(`${coins} de ${AIM} moedas`, W - 34, 46, "right"); named(site.built ? "Celeiro pronto" : `Celeiro: ${bag.wood}/6 madeiras, ${bag.stone}/4 pedras`, W - 34, 76, "right", 18);
+      named(`Sementes ${bag.seeds} · Colheita ${bag.goods} · Peixes ${bag.fish}`, W - 34, 104, "right", 18);
+    },
+  };
+}
+
 // --- loop -----------------------------------------------------------------------------------
-const KIND = { briga_de_rua: [brawl, "Briga de rua"], rpg_turnos: [battle, "Batalha por turnos"], rpg: [village, "RPG visto de cima"] };
+const KIND = { briga_de_rua: [brawl, "Briga de rua"], rpg_turnos: [battle, "Batalha por turnos"], rpg: [village, "RPG visto de cima"], fazenda: [farm, "Fazenda"] };
 function start() {
   if (game) for (const w of game.waits) w.no(new Error("restarted"));
   sparks.length = numbers.length = 0; held.clear(); pressed.clear(); shake = stop = 0;

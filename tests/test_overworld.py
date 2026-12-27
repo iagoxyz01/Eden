@@ -12,8 +12,8 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
 from spriteforge.fighter.gear import gear_of
-from spriteforge.overworld import cast, skin
-from spriteforge.packing.exporters import playtest
+from spriteforge.overworld import cast, draw, skin, tools
+from spriteforge.packing.exporters import adventure, playtest
 from spriteforge.render.character import render_character
 
 PARTS = {"head", "body", "arm_r_1", "arm_r_2", "leg_r_1", "leg_r_2"}
@@ -148,3 +148,39 @@ def test_a_wanted_head_and_figure_reach_the_frames(forge: SpriteForge) -> None:
     assert (spec.painted, spec.painted_head) == ("mago", "cavaleiro")
     with pytest.raises(ValueError, match="cabeça desconhecida"):
         cast.head("herói", cast.HEROES[0], "nada")
+
+
+@pytest.mark.parametrize("clip", [*tools.OF_CLIP, "chop", "plant"])
+def test_work_shows_its_tool_and_what_it_stirs_up(forge: SpriteForge, clip: str) -> None:
+    spec, _ = forge.create_character("aldeã", character_id="x", backend="kit", seed=1, width=128,
+                                     height=128, genre="fazenda", painted="aldea")
+    animation = get_animation(clip)
+    seen = set()
+    for direction in "SENW":
+        for i in range(animation.frames):
+            made = render_character(spec, animation, i, Direction(direction))
+            alpha = made.rendered.rgba[..., 3]
+            assert not np.concatenate([alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1]]).any()
+            seen |= {e.kind for e in draw.draw(spec, animation, i, Direction(direction)).effects}
+    wanted = {"water": {"water"}, "plant": {"seeds"}, "fish_cast": {"line"}, "fish_wait": {"line"},
+              "carry_walk": set(), "drink": set()}
+    assert seen == wanted.get(clip, {"chips"})
+
+
+def test_a_tool_changes_the_picture(forge: SpriteForge, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec, _ = forge.create_character("aldeã", character_id="x", backend="kit", seed=1, width=128,
+                                     height=128, genre="fazenda", painted="aldea")
+    water = get_animation("water")
+    full = render_character(spec, water, 2, Direction.E).rendered.rgba
+    monkeypatch.setattr(tools, "OF_CLIP", {})
+    assert np.abs(full.astype(int) - render_character(
+        spec, water, 2, Direction.E).rendered.rgba).max() > 60
+
+
+def test_the_farm_has_a_game_of_its_own() -> None:
+    assert adventure.kind_of("fazenda") == "fazenda"
+    assert adventure.kind_of("sobrevivencia") == "rpg"
+    pictures, notes = adventure.place("fazenda")
+    assert {"arvore", "pedra", "casa", "caixa", "placa"} <= set(notes["things"])
+    assert "floor" in pictures
+    assert "fazenda: [farm" in adventure.TEMPLATE.read_text("utf-8")

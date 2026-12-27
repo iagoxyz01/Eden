@@ -1,7 +1,8 @@
 """What the playable page of a painted game needs besides the characters: the place and its things.
 
-``briga_de_rua`` is a street with depth and several enemies, ``rpg_turnos`` a battle with commands
-and the games seen from above a field with villagers, enemies and objects.
+``briga_de_rua`` is a street with depth and several enemies, ``rpg_turnos`` a battle with commands,
+``fazenda`` a farm to work on, and the other games seen from above a field with villagers, enemies
+and objects.
 """
 
 from __future__ import annotations
@@ -24,14 +25,16 @@ _THINGS = {  # height in body heights of a person
     "rpg_turnos": {},
     "rpg": {"arvore": 2.3, "arbusto": .6, "casa": 3.0, "barril": .55, "bau": .5, "placa": .7,
             "cogumelo": .35, "pedra": .5},
+    "fazenda": {"arvore": 2.3, "arbusto": .6, "casa": 3.0, "barril": .55, "caixa": .45, "placa": .7,
+                "cogumelo": .35, "pedra": .5},
 }
 _PLACES = {"briga_de_rua": "cidade à noite", "rpg_turnos": "floresta ao entardecer"}
-_GROUNDS = {"briga_de_rua": "chao_rua", "rpg": "chao_grama"}
+_GROUNDS = {"briga_de_rua": "chao_rua", "rpg": "chao_grama", "fazenda": "chao_grama"}
 
 
 def kind_of(genre: str | None) -> str | None:
-    """Which of the three games shows this genre, or None for the arena."""
-    if genre in ("briga_de_rua", "rpg_turnos"):
+    """Which of the four games shows this genre, or None for the arena."""
+    if genre in ("briga_de_rua", "rpg_turnos", "fazenda"):
         return genre
     return "rpg" if genre in games() else None
 
