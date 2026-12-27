@@ -18,16 +18,17 @@ from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.masks import grow, shrink
 from spriteforge.fighter.physique import plain
+from spriteforge.validation.defects import pieces
 
 _WORDS = (r"sem camisa|peito nu|peitoral nu|torso nu|descamisad[oa]|shirtless|topless|"
           r"bare.?chest(?:ed)?|sumo|barbaros?|barbarian")
-_SKIN, _CLOTH = MADE_OF.index("skin"), MADE_OF.index("cloth")
+_SKIN, _CLOTH, _WRAPS = (MADE_OF.index(m) for m in ("skin", "cloth", "wraps"))
 BODIES = ("atletico", "gigante", "pesado", "baixinho", "crianca", "alto")
 
 
 # They fight like this, unless they dress.
 _RING = (r"boxeador|lutador de boxe|boxers?|pugilistas?|kickboxers?|muay ?thai|luchador|"
-         r"lutador (?:mexicano|mascarado)")
+         r"lutador (?:mexicano|mascarado)|capoeiristas?|capoeira")
 _TOP = r"camis\w*|regata|roupa|jaqueta|quimono|kimono|colete|uniforme|shirt|top|traje|casaco"
 
 
@@ -72,6 +73,14 @@ def _undressed(drawing: Drawing, body: str, pose: str) -> Drawing:
     stuff, limbs = drawing.stuff.copy(), drawing.limbs.copy()
     stuff[near] = _CLOTH  # still told apart from the arms, which move on their own
     up = chest_frame(drawing)[0]  # a collar that stood up from the neck is no part of a back
+    plain_light = image[..., :3].min(-1) > 0.8 * image[..., :3].max(-1)
+    lining = (drawing.stuff == 0) & (image[..., 3] > 0) & plain_light & (light > 110) & (
+        up > 0.45) & (up < 1.0) & grow(near, 41)
+    lining = grow(lining, 5) & (drawing.stuff == 0) & (light > 60) & (up < 1.0)
+    marks, sizes = pieces(drawing.stuff == _WRAPS)  # a corner of the collar passed for a bandage
+    small = np.flatnonzero(sizes < 0.3 * max(sizes, default=0)) + 1
+    lining |= (up > 0.45) & (up < 1.0) & grow(near, 15) & np.isin(marks, small)
+    image[lining, :3] = (tone * 0.9).astype(np.uint8)
     flap = near & (up > 0.72) & ~grow(shrink(drawing.image[..., 3] > 128, 27), 31)
     image[flap], stuff[flap], limbs[flap] = 0, 0, 0
     return replace(drawing, image=image, stuff=stuff, limbs=limbs, relief=relief)

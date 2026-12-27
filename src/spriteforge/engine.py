@@ -55,6 +55,7 @@ from spriteforge.fighter import (
     kimono,
     kit,
     marks,
+    mawashi,
     outfit,
     rags,
     ribbon,
@@ -627,6 +628,12 @@ class SpriteForge:
                 shorts.asked(text) if not dress_or_skirt else skirt.shows_legs(text))
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
+            wrestler = shirtless and mawashi.asked(text)
+            if wrestler:  # bare arms and legs, and the belt instead of the sash
+                bare_shins, worn.sash = True, False
+                spec.appearance.materials["cape"] = colours["cape"] = named.get("cape", mawashi.COLOUR)
+                named = {**named, "pants": colours["skin"]}
+                colours["cloth"] = colours["skin"]
             under = dress_or_skirt.colour if dress_or_skirt and bare_shins else skirt.LEGGINGS
             if dress_or_skirt and dress_or_skirt.label == "avental" and worn.trousers:
                 under = worn.trousers
@@ -669,6 +676,8 @@ class SpriteForge:
                 drawings = drawings if alone else shorts.wear(drawings, None, drawn)
             elif bare_shins:
                 drawings = shorts.wear(drawings, spec.appearance.materials["skin"], drawn)
+                if wrestler:
+                    drawings = mawashi.wear(drawings, colours["cape"], colours["skin"])
             elif "shoes" in pieces and not (armoured or dress_or_skirt or physique.creature) and (
                     footwear.tall(text, worn.label)):
                 drawings = shorts.tall_boots(drawings, pieces["shoes"], drawn)
@@ -740,7 +749,8 @@ class SpriteForge:
                     + ["gravata"] * ("tie" in worn.front) + ["colar"] * worn.necklace
                     + ["sem camisa"] * shirtless + ["mangas de quimono"] * wide_sleeves
                     + [jewels.JEWELS[g][0] for g in gems] + ["roupa rasgada"] * bool(torn)
-                    + ["short"] * (bare_shins and not dress_or_skirt)
+                    + ["mawashi"] * wrestler
+                    + ["short"] * (bare_shins and not dress_or_skirt and not wrestler)
                     + ([dress_or_skirt.label] if dress_or_skirt else [])
                     + [cloak.KINDS[c.kind].label.lower() for c in cloths]
                     + ["luvas de boxe"] * boxer + [PIECES[p][0].lower() for p in pieces]

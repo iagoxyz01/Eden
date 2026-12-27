@@ -25,6 +25,7 @@ from spriteforge.fighter import (
     kit,
     links,
     marks,
+    mawashi,
     outfit,
     shorts,
     torso,
@@ -36,6 +37,7 @@ from spriteforge.fighter.physique import PHYSIQUES, physique_of
 from spriteforge.fighter.roles import SPECIALS, Cast, Picked
 from spriteforge.packing.exporters import adventure
 from spriteforge.packing.exporters.playtest import ranged
+from spriteforge.validation.defects import pieces
 
 
 def _plan(genre: str, weapon: str | None = None, role: str = "hero", body: str = "atletico"):
@@ -338,6 +340,35 @@ def test_nurses_waiters_and_bandaged_boxers_are_read_from_the_text() -> None:
     for text in ("boxeador com faixas nas mãos", "boxeador de punhos enfaixados"):
         assert boxing.wrapped(text) and not boxing.asked(text)
     assert boxing.asked("boxeador de luvas azuis e faixa na mão")
+
+
+def test_skaters_and_capoeira_fighters_are_read_from_the_text() -> None:
+    assert gear_of("skatista de boné") == gear_of("garoto com skate azul") == ["skate"]
+    assert GEAR["skate"].ready and read_colors("garoto com skate azul")[0]["weapon"]
+    assert gear_of("skatista com taco de beisebol")[0] == "taco"
+    assert torso.asked("capoeirista") and not torso.asked("capoeirista de camiseta")
+    assert "calça branca" in outfit.fuller("capoeirista")
+    assert "calça branca" not in outfit.fuller("capoeirista de calça preta")
+    assert physique_of("capoeirista negra").name == physique_of("skatista loira").name == "feminino"
+
+
+@pytest.mark.parametrize("pose", ["idle", "sweep", "spin_3", "crouch"])
+def test_a_sumo_wrestler_wears_a_belt_and_no_trousers(pose: str) -> None:
+    assert mawashi.asked("lutador de sumô") and mawashi.asked("lutador gordo de mawashi vermelho")
+    assert not mawashi.asked("lutador de sumô de calça azul")
+    skin, dye = "#e0a878", "#c03030"
+    colours = {"skin": skin, "hair": "#222222", "cloth": skin, "cape": dye, "pants": skin}
+    plain = kit.paint(colours, "pesado", {}, skin, [pose])[pose]
+    bare = shorts.wear(torso.bare({pose: plain}, "pesado"), skin, "pesado")
+    worn = mawashi.wear(bare, dye, skin)[pose]
+    solid = worn.image[..., 3] > 128
+    red = solid & (worn.image[..., 0] > 2.2 * worn.image[..., 1].astype(int))
+    assert 0.04 < red.sum() / solid.sum() < 0.3
+    for side in "rl":  # both feet are still on their legs
+        x, y = worn.joints[f"ankle_{side}"][:2]
+        col, row = round(worn.ground[0] + x * worn.scale), round(worn.ground[1] - y * worn.scale)
+        assert solid[max(row - 20, 0):row + 20, max(col - 20, 0):col + 20].any()
+    assert pieces(solid)[1].max() > 0.97 * solid.sum()
 
 
 def _kick(text: str, legs: str):
