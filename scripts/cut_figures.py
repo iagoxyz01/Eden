@@ -210,6 +210,11 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
     hem = at["hips"][1] + float(note.get("hem", .28 if robe else .055)) * BODY  # type: ignore
     skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & (
         (ys < hem) | ((stuff == STUFF.index("cloth")) & (ys < at["knee_r"][1] + .03 * BODY)))
+    if note.get("long"):  # a dress down to the ground: only the shoes move under it
+        shoe = ndimage.binary_dilation(ndimage.binary_opening(
+            (stuff == STUFF.index("leather")) & (ys > hem), iterations=2), iterations=5)
+        skirt = np.isin(part, [n for n in names if n.startswith("leg")]) & ~shoe
+        hem = float(ys.max())
     owner = np.where(head | tails, "head", np.where(skirt, "body", part))
     if "arm_of" in note:  # a bare arm or a sleeve beside a waistcoat of another colour
         def near(names_: object) -> np.ndarray:
@@ -313,7 +318,10 @@ def layers(view: str, figure: Rgba, foot: Point, note: dict[str, object]) -> tup
         keep(name, mask)
         if kind == "leg" and "shin" in note:  # the skirt hides it: it goes on in the colour of the sock
             layer = out[name]
-            top = int(np.nonzero((layer[..., 3] > 200).sum(1) > .04 * BODY)[0][0]) + 5
+            rows = np.nonzero((layer[..., 3] > 200).sum(1) > .04 * BODY)[0]
+            if not len(rows):
+                raise ValueError(f"{name} ({view}) is all under the clothes: make \"hem\" smaller")
+            top = int(rows[0]) + 5
             rise = int(float(note["shin"]) * BODY)  # type: ignore[arg-type]
             layer[top - rise:top] = layer[top]
     return out, at
