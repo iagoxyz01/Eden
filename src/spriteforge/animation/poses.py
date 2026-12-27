@@ -24,6 +24,8 @@ REST: dict[str, float] = {
     "stow": 0,
     # 1 lets a rifle rest across the body in both hands; 0 leaves the arms to the clip.
     "ready": 0,
+    # Air from below, up to 1: capes, long hair and skirts fly up in a fall.
+    "gust": 0,
 }
 JOINTS = frozenset(REST)
 

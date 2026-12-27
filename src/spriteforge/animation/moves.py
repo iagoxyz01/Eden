@@ -369,10 +369,10 @@ _add("jump", "Pular", _M, 5, 70, _p(ready=1), [
     (1, _p(leg_r=-34, leg_l=92, knee_r=58, knee_l=104, arm_r=-50, elbow_r=36, arm_l=92, elbow_l=14,
            wrist=60, lift=0.10, sway=20, head=-6, lean=6))])
 _add("fall", "Cair", _M, 4, 90, _p(ready=1, leg_r=-26, leg_l=48, knee_r=52, knee_l=30, lift=0.08,
-                                  sway=-4, wrist=66, head=10, lean=4), [
+                                  sway=-4, gust=0.8, wrist=66, head=10, lean=4), [
     (0, _p(arm_r=-52, elbow_r=34, arm_l=84, elbow_l=12, arm_r_out=40, arm_l_out=34)),
     (0.5, _p(arm_r=-66, elbow_r=28, arm_l=104, elbow_l=8, arm_r_out=46, arm_l_out=40, leg_r=-32,
-             leg_l=40))], loop=True)
+             leg_l=40, gust=1, sway=4))], loop=True)
 _add("land", "Aterrissar", _M, 4, 60, _p(ready=1), [
     (0, _p(leg_r=60, leg_l=66, knee_r=112, knee_l=116, lean=20, squash=0.8, arm_r=40, arm_l=40)),
     (0.5, _p(leg_r=40, leg_l=44, knee_r=76, knee_l=78, lean=14, squash=0.4)), (1, {})])

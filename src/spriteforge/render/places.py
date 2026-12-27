@@ -1353,7 +1353,7 @@ PLACES: list[tuple[str, str, Builder]] = [
     ("wind_turbine", r"turbina eolica|\baerogerador|wind turbine", wind_turbine),
     ("drone", r"\bdrones?\b", drone),
     ("satellite", r"\bsatelite|\bsatellite", satellite),
-    ("raft", r"\bjangada|\braft\b", raft),
+    ("raft", r"\bjangada|\bbalsas?\b|\braft\b", raft),
     ("wheel", r"\brodas? de (?:madeira|carroca)|^rodas?\b|\bwheel\b", wheel),
     ("pipe", r"\bcanos?\b|\btubula\w+|\bpipe\b", pipe),
     ("push_button", r"\bbota(?:o|es)\b|\bbutton", push_button),

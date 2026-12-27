@@ -2,6 +2,12 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 51 veículos em pixel art, que viram para oito direções: caminhão de lixo, betoneira, guincho, kombi, jipe, conversível,
+  limusine, monster truck, carro voador, bicicleta, lambreta, blindado, bonde e teleférico; navio de guerra,
+  porta-aviões, cargueiro, cruzeiro, caravela, barco de pesca, lancha, jet ski e gôndola; avião comercial, caça,
+  biplano, hidroavião, helicóptero, asa delta, ônibus espacial e outros. Os de rua também correm na pista. Carros,
+  tanque, moto, avião e barco sem direção pedida aparecem em três quartos, e não mais de frente. Também há aquário e
+  torre de rádio.
 - Armas com poder em pixel art: "espada de fogo", "machado de gelo", "lança de raio", "katana envenenada", "foice
   amaldiçoada" e outras ficam da cor do poder, soltam chamas ou faíscas e deixam um rastro da mesma cor no golpe.
 - Besta, braço de lâmina, escudo balístico, rede de gladiador, notebook, sino, mochila a jato, cilindro de mergulho,
@@ -29,6 +35,9 @@
   mais uma mancha escura quando a perna sobe.
 - Nos chutes de quem usa avental, túnica ou vestido, não sobram mais pedaços do cinto por cima da saia, nem um risco na
   frente do nariz, e a alça do avental passa por trás do queixo.
+- Nos chutes com arma na mão, o cotovelo do outro braço não aparece mais como um pedaço solto atrás das costas.
+- Quando o braço sai da frente do corpo, a camisa termina no cinto, e o cinto aparece inteiro. O chute alto do lutador
+  pesado separa bem a camisa da calça.
 - Roupa branca sem manchas escuras quando o braço muda de lugar, e pedidos como "espadachim loira" ou "ninja ruiva"
   geram uma mulher.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto

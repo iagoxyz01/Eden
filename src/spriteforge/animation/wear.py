@@ -53,20 +53,21 @@ def add_hair(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose, hat: bool) 
         s.ellipsoid(at(0, 0.98 if not hat else 0.1, -0.62 if not hat else -1.15), (r * 0.42,) * 3,
                     "hair", "hair", f, "bun")
     elif kind == "twintails":
-        drift = p["sway"] / 60
+        drift, up = p["sway"] / 60, p["gust"]
         for sign in (-1, 1):
             s.ellipsoid(at(sign * 1.02, 0.34, -0.22), (r * 0.20,) * 3, "cape", "hair", f, f"tie{sign}")
-            s.tube(at(sign * 1.12, 0.30, -0.26), at(sign * 1.52, -0.45, -0.42 - drift), r * 0.27,
-                   r * 0.29, "hair", "hair", f"tail{sign}")
-            s.tube(at(sign * 1.52, -0.45, -0.42 - drift), at(sign * 1.40, -1.15, -0.45 - drift * 1.6),
+            bend = at(sign * 1.52, 1.1 * up - 0.45, -0.42 - drift)
+            s.tube(at(sign * 1.12, 0.30, -0.26), bend, r * 0.27, r * 0.29, "hair", "hair", f"tail{sign}")
+            s.tube(bend, at(sign * 1.40, 2.5 * up - 1.15, -0.45 - drift * 1.6),
                    r * 0.29, r * 0.08, "hair", "hair", f"tail{sign}")
     elif kind == "braid":
-        drift = p["sway"] / 60
+        drift, up = p["sway"] / 60, p["gust"]
         for i, t in enumerate(np.linspace(0, 1, 6)):
-            s.ellipsoid(at(0.10 * (-1) ** i, -0.25 - 1.5 * t, -1.02 - drift * t),
+            s.ellipsoid(at(0.10 * (-1) ** i, -0.25 - (1.5 - 2.3 * up) * t,
+                           -1.02 - (drift + 0.7 * up) * t),
                         (r * (0.30 - 0.10 * t), r * 0.22, r * 0.24), "hair", "hair", f, f"plait{i}")
-        s.ellipsoid(at(0, -1.95, -1.02 - drift), (r * 0.15, r * 0.12, r * 0.15), "cape", "hair", f,
-                    "tie")
+        s.ellipsoid(at(0, 2.6 * up - 1.95, -1.02 - drift - 0.7 * up), (r * 0.15, r * 0.12, r * 0.15),
+                    "cape", "hair", f, "tie")
 
 
 def add_headgear(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
