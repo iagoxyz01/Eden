@@ -52,6 +52,7 @@ _NO_HAND, _FIST_DRAWN = 12, 0.12  # what a missing hand counts for, and the shar
 _MOSTLY = 0.88  # of a borrowed arm stays when it is cleaned
 _HALF_HIDDEN = 80.0  # an arm with so much of it missing is not used, see ``_gap``
 _CRUMBS = 0.0025  # the most that bits floating beside a body cover, in squares of its height
+OPEN_FACE = {"pesado": "run2"}  # in his stance a fist lies on the mouth
 _COVERED = 0.15  # the share of a head behind an arm from which the head of the stance replaces it
 _FAR_LIGHT = 0.78  # the far side lies in the shade
 _TIP = 28.0  # degrees between a forearm and the short blade in its fist
@@ -122,7 +123,7 @@ class Puppet:
             face = None
             if pose not in TURNED:
                 h, w = drawing.image.shape[:2]
-                face = turned_head(_painted(self.drawings["idle"]), self.physique, drawing.joints,
+                face = turned_head(_painted(self._open_face()), self.physique, drawing.joints,
                                    drawing.ground, drawing.scale, (w, h))
                 if self.physique.creature and face is not None:  # their own mane or snout is better
                     behind = (face[..., 3] > 128) & np.isin(labels, (NEAR, FAR))
@@ -150,6 +151,10 @@ class Puppet:
             near, far = (_whole(cut_part(drawing.image, largest(mask))) for mask in arms)
             self._pieces[pose] = Pieces(body, near, far, head)
         return self._pieces[pose]
+
+    def _open_face(self) -> Drawing:
+        """A pose where no fist hides the mouth."""
+        return self.drawings.get(OPEN_FACE.get(self.physique.name, "idle"), self.drawings["idle"])
 
     @staticmethod
     def _by_near_arm(drawing: Drawing) -> np.ndarray:

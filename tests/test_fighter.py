@@ -1993,3 +1993,13 @@ def test_a_pony_tail_that_flies_up_stays_on_the_head_under_a_hat() -> None:
     after = headgear.wear(before, ["chapeu_cozinheiro"], COLOURS, "feminino")["spin_3"]
     _, sizes = pieces(after.image[..., 3] > 128)
     assert (sizes > 200).sum() == 1
+
+
+def test_the_mouth_behind_a_fist_is_whole_when_the_arm_leaves() -> None:
+    drawings = kit.paint(COLOURS, "pesado", poses=["idle", "run2", "high_kick"], head="careca")
+    head = Puppet(drawings, PHYSIQUES["pesado"]).pieces("high_kick").head[..., 3] > 128
+    nose = drawings["high_kick"]
+    x = round(nose.ground[0] + nose.joints["nose"][0] * nose.scale)
+    y = round(nose.ground[1] - nose.joints["nose"][1] * nose.scale)
+    mouth = head[y + 10:y + 20, x:x + 10]
+    assert mouth.all(), (~mouth).sum()
