@@ -42,6 +42,7 @@ from spriteforge.fighter import (
     backpack,
     bandage,
     boxing,
+    camouflage,
     cloak,
     follow,
     footwear,
@@ -483,10 +484,14 @@ class SpriteForge:
         if not ready:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
+        wished = request.prompt
+        if request.genre == "briga_de_rua" and not (
+                PHYSIQUES[request.physique] if request.physique else physique_of(wished)).creature:
+            wished = outfit.street(wished, request.seed or 0)
         # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
         # Wolves in the plural are what the fighter hunts or leads, and "chamada Loba" is a name.
         text = re.sub(r"\s+(?:de|of)\s+(?:lobos|wolves)\b", "",
-                      outfit.fuller(request.prompt), flags=re.IGNORECASE)
+                      outfit.fuller(wished), flags=re.IGNORECASE)
         text = re.sub(r"(?<!cauda de )(?<!rabo de )(?<!chamado )(?<!chamada )\blob[oa]\b|\bwolf\b",
                       "lobisomem", text, flags=re.IGNORECASE)
         if parts_of(text)[0] is None and parts_of(text)[1]:  # a demon's arm does not make the face red
@@ -612,6 +617,8 @@ class SpriteForge:
             if shirtless and ("pants" in named or bare_shins):
                 colours["cloth"] = colours["pants"]  # what stays of the clothes is trousers
             under = dress_or_skirt.colour if dress_or_skirt and bare_shins else skirt.LEGGINGS
+            if dress_or_skirt and dress_or_skirt.label == "avental" and worn.trousers:
+                under = worn.trousers
             below = named.get("pants") or (under if dress_or_skirt else worn.trousers)
             # A hand that holds a weapon has to close around it, so it keeps the thin glove.
             boxer = (not physique.creature and boxing.asked(text)
@@ -689,6 +696,8 @@ class SpriteForge:
                 gems.pop("bracelets", None)
             drawings = jewels.wear(drawings, gems, face)
             drawings = outfit.wear(drawings, worn, spec.appearance.materials, drawn)
+            if not (physique.creature or armoured or shirtless):
+                drawings = camouflage.wear(drawings, camouflage.asked(text))
             torn = () if armoured else rags.asked(text)
             if dress_or_skirt or shirtless:
                 torn = tuple(t for t in torn if t != ("legs" if dress_or_skirt else "chest"))

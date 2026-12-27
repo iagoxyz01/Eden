@@ -25,7 +25,7 @@ from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import APART, Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part, near_side
 from spriteforge.fighter.physique import Physique, plain
-from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
+from spriteforge.fighter.puppet import LENDERS, OPEN_FACE, Layer, Pieces, Puppet, Weapon
 from spriteforge.fighter.talents import ELEMENTS
 from spriteforge.parallel import spread
 from spriteforge.pixel.color import parse_hex
@@ -67,6 +67,7 @@ _ROLES = re.compile(
     r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
     r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
+    r"acougueir[oa]s?|butchers?|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
@@ -99,6 +100,11 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("guarda_chuva", "Guarda-chuva", "slash", .54, .1,
          r"guarda.?chuvas?|sombrinhas?|umbrellas?"),
     Gear("garrafa", "Garrafa quebrada", "slash", .28, .16, r"garrafas?(?: quebradas?)?|broken bottle"),
+    Gear("cassetete", "Cassetete", "smash", .4, .14, r"cassetetes?|(?:police )?batons?|nightstick"),
+    Gear("cutelo", "Cutelo", "slash", .34, .2, r"cutelos?|cleavers?|acougueir[oa]s?|butchers?"),
+    Gear("corrente", "Corrente", "smash", .56, .09,
+         r"correntes?(?! (?:de ouro|de prata|dourad|pratead|n[oa] pescoco))|"
+         r"(?<!gold )(?<!silver )chains?(?!.?saw)"),
     Gear("pistola", "Pistola", "thrust", .24, .15,
          r"pistola|revolver|pistol|handgun|gun|pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger",
          muzzle=.058),
@@ -253,7 +259,8 @@ def timed(
 def poses_for(clips: Iterable[Clip]) -> set[str]:
     """The painted poses behind these ``timed`` clips, and those that lend them a face or an arm."""
     steps = [step for clip in clips for step in clip.steps]
-    return {*LENDERS, *(pose for step in steps for pose in (step.pose, step.into) if pose)}
+    return {*LENDERS, *OPEN_FACE.values(),
+            *(pose for step in steps for pose in (step.pose, step.into) if pose)}
 
 
 def dress(

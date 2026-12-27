@@ -27,6 +27,8 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _LONG = r"long[ao]s?|compridos?|compridas?|long"
 _SHORT = r"curt[ao]s?|mini|short"
 LEGGINGS = "#2a2a34"  # what one sees of the legs below it, when the text names no trousers
+APRON = r"avental|aventais|aprons?|acougueir[oa]s?|butchers?"
+LINEN = "#e9e6df"
 _FOLDS = np.array([0, 0.1, 0.31, 0.42, 0.67, 0.79, 1.0])  # where each fold begins, as a share of the hem
 _STARTS = np.array([0.56, 0.3, 0.64, 0.4, 0.6, 0.34])
 _LIT = np.array([0.0, 0.92, 0.0, 1.0, 0.0, 0.78])  # how far down its light goes: broad folds only
@@ -44,6 +46,7 @@ def asked(prompt: str, usual: str) -> Skirt | None:
     """The skirt of a text. ``usual`` is the colour of the clothes, for one without its own."""
     text = plain(prompt)
     kinds = (("saia", r"minissaias?|saias?|skirt", 0.75), ("vestido", r"vestidos?|dress", 0.95),
+             ("avental", APRON, 0.9),
              ("túnica longa", r"tunicas? longas?|vestes? longas?|robes?|batinas?|sotainas?", 1.7))
     for label, words, long in kinds:
         found = re.search(rf"\b({words})\b", text)
@@ -55,6 +58,8 @@ def asked(prompt: str, usual: str) -> Skirt | None:
         elif found[1].startswith("mini") or re.search(rf"\b(?:{_SHORT})\b", near):
             long = 0.45
         own = read_colors(text.replace("minissaia", "saia"))[0].get("skirt") if label == "saia" else None
+        if label == "avental":
+            own = read_colors(text)[0].get("apron", LINEN)
         return Skirt(label, own or usual, long)
     return None
 
@@ -63,6 +68,7 @@ def shows_legs(prompt: str) -> bool:
     """Nothing in the text covers the legs below the hem."""
     text = plain(prompt)
     return not re.search(r"\b(?:calcas?|leggings?|meias?|meia.calca|pants|trousers|stockings|tights|"
+                         rf"{APRON}|"
                          r"tunicas? longas?|vestes? longas?|robes?|batinas?|sotainas?)\b", text)
 
 

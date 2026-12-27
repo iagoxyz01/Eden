@@ -15,6 +15,7 @@ from spriteforge.parallel import spread
 JEWELS = {  # its name in the studio and the words that ask for it
     "earrings": ("brincos", r"brincos?|argolas?|earrings?"),
     "bracelets": ("pulseiras", r"pulseiras?|braceletes?|bracelets?"),
+    "knuckles": ("soco inglês", r"soco.?ingles|brass knuckles?|knuckle.?dusters?"),
     "rings": ("anéis", r"aneis|anel|rings?|joias?|jewel(?:s|le?ry)"),
 }
 GOLD = "#e8b838"
@@ -51,6 +52,9 @@ def _with(drawing: Drawing, jewels: Mapping[str, str], body: str) -> Drawing:
     if "bracelets" in jewels:
         for side in "rl":
             _bracelet(drawing, image, x, y, jewels["bracelets"], side)
+    if "knuckles" in jewels:
+        for side in "rl":
+            _knuckles(drawing, image, x, y, jewels["knuckles"], side)
     if "rings" in jewels:
         for side in "rl":
             _ring(drawing, image, x, y, jewels["rings"], side)
@@ -115,6 +119,33 @@ def _bracelet(drawing: Drawing, image: np.ndarray, x: np.ndarray, y: np.ndarray,
     round_ = np.where(np.abs(across / width - 0.35 * np.sign(way[0] or 1.0)) < 0.16, 1.45, round_)
     _lay(image, band * ((0.0105 - off) * pixel + 0.5), "#2a1a12")
     _lay(image, band * ((0.0078 - off) * pixel + 0.5), colour, round_)
+
+
+def _knuckles(drawing: Drawing, image: np.ndarray, x: np.ndarray, y: np.ndarray, colour: str,
+              side: str) -> None:
+    """A bar of brass across the front of the fist, with a stud on each finger."""
+    assert drawing.limbs is not None and drawing.stuff is not None
+    elbow, wrist = (drawing.joints[f"{j}_{side}"][:2] for j in ("elbow", "wrist"))
+    way = (wrist - elbow) / max(float(np.hypot(*(wrist - elbow))), 0.05)
+    label = PARTS.index("arm_near" if side == near_side(drawing.joints) else "arm_far") + 1
+    middle = wrist + way * 0.035
+    along = (x - wrist[0]) * way[0] + (y - wrist[1]) * way[1]
+    across = (x - wrist[0]) * -way[1] + (y - wrist[1]) * way[0]
+    hand = (drawing.limbs == label) & (drawing.stuff == MADE_OF.index("skin")) & (image[..., 3] > 128)
+    hand &= (np.hypot(x - middle[0], y - middle[1]) < 0.055) & (along > 0.005)
+    if hand.sum() < 0.0006 * drawing.scale**2:  # hidden, or in a glove
+        return
+    end = float(np.quantile(along[hand], 0.8))
+    slice_ = hand & (np.abs(along - end) < 0.008)
+    if not slice_.any():
+        return
+    low, high = (float(v) for v in np.quantile(across[slice_], (0.03, 0.97)))
+    stud = np.abs((across - low) / max(high - low, 0.01) * 3.6 % 1 - 0.5)
+    cover, pixel = hand.astype(np.float32), drawing.scale
+    half = 0.0075 + 0.003 * np.clip(1 - stud * 3, 0, 1)
+    off = np.abs(along - end)
+    _lay(image, cover * ((half + 0.0028 - off) * pixel + 0.5), "#2a1a12")
+    _lay(image, cover * ((half - off) * pixel + 0.5), colour, np.where(stud < 0.22, 1.3, 0.85))
 
 
 def _ring(drawing: Drawing, image: np.ndarray, x: np.ndarray, y: np.ndarray, colour: str,

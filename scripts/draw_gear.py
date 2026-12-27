@@ -295,6 +295,55 @@ def garrafa() -> Sheet:
     return s
 
 
+def cassetete() -> Sheet:
+    """A police baton with its side handle."""
+    s = Sheet(210, 9)
+    black = (62, 62, 80)
+    s.shape([(196, 116), (232, 116), (236, 170), (192, 170)], black, 10, 5)
+    s.ball(214, 168, 17, black)
+    s.shape([*curve([(30, 62), (300, 60), (640, 58), (688, 68), (696, 90)], False),
+             *curve([(696, 90), (688, 112), (640, 122), (300, 120), (30, 118)], False)], black, 20, 9)
+    s.bar(30, 176, 90, 30, (40, 38, 52), 6)
+    s.shape([(238, 58), (258, 58), (258, 122), (238, 122)], STEEL, 16, 8)
+    return s
+
+
+def cutelo() -> Sheet:
+    """A butcher's cleaver. The edge is at the bottom."""
+    s = Sheet(290, 11)
+    s.bar(20, 262, 84, 27, WOOD)
+    for x in (80, 150, 220):
+        s.ball(x, 84, 8, STEEL)
+    blade = [(270, 40), (668, 30), (694, 60), (690, 268), (300, 262), (272, 224)]
+    s.shape(blade, (150, 162, 188), 0, marks=[
+        ([(690, 222), (690, 268), (300, 262), (276, 230)], (242, 247, 252))])
+    s.ball(640, 76, 17, INK)
+    return s
+
+
+def oval(x: float, y: float, wide: float, high: float, turn: float) -> list[Point]:
+    c, s = math.cos(turn), math.sin(turn)
+    return [(x + wide * math.cos(k) * c - high * math.sin(k) * s,
+             y + wide * math.cos(k) * s + high * math.sin(k) * c)
+            for k in np.linspace(0, 2 * math.pi, 32, endpoint=False)]
+
+
+def corrente() -> Sheet:
+    """A chain that is swung: every other link is seen from the side."""
+    s = Sheet(170, 7)
+    line = np.array(curve([(46, 96), (170, 74), (330, 92), (500, 72), (652, 96)], False))
+    spots = np.linspace(0, len(line) - 1, 15).astype(int)
+    for i, t in enumerate(spots):
+        x, y = line[t]
+        a, b = line[max(t - 2, 0)], line[min(t + 2, len(line) - 1)]
+        turn = math.atan2(b[1] - a[1], b[0] - a[0])
+        wide, high = (31, 19) if i % 2 == 0 else (27, 7)
+
+        hole = [(oval(x, y, wide - 12, high - 11, turn), INK)] if i % 2 == 0 else []
+        s.shape(oval(x, y, wide, high, turn), (168, 178, 200), 7, 4, marks=hole)
+    return s
+
+
 def asa_dragao() -> Sheet:
     """The root is on the left. The fingers of the wing open towards the bottom."""
     s = Sheet(560, 6)

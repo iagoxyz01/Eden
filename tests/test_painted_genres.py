@@ -12,10 +12,10 @@ from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import headgear, kit, outfit
+from spriteforge.fighter import camouflage, headgear, kit, marks, outfit
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
-from spriteforge.fighter.gear import GEAR, timed
+from spriteforge.fighter.gear import GEAR, gear_of, timed
 from spriteforge.fighter.physique import PHYSIQUES
 from spriteforge.fighter.roles import SPECIALS, Cast, Picked
 from spriteforge.packing.exporters import adventure
@@ -146,3 +146,51 @@ def test_the_mantle_of_a_wizard_is_a_robe_and_that_of_a_king_a_cape(tmp_path):
 
 def test_an_archer_with_a_quiver_can_move_the_arms(tmp_path):
     assert _take(tmp_path, ["idle", "attack"], prompt="elfa com arco", genre="rpg_turnos").frames
+
+
+def test_a_street_gang_wears_the_clothes_of_the_street():
+    for seed in range(3):
+        text = outfit.street("capanga careca", seed)
+        assert "calça jeans" in text and text != "capanga careca"
+    for text in ("karateca de cabelo curto", "punk de moicano", "mulher de vestido vermelho",
+                 "lutador sem camisa", "ninja", "boxeador forte"):
+        assert outfit.street(text, 0) == text
+    assert "jeans" not in outfit.street("capanga de calça preta", 0)
+
+
+def test_leather_and_camouflage_have_their_usual_colours_unless_the_text_names_one():
+    assert "couro preto" in outfit.fuller("punk com jaqueta de couro e corrente")
+    assert "couro marrom" in outfit.fuller("cowboy com colete de couro")
+    assert "preto" not in outfit.fuller("punk com jaqueta de couro vermelha")
+    assert camouflage.asked("lutadora com calça camuflada") == ("legs",)
+    assert camouflage.asked("soldado de roupa camuflada") == ("chest", "legs")
+    assert camouflage.asked("soldado sem camuflagem") == ()
+
+
+@pytest.mark.parametrize(("text", "weapon"), [
+    ("policial com cassetete", "cassetete"), ("punk com corrente", "corrente"),
+    ("açougueiro gordo", "cutelo"), ("rapper com corrente de ouro", None),
+    ("açougueiro com faca", "adaga")])
+def test_weapons_of_the_street_come_from_the_text(text, weapon):
+    assert next(iter(gear_of(text)), None) == weapon
+
+
+def test_the_colour_of_a_bandana_is_not_that_of_the_beard(tmp_path):
+    take = _take(tmp_path, ["idle"], prompt="motoqueiro barbudo com bandana vermelha e colete jeans",
+                 genre="briga_de_rua")
+    materials = take.spec.appearance.materials
+    assert materials["cape"] == "#c23b3b" and materials["cloth"] != "#c23b3b"
+    assert marks.beard_colour("motoqueiro barbudo com bandana vermelha", "#111111") == "#111111"
+
+
+def test_a_cap_can_be_turned_and_a_hat_goes_with_the_suit(tmp_path):
+    assert headgear.gear_of("skatista de boné vermelho virado para trás") == ["bone_virado"]
+    assert headgear.gear_of("skatista de boné vermelho") == ["bone"]
+    materials = _take(tmp_path, ["idle"], prompt="gângster de terno branco e chapéu",
+                      genre="briga_de_rua").spec.appearance.materials
+    assert materials["hat"] == materials["cloth"]
+
+
+def test_a_butcher_has_an_apron_over_his_trousers(tmp_path):
+    take = _take(tmp_path, ["idle", "attack"], prompt="açougueiro gordo", genre="briga_de_rua")
+    assert any("avental" in w and "roupa de açougueiro" in w for w in take.warnings)

@@ -2,11 +2,18 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Monstros e bichos em pixel art: pégaso, manticora, basilisco, banshee, espectro com corrente, cacto monstro, livro
+  voador, espada possuída, cubo gelatinoso, lhama, alce, hiena, hamster, morsa, enguia, lagosta, louva-a-deus,
+  sanguessuga e centopeia têm corpo próprio. Lich, armadura viva, oni, kappa, kitsune, gnomo, diabrete, wendigo e troll
+  de pedra têm aparência própria.
 - Fazenda em anime: quem trabalha segura a ferramenta certa (enxada, regador, vara, machado, picareta, martelo, caixa,
   caneca), com água, terra, lascas, sementes e linha de pesca em camadas separadas. O jogo de teste do tipo `fazenda`
   virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
 - Briga de rua: a gangue agarra por trás e atira garrafas, o herói se solta com golpes, e barris, caixas e cones quebram
   e soltam comida ou uma arma. Os inimigos gerados para esse jogo ganharam os movimentos `grab_hold` e `toss`.
+- Personagens de rua em anime: cassetete, corrente, cutelo e soco inglês; avental, calça camuflada, boné virado, jaqueta
+  de couro, colete jeans e chapéu na cor do terno. Na briga de rua, quem não tem roupa no pedido sai com roupa de rua.
+  O elenco ganhou skatista, policial corrupto, açougueiro e lutadora de rua.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
