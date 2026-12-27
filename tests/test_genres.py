@@ -179,7 +179,22 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("cerca viva", "hedge"), ("arco de pedra", "stone_arch"), ("arco de madeira", "bow"),
     ("ponte de pedra", "stone_bridge"), ("ponte de madeira", "bridge"), ("portão de ferro", "iron_gate"),
     ("saco de areia", "sandbags"), ("rede de pesca", "fishing_net"), ("arame farpado", "barbed_wire"),
-    ("cachoeira", "waterfall"), ("caverna", "cave"), ("cais", "dock")])
+    ("cachoeira", "waterfall"), ("caverna", "cave"), ("cais", "dock"),
+    ("caminhão de lixo", "garbage_truck"), ("caminhão", "truck"), ("caminhão betoneira", "mixer_truck"),
+    ("caminhão pipa", "tank_truck"),
+    ("monster truck", "monster_truck"), ("carro conversível", "convertible"),
+    ("carro voador", "flying_car"), ("carro abandonado", "wreck"),
+    ("carro", "car"), ("kombi", "camper_van"),
+    ("bonde", "tram"), ("metrô", "subway"), ("teleférico", "cable_car"), ("vespa", "scooter"),
+    ("trator de esteira", "bulldozer"),
+    ("navio de guerra", "warship"), ("porta-aviões", "aircraft_carrier"),
+    ("navio pirata", "pirate_ship"), ("navio", "cruise_ship"), ("barco a remo", "rowboat"),
+    ("barco de pesca", "fishing_boat"), ("bote salva-vidas", "life_ring"), ("balsa", "raft"),
+    ("avião", "plane"), ("avião comercial", "airliner"), ("hidroavião", "seaplane"),
+    ("caça a jato", "jet_fighter"), ("caça-níquel", "slot_machine"), ("caça ao tesouro", "chest"),
+    ("ônibus", "bus"), ("ônibus espacial", "space_shuttle"), ("nave", "spaceship"),
+    ("nave alienígena", "alien_ship"), ("aquário", "aquarium"), ("torre de rádio", "radio_tower"),
+    ("rádio", "radio")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
@@ -233,7 +248,8 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
     assert "main" in materials and {p.material for p in drawn.prims} <= set(materials)
     asks = [*re.findall(r"[a-z]{3,}(?: [a-z]{3,})*", words.replace(r"\b", "|")), "saco de moedas",
             "posto de gasolina", "casa na arvore", "castelo de areia", "porta de laser", "trem bala",
-            "montanha russa", "esteira rolante", "painel de controle", "capsula criogenica", "corais",
+            "montanha russa", "caminhao betoneira", "buggy", "hidroaviao",
+            "esteira rolante", "painel de controle", "capsula criogenica", "corais",
             "caminhao dos bombeiros", "balao de ar quente", "torre de petroleo", "nunchaku", "alga",
             "mina terrestre", "relogio de pulso", "videogame", "pote de ouro", "prancha de surfe",
             "patins", "ar condicionado", "maca de hospital", "tubo de ensaio", "bola de fogo",
@@ -246,7 +262,11 @@ def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None
             "gravata borboleta", "asa de anjo", "asa de demonio", "manequim", "cachecol",
             "corpo de bombeiros", "estacao de trem", "ponto de onibus", "casa mal assombrada",
             "torre de tesla", "pinheiro com neve", "arbusto com frutas", "milharal", "arrozal",
-            "saco de areia"]
+            "saco de areia", "caminhao de lixo", "caminhao pipa", "caminhao basculante", "carro voador",
+            "caminhao de sorvete", "carro funerario", "carro queimado", "carro abandonado", "guincho",
+            "carrinho de golfe", "carrinho de bebe", "navio de guerra", "navio cargueiro", "navio",
+            "barco de pesca", "barco a remo", "aviao comercial", "caca a jato", "onibus espacial",
+            "nave alienigena", "torre de radio"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))

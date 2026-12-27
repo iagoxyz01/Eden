@@ -22,8 +22,10 @@ from spriteforge.render.places import PLACES
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
 from spriteforge.render.town import TOWN
+from spriteforge.render.traffic import TRAFFIC
 from spriteforge.render.trinkets import TRINKETS
 from spriteforge.render.vehicles import VEHICLES
+from spriteforge.render.voyage import VOYAGE
 from spriteforge.render.wardrobe import WARDROBE
 from spriteforge.render.workshop import WORKSHOP
 
@@ -424,20 +426,21 @@ def _shown(builder: Builder, angle: float) -> Builder:
     return build
 
 
-SHELVES = [*KITCHEN, *WORKSHOP, *WARDROBE, *TOWN, *GROVE]
+SHELVES = [*KITCHEN, *WORKSHOP, *WARDROBE, *TOWN, *GROVE, *TRAFFIC, *VOYAGE]
 # Named before the rest, so that "castelo de areia" is not a castle.
 SIGHTS: list[tuple[str, str, Builder]] = [
     (name, pattern, _shown(builder, angle))
     for name, pattern, angle, builder in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS, *SHELVES)]
 
 PROPS: list[tuple[str, str, Builder]] = [
-    *SIGHTS, *PLACES, *ITEMS, *GOODS, *VEHICLES, *THINGS,
+    *SIGHTS, *PLACES, *ITEMS, *GOODS,
+    *((name, pattern, _shown(builder, 34)) for name, pattern, builder in VEHICLES), *THINGS,
     ("spaceship", r"\bnaves?\b|spaceship|starship", _spaceship),
     ("ufo", r"\bovni|\bufo\b|disco voador|flying saucer", _ufo),
-    ("tank", r"\btanque|\btank\b", _tank),
-    ("motorcycle", r"\bmotos?\b|motocicleta|motorcycle|motorbike", _motorcycle),
-    ("plane", r"\baviao|avioes|airplane|\bplane\b|\bcaca\b", _plane),
-    ("boat", r"\bbarco|\bnavio|veleiro|\bboat|\bship\b", _boat),
+    ("tank", r"\btanque|\btank\b", _shown(_tank, 34)),
+    ("motorcycle", r"\bmotos?\b|motocicleta|motorcycle|motorbike", _shown(_motorcycle, 52)),
+    ("plane", r"\baviao|avioes|airplane|\bplane\b", _shown(_plane, 34)),
+    ("boat", r"\bbarco|\bnavio|veleiro|\bboat|\bship\b", _shown(_boat, 46)),
     ("asteroid", r"asteroid|meteor", _asteroid),
     ("missile", r"\bmissil|\bmisseis|torpedo|missile", _missile),
     ("soccer_ball", r"bola de futebol|soccer ball|football", _soccer),
@@ -464,7 +467,8 @@ TURNING = frozenset({
     "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
     "wheelchair", "raft", "drone", "sailboat",
     "ballista", "cart", *MOVING, "carriage", "sled",
-    *(name for name, _, _ in VEHICLES)})
+    *(name for name, _, _ in VEHICLES), *(name for name, _, _, _ in (*TRAFFIC, *VOYAGE)
+      if name != "parachute")})
 
 
 GROUNDED = frozenset(name for name, _, _ in (*SIGHTS, *PLACES, *ITEMS, *GOODS))
@@ -502,6 +506,8 @@ DISPLAY_TURN: dict[str, float] = {
     "bridge": 18,
     **{name: angle for name, _, angle, _ in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS, *SHELVES)},
     "barrier": 16, "rug": 24, "raft": 24, "drone": 28, "skateboard": 28,
+    "plane": 34, "boat": 46, "tank": 34, "motorcycle": 52,
+    **{name: 34 for name, _, _ in VEHICLES},
 }
 
 

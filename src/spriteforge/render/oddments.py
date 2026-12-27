@@ -563,6 +563,30 @@ def teddy_bear(s: Scene, r: random.Random) -> Colours:
     return {"main": "#b0763f", "pale": "#ead0a0", "cape": "#d8403a"}
 
 
+def aquarium(s: Scene, r: random.Random) -> Colours:
+    """Drawn as the picture of a full tank: water behind the frame, with what swims in front of it."""
+    s.box(vec(0, 0.045, 0), (0.300, 0.045, 0.160), "main", "body", group="base")
+    s.box(vec(0, 0.285, 0), (0.280, 0.190, 0.140), "water", "body", group="water")
+    s.box(vec(0, 0.482, 0), (0.300, 0.022, 0.160), "main", "body", group="lid")
+    for x in (-0.288, 0.288):
+        for z in (-0.146, 0.146):
+            s.box(vec(x, 0.285, z), (0.012, 0.190, 0.012), "main", "body", group=f"post{x}{z}")
+    s.box(vec(0, 0.112, 0.004), (0.282, 0.020, 0.142), "sand", "body", group="sand")
+    for x, y, way, mat in ((-0.120, 0.350, 1, "fish"), (0.100, 0.270, -1, "tail"),
+                              (-0.030, 0.205, 1, "fish")):
+        s.ellipsoid(vec(x, y, 0.146), (0.052, 0.032, 0.014), mat, "fish", group=f"fish{x}")
+        s.ellipsoid(vec(x - way * 0.062, y, 0.146), (0.022, 0.032, 0.010), mat, "fish", group=f"fin{x}")
+        s.ellipsoid(vec(x + way * 0.028, y + 0.008, 0.160), (0.009, 0.009, 0.006), "outline", "fish",
+                    group=f"eye{x}")
+    for x, tall in ((-0.235, 0.20), (-0.200, 0.13), (0.205, 0.16), (0.240, 0.24)):
+        chain(s, [vec(x + 0.014 * np.sin(4 * t + x * 9), 0.13 + tall * t, 0.146)
+                  for t in np.linspace(0, 1, 7)], 0.016, 0.007, "weed", f"weed{x}", "fish")
+    for x, y in ((0.030, 0.360), (0.050, 0.405), (0.025, 0.440)):
+        s.ellipsoid(vec(x, y, 0.146), (0.011, 0.011, 0.008), "eye_white", "fish", group=f"bubble{y}")
+    return {"main": "#4a4660", "water": "#5cc0e6", "sand": "#e8d09a", "fish": "#f0822e",
+            "tail": "#f2c832", "weed": "#3f9a4a"}
+
+
 ODDMENTS: list[tuple[str, str, float, Builder]] = [
     ("nunchaku", r"nunch(?:aku|aco|uck)\w*", 0, nunchaku),
     ("shuriken", r"estrelas? ninja|shuriken|throwing star|ninja star", 0, shuriken),
@@ -587,6 +611,7 @@ ODDMENTS: list[tuple[str, str, float, Builder]] = [
     ("vending_machine", r"maquinas? de (?:refrigerante|venda|lanche|bebida)s?|vending machine", 24,
      vending_machine),
     ("spyglass", r"\blunetas?\b|spyglass", 0, spyglass),
+    ("aquarium", r"\baquarios?\b|aquarium|fish ?(?:tank|bowl)", 20, aquarium),
     ("telescope", r"telescopio|telescope", 56, telescope),
     ("globe", r"globos? terrestre|\bglobe\b", 0, globe),
     ("microscope", r"microscopio|microscope", 52, microscope),
