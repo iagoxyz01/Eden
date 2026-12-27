@@ -83,6 +83,8 @@ KINDS = [
     Kind("roupa de cozinha", r"cozinheir[oa]s?|chefs?|padeir[oa]s?", "#eeeeea", "#3a3a46", "#eeeeea"),
     Kind("roupa de açougueiro", r"acougueir[oa]s?|butchers?", "#8a3a3c", "#3a3a46", LINEN, "#26242a",
          None),
+    Kind("roupa de garçom", r"garcom|garcons|garconetes?|waiters?|waitress(?:es)?|barman|bartenders?|"
+         r"mordomos?|butlers?", "#2b2934", None, "#1f1c22", "#241d1f", _WHITE, ("shirt", "tie")),
     Kind("roupa de hospital", r"enfermeir[oa]s?|nurses?", "#cfe6ee", None, "#cfe6ee", "#eeeeee"),
     Kind("roupa de ninja", r"ninjas?|shinobi|kunoichi", None, None, None, "#26242c", None,
          arms="#4a4854"),

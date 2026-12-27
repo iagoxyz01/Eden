@@ -165,6 +165,7 @@
    {"id": "besta", "name": "Besta", "words": "besta de mão", "art": "besta"},
    {"id": "alaude", "name": "Alaúde", "words": "alaúde", "art": "alaude"},
    {"id": "garrafa", "name": "Garrafa", "words": "garrafa", "art": "garrafa"},
+   {"id": "seringa", "name": "Seringa", "words": "seringa gigante", "art": "seringa"},
    {"id": "adaga", "name": "Adaga", "words": "adaga", "art": "adaga"},
    {"id": "duas_adagas", "name": "Duas adagas", "words": "duas adagas", "art": "adaga*2"},
    {"id": "kunai", "name": "Kunai", "words": "kunai", "art": ""},

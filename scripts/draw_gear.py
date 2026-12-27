@@ -370,6 +370,36 @@ def livro() -> Sheet:
     return s
 
 
+def bandeja() -> Sheet:
+    """A round silver tray, seen from below."""
+    s = Sheet(720, 14)
+    s.shape(oval(350, 360, 330, 330, 0), STEEL, 26, 16)
+    s.shape(oval(350, 360, 262, 262, 0), (206, 212, 226), 0, 0)
+    s.shape(oval(350, 360, 236, 236, 0), (176, 184, 204), 18, 0,
+            marks=[([(210, 470), (460, 220), (500, 262), (252, 510)], (226, 232, 242))])
+    return s
+
+
+def seringa() -> Sheet:
+    """A syringe as large as a sword, full of a green liquid."""
+    s = Sheet(190, 6)
+    s.bar(26, 190, 95, 11, STEEL)
+    s.shape([(14, 52), (34, 52), (34, 138), (14, 138)], STEEL, 8, 4)
+    s.shape([(172, 40), (194, 40), (194, 150), (172, 150)], (226, 232, 240), 8, 4)
+    s.shape([(194, 58), (500, 58), (520, 80), (520, 110), (500, 132), (194, 132)], (222, 236, 244),
+            12, 8)
+    s.shape([(290, 68), (494, 68), (508, 84), (508, 106), (494, 122), (290, 122)], (92, 206, 120),
+            12, 10)
+    s.shape([(274, 62), (292, 62), (292, 128), (274, 128)], (60, 58, 72), 4)
+    pen = ImageDraw.Draw(s.image)
+    for i, x in enumerate(range(320, 490, 28)):
+        pen.line([(x * SCALE, 60 * SCALE), (x * SCALE, (84 if i % 2 else 96) * SCALE)], fill=INK,
+                 width=3 * SCALE)
+    s.shape([(520, 82), (552, 88), (552, 102), (520, 108)], (226, 232, 240), 6, 3)
+    s.shape([(552, 92), (690, 94), (692, 97), (552, 99)], STEEL, 2)
+    return s
+
+
 def cajado_caveira() -> Sheet:
     """A staff of dark wood with a skull at its end."""
     s = Sheet(190, 6)

@@ -1136,6 +1136,7 @@ STYLES = {
     "motosserra": _CHAINSAW,
     "guarda_chuva": _SWORD,
     "garrafa": _DAGGER,
+    "seringa": _SWORD,
     "cassetete": _DAGGER,
     "bengala": _DAGGER,
     "maca": _DAGGER,

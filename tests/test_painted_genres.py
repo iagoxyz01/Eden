@@ -15,7 +15,20 @@ from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import camouflage, clothes, follow, headgear, kit, links, marks, outfit, torso
+from spriteforge.fighter import (
+    boxing,
+    camouflage,
+    clothes,
+    follow,
+    headgear,
+    hybrid,
+    kit,
+    links,
+    marks,
+    outfit,
+    shorts,
+    torso,
+)
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
@@ -311,3 +324,41 @@ def test_a_whip_never_goes_through_the_floor() -> None:
         for taut in (0.0, 0.5, 1.0):
             line = links.lash((200.0, 200.0), angle, 260.0, taut, 300.0)
             assert np.isfinite(line).all() and line[:, 1].max() <= 300.5
+
+
+def test_nurses_waiters_and_bandaged_boxers_are_read_from_the_text() -> None:
+    nurse = outfit.street("enfermeira loira", 0)
+    assert gear_of(nurse) == ["seringa"] and headgear.gear_of(nurse) == ["touca_enfermeira"]
+    waiter = "garçonete ruiva com garrafa"
+    assert gear_of(waiter) == ["garrafa", "bandeja"] and outfit.street(waiter, 0) == waiter
+    materials = dict(design_from_prompt("garçom", 1).appearance.materials)
+    assert outfit.asked("garçom", materials, {}, ()).label == "roupa de garçom"
+    assert GEAR["seringa"].ready and GEAR["bandeja"].ready
+    assert boxing.asked("boxeador de rua") and not boxing.wrapped("boxeador de rua")
+    for text in ("boxeador com faixas nas mãos", "boxeador de punhos enfaixados"):
+        assert boxing.wrapped(text) and not boxing.asked(text)
+    assert boxing.asked("boxeador de luvas azuis e faixa na mão")
+
+
+def _kick(text: str, legs: str):
+    """The side kick of the athlete with its arms gone."""
+    colours = {**design_from_prompt(text, 1).appearance.materials, "cape": "#2b2326"}
+    drawing = kit.paint(colours, "atletico", {}, legs, {"side_kick"})["side_kick"]
+    if legs == "#e8e8ec":
+        drawing = shorts.wear({"side_kick": drawing}, colours["skin"], "atletico")["side_kick"]
+    return drawing, hybrid.without_arms(drawing, PHYSIQUES["atletico"])
+
+
+def test_the_hip_stays_whole_when_the_arm_leaves_a_side_kick() -> None:
+    drawing, body = _kick("lutador de camisa laranja", "#e8e8ec")
+    assert drawing.limbs is not None
+    arm = drawing.limbs == hybrid.PARTS.index("arm_near") + 1
+    sash = arm & (body[..., 3] > 200) & (np.abs(body[..., :3].astype(int) - (43, 35, 38)).max(-1) < 12)
+    assert sash.sum() > 0.001 * drawing.scale**2  # it goes on where the arm was
+    for side in "rl":  # and the bare shins keep their skin up to the hem
+        knee, ankle = (drawing.joints[f"{n}_{side}"][:2] for n in ("knee", "ankle"))
+        for share in (0.15, 0.25, 0.5):
+            at = knee + (ankle - knee) * share
+            spot = (round(drawing.ground[1] - at[1] * drawing.scale),
+                    round(drawing.ground[0] + at[0] * drawing.scale))
+            assert (body[spot] == drawing.image[spot]).all()

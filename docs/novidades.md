@@ -59,6 +59,9 @@
 - Mais RPG de lado em anime: chicote que fica enrolado na mão e estica no golpe, livro de magia na cor pedida, roupa de
   invocador, faraó e cleópatra com toucado listrado e saia branca, e calça escura para quem usa armadura sem dizer a
   cor da roupa. O elenco ganhou domadora, invocador e o chefe faraó.
+- Mais rua em anime: enfermeira com touca e seringa gigante, garçom de colete com bandeja, e boxeador com faixas nas mãos
+  no lugar das luvas. No chute lateral, a faixa da cintura, a calça e as pernas de quem usa bermuda ficam inteiras quando
+  o braço sai da frente. O elenco ganhou enfermeira e garçom.
 - No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
   corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,

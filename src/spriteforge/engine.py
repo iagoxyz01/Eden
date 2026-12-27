@@ -638,6 +638,9 @@ class SpriteForge:
             if boxer:  # the arm above the cuff is bare
                 pieces.pop("gloves", None)
                 colours["gloves"] = colours["skin"]
+            elif boxing.wrapped(text):
+                pieces.pop("gloves", None)
+                colours["gloves"] = named.get("gloves", boxing.LINEN)
             lent = {} if physique.creature else parts  # a person is dressed first, and mixed after
             alone = parts if physique.creature else {}
             looks = parts.get("head", drawn)  # whose eyes are seen
