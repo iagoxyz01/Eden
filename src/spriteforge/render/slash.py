@@ -14,7 +14,7 @@ from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import CharacterSpec
 from spriteforge.domain.view_spec import Direction
-from spriteforge.render.equipment import GUNS
+from spriteforge.render.equipment import BOWS, GUNS
 from spriteforge.render.raster import Camera, Vec, vec
 
 STEPS = 9
@@ -23,7 +23,8 @@ SHORTEST = 0.30  # how far the tip has to travel, in body units
 
 
 def leaves_trail(spec: CharacterSpec) -> bool:
-    return spec.appearance.rig == "humanoid" and spec.equipment.weapon not in {"none", "bow", *GUNS}
+    return spec.appearance.rig == "humanoid" and spec.equipment.weapon not in {
+        "none", "whip", *BOWS, *GUNS}
 
 
 def add_slash(

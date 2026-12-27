@@ -20,7 +20,8 @@ SHOWN = {"umbrella": (24, 92, 4), "flag": (34, 70, 14), "tray": (30, 96, 16), "k
          "volleyball": (26, 74, -4), "football": (26, 74, -4), "fish": (24, 62, 10),
          "cane": (20, 34, 8), "wand": (44, 74, 14), "violin": (58, 52, 4), "accordion": (24, 84, -12),
          "lollipop": (32, 96, 2), "pizza": (30, 94, 10), "scissors": (34, 82, 6), "dog": (26, 30, 12),
-         "notebook": (34, 72, -10), "riot_shield": (34, 62, 2), "bell": (34, 78, 8), "net": (22, 34, 14)}
+         "notebook": (34, 72, -10), "riot_shield": (34, 62, 2), "bell": (34, 78, 8),
+         "carrot": (30, 90, 2), "net": (22, 34, 14)}
 
 
 def _ball(s: Scene, at: Vec, r: float, mat: str, group: str) -> None:
@@ -296,6 +297,14 @@ def _accordion(s: Scene, hand: Vec, f: Vec) -> None:
               f"keys{sign}")
 
 
+def _carrot(s: Scene, hand: Vec, f: Vec) -> None:
+    low, top = hand - vec(0, 0.05, 0), hand + f @ vec(0, 0.10, 0.02)
+    s.tube(low, top, 0.014, 0.044, "flame", LAYER, "root")
+    for side in (-1, 0, 1):
+        end = top + f @ vec(0.02 * side, 0.09, 0.045 * side)
+        s.tube(top, end, 0.018, 0.008, "leaf", LAYER, "leaves")
+
+
 def _lollipop(s: Scene, hand: Vec, f: Vec) -> None:
     turn = f @ rot_y(24)
     c = hand + f @ vec(0, 0.135, 0.02)
@@ -414,5 +423,5 @@ HELD: dict[str, Holder] = {
     "volleyball": _volleyball, "football": _football, "fish": _fish, "cane": _cane, "wand": _wand,
     "violin": _violin, "accordion": _accordion, "lollipop": _lollipop, "pizza": _pizza,
     "scissors": _scissors, "dog": _dog, "net": _net, "notebook": _notebook,
-    "riot_shield": _riot_shield, "bell": _bell,
+    "riot_shield": _riot_shield, "bell": _bell, "carrot": _carrot,
 }

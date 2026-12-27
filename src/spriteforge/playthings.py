@@ -101,6 +101,25 @@ def box(tile: int) -> list[SpriteFrame]:
     return out
 
 
+def bubble(size: int) -> list[SpriteFrame]:
+    """What a shield puts around its owner. The light on it goes round. Its point is its middle."""
+    middle = (size - 1) / 2
+    y, x = np.mgrid[0:size, 0:size] - middle
+    far, angle = np.hypot(x, y), np.arctan2(y, x)
+    out = []
+    for i in range(6):
+        image = np.zeros((size, size, 4), dtype=np.uint8)
+        image[far < middle - 1] = (*parse_hex("#6fc8ff"), 46)
+        rim = (far >= middle - 2.2) & (far < middle)
+        image[rim] = (*parse_hex("#4a9cf0"), 210)
+        turn = (angle - i * np.pi / 3 + np.pi) % (2 * np.pi)
+        glint = (turn < 1.0) | ((turn > np.pi) & (turn < np.pi + 0.5))
+        image[rim & glint] = (*parse_hex("#eaf8ff"), 255)
+        out.append(SpriteFrame(f"idle_{i}", image, (middle, middle), animation="idle", index=i,
+                               duration_ms=90))
+    return out
+
+
 def spring(draw: Draw) -> list[SpriteFrame]:
     """At rest, and pushed down before it throws whoever landed on it."""
     rest = draw("object", "mola", 32, 26).frames[0]

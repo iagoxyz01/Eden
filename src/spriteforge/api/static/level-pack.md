@@ -19,10 +19,13 @@ As medidas são em pixels, com o zero no canto de cima à esquerda e o y crescen
 
 | `kind` | O que faz | Desenho em `things` |
 |---|---|---|
-| `spring` | Joga para o alto quem cai em cima (620 pixels por segundo na página) | `spring`: `idle`, e `push` ao jogar |
+| `spring` | Joga para o alto quem cai em cima (540 pixels por segundo na página) | `spring`: `idle`, e `push` ao jogar |
 | `lift` | Leva quem está em cima. Traz também `to_x`, `to_y` e `seconds` | `lift` |
 | `coin_box`, `heart_box` | Bloco sólido. A cabeçada por baixo solta uma moeda ou um coração, uma vez só | `box`: `idle`, e `open` depois |
 | `checkpoint` | Quem morre volta daqui | `checkpoint`: `idle`, e `on` depois de tocada |
+| `power` | Na página, a nave passa a atirar dois e depois três tiros; perde um nível ao se ferir | `power` |
+| `shield` | Aguenta um golpe por quem pegou | `shield`, e `bubble` em volta de quem está protegido |
+| `magnet` | Puxa moedas e gemas por 9 segundos | `magnet` |
 
 `ground` é o chão inteiro já desenhado, na posição (0, 0). A fase de nave não tem chão.
 
