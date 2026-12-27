@@ -11,7 +11,9 @@ from spriteforge.config import Settings
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.view_spec import Direction
 from spriteforge.engine import SpriteForge
+from spriteforge.fighter.gear import gear_of
 from spriteforge.overworld import cast, skin
+from spriteforge.packing.exporters import playtest
 from spriteforge.render.character import render_character
 
 PARTS = {"head", "body", "arm_r_1", "arm_r_2", "leg_r_1", "leg_r_2"}
@@ -67,6 +69,14 @@ def test_an_enemy_is_drawn_with_the_moves_of_an_enemy(forge: SpriteForge) -> Non
     assert any(f.hitbox for f in frames if f.animation == "attack")
     page = forge.playtest([made.asset_id])
     assert '"kind":"rpg"' in page and '"role":"enemy"' in page and "thing_arvore" in page
+    assert '"who":"cavaleiro"' in page and '"ranged":null' in page
+
+
+@pytest.mark.parametrize(("prompt", "kind"), [
+    ("elfa com arco", "arrow"), ("pirata com pistola", "bullet"), ("maga com cajado", "spell"),
+    ("samurai com katana", None)])
+def test_the_test_game_knows_what_a_weapon_shoots(prompt: str, kind: str | None) -> None:
+    assert playtest.ranged(gear_of(prompt)) == kind
 
 
 @pytest.mark.parametrize("prompt", [
@@ -97,7 +107,8 @@ def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> Non
 @pytest.mark.parametrize(("prompt", "name"), [
     ("elfa de roupa verde", "elfa"), ("princesa de vestido rosa", "princesa"), ("rainha", "princesa"),
     ("anão ferreiro", "anao"), ("homem-lagarto com lança", "lagarto"), ("rei", "rei"),
-    ("aldeã de vestido", "aldea"), ("pirata com pistola", "pirata"), ("sacerdotisa", "sacerdotisa")])
+    ("aldeã de vestido", "aldea"), ("pirata com pistola", "pirata"), ("sacerdotisa", "sacerdotisa"),
+    ("samurai de quimono preto", "samurai"), ("demônio vermelho com lança", "demonio")])
 def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
 
