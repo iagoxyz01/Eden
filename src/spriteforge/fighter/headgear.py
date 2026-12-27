@@ -175,6 +175,29 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.040, 0.046), (0.050, 0.084), (0.032, 0.112), (0.014, 0.084), (0.018, 0.048)), "gold"),
         Shape(((0.034, 0.056), (0.040, 0.080), (0.031, 0.098), (0.024, 0.080)), "gold", 0.6,
               ink=False)]),
+    "nemes": ("Toucado de faraó", r"farao|faraos|pharaohs?|cleopatra|nemes", [
+        Shape(((0.044, 0.040), (0.036, 0.086), (0.004, 0.118), (-0.046, 0.130), (-0.098, 0.118),
+               (-0.136, 0.080), (-0.160, 0.020), (-0.180, -0.050), (-0.196, -0.140), (-0.150, -0.158),
+               (-0.106, -0.146), (-0.092, -0.070), (-0.078, -0.010), (-0.062, 0.034), (-0.020, 0.044)),
+              "gold"),
+        Shape(((-0.025, 0.115), (0.023, 0.077), (0.033, 0.091), (-0.015, 0.129)), "blue",
+              ink=False),
+        Shape(((-0.079, 0.115), (-0.014, 0.077), (-0.006, 0.091), (-0.071, 0.129)), "blue",
+              ink=False),
+        Shape(((-0.121, 0.090), (-0.053, 0.062), (-0.047, 0.078), (-0.115, 0.106)), "blue",
+              ink=False),
+        Shape(((-0.148, 0.044), (-0.072, 0.022), (-0.068, 0.038), (-0.144, 0.060)), "blue",
+              ink=False),
+        Shape(((-0.167, -0.013), (-0.083, -0.023), (-0.081, -0.007), (-0.165, 0.003)), "blue",
+              ink=False),
+        Shape(((-0.182, -0.070), (-0.092, -0.074), (-0.092, -0.058), (-0.182, -0.054)), "blue",
+              ink=False),
+        Shape(((-0.190, -0.127), (-0.102, -0.127), (-0.102, -0.109), (-0.190, -0.109)), "blue",
+              ink=False),
+        Shape(((0.048, 0.034), (0.046, 0.058), (-0.020, 0.062), (-0.064, 0.052), (-0.064, 0.032),
+               (-0.020, 0.042)), "gold", 1.12),
+        Shape(((0.044, 0.056), (0.052, 0.082), (0.068, 0.092), (0.066, 0.112), (0.046, 0.108),
+               (0.036, 0.084), (0.034, 0.060)), "gold", 0.9)]),
     "capacete_obra": ("Capacete de obra", r"capacetes? de (?:obras?|construcao|pedreir[oa]|seguranca)|"
                       r"pedreir[oa]s?|construtor(?:a|es)?|operari[oa]s? de obras?|hard hat|"
                       r"construction workers?|builders?", [
@@ -324,12 +347,13 @@ _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 
 _HATS = {"chapeu": 0.05, "chapeu_pena": 0.05,
          "chapeu_mago": 0.048, "capacete_moto": 0.03, "touca": 0.05, "bone": 0.046,
          "bone_virado": 0.046, "quepe": 0.046,
-         "capacete_bombeiro": 0.046, "capacete_obra": 0.044, "chapeu_cozinheiro": 0.046,
+         "capacete_bombeiro": 0.046, "capacete_obra": 0.044, "nemes": 0.044,
+         "chapeu_cozinheiro": 0.046,
          "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "charuto"}
 # Unless the text names another.
-_OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "quepe", "chapeu_cozinheiro"}
+_OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "nemes", "quepe", "chapeu_cozinheiro"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",

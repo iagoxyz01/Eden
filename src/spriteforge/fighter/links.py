@@ -1,4 +1,4 @@
-"""A chain as a weapon: a row of links that hangs, trails behind the hand or flies out stretched.
+"""A chain or a whip as a weapon: it hangs, trails behind the hand or flies out stretched.
 
 A painted chain is stiff like a stick. This one follows the moment: folded double from the fist while
 nothing happens, left behind when the arm draws back, and straight when it hits.
@@ -16,8 +16,10 @@ from spriteforge.storage.images import Rgba
 
 Spot = tuple[float, float]
 TONES: Rgba = np.array([[[24, 24, 34, 255], [122, 128, 156, 255], [214, 220, 236, 255]]], np.uint8)
+LEATHER: Rgba = np.array([[[30, 20, 26, 255], [122, 72, 44, 255], [186, 122, 74, 255]]], np.uint8)
 HANGS, TRAILS, FLIES = 0.0, 0.5, 1.0  # how far it is stretched
 _FINE = 3  # drawn this many times larger, for smooth edges
+_GRIP = 0.17  # share of a whip that is its handle
 _LINK = 0.040  # from one link to the next, in body heights
 
 
@@ -70,4 +72,54 @@ def draw(size: tuple[int, int], line: np.ndarray, scale: float, tones: Rgba = TO
             pen.polygon(oval(long * 0.74, wide * 0.52), fill=steel)
             pen.polygon(oval(long * 0.56, wide * 0.36), fill=dark)
             pen.polygon(oval(long * 0.40, wide * 0.10), fill=(0, 0, 0, 0))
+    return sheet.reduce(_FINE)
+
+
+def lash(hand: Spot, angle: float, long: float, taut: float, floor: float) -> np.ndarray:
+    """The line of a whip: rolled up under the fist, or like that of a chain, but with a wave in it."""
+    if taut <= HANGS:
+        side = 1.0 if math.cos(math.radians(angle)) >= 0 else -1.0
+        t = np.linspace(0, 1, 100)[:, None]
+        grip = np.array([side * 0.07, -0.13]) * (1 - np.linspace(0, 1, 20)[:, None])
+        round_ = np.pi * (4.6 * t - 0.5)
+        r = 0.125 - 0.030 * t
+        coil = np.hstack([side * r * 0.86 * np.cos(round_), 0.125 + r * np.sin(round_)])
+        line = np.concatenate([grip, coil]) * long + hand
+    else:
+        line = path(hand, angle, long, taut, math.inf)
+        t = np.linspace(0, 1, len(line))
+        way = np.gradient(line, axis=0)
+        way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
+        wave = 0.045 * long * np.sin(2.2 * math.pi * t) * t
+        line = line + np.stack([-way[:, 1], way[:, 0]], 1) * wave[:, None]
+    low = max(floor, hand[1])
+    line[:, 1] = np.minimum(line[:, 1], low)
+    soft = np.pad(line, ((4, 4), (0, 0)), "edge")  # it bends on the floor, and does not break
+    kept = np.stack([np.convolve(soft[:, i], np.full(9, 1 / 9), "valid") for i in (0, 1)], 1)
+    kept[0] = line[0]
+    return kept
+
+
+def whip(size: tuple[int, int], line: np.ndarray, scale: float, tones: Rgba = LEATHER) -> Image.Image:
+    """Braided leather along a ``line``, thick at the handle and thin at the end."""
+    dark, brown, light = ((int(r), int(g), int(b), 255) for r, g, b in tones[0, :, :3])
+    sheet = Image.new("RGBA", (size[0] * _FINE, size[1] * _FINE))
+    pen = ImageDraw.Draw(sheet)
+    walked = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+    even = np.linspace(0, walked[-1], 240)
+    at = np.stack([np.interp(even, walked, line[:, i]) for i in (0, 1)], 1) * _FINE
+    share = np.linspace(0, 1, len(at))
+    grip = min(_GRIP, 0.15 * scale / max(float(walked[-1]), 1e-6))  # rolled up, the line is longer
+    thick = np.where(share < grip, 0.0165, 0.0115 - 0.0085 * share) * scale * _FINE
+    rim = max(0.0055 * scale, 1.2) * _FINE
+    for grown, tone in ((rim, dark), (0.0, brown)):
+        for (x, y), r in zip(at, thick + grown, strict=True):
+            pen.ellipse((x - r, y - r, x + r, y + r), fill=tone)
+    for i in range(4, len(at) - 30, 7):  # the braid
+        (x, y), r = at[i], thick[i] * 0.45
+        pen.ellipse((x - r, y - r * 1.5, x + r, y + r * 0.5), fill=light)
+    for i in (1, round(grip * len(at))):  # a knob and a ring close the handle
+        (x, y), r = at[i], thick[1] * 1.25
+        pen.ellipse((x - r - rim, y - r - rim, x + r + rim, y + r + rim), fill=dark)
+        pen.ellipse((x - r, y - r, x + r, y + r), fill=(232, 178, 72, 255))
     return sheet.reduce(_FINE)

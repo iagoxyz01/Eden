@@ -48,6 +48,9 @@
   caveira, foice, katana, tridente, clava e outras armas usam a mesma pintura dos lutadores nas quatro direções.
   Machado, martelo e espadão vão no ombro, o bardo ataca com notas musicais em camada separada, e cada classe já vem
   com a sua arma. O elenco ganhou bárbaro, necromante, caçador com besta e ferreiro.
+- Mais RPG de lado em anime: chicote que fica enrolado na mão e estica no golpe, livro de magia na cor pedida, roupa de
+  invocador, faraó e cleópatra com toucado listrado e saia branca, e calça escura para quem usa armadura sem dizer a
+  cor da roupa. O elenco ganhou domadora, invocador e o chefe faraó.
 - No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
   corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
