@@ -8,13 +8,18 @@ from collections.abc import Callable
 
 import numpy as np
 
+from spriteforge.domain import looks
 from spriteforge.domain.prompt import DEFAULT_MATERIALS, WEAPON_WORDS, normalise, read_colors
-from spriteforge.render.equipment import add_weapon
+from spriteforge.render.equipment import GUNS, add_weapon
 from spriteforge.render.goods import GOODS
 from spriteforge.render.items import ITEMS
+from spriteforge.render.landmarks import LANDMARKS
+from spriteforge.render.machinery import MACHINERY, MOVING
+from spriteforge.render.oddments import ODDMENTS
 from spriteforge.render.places import PLACES
 from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
 from spriteforge.render.things import THINGS
+from spriteforge.render.trinkets import TRINKETS
 from spriteforge.render.vehicles import VEHICLES
 
 Builder = Callable[[Scene, random.Random], dict[str, str]]
@@ -405,9 +410,23 @@ def _generic(s: Scene, r: random.Random) -> dict[str, str]:
     return {"main": "#7b539e"}
 
 
+def _shown(builder: Builder, angle: float) -> Builder:
+    """A builder that faces the front, turned to the angle at which it looks best."""
+    def build(s: Scene, r: random.Random) -> dict[str, str]:
+        colours = builder(s, r)
+        s.transform(rot_y(angle), vec(0, 0, 0))
+        return colours
+    return build
+
+
+# Named before the rest, so that "castelo de areia" is not a castle.
+SIGHTS: list[tuple[str, str, Builder]] = [
+    (name, pattern, _shown(builder, angle))
+    for name, pattern, angle, builder in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS)]
+
 PROPS: list[tuple[str, str, Builder]] = [
-    *PLACES, *ITEMS, *GOODS, *VEHICLES, *THINGS,
-    ("spaceship", r"\bnaves?\b|spaceship|starship|foguete|\brocket", _spaceship),
+    *SIGHTS, *PLACES, *ITEMS, *GOODS, *VEHICLES, *THINGS,
+    ("spaceship", r"\bnaves?\b|spaceship|starship", _spaceship),
     ("ufo", r"\bovni|\bufo\b|disco voador|flying saucer", _ufo),
     ("tank", r"\btanque|\btank\b", _tank),
     ("motorcycle", r"\bmotos?\b|motocicleta|motorcycle|motorbike", _motorcycle),
@@ -420,13 +439,15 @@ PROPS: list[tuple[str, str, Builder]] = [
     ("ball", r"\bbola\b|\bball\b", _ball), ("cone", r"\bcone\b", _cone),
     ("trophy", r"trofeu|\btaca\b|trophy", _trophy), ("spikes", r"espinho|\bspikes?\b", _spikes),
     ("flag", r"bandeira|\bflag", _flag), ("tower", r"\btorre|\btower", _tower),
-    ("cannon", r"canhao|canhoes|cannon", _cannon), ("grenade", r"granada|grenade", _grenade),
+    ("cannon", r"canhao(?! (?:de|no|do) braco)|canhoes|cannon", _cannon),
+    ("grenade", r"granada|grenade", _grenade),
     ("chest", r"\bbau\b|bau do|arca\b|\bchest\b|tesouro|treasure", _chest),
     ("barrel", r"barril|barris|barrel", _barrel), ("crate", r"caixa|caixote|crate|\bbox\b", _crate),
     ("potion", r"pocao|pocoes|frasco|potion|flask|elixir", _potion),
     ("pine", r"pinheiro|\bpine", _pine), ("coin", r"moeda|\bcoin", _coin),
     ("gem", r"\bgema|joia|diamante|rubi|esmeralda|\bgem|diamond", _gem),
-    ("key", r"\bchave|\bkey", _key), ("campfire", r"fogueira|campfire", _campfire),
+    ("key", r"\bchave(?!s? (?:inglesa|grifo|de cano))|\bkey", _key),
+    ("campfire", r"fogueira|campfire", _campfire),
     ("mushroom", r"cogumelo|mushroom", _mushroom), ("bush", r"arbusto|moita|\bbush", _bush),
     ("sign", r"\bplaca|\bsign", _sign), ("torch", r"\btocha|\btorch", _torch),
     ("heart", r"coracao|\bheart|\bvida\b", _heart), ("bomb", r"\bbomba|\bbomb", _bomb),
@@ -436,19 +457,23 @@ PROPS: list[tuple[str, str, Builder]] = [
 TURNING = frozenset({
     "spaceship", "ufo", "tank", "motorcycle", "plane", "boat", "missile", "cannon", "catapult",
     "wheelchair", "raft", "drone",
-    "ballista", "cart",
+    "ballista", "cart", *MOVING, "carriage", "sled",
     *(name for name, _, _ in VEHICLES)})
 
 
-GROUNDED = frozenset(name for name, _, _ in (*PLACES, *ITEMS, *GOODS))
+GROUNDED = frozenset(name for name, _, _ in (*SIGHTS, *PLACES, *ITEMS, *GOODS))
 # Drawn inside ``build_prop``; named here so that "escudo com sol" is a shield and not the sun.
 WORN: list[tuple[str, str]] = [("shield", r"escudo|shield"), ("helmet", r"\belmo|capacete|helmet")]
+
+
+# The barrel of a gun runs along -y in the hand and its top looks to +z: barrel to the right, top up.
+GUN_SIDE = np.array([[0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]])
 
 
 def find_prop(text: str) -> str | None:
     """The object named first wins, so 'espada com rubi' is a sword and not a gem."""
     rules = [(name, pattern) for name, pattern, _ in PROPS]
-    rules += [(name, pattern) for pattern, name in WEAPON_WORDS]
+    rules += [(name, pattern) for pattern, name in (*looks.WEAPONS, *WEAPON_WORDS)]
     rules += WORN
     found = [(m.start(), i, name) for i, (name, pattern) in enumerate(rules)
              if (m := re.search(pattern, text))]
@@ -469,8 +494,41 @@ DISPLAY_TURN: dict[str, float] = {
                                                                                  -30),
     **dict.fromkeys(("bed", "shopping_cart"), -34), "temple": -22, "bathtub": 20, "wall": 18,
     "bridge": 18,
+    **{name: angle for name, _, angle, _ in (*LANDMARKS, *MACHINERY, *ODDMENTS, *TRINKETS)},
     "barrier": 16, "rug": 24, "raft": 24, "drone": 28, "skateboard": 28,
 }
+
+
+# What a thing is made of, when the text says no colour: "escudo de ouro", "espada de gelo".
+SUBSTANCES = [
+    (r"(?:de|em) ouro|gold(?:en)?", "#e8b838"), (r"de bronze|de cobre|bronze|copper", "#b8743a"),
+    (r"(?:de|em) prata|silver", "#c4ccd8"), (r"de gelo|\bice\b", "#9adcf6"),
+    (r"de (?:cristal|vidro)|crystal|glass", "#7fd0ec"), (r"de ossos?|\bbone\b", "#e8dcc0"),
+    (r"de tijolos?|\bbrick", "#b0563c"), (r"de obsidiana|obsidian", "#3d3650"),
+    (r"de jade|\bjade\b", "#4fae7c"),
+    (r"de rubi|\bruby\b", "#d8324a"), (r"de esmeralda|emerald", "#35b46a")]
+ROUGH = [(r"de madeira|wooden", "#9a6436"), (r"de pedra|\bstone\b", "#8d8f9c"),
+         (r"de (?:ferro|aco|metal)|\biron\b|\bsteel\b", "#98a2b4"),
+         (r"de (?:fogo|lava)|\bfire\b", "#f0762e"), (r"de (?:raio|trovao)|lightning", "#ffe45a"),
+         (r"de (?:veneno|acido)|poison", "#8ac43a"), (r"das? (?:trevas|sombras?)|shadow", "#5a4a8c")]
+# These hold the substance and are not made of it.
+HOLDERS = frozenset({"money_bag", "gold_mine", "ore", "cart", "map", "ice_tower", "bucket", "cup",
+                     "fridge", "ring", "cake", "barrel", "campfire", "lava_pit",
+                     "pot_of_gold", "fireball"})
+# What wood, stone, iron and the elements also change, besides weapons, shields and helmets.
+PLAIN = frozenset({"armour", "key", "door", "chest", "bridge", "fence", "crate", "wall", "arrow",
+                   "boomerang", "shuriken", "statue", "nunchaku", "bed", "table"})
+
+
+def substance(text: str, kind: str | None) -> str | None:
+    """The colour of the material that the text names, unless the name of the thing already has it."""
+    if kind is None or kind in HOLDERS:
+        return None
+    pattern = next((pattern for name, pattern, _ in PROPS if name == kind), None)
+    if pattern:
+        text = re.sub(pattern, " ", text)
+    rules = [*SUBSTANCES, *ROUGH] if pattern is None or kind in PLAIN else SUBSTANCES
+    return next((colour for words, colour in rules if re.search(words, text)), None)
 
 
 def turns(prompt: str) -> bool:
@@ -488,6 +546,10 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
     bound, free = read_colors(prompt)
     kind: str | None = None
     named = find_prop(text)
+    own = next((pattern for name, pattern, _ in PROPS if name == named), None)
+    if own and free and re.search(own, text):  # the black of "buraco negro" is part of its name
+        bound, free = read_colors(re.sub(own, " ", text, count=1))
+    free = free or (None if bound else substance(text, named))
     builder = next((b for name, _, b in PROPS if name == named), None)
     if builder:
         kind = named
@@ -498,12 +560,15 @@ def build_prop(prompt: str, seed: int) -> tuple[Scene, dict[str, str], str | Non
         weapon = named if named not in {name for name, _ in WORN} else None
         if weapon:
             kind = weapon
-            add_weapon(scene, weapon, vec(0, 0, 0), rot_y(20) @ rot_z(145))
+            materials.update(armyware="#5d6b45", fuel="#c23b33")
+            # A gun shows its side, everything else leans with its head up.
+            lean = rot_y(24) @ rot_z(12) @ GUN_SIDE if weapon in GUNS else rot_y(20) @ rot_z(145)
+            add_weapon(scene, weapon, vec(0, 0, 0), lean)
             scene.transform(np.eye(3), vec(0, -scene.min_y(), 0))
             target = {"staff": "glow", "bow": "wood"}.get(weapon, "metal")
             materials.setdefault("main", materials[target])
-            if free:
-                materials[target] = free
+            if tint := free or bound.get("weapon"):
+                materials[target] = tint
         elif named == "shield":
             kind = "shield"
             c = vec(0, 0.36, 0)

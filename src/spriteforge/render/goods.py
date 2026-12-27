@@ -1229,7 +1229,7 @@ def bone(s: Scene, r: random.Random) -> Colours:
 GOODS: list[tuple[str, str, Builder]] = [
     ("bread", r"\bpa(?:o|es)\b|\bbread|\bbaguete", bread),
     ("meat", r"\bcarne|\bcoxa de|\bfrango assado|\bbife|\bmeat|\bsteak|drumstick", meat),
-    ("apple", r"\bmaca\b|\bmacas\b|\bapples?\b(?! tree)", apple),
+    ("apple", r"\bmaca\b(?! (?:de (?:guerra|ferro)|com))|\bmacas\b|\bapples?\b(?! tree)", apple),
     ("banana", r"\bbananas?\b", banana),
     ("cheese", r"\bqueijo|\bcheese", cheese),
     ("egg", r"\bovos?\b|\beggs?\b", egg),

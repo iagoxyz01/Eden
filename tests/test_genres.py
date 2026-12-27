@@ -23,7 +23,7 @@ from spriteforge.render.effects import find_effect
 from spriteforge.render.goods import GOODS
 from spriteforge.render.items import ITEMS
 from spriteforge.render.places import PLACES
-from spriteforge.render.props import PROPS, build_prop, turns
+from spriteforge.render.props import PROPS, SIGHTS, build_prop, find_prop, turns
 from spriteforge.render.raster import Scene
 from spriteforge.render.ui import find_ui
 from spriteforge.render.widgets import WIDGETS, widget_frames
@@ -138,21 +138,67 @@ def test_new_objects_are_named_in_plain_words(text: str, name: str) -> None:
     ("armadilha de espinhos", "spikes"), ("caixa laranja", "crate"), ("bola laranja", "ball"),
     ("barco a vela", "boat"), ("torre de canhão", "cannon_tower"), ("bota de couro", "boots"),
     ("boné azul", "cap"),
-    ("osso", "bone")])
+    ("osso", "bone"), ("castelo de areia", "sand_castle"), ("moinho de água", "water_mill"),
+    ("casa na árvore", "tree_house"), ("foguete", "rocket"), ("nave", "spaceship"),
+    ("navio pirata", "pirate_ship"), ("caminhão de bombeiros", "fire_truck"),
+    ("trem azul", "locomotive"),
+    ("torre de petróleo", "oil_derrick"), ("balão de ar quente", "hot_air_balloon"),
+    ("balão", "balloon"),
+    ("câmera de segurança", "security_camera"), ("câmera", "camera"), ("lança-foguetes", "bazooka"),
+    ("chave inglesa", "wrench"), ("chave", "key"), ("maça de guerra", "mace"), ("maçã", "apple"),
+    ("estrela ninja", "shuriken"), ("mina terrestre", "land_mine"), ("relógio de pulso", "wristwatch"),
+    ("bola de fogo", "fireball"), ("bola de boliche", "bowling_ball"), ("caça-níquel", "slot_machine"),
+    ("tabuleiro de xadrez", "chessboard"), ("urso de pelúcia", "teddy_bear"), ("caveira", "skull"),
+    ("pote de ouro", "pot_of_gold"), ("rocket launcher", "bazooka"), ("motosserra", "chainsaw"),
+    ("canhão de braço", "arm_cannon"), ("canhão", "cannon")])
 def test_the_object_named_first_is_the_one_drawn(text: str, name: str) -> None:
     assert build_prop(text, 1)[2] == name
 
 
-@pytest.mark.parametrize("name, words, build", [*PLACES, *ITEMS, *GOODS],
-                         ids=[n for n, _, _ in (*PLACES, *ITEMS, *GOODS)])
+@pytest.mark.parametrize("text, colour", [
+    ("escudo de ouro", "#e8b838"), ("estátua de ouro", "#e8b838"), ("castelo de gelo", "#9adcf6"),
+    ("porta de ferro", "#98a2b4"), ("ponte de pedra", "#8d8f9c"), ("muro de tijolo", "#b0563c"),
+    ("saco de ouro", None), ("anel de rubi", None), ("mina de ouro", None),
+    ("torre de gelo", None), ("bola de cristal", None), ("buraco negro", None), ("laranja", None)])
+def test_what_a_thing_is_made_of_colours_it(text: str, colour: str | None) -> None:
+    """Gold in a sack does not make the sack golden, and a colour in the text goes first."""
+    kind = find_prop(normalise(text))
+    if colour is None:
+        build = next(build for name, _, build in PROPS if name == kind)
+        colour = build(Scene(), random.Random(1))["main"]
+        assert build_prop(text, 1)[1]["main"] == colour
+        return
+    assert build_prop(text, 1)[1]["main"] == colour
+    assert build_prop(f"{text} roxo", 1)[1]["main"] == build_prop("cristal roxo", 1)[1]["main"]
+
+
+@pytest.mark.parametrize("text, target", [("espada de gelo", "metal"), ("espada dourada", "metal"),
+                                          ("cajado de fogo", "glow"), ("arco de ouro", "wood")])
+def test_weapons_take_their_material_on_the_blade(text: str, target: str) -> None:
+    assert build_prop(text, 1)[1][target] != build_prop(text.split()[0], 1)[1][target]
+
+
+def test_a_gun_alone_lies_on_its_side() -> None:
+    for text in ("fuzil", "pistola", "lança-foguetes"):
+        image, _ = draw_thing(Thing(text, 64, 64, 0, 0))
+        rows, columns = np.nonzero(image[..., 3])
+        assert np.ptp(columns) > np.ptp(rows)
+
+
+@pytest.mark.parametrize("name, words, build", [*SIGHTS, *PLACES, *ITEMS, *GOODS],
+                         ids=[n for n, _, _ in (*SIGHTS, *PLACES, *ITEMS, *GOODS)])
 def test_every_object_fills_a_small_sprite(name: str, words: str, build) -> None:  # type: ignore[no-untyped-def]
     """Readable at 32 pixels: its own colours, standing on the ground and not a speck."""
     drawn = Scene()
-    materials = {**DEFAULT_MATERIALS, "flame": "", "flame_core": "", "stone": "", **build(drawn,
-                                                                                          random.Random(1))}
+    materials = {**DEFAULT_MATERIALS, "flame": "", "flame_core": "", "stone": "", "tyre": "",
+                 **build(drawn, random.Random(1))}
     assert "main" in materials and {p.material for p in drawn.prims} <= set(materials)
     asks = [*re.findall(r"[a-z]{3,}(?: [a-z]{3,})*", words.replace(r"\b", "|")), "saco de moedas",
-            "posto de gasolina"]
+            "posto de gasolina", "casa na arvore", "castelo de areia", "porta de laser", "trem bala",
+            "montanha russa", "esteira rolante", "painel de controle", "capsula criogenica", "corais",
+            "caminhao dos bombeiros", "balao de ar quente", "torre de petroleo", "nunchaku", "alga",
+            "mina terrestre", "relogio de pulso", "videogame", "pote de ouro", "prancha de surfe",
+            "patins", "ar condicionado", "maca de hospital", "tubo de ensaio", "bola de fogo"]
     text = next(ask for ask in asks if build_prop(ask, 1)[2] == name)
     assert abs(build_prop(text, 1)[0].min_y()) < 0.001
     image, _ = draw_thing(Thing(text, 32, 32, 0, 0))

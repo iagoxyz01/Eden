@@ -807,8 +807,11 @@ THINGS: list[tuple[str, str, Builder]] = [
     ("dead_tree", r"arvore (?:mort|sec)a|dead tree", dead_tree),
     ("palm", r"palmeira|coqueiro|\bpalm\b", palm), ("tree", r"arvore|\btree|carvalho", tree),
     ("stump", r"\btoco\b|tronco cortado|\bstump", stump),
-    ("ore", r"minerio|\bjazida|\bore\b", ore), ("rock", r"\bpedra|rocha|\brock|\bstone", rock),
-    ("flowers", r"\bflor(?:es)?\b|\bflowers?\b", flowers), ("fence", r"\bcercas?\b|\bfence", fence),
+    ("ore", r"minerio|\bjazida|\bore\b", ore), ("rock", r"\bpedra|rocha|\brocks?\b|\bstone", rock),
+    ("flowers", r"\bflor(?:es)?\b|\bflowers?\b|^rosas?\b|\btulipas?\b|margaridas?\b|"
+     r"\broses?\b|\btulips?\b",
+     flowers),
+    ("fence", r"\bcercas?\b|\bfence", fence),
     ("hay", r"\bfeno\b|\bpalha\b|\bhay\b", hay), ("pumpkin", r"abobora|pumpkin", pumpkin),
     ("corn", r"\bmilho|\bcorn\b", corn), ("tomato_plant", r"\btomate|\btomato", tomato_plant),
     ("carrot", r"\bcenoura|\bcarrot", carrot),
