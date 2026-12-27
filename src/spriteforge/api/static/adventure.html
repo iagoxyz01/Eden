@@ -458,6 +458,10 @@ function brawl() {
 }
 
 // --- a battle with commands ---------------------------------------------------------------
+// What a spell of each element leaves behind: [name, clip, turns, colour, damage of each turn].
+const AILS = { frozen: ["Congelado", "dizzy", 1, "#a8e4ff", 0], shocked: ["Paralisado", "electrocuted", 1, "#fff07a", 0],
+  burnt: ["Queimando", "weak", 3, "#ff9a4a", .05], poisoned: ["Envenenado", "poisoned", 3, "#b98cff", .05], asleep: ["Dormindo", "asleep", 2, "#c9d4ff", 0] };
+const AIL_OF = { gelo: "frozen", raio: "shocked", fogo: "burnt", sombra: "poisoned", veneno: "poisoned" };
 function battle() {
   const party = (heroes().length ? heroes() : [chosen()]).slice(0, 3);
   const enemies = foes().slice(0, 4);
@@ -466,93 +470,165 @@ function battle() {
   enemies.forEach((c, i) => people.push(Object.assign(new Actor(c, "enemy", [800, 930, 1090, 1130][i], [505, 625, 520, 670][i]), { mana: 99, face: -1 })));
   const tall = (p) => (p.c.role === "boss" ? 250 : 205) * (.9 + (p.y - 500) / 900);
   const alive = (side) => people.filter((p) => p.side === side && p.alive);
-  const line = []; let active = null, target = null, shots = [];
+  const bag = { potion: 3, cure: 2, phoenix: 1 };
+  const line = []; let active = null, target = null, shots = [], fled = false, ring = null, tapAt = -9, taps = 0;
   const until = (test) => new Promise((ok, no) => game.waits.push({ test, ok, no }));
   const pause = (s) => { const end = game.time + s; return until(() => game.time >= end); };
   const ended = (p) => until(() => p.over || !p.busy);
-  const rest = (p) => { if (p.alive) p.play(p.health < p.full * .28 ? ["weak", "idle"] : "idle"); };
-  async function move(p, x, y, names) {
+  const float = (p, text, colour) => numbers.push({ x: p.x, y: p.y - tall(p) * .95, text, life: 1.1, colour });
+  const rest = (p) => { if (p.alive) p.play(p.ail ? [AILS[p.ail.kind][1], "idle"] : p.health < p.full * .28 ? ["weak", "idle"] : "idle"); };
+  async function move(p, x, y, names, time = .38) {
     p.play(names);
-    const sx = p.x, sy = p.y, start = game.time, time = .38;
+    const sx = p.x, sy = p.y, start = game.time;
     await until(() => { const u = clamp((game.time - start) / time, 0, 1), e = u * u * (3 - 2 * u);
       p.x = sx + (x - sx) * e; p.y = sy + (y - sy) * e; return u >= 1; });
   }
-  async function hit(p, to, share, colour) {
-    const amount = Math.max(1, Math.round(p.power * share * (to.guard ? .45 : 1) * (.85 + Math.random() * .3)));
-    to.health -= amount; to.flash = .12; stop = .07; shake = 7;
-    impact(to.x, to.y - tall(to) * .6, amount, colour);
-    to.play(to.alive ? (to.guard ? ["block", "defend"] : share > 1.6 ? ["hit_heavy", "hurt"] : "hurt") : "death", true);
+  /** Seconds from the start of a clip to its blow. */
+  function windup(p, clip) { const list = Object.values(p.c.map[clip])[0], hit = list.findIndex((f) => f.s === "active"); return list.slice(0, Math.max(0, hit)).reduce((t, f) => t + f.ms / 1000, 0); }
+  const left = () => (ring ? Math.max(0, ring.at - game.time) : 9);
+  /** A tap right when the blow lands: stronger from the player, weaker from an enemy. Pressing all the time does not count. */
+  const timed = () => { const good = taps === 1 && game.time - tapAt < .24; taps = 0; tapAt = -9; return good; };
+  function aim(p, to, wait) { taps = 0; tapAt = -9; ring = { to, side: p.side, whole: wait, at: game.time + wait }; }
+  function hit(p, to, share, colour, chance = true) {
+    if (!to.alive) return;
+    const good = chance && timed(); ring = null;
+    const lucky = good && p.side === "hero", kept = good && to.side === "hero";
+    const amount = Math.max(1, Math.round(p.power * share * (p.boost > 0 ? 1.45 : 1) * (lucky ? 1.5 : 1) * (kept ? .4 : 1) * (to.guard ? .45 : 1) * (.85 + Math.random() * .3)));
+    to.health -= amount; to.flash = .12; stop = lucky ? .12 : .07; shake = lucky ? 12 : 7;
+    if (to.ail?.kind === "asleep") to.ail = null;
+    impact(to.x, to.y - tall(to) * .6, amount, lucky ? "#ffd23e" : colour);
+    if (good) float(to, lucky ? "No tempo certo!" : "Defesa perfeita!", lucky ? "#ffd23e" : "#9fe0ff");
+    to.play(to.alive ? (to.guard || kept ? ["block", "defend"] : share > 1.6 || lucky ? ["hit_heavy", "hurt"] : "hurt") : "death", true);
+    if (!to.alive) { to.ail = null; to.boost = 0; }
   }
+  const element = (p) => /^shot_(.+)_\d+$/.exec(p.c.shot[0] ?? "")?.[1];
+  function taint(p, to) {
+    if (!to.alive || to.ail || Math.random() > (to.c.role === "boss" ? .25 : .5)) return;
+    const kind = AIL_OF[element(p)] ?? "asleep"; to.ail = { kind, turns: AILS[kind][2] }; float(to, AILS[kind][0], AILS[kind][3]);
+  }
+  async function fly(p, to) {
+    const shot = { x: p.x + p.face * 90, y: p.y - tall(p) * .6, to, c: p.c }, sx = shot.x, sy = shot.y, start = game.time;
+    shots.push(shot);
+    await until(() => { const u = clamp((game.time - start) / .45, 0, 1); shot.x = sx + (to.x - sx) * u; shot.y = sy + (to.y - tall(to) * .55 - sy) * u; return u >= 1; });
+    shots = shots.filter((s) => s !== shot);
+  }
+  const glow = (p, colour) => { for (let i = 0; i < 3; i += 1) impact(p.x, p.y - tall(p) * (.25 + i * .25), 0, colour); };
+  function mend(to, share) { const more = Math.round(to.full * share); to.health = Math.min(to.full, to.health + more); float(to, `+${more}`, "#9be28b"); glow(to, "#9be28b"); rest(to); }
   async function act(p, what, to) {
     const back = [p.x, p.y];
     p.guard = false;
     if (what === "defend") { p.guard = true; p.play(["defend", "block"], true); await pause(.5); return; }
-    if (what === "item") {
-      p.play(["drink", "heal", "idle"], true); await ended(p);
-      const more = Math.round(p.full * .4); p.health = Math.min(p.full, p.health + more);
-      numbers.push({ x: p.x, y: p.y - 190, text: `+${more}`, life: 1, colour: "#9be28b" }); rest(p); await pause(.3); return;
+    if (what === "flee") {
+      for (const h of alive("hero")) { h.face = -1; h.play(["flee", "run", "walk"]); }
+      if (Math.random() < .6) { fled = true; const from = alive("hero").map((h) => [h, h.x]), start = game.time;
+        await until(() => { for (const [h, x] of from) h.x = x - (game.time - start) * 420; return game.time - start > 1.5; }); return; }
+      await pause(.6); for (const h of alive("hero")) { h.face = 1; rest(h); } float(p, "Não deu para fugir!", "#ff8d80"); await pause(.4); return;
+    }
+    if (["potion", "cure", "phoenix"].includes(what)) {
+      bag[what] -= 1; p.play(to === p ? ["drink", "idle"] : ["throw_item", "drink"], true);
+      await until(() => p.frame.s === "active" || p.over); if (to === p) await ended(p);
+      if (what === "potion") mend(to, .45);
+      else if (what === "cure") { to.ail = null; float(to, "Curado", "#9be28b"); glow(to, "#ffffff"); rest(to); }
+      else { to.health = Math.round(to.full * .5); to.play(["revive", "get_up", "idle"], true); glow(to, "#ffd27a"); float(to, "De pé outra vez!", "#ffd27a"); await ended(to); rest(to); }
+      await ended(p); rest(p); await pause(.3); return;
+    }
+    if (what === "heal") { p.mana -= 20; p.play(["heal", "summon", "cast"], true); await ended(p); mend(to, .35); rest(p); await pause(.4); return; }
+    if (what === "boost") { p.mana -= 15; p.play(["power_up", "transform", "taunt"], true); shake = 5; await ended(p); p.boost = 3; float(p, "Força maior por 3 golpes", "#ffb35c"); glow(p, "#ffb35c"); rest(p); await pause(.3); return; }
+    if (what === "storm") { // one spell on everybody
+      p.mana -= 35; p.play(["summon", "cast"], true); await until(() => p.over || p.i >= p.list.length * .55);
+      const all = alive(p.side === "hero" ? "enemy" : "hero");
+      await Promise.all(all.map((q, i) => pause(i * .12).then(() => fly({ ...p, c: p.c, x: q.x - p.face * 90, y: q.y - 330, face: p.face }, q)).then(() => { hit(p, q, 1.15, "#ffd27a", false); taint(p, q); })));
+      if (p.boost > 0) p.boost -= 1;
+      await ended(p); rest(p); await Promise.all(all.map(ended)); all.forEach(rest); return;
     }
     if (what === "magic") {
       p.mana -= 20; p.play(["cast", "summon"], true);
       await until(() => p.frame.s === "active" || p.over);
-      const shot = { x: p.x + p.face * 90, y: p.y - tall(p) * .6, to, c: p.c, t: 0 };
-      shots.push(shot);
-      const sx = shot.x, sy = shot.y, start = game.time;
-      await until(() => { const u = clamp((game.time - start) / .45, 0, 1); shot.x = sx + (to.x - sx) * u;
-        shot.y = sy + (to.y - tall(to) * .55 - sy) * u; return u >= 1; });
-      shots = shots.filter((s) => s !== shot);
-      await hit(p, to, 2, "#ffd27a");
+      await fly(p, to);
+      hit(p, to, 1.8, "#ffd27a", false); taint(p, to);
+      if (p.boost > 0) p.boost -= 1;
       await ended(p); rest(p); await ended(to);
     } else {
       const strong = what === "limit";
       if (strong) p.mana -= 40;
-      await move(p, to.x - p.face * 120, to.y + 1, ["step_in", "run", "walk"]);
-      p.play(strong ? ["limit", "critical", "attack"] : [pickOne(["attack", "combo_3", "thrust"]), "attack"], true);
+      const clip = [strong ? "limit" : pickOne(["attack", "combo_3", "thrust"]), "critical", "attack"].find((n) => p.has(n)) ?? p.anim;
+      aim(p, to, .5 + windup(p, clip));
+      await move(p, to.x - p.face * 120, to.y + 1, ["step_in", "run", "walk"], .5);
+      p.play(clip, true);
       let blows = 0, inside = false;
       await until(() => { const on = p.frame.s === "active" && p.busy;
-        if (on && !inside && blows < (strong ? 4 : 1)) { blows += 1; hit(p, to, strong ? .8 : 1.15, "#ffe9a8"); }
+        if (on && !inside && blows < (strong ? 4 : 1)) { blows += 1; hit(p, to, strong ? .8 : 1.15, "#ffe9a8", blows === 1); }
         inside = on; return p.over || !p.busy; });
-      if (!blows) await hit(p, to, 1, "#ffe9a8");
+      if (!blows) hit(p, to, 1, "#ffe9a8");
+      if (p.boost > 0) p.boost -= 1;
       await move(p, ...back, ["step_back", "walk"]);
       rest(p); await ended(to);
     }
     rest(to);
   }
+  /** Shows the commands and waits for one. Some open a second list, and those for a friend ask for whom. */
   function command(p) {
     return new Promise((ok, no) => {
       game.waits.push({ test: () => false, ok, no });
-      const menu = $("#menu"), enemiesNow = alive("enemy");
+      const menu = $("#menu"), enemiesNow = alive("enemy"), friends = alive("hero"), fallen = people.filter((q) => q.side === "hero" && !q.alive);
       target = enemiesNow.includes(target) ? target : enemiesNow[0];
-      const add = (text, what, off = false) => { const b = document.createElement("button"); b.textContent = text; b.disabled = off;
-        b.onclick = () => { menu.hidden = true; ok([what, target]); }; menu.append(b); return b; };
-      const title = document.createElement("p"); title.textContent = `${short(p.c)}: escolha o comando`;
-      menu.replaceChildren(title);
-      const first = add("Atacar", "attack"); add("Magia (20)", "magic", p.mana < 20); add("Golpe supremo (40)", "limit", p.mana < 40);
-      add("Defender", "defend"); add("Poção", "item");
-      if (enemiesNow.length > 1) { const b = document.createElement("button"); b.textContent = "Trocar alvo";
-        b.onclick = () => { target = enemiesNow[(enemiesNow.indexOf(target) + 1) % enemiesNow.length]; }; menu.append(b); }
-      menu.hidden = false; first.focus({ preventScroll: true });
+      function show(text, rows) {
+        const title = document.createElement("p"); title.textContent = text; menu.replaceChildren(title);
+        for (const [label, pick, off] of rows) { const b = document.createElement("button"); b.textContent = label; b.disabled = Boolean(off); b.onclick = pick; menu.append(b); }
+        menu.hidden = false; menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+      }
+      const go = (what, to) => () => { menu.hidden = true; ok([what, to ?? target]); };
+      const whom = (what, list, from) => () => list.length === 1 ? go(what, list[0])()
+        : show("Em quem?", [...list.map((q) => [`${short(q.c)} (${Math.max(0, Math.ceil(q.health))})`, go(what, q)]), ["Voltar", from]]);
+      const first = () => show(`${short(p.c)}: escolha o comando`, [["Atacar", go("attack")], ["Magia ▸", magic, p.mana < 15], ["Golpe supremo (40)", go("limit"), p.mana < 40],
+        ["Itens ▸", items, !(bag.potion + bag.cure + bag.phoenix)], ["Defender", go("defend")], ["Fugir", go("flee"), enemiesNow.some((q) => q.c.role === "boss")],
+        ...(enemiesNow.length > 1 ? [["Trocar alvo", () => { target = enemiesNow[(enemiesNow.indexOf(target) + 1) % enemiesNow.length]; }]] : [])]);
+      const magic = () => show(`Magia de ${short(p.c)}: ${p.mana}`, [["Ataque mágico (20)", go("magic"), p.mana < 20], ["Atingir todos (35)", go("storm"), p.mana < 35],
+        ["Curar (20)", whom("heal", friends, magic), p.mana < 20], ["Força (15)", go("boost"), p.boost > 0], ["Voltar", first]]);
+      const sick = friends.filter((q) => q.ail);
+      const items = () => show("Itens", [[`Poção (${bag.potion})`, whom("potion", friends, items), !bag.potion], [`Antídoto (${bag.cure})`, whom("cure", sick, items), !bag.cure || !sick.length],
+        [`Pena de fênix (${bag.phoenix})`, whom("phoenix", fallen, items), !bag.phoenix || !fallen.length], ["Voltar", first]]);
+      first();
     });
   }
+  /** What an ailment does when the turn comes. True: the turn is lost. */
+  async function suffer(p) {
+    if (!p.ail) return false;
+    const [name, clip, , colour, share] = AILS[p.ail.kind]; let lost = !share;
+    if (share) { const amount = Math.max(1, Math.round(p.full * share)); p.health -= amount; p.play([clip, "hurt"], true); impact(p.x, p.y - tall(p) * .6, amount, colour);
+      if (!p.alive) { p.ail = null; p.play("death", true); lost = true; } await pause(.6); }
+    else { p.play([clip, "dizzy", "idle"], true); float(p, name, colour); await pause(1); }
+    p.busy = false; if (p.ail && (p.ail.turns -= 1) <= 0) p.ail = null;
+    rest(p); return lost;
+  }
+  async function foe(p) {
+    const boss = p.c.role === "boss", weak = alive("hero").sort((a, b) => a.health / a.full - b.health / b.full)[0];
+    if (boss && !p.rage && p.health < p.full * .5) { p.rage = true; await act(p, "boost", p); return; }
+    const plans = boss ? ["attack", "attack", "magic", "storm", ...(p.rage ? ["limit"] : [])] : ["attack", "attack", "attack", "magic", "defend"];
+    p.mana = 99; await act(p, pickOne(plans), Math.random() < .4 ? weak : pickOne(alive("hero")));
+  }
+  const order = () => people.filter((p) => p.alive).map((p) => [p, p.speed * (.8 + Math.random() * .4)]).sort((a, b) => b[1] - a[1]).map(([p]) => p);
   async function run() {
     await pause(.8);
-    while (alive("hero").length && alive("enemy").length) {
-      if (!line.length) line.push(...people.filter((p) => p.alive).sort((a, b) => b.speed * (.8 + Math.random() * .4) - a.speed));
+    while (!fled && alive("hero").length && alive("enemy").length) {
+      if (!line.length) line.push(...order());
       const p = line.shift();
       if (!p.alive) continue;
       active = p;
-      if (p.side === "hero") { p.mana = Math.min(100, p.mana + 10); await act(p, ...await command(p)); }
-      else { await pause(.35); await act(p, pickOne(["attack", "attack", "attack", "magic", "defend"]), pickOne(alive("hero"))); }
+      if (p.side === "hero") p.mana = Math.min(100, p.mana + 10);
+      if (!(await suffer(p))) { if (p.side === "hero") await act(p, ...await command(p)); else { await pause(.35); await foe(p); } }
       active = null; await pause(.25);
     }
+    if (fled) { finish("Vocês fugiram"); return; }
     const won = alive("hero").length > 0;
     for (const p of alive(won ? "hero" : "enemy")) p.play([won ? "victory" : "taunt", "idle"], true);
     await pause(1.2); finish(won ? "Vitória!" : "Derrota");
   }
   return {
-    keys: [["Enter", "confirmar"], ["Tab", "trocar de comando"], ["Clique", "escolher o inimigo"]], hits: [], people, run, get hero() { return people[0]; },
-    click(x, y) { const found = alive("enemy").find((p) => Math.abs(p.x - x) < 70 && y < p.y + 10 && y > p.y - tall(p)); if (found) target = found; },
-    step(dt) { for (const p of people) p.tick(dt); },
+    keys: [["Enter", "confirmar"], ["Tab", "trocar de comando"], ["Clique", "escolher o inimigo"], ["Espaço", "na hora do golpe: bater mais forte ou defender"]], hits: [], people, bag, run,
+    get hero() { return people[0]; }, get ring() { return ring; }, left,
+    click(x, y) { const found = alive("enemy").find((p) => Math.abs(p.x - x) < 70 && y < p.y + 10 && y > p.y - tall(p)); if (found) target = found; if (ring) { tapAt = game.time; taps += 1; } },
+    step(dt) { if (ring && pressed.size) { tapAt = game.time; taps += 1; } for (const p of people) p.tick(dt); },
     draw(dt) {
       backdrop(0, 0, 440);
       const ground = pen.createLinearGradient(0, 440, 0, H); ground.addColorStop(0, "#6d6a2c"); ground.addColorStop(1, "#33401f");
@@ -561,18 +637,27 @@ function battle() {
       for (let i = 0; i < 9; i += 1) { pen.beginPath(); pen.ellipse((i * 211) % W, 500 + (i * 67) % 210, 150, 16, 0, 0, 7); pen.fill(); }
       for (const p of [...people].sort((a, b) => a.y - b.y)) {
         if (p === active) { pen.strokeStyle = "#cf9f45"; pen.lineWidth = 4; pen.beginPath(); pen.ellipse(p.x, p.y, 62, 17, 0, 0, 7); pen.stroke(); }
+        const mark = p.ail ? AILS[p.ail.kind] : null, colour = mark ? mark[3] : p.boost > 0 ? "#ffb35c" : null;
+        if (colour && p.alive) { const light = pen.createRadialGradient(p.x, p.y - tall(p) * .45, 8, p.x, p.y - tall(p) * .45, tall(p) * .62); light.addColorStop(0, colour + "88"); light.addColorStop(1, colour + "00");
+          pen.fillStyle = light; pen.fillRect(p.x - tall(p), p.y - tall(p) * 1.2, tall(p) * 2, tall(p) * 1.4); }
         p.draw(p.x, p.y, tall(p));
-        if (p.side === "enemy" && p.alive) { bar(p.x - 50, p.y - tall(p) * 1.18, 100, 8, p.health / p.full, "#c3202f");
-          if (p === target && !$("#menu").hidden) named("▼", p.x, p.y - tall(p) * 1.24, "center", 30); }
+        if (colour && p.alive) for (let i = 0; i < 6; i += 1) { const u = (game.time * .7 + i / 6) % 1, x = p.x + Math.sin(i * 2.4 + game.time) * 46; pen.globalAlpha = 1 - u; // it rises around the body
+          if (p.ail?.kind === "asleep") named("z", x, p.y - tall(p) * (.75 + u * .5), "center", 16 + i * 3); else { pen.fillStyle = colour; pen.beginPath(); pen.arc(x, p.y - tall(p) * u, 5 - 3 * u, 0, 7); pen.fill(); } pen.globalAlpha = 1; }
+        if (p.side === "enemy" && p.alive) { bar(p.x - 50, p.y - tall(p) * 1.18, 100, 8, p.health / p.full, "#c3202f"); if (mark) named(mark[0], p.x, p.y - tall(p) * 1.24, "center", 17);
+          if (p === target && !$("#menu").hidden) named("▼", p.x, p.y - tall(p) * (mark ? 1.34 : 1.24), "center", 30); }
       }
+      if (ring) { const wait = left(), y = ring.to.y - tall(ring.to) * .55, near = wait < .24; pen.lineWidth = 5; // it closes when the blow lands
+        pen.strokeStyle = "rgba(255, 255, 255, .55)"; pen.beginPath(); pen.arc(ring.to.x, y, 40, 0, 7); pen.stroke();
+        pen.strokeStyle = near ? "#ffd23e" : ring.side === "hero" ? "#ffffff" : "#9fe0ff"; pen.beginPath(); pen.arc(ring.to.x, y, 40 + 90 * clamp(wait / ring.whole, 0, 1), 0, 7); pen.stroke(); }
       for (const s of shots) {
         const image = s.c.shot.length && art[s.c.shot[Math.floor(performance.now() / 70) % s.c.shot.length]];
         if (image) pen.drawImage(image, s.x - 48, s.y - 48, 96, 96);
         else { pen.fillStyle = "#ffe9a8"; pen.beginPath(); pen.arc(s.x, s.y, 20, 0, 7); pen.fill(); }
       }
       loose(dt);
-      people.filter((p) => p.side === "hero").forEach((p, i) => { const y = 40 + i * 74; named(short(p.c), 34, y, "left", 20);
+      people.filter((p) => p.side === "hero").forEach((p, i) => { const y = 40 + i * 74; named(short(p.c) + (p.ail ? ` · ${AILS[p.ail.kind][0]}` : p.boost > 0 ? " · Força" : ""), 34, y, "left", 20);
         bar(34, y + 10, 260, 13, p.health / p.full); bar(34, y + 30, 170, 7, p.mana / 100, "#5aa9e6"); });
+      const next = line.filter((p) => p.alive).slice(0, 5); if (next.length) named(`A seguir: ${next.map((p) => short(p.c)).join(", ")}`, W - 34, 40, "right", 18);
     },
   };
 }
