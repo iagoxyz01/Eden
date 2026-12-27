@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import re
 import shutil
 import time
@@ -193,6 +194,7 @@ class SpriteForge:
         directions: list[Direction] | None = None, backend: str = "auto",
         allow_mirroring: bool = False, overwrite: bool = False, genre: str | None = None,
         fit: bool = True, painted: str | None = None, painted_head: str | None = None,
+        body_pixels: int | None = None,
     ) -> tuple[CharacterSpec, list[str]]:
         """Turn a description into a saved spec. Returns it with any warnings.
 
@@ -200,6 +202,8 @@ class SpriteForge:
         off skips that, for a painted fighter, whose canvas is made to measure afterwards. ``painted``
         names the painted figure of a game seen from above; without it the text decides.
         ``painted_head`` names the figure that lends its head, or ``own``.
+        ``body_pixels`` keeps a painted figure at that height: a long weapon then makes the canvas
+        larger, up to twice, and not the body smaller, so that a whole cast has one scale.
         """
         game = get_genre(genre) if genre else None
         ident = character_id or slugify(prompt, "character")
@@ -224,6 +228,7 @@ class SpriteForge:
         if chosen.name == "kit" and view == "topdown":
             figure = overworld.choose(prompt, painted)
             design.body, style = overworld.body(figure), "anime"
+            design.equipment = overworld.equip(prompt, design.equipment)
             view_spec.directions = overworld.directions(view_spec.directions)
             width, height = (s if s >= overworld.SMALLEST else overworld.SIZE for s in (width, height))
         version = self.workspace.load_character(ident).version + 1 if (
@@ -238,6 +243,10 @@ class SpriteForge:
             alpha_policy="binary" if style == "pixel_art" else "continuous")
         if fit:
             fit_character(spec)
+        if figure and body_pixels and spec.body_scale * height < body_pixels:
+            side = min(2 * height, 8 * math.ceil(body_pixels / spec.body_scale / 8))
+            spec.body_scale = math.floor(min(spec.body_scale, body_pixels / side) * 1000) / 1000
+            spec.width, spec.height = side, side
         spec.palette = PaletteSpec(
             palette_id=f"{ident}_locked", locked=style == "pixel_art",
             max_colors=spec.palette.max_colors)
@@ -427,7 +436,7 @@ class SpriteForge:
         spec, _ = self.create_character(
             prompt, character_id=ident, seed=request.seed, width=side, height=side,
             backend="kit", overwrite=True, genre=request.genre, painted=request.physique,
-            painted_head=request.head_style)
+            painted_head=request.head_style, body_pixels=round(side * overworld.BODY))
         moves = list(get_genre(request.genre).animations)
         if request.role != "hero":  # who only fights does not open chests
             moves = [m for m in moves if m in overworld.FOE_MOVES] or moves

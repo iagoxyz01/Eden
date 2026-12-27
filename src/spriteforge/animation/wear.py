@@ -229,6 +229,20 @@ def add_face(s: Scene, kind: str, at: At, f: Vec, r: float, p: Pose) -> None:
             s.tube(at(0, 0.80 * y, 0.80 * z), at(0, 1.42 * y, 1.42 * z - 0.12), r * 0.24, r * 0.05,
                    "hair",
                    "head", f"spine{a:.0f}")
+    elif kind == "fish":  # wide lips, gills and a crest of spines
+        s.ellipsoid(at(0, -0.40, 0.78), (r * 0.58, r * 0.34, r * 0.48), "belly", "head", f, "muzzle")
+        s.ellipsoid(at(0, -0.40, 1.16), (r * 0.44, r * 0.09, r * 0.16), "outline", "head", f, "mouth")
+        for sign in (-1, 1):
+            for i in range(3):  # an ear like a fin
+                s.tube(at(sign * 0.84, -0.05, 0), at(sign * 1.50, 0.45 - 0.42 * i, -0.30), r * 0.20,
+                       r * 0.06, "hair", "head", f"fin{sign}")
+            for i in range(2):
+                s.ellipsoid(at(sign * 0.86, -0.42 - 0.02 * i, 0.42 - 0.24 * i),
+                            (r * 0.06, r * 0.20, r * 0.05), "hair", "head", f, f"gill{sign}{i}")
+        for a in np.linspace(-35, 125, 9):
+            y, z = float(np.cos(np.radians(a))), -float(np.sin(np.radians(a)))
+            s.ellipsoid(at(0, 1.10 * y, 1.10 * z), (r * 0.08, r * 0.34, r * 0.24), "hair", "head",
+                        f @ rot_x(-float(a)), "crest")
     elif kind == "crocodile":  # a long flat snout, teeth on its edge, eyes on top
         s.ellipsoid(at(0, -0.16, 1.02), (r * 0.44, r * 0.20, r * 0.92), "skin", "head", f, "muzzle")
         s.ellipsoid(at(0, -0.02, 1.76), (r * 0.26, r * 0.17, r * 0.18), "skin", "head", f, "muzzle")

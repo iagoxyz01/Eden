@@ -6,13 +6,15 @@ import re
 from dataclasses import dataclass
 
 from spriteforge.domain.base import strip_accents
-from spriteforge.domain.character_spec import BodyProportions
+from spriteforge.domain.character_spec import BodyProportions, Equipment, Weapon
 from spriteforge.domain.genres import GENRES, Genre
 from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import FOUR_DIRECTIONS, Direction
+from spriteforge.fighter.gear import gear_of
 from spriteforge.overworld import skin
 
 SIZE = 256  # pixels of a frame, unless the request gives another size
+BODY = .55  # share of that size that a person fills, whatever the weapon
 FOE_MOVES = frozenset({"idle", "walk", "run", "attack", "spin_attack", "block", "cast", "shoot", "hurt",
                        "death", "sleep", "roll", "dash"})  # of enemies and bosses
 HATS = frozenset({"ladino", "maga", "mago", "mercador", "sacerdotisa"})  # figures with cloth on the head
@@ -33,22 +35,24 @@ FIGURES = (
     Figure("esqueleto", "Esqueleto", r"esqueletos?|skeleton|caveiras?|morto.?vivo|undead|zumbis?|zombie",
            creature=True),
     Figure("goblin", "Goblin", r"goblins?|duendes?|gnomos?|kobolds?|imp\b", .82, creature=True),
-    Figure("orc", "Orc", r"\borcs?\b|ogros?|ogres?|trolls?|barbar[oa]s?", 1.12, 1.3, creature=True),
+    Figure("orc", "Orc", r"\borcs?\b|ogros?|ogres?|trolls?", 1.12, 1.3, creature=True),
     Figure("demonio", "Demônio", r"demonios?|demons?\b|diab(?:o|inho)s?|devils?|capeta|satanas",
            1.08, creature=True),
     Figure("lagarto", "Homem-lagarto", r"lagartos?|lizard\w*|crocodilos?|jacares?|repti(?:l|s|le)\b|"
            r"homem.dragao|draconatos?|dragonborn", 1.05, creature=True),
+    Figure("barbaro", "Bárbaro", r"\bbarbaros?\b|barbarian|gladiador(?:es)?\b|gladiator|"
+           r"\bvikings?\b|\bberserkers?\b|brutamontes|^(?:um |uns |o |os )?gigantes?\b", 1.1, 1.3),
     Figure("anao", "Anão", r"\banao\b|\banoes\b|\bdwar(?:f|ves)\b", .98, 1.15),
     Figure("pirata", "Pirata", r"piratas?|corsarios?|capitao|bucaneiros?|pirates?"),
     Figure("samurai", "Samurai", r"samurais?|ronin|espadachim japones|kimono|quimono|shogun"),
     Figure("princesa", "Princesa", r"princesas?|rainhas?|imperatriz|princess(?:es)?|queens?"),
-    Figure("sacerdotisa", "Sacerdotisa", r"sacerdotisas?|clerigas?|freiras?|curandeiras?|priestess|"
-           r"santas?\b|healer"),
+    Figure("sacerdotisa", "Sacerdotisa", r"sacerdotisas?|clerigas?|freiras?|monjas?|curandeiras?|"
+           r"priestess|santas?\b|healer"),
     Figure("rei", "Rei", r"\brei\b|\bking\b|principes?|imperador|monarca|nobre"),
     Figure("mercador", "Mercador", r"mercador\w*|comerciante|vendedor|merchant|lojista|taverneiro|gordo",
            .96, 1.3),
     Figure("maga", "Maga", r"\bmagas?\b|brux[ao]s?|feiticeiras?|witch|sorceress|"
-           r"clerigas?|sacerdotisas?"),
+           r"clerigas?|sacerdotisas?|druidesas?"),
     Figure("mago", "Mago", r"\bmagos?\b|\bmage\b|wizard|feiticeiros?|necromantes?|clerigos?|"
            r"anci(?:ao|aos)|velhos?|elder|monges?|sacerdotes?|druidas?"),
     Figure("cavaleira", "Cavaleira", r"cavaleiras?|paladinas?|guerreira de armadura"),
@@ -67,7 +71,8 @@ FIGURES = (
 )
 HEROES = Figure("heroi", "Herói", ""), Figure("heroina", "Heroína", "")
 _HERO = (r"\bherois?\b|heroina|heroe?s?\b|heroine|guerreir[oa]s?|warrior|aventureir[oa]s?|adventurer|"
-         r"\bhomem|\bhomens|\bman\b|mulher(?:es)?|woman|lutador[ae]?s?|fighter|explorador[ae]?s?")
+         r"\bhomem|\bhomens|\bman\b|mulher(?:es)?|woman|lutador[ae]?s?|fighter|explorador[ae]?s?|"
+         r"\bbard[oa]s?\b|\bbards?\b|menestre(?:l|is)|trovador\w*|\bbarbaras?\b")
 
 
 @dataclass(frozen=True)
@@ -109,7 +114,25 @@ _WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina", "elfa",
 _COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", "pirata",
                       "sacerdotisa"})
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
-                    r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora")
+                    r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora|\bbarda\b|\bbarbara\b")
+# A skull or a lion that is only an ornament says nothing about who carries it.
+_ORNAMENT = re.compile(r"(?:cajados?|elmos?|escudos?|aneis|anel|mascaras?|colar) (?:de|com) "
+                       r"(?:uma? )?(?:caveiras?|esqueletos?|demonios?|lagartos?)|caveiras? n[oa]s? \w+|"
+                       r"com (?:uma )?caveiras?\b|skull staff")
+# The head that goes with a trade, on a body that is painted with another: (figure, words, head).
+_USUAL = (("barbaro", r"", "anao"),
+          ("mago", r"\bmagos?\b|\bmage\b|wizard|feiticeiros?|bruxos?", None),
+          ("mago", r"necromantes?|necromancer", "ladino"), ("mago", r"druidas?|druids?", "anao"),
+          ("mago", r"monges?|\bmonks?\b", "samurai"),
+          ("mago", r"clerigos?|clerics?|sacerdotes?", "crianca"),
+          ("mago", r"anci(?:ao|aos)|velhos?|elder", "anao"))
+# What a class carries when the text names no weapon, and which weapons of the painted kit these are.
+_ARMS: dict[str, Weapon] = {
+    "espada": "sword", "katana": "katana", "machado": "axe", "martelo": "hammer", "lanca": "spear",
+    "foice": "scythe", "cajado": "staff", "cajado_caveira": "staff", "adaga": "dagger", "arco": "bow",
+    "tridente": "trident", "clava": "club", "maca": "mace", "alaude": "lute", "guitarra": "lute",
+    "pistola": "pistol",
+    "fuzil": "rifle", "escopeta": "rifle", "besta": "rifle"}
 
 
 def games() -> tuple[str, ...]:
@@ -134,6 +157,7 @@ def choose(prompt: str, wanted: str | None = None) -> Figure:
             raise ValueError(f"figura desconhecida; use uma destas: {', '.join(known)}")
         return known[wanted]
     text = strip_accents(prompt.lower())
+    text = _ORNAMENT.sub(" ", text)
     body = _BARE.sub(" ", text)
     for worn in HEADS:  # "guerreiro de capuz" is a warrior, and "capuz" alone a rogue
         body = re.sub(worn.words, " ", body)
@@ -166,7 +190,18 @@ def head(prompt: str, figure: Figure, wanted: str | None = None) -> str | None:
                       and not (h.beard and woman)), None)
         if found == "maga" and figure.name == "mago":  # it has its own pointed hat, with a beard
             return None
+        if not found:
+            found = next((h for name, words, h in _USUAL
+                          if name == figure.name and re.search(words, text)), None)
     return found if found != figure.name else None
+
+
+def equip(prompt: str, equipment: Equipment) -> Equipment:
+    """``equipment`` with the usual weapon of a class, and with a crossbow, which is held as a rifle."""
+    asked = next((g for g in gear_of(prompt) if g in _ARMS), None)
+    if asked and (asked == "besta" or equipment.weapon == "none"):
+        return equipment.model_copy(update={"weapon": _ARMS[asked]})
+    return equipment
 
 
 def is_creature(name: str | None) -> bool:
@@ -181,6 +216,17 @@ def hide_of(name: str | None, prompt: str) -> str | None:
         if found:
             return read_colors(found[0].split()[-1])[1]
     return None
+
+
+def robed(name: str | None, prompt: str) -> bool:
+    """Whether the colour of "manto" goes to the robe of a mage, or that of "capa" to a knight's.
+
+    The painted knights have one cloth for the cape and the tabard."""
+    words = {**dict.fromkeys(("mago", "maga", "sacerdotisa"), r"\bmantos?\b"),
+             **dict.fromkeys(("cavaleiro", "cavaleira"), r"\b(?:mantos?|capas?|capes?|cloaks?)\b")}
+    named = read_colors(prompt)[0]
+    return bool(name in words and "cape" in named and "cloth" not in named
+                and re.search(words[name], strip_accents(prompt.lower())))
 
 
 def hat_of(name: str | None, prompt: str) -> str | None:

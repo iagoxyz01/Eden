@@ -19,7 +19,8 @@ SHOWN = {"umbrella": (24, 92, 4), "flag": (34, 70, 14), "tray": (30, 96, 16), "k
          "bread": (28, 74, -4), "hen": (28, 76, -18), "gourd": (28, 86, 0), "syringe": (30, 80, 6),
          "volleyball": (26, 74, -4), "football": (26, 74, -4), "fish": (24, 62, 10),
          "cane": (20, 34, 8), "wand": (44, 74, 14), "violin": (58, 52, 4), "accordion": (24, 84, -12),
-         "lollipop": (32, 96, 2), "pizza": (30, 94, 10), "scissors": (34, 82, 6), "dog": (26, 30, 12)}
+         "lollipop": (32, 96, 2), "pizza": (30, 94, 10), "scissors": (34, 82, 6), "dog": (26, 30, 12),
+         "notebook": (34, 72, -10), "riot_shield": (34, 62, 2), "bell": (34, 78, 8), "net": (22, 34, 14)}
 
 
 def _ball(s: Scene, at: Vec, r: float, mat: str, group: str) -> None:
@@ -358,6 +359,53 @@ def _dog(s: Scene, hand: Vec, f: Vec) -> None:
     s.tube(hand, c + f @ vec(0, 0.07, 0.11), 0.007, 0.007, "toy", LAYER, "lead")
 
 
+def _net(s: Scene, hand: Vec, f: Vec) -> None:
+    """The net of a gladiator, gathered in the hand and open below, with weights on its edge."""
+    top = hand + f @ vec(0.02, 0.01, 0.02)
+    ring = [top + f @ vec(0.150 * np.sin(a), -0.225 + 0.030 * np.sin(2 * a), 0.120 * np.cos(a))
+            for a in np.linspace(0, 2 * np.pi, 11)]
+    for i, (one, two) in enumerate(pairwise(ring)):
+        s.tube(top, one, 0.012, 0.010, "straw", LAYER, "cord")
+        s.tube(one, two, 0.012, 0.012, "straw", LAYER, "edge")
+        half, next_half = top + (one - top) * 0.58, top + (two - top) * 0.58
+        s.tube(half, next_half, 0.010, 0.010, "straw", LAYER, "edge")
+        if i % 2 == 0:
+            s.ellipsoid(one, (0.022,) * 3, "gunmetal", LAYER, group=f"weight{i}")
+    s.ellipsoid(top, (0.036, 0.032, 0.036), "straw", LAYER, group="knot")
+
+
+def _notebook(s: Scene, hand: Vec, f: Vec) -> None:
+    """Open, its screen towards whoever holds it and its lid towards the viewer."""
+    c = hand + f @ vec(-0.055, 0.030, 0.050)
+    s.box(c, (0.105, 0.010, 0.070), "gunmetal", LAYER, f, "keys")
+    lid = f @ rot_x(18)
+    middle = c + f @ vec(0, 0, 0.070) + lid @ vec(0, 0.070, 0)
+    s.box(middle, (0.105, 0.070, 0.010), "gunmetal", LAYER, lid, "lid")
+    s.box(middle - lid @ vec(0, 0, 0.008), (0.090, 0.056, 0.006), "glow", LAYER, lid, "screen")
+    s.ellipsoid(middle + lid @ vec(0, 0, 0.010), (0.020, 0.020, 0.006), "glow", LAYER, lid, "mark")
+
+
+def _riot_shield(s: Scene, hand: Vec, f: Vec) -> None:
+    frame = f @ rot_y(14)
+    c = hand + frame @ vec(-0.03, -0.015, 0.075)
+    for x in (-0.085, 0, 0.085):  # it curves around the body
+        bent = frame @ rot_y(190 * x)
+        at = c - frame @ vec(-x, 0, 2.2 * x * x)
+        s.box(at, (0.050, 0.205, 0.014), "gunmetal", LAYER, bent, "plate")
+    s.box(c + frame @ vec(0, 0.115, 0.012), (0.080, 0.040, 0.010), "glow", LAYER, frame, "window")
+    s.box(c + frame @ vec(0, -0.045, 0.014), (0.085, 0.020, 0.010), "eye_white", LAYER, frame, "band")
+
+
+def _bell(s: Scene, hand: Vec, f: Vec) -> None:
+    s.tube(hand + f @ vec(0, -0.02, 0), hand + f @ vec(0, 0.055, 0.01), 0.016, 0.016, "wood", LAYER,
+           "handle")
+    top = hand + f @ vec(0, -0.030, 0)
+    for t in np.linspace(0, 1, 6):
+        r = 0.038 + 0.042 * float(t) ** 2
+        s.ellipsoid(top - f @ vec(0, 0.095 * t, 0), (r, 0.020, r), "gold", LAYER, f, "bell")
+    s.ellipsoid(top - f @ vec(0, 0.115, 0), (0.024,) * 3, "outline", LAYER, group="clapper")
+
+
 HELD: dict[str, Holder] = {
     "umbrella": _umbrella, "balloon": _balloon, "kite": _kite, "flag": _flag, "tray": _tray,
     "magnifier": _magnifier, "camera": _camera, "paintbrush": _paintbrush, "bread": _bread,
@@ -365,5 +413,6 @@ HELD: dict[str, Holder] = {
     "ice_cream": _ice_cream, "drum": _drum, "gift": _gift, "hen": _hen, "gourd": _gourd,
     "volleyball": _volleyball, "football": _football, "fish": _fish, "cane": _cane, "wand": _wand,
     "violin": _violin, "accordion": _accordion, "lollipop": _lollipop, "pizza": _pizza,
-    "scissors": _scissors, "dog": _dog,
+    "scissors": _scissors, "dog": _dog, "net": _net, "notebook": _notebook,
+    "riot_shield": _riot_shield, "bell": _bell,
 }

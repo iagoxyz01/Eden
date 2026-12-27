@@ -398,7 +398,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     if drawing.front:  # the shirt is laid on once the jacket is whole
         before, lay = drawing.front
         plain_ = without_arms(replace(drawing, image=before, front=None), physique, face)
-        return lay(plain_, plain_[..., 3] > 200)
+        worn = lay(plain_, plain_[..., 3] > 200)
+        if face is not None:  # but it does not go over a chin that an arm was hiding
+            chin = (face[..., 3] > 200) & (plain_ == face).all(-1) & np.isin(
+                part_map(drawing, physique), [names.index("arm_near"), names.index("arm_far")])
+            worn[chin] = plain_[chin]
+        return worn
     labels = part_map(drawing, physique)
     arms = (labels == names.index("arm_near")) | (labels == names.index("arm_far"))
     y, x = np.mgrid[: arms.shape[0], : arms.shape[1]]
@@ -534,6 +539,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if shown.sum() >= 200:  # only its folds: the jacket may have been dyed
             level = folds[shown][:, :3].max(-1).astype(np.float32)
             level = (level / max(float(np.quantile(level, 0.7)), 1.0)).clip(0.1, 1.2) ** 0.8
+            # On white, the deep shade of a dark uniform looks like dirt.
+            pale = float(np.clip((jacket_tone @ (0.299, 0.587, 0.114) / 255 - 0.5) / 0.3, 0, 1))
+            soft = np.interp(level, (0.1, 0.3, 0.6, 0.85, 1.2), (0.25, 0.7, 0.86, 0.96, 1.05))
+            level = level * (1 - pale) + soft * pale
             out[shown, :3] = (jacket_tone * level[:, None]).clip(0, 255).astype(np.uint8)
     if physique.creature:
         pin = _pinholes(out[..., 3] > 0, 2 * round(0.02 * drawing.scale) + 1)
@@ -632,10 +641,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         else:
             out[chest, :3] = (out[chest, :3] * light[chest, None]).clip(0, 255).astype(np.uint8)
     if face is not None:
-        seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
+        clear = drawing.image[..., 3] < 100
+        slit = closed(~clear, 2 * round(0.02 * drawing.scale) + 1) & clear  # between chin and shoulder
+        seen = (wide & (arms | (labels == names.index("head"))) | slit) & (face[..., 3] > 0)
         out[seen] = face[seen]
         made &= ~seen
-        extra = _ahead_of(face, drawing, wide | (labels == names.index("head")))
+        extra = _ahead_of(face, drawing, wide | clear | (labels == names.index("head")))
         out[extra] = 0
         made &= ~extra
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back

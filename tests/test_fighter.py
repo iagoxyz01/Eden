@@ -39,6 +39,7 @@ from spriteforge.fighter import (
     outfit,
     pairs,
     rags,
+    ribbon,
     shorts,
     skirt,
 )
@@ -2015,3 +2016,38 @@ def test_dark_trousers_stay_dark_behind_a_hand_above_a_white_apron() -> None:
     seen = hand & (body[..., 3] > 200)
     assert seen.sum() > 200
     assert np.median(body[seen][:, :3].max(-1)) < 90
+
+
+@pytest.mark.parametrize(("text", "body"), [
+    ("espadachim loira com espada", "feminino"), ("ninja ruiva", "feminino"),
+    ("samurai de barba ruiva", "atletico"), ("pirata loiro", "atletico")])
+def test_the_ending_of_a_word_tells_a_woman_from_a_man(text: str, body: str) -> None:
+    assert physique_of(text).name == body
+
+
+def test_the_sash_of_a_giant_hangs_from_his_sash_in_a_high_kick() -> None:
+    drawing = kit.paint(COLOURS, "gigante", poses=["high_kick"])["high_kick"]
+    assert drawing.stuff is not None
+    knot = ribbon._knot(drawing, "high_kick").spot
+    y, x = np.nonzero(drawing.stuff == MADE_OF.index("belt"))
+    assert np.hypot(x - knot[0], y - knot[1]).min() < 0.02 * drawing.scale
+
+
+def test_no_shreds_of_a_sash_show_on_a_skirt_in_a_kick() -> None:
+    drawings = kit.paint(COLOURS, "pesado", poses=["idle", "side_kick", "high_kick"])
+    dressed = skirt.wear(drawings, skirt.Skirt("avental", "#f0ece4", 0.9))
+    sash = MADE_OF.index("belt")
+    for pose in ("side_kick", "high_kick"):
+        assert (drawings[pose].stuff == sash).any()
+        assert not (dressed[pose].stuff == sash).any(), pose
+    assert (dressed["idle"].stuff == sash).sum() > 1000  # standing, the whole sash is there
+
+
+def test_nothing_floats_before_the_nose_when_the_shoulder_leaves_the_chin() -> None:
+    drawings = kit.paint(COLOURS, "pesado", poses=["idle", "side_kick", "run2"], head="careca")
+    body = Puppet(drawings, PHYSIQUES["pesado"]).pieces("side_kick").body
+    kick = drawings["side_kick"]
+    x = round(kick.ground[0] + (kick.joints["nose"][0] + 0.05) * kick.scale)
+    y = round(kick.ground[1] - kick.joints["nose"][1] * kick.scale)
+    ahead = body[y - 10:y + 10, x:, 3]
+    assert not ahead.any()

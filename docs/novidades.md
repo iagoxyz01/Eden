@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Armas com poder em pixel art: "espada de fogo", "machado de gelo", "lança de raio", "katana envenenada", "foice
+  amaldiçoada" e outras ficam da cor do poder, soltam chamas ou faíscas e deixam um rastro da mesma cor no golpe.
+- Besta, braço de lâmina, escudo balístico, rede de gladiador, notebook, sino, mochila a jato, cilindro de mergulho,
+  roupa ghillie, véu de apicultor e capa rasgada em pixel art. Homem-peixe, homem-rato, ciborgue, cientista maluco,
+  rainha má e tropa de choque têm aparência própria, e o bebê engatinha.
 - 43 construções em pixel art, que viram para oito direções: delegacia, quartel de bombeiros, fábrica, usina, estação de
   trem, banco, museu, cinema, estádio, circo, aeroporto, taverna, mansão, casa mal-assombrada, cemitério, bunker, torre
   de vigia, galinheiro, curral, silo e outras.
@@ -22,14 +27,28 @@
 - A corrente se comporta como corrente: pende dobrada na mão, fica para trás quando o braço recua e estica na hora do
   golpe, também com fogo, gelo ou raio. O chute alto do lutador atlético mostra o cinto inteiro, e o avental não ganha
   mais uma mancha escura quando a perna sobe.
+- Nos chutes de quem usa avental, túnica ou vestido, não sobram mais pedaços do cinto por cima da saia, nem um risco na
+  frente do nariz, e a alça do avental passa por trás do queixo.
+- Roupa branca sem manchas escuras quando o braço muda de lugar, e pedidos como "espadachim loira" ou "ninja ruiva"
+  geram uma mulher.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Mais gente de rua em anime: bengala, charuto, máscara de gás, touca e capacete de moto; lutador mexicano com máscara, sem camisa e de botas;
   motoqueira, grafiteira e vovó dão uma mulher.
+- Mais rua em anime: guitarra elétrica (quem pede guitarra não recebe mais um alaúde), capacete e colete de obra para
+  pedreiro, jaqueta preta de roqueiro e casaco velho de mendigo. "Guitarrista ruiva" e "policial loira" dão uma mulher.
+  O elenco ganhou pedreiro e roqueira.
 - Classes de RPG em anime: alaúde, besta, maça e cajado de caveira; roupas de bardo, druida, clérigo, necromante, bárbaro,
   paladino, alquimista e ferreiro; chapéu com pena; roupa de aventura quando o pedido não diz a roupa. Nomes femininos
   como paladina, clériga e barda dão uma mulher, e uma caveira no cajado não vira mais um esqueleto. Na batalha por
   turnos, quem tem arco, besta ou arma de fogo atira do próprio lugar.
+- RPG visto de cima em anime: bárbaro, viking e gigante fortes e barbudos (antes saía um orc ou o herói comum),
+  necromante de capuz, druida de barba, monge de coque e clérigo sem chapéu de mago. Besta, alaúde, maça, cajado de
+  caveira, foice, katana, tridente, clava e outras armas usam a mesma pintura dos lutadores nas quatro direções.
+  Machado, martelo e espadão vão no ombro, o bardo ataca com notas musicais em camada separada, e cada classe já vem
+  com a sua arma. O elenco ganhou bárbaro, necromante, caçador com besta e ferreiro.
+- No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
+  corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
   magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
 - Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As

@@ -412,6 +412,32 @@ def alaude() -> Sheet:
     return s
 
 
+def guitarra() -> Sheet:
+    """An electric guitar, held by its neck like the lute."""
+    s = Sheet(330, 8)
+    s.shape(curve([(14, 122), (44, 96), (92, 118), (98, 168), (60, 188), (20, 176)]), (214, 164, 102),
+            12, 5)
+    for x in (32, 54, 76):
+        s.ball(x, 100, 7, STEEL)
+    body = curve([(420, 176), (356, 98), (388, 62), (470, 82), (540, 48), (640, 44), (690, 120),
+                  (684, 210), (620, 272), (530, 252), (462, 252), (380, 282), (352, 240)])
+    s.shape(body, (204, 44, 52), 34, 12)
+    s.shape(curve([(446, 178), (452, 218), (520, 226), (590, 236), (606, 196), (560, 172)]),
+            (240, 238, 232), 8, 0)
+    s.shape([(84, 130), (470, 128), (470, 172), (84, 170)], (92, 58, 44), 10, 5,
+            lines=[[(x, 130), (x, 170)] for x in range(120, 440, 40)])
+    for x in (496, 546):
+        s.shape([(x, 122), (x + 18, 122), (x + 18, 178), (x, 178)], (44, 42, 54), 6)
+    s.shape([(600, 118), (620, 118), (620, 182), (600, 182)], STEEL, 6)
+    for x, y in ((572, 214), (604, 222)):
+        s.ball(x, y, 9, GOLD)
+    pen = ImageDraw.Draw(s.image)
+    for y in (139, 150, 161):
+        pen.line([(60 * SCALE, y * SCALE), (608 * SCALE, y * SCALE)], fill=(244, 242, 236),
+                 width=2 * SCALE)
+    return s
+
+
 def besta() -> Sheet:
     """A crossbow, loaded. Its bow is seen from the side, so it is short."""
     s = Sheet(300, 7)

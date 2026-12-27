@@ -108,7 +108,12 @@ def test_girls_and_boys_have_figures_of_their_own(prompt: str, name: str) -> Non
     ("elfa de roupa verde", "elfa"), ("princesa de vestido rosa", "princesa"), ("rainha", "princesa"),
     ("anão ferreiro", "anao"), ("homem-lagarto com lança", "lagarto"), ("rei", "rei"),
     ("aldeã de vestido", "aldea"), ("pirata com pistola", "pirata"), ("sacerdotisa", "sacerdotisa"),
-    ("samurai de quimono preto", "samurai"), ("demônio vermelho com lança", "demonio")])
+    ("samurai de quimono preto", "samurai"),
+    ("bárbaro com machado", "barbaro"), ("orc bárbaro", "orc"), ("bárbara", "heroina"),
+    ("barda", "heroina"), ("viking", "barbaro"), ("gigante com clava", "barbaro"),
+    ("herói com espada gigante", "heroi"),
+    ("necromante com cajado de caveira", "mago"), ("clériga", "sacerdotisa"),
+    ("demônio vermelho com lança", "demonio")])
 def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) -> None:
     assert cast.choose(prompt).name == name
 
@@ -121,10 +126,68 @@ def test_people_and_creatures_of_fantasy_have_figures(prompt: str, name: str) ->
     ("aldeã de turbante", "aldea", None), ("goblin de elmo", "goblin", None),
     ("herói sem capuz", "heroi", None), ("mago de chapéu pontudo", "mago", None),
     ("herói de orelhas pontudas", "heroi", "elfa"), ("aldeã de tiara", "aldea", "princesa"),
-    ("guerreiro de barba comprida", "heroi", "anao"), ("elfo arqueiro", "ladino", "elfa")])
+    ("guerreiro de barba comprida", "heroi", "anao"), ("elfo arqueiro", "ladino", "elfa"),
+    ("bárbaro", "barbaro", "anao"), ("bárbaro de cabelo curto", "barbaro", "heroi"),
+    ("necromante", "mago", "ladino"), ("monge", "mago", "samurai"), ("mago velho", "mago", None)])
 def test_the_text_puts_another_head_on_the_body(prompt: str, body: str, head: str | None) -> None:
     figure = cast.choose(prompt)
     assert (figure.name, cast.head(prompt, figure)) == (body, head)
+
+
+@pytest.mark.parametrize(("prompt", "weapon"), [
+    ("caçador com besta", "rifle"), ("caçador com arco", "bow"), ("clérigo", "mace"), ("barda", "lute"),
+    ("necromante", "staff"), ("clérigo sem arma", "none"), ("aldeão", "none"),
+    ("herói com machado", "axe")])
+def test_a_class_carries_its_weapon(forge: SpriteForge, prompt: str, weapon: str) -> None:
+    spec, _ = forge.create_character(prompt, character_id="x", backend="kit", seed=1, genre="rpg")
+    assert spec.equipment.weapon == weapon
+
+
+@pytest.mark.parametrize(("prompt", "art"), [
+    ("herói com cajado", "cajado"), ("necromante", "cajado_caveira"), ("soldado com fuzil", "fuzil"),
+    ("caçador com besta", "besta"), ("caçador com espingarda", "escopeta")])
+def test_the_text_tells_which_painting_a_weapon_has(prompt: str, art: str) -> None:
+    kind = "staff" if "cajado" in art else "rifle"
+    assert draw._gear(kind, prompt)[0].art == art
+
+
+@pytest.mark.parametrize("weapon", ["foice", "machado", "alaúde", "besta", "espada gigante"])
+def test_a_large_weapon_stays_inside_the_canvas(forge: SpriteForge, weapon: str) -> None:
+    spec, _ = forge.create_character(f"bárbaro com {weapon}", character_id="x", backend="kit", seed=1,
+                                     genre="rpg")
+    for clip in ("walk", "attack"):
+        animation = get_animation(clip)
+        for direction in "SEN":
+            for i in range(animation.frames):
+                alpha = render_character(spec, animation, i, Direction(direction)).rendered.rgba[..., 3]
+                edge = np.concatenate([alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1]])
+                assert not edge.any(), (clip, direction, i)
+
+
+def test_a_bard_plays_music_and_a_crossbow_makes_no_fire(forge: SpriteForge) -> None:
+    bard, _ = forge.create_character("bardo", character_id="x", backend="kit", seed=1, genre="rpg")
+    attack = get_animation("attack")
+    drawn = render_character(bard, attack, attack.frames - 1, Direction("E"))
+    assert [e.kind for e in drawn.effects] == ["notes"]
+    drawn = render_character(bard, get_animation("idle"), 0, Direction("E"))
+    assert not drawn.effects
+
+
+@pytest.mark.parametrize(("prompt", "robe"), [
+    ("necromante de manto preto", True), ("mago de manto azul e túnica branca", False),
+    ("mago de capa preta", False), ("cavaleiro de capa vermelha", True), ("herói de capa preta", False)])
+def test_the_mantle_of_a_mage_is_the_robe(prompt: str, robe: bool) -> None:
+    assert cast.robed(cast.choose(prompt).name, prompt) == robe
+
+
+def test_a_cast_has_one_scale_whatever_the_weapon(forge: SpriteForge) -> None:
+    tall = []
+    for prompt in ("monge", "cavaleiro com espada gigante", "ladino com adaga"):
+        spec, _ = forge.create_character(prompt, character_id="x", backend="kit", seed=1, genre="rpg",
+                                         overwrite=True, body_pixels=140)
+        tall.append(spec.body_scale * spec.height)
+        assert cast.SIZE <= spec.width == spec.height <= 2 * cast.SIZE
+    assert min(tall) >= 137 and tall[1] < 142
 
 
 def test_every_head_fits_every_body() -> None:

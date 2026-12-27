@@ -158,6 +158,7 @@
    {"id": "cassetete", "name": "Cassetete", "words": "cassetete", "art": "cassetete"},
    {"id": "corrente", "name": "Corrente", "words": "corrente", "art": "corrente"},
    {"id": "bengala", "name": "Bengala", "words": "bengala", "art": "bengala"},
+   {"id": "guitarra", "name": "Guitarra", "words": "guitarra", "art": "guitarra"},
    {"id": "cutelo", "name": "Cutelo", "words": "cutelo", "art": "cutelo"},
    {"id": "maca", "name": "Maça", "words": "maça de ferro", "art": "maca"},
    {"id": "besta", "name": "Besta", "words": "besta de mão", "art": "besta"},
