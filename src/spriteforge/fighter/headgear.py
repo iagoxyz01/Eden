@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 from spriteforge.fighter.assemble import MADE_OF, Drawing
 from spriteforge.fighter.hybrid import PARTS
 from spriteforge.fighter.physique import plain
+from spriteforge.validation.defects import pieces
 
 Point = tuple[float, float]
 _HEAD = PARTS.index("head") + 1
@@ -225,6 +226,7 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
 _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 0.0225)}
 _HATS = {"chapeu": 0.05, "chapeu_mago": 0.048, "bone": 0.046, "quepe": 0.046,
          "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046}  # no hair shows above this height
+_NAPE = -0.06  # hair further back than this is behind the crown of a hat
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco"}
 _OF_A_TRADE = {"capacete_bombeiro", "quepe", "chapeu_cozinheiro"}  # unless the text names another
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
@@ -317,9 +319,17 @@ def _flat(drawing: Drawing, height: float, body: str, pose: str) -> Drawing:
     x = (x - drawing.ground[0]) / drawing.scale - float(eye[0])
     y = (drawing.ground[1] - y) / drawing.scale - float(eye[1])
     above = (drawing.limbs == _HEAD) & (x * up[0] + y * up[1] > height)
+    head = (drawing.limbs == _HEAD) & (drawing.image[..., 3] > 128)
+    if above.any() and _large(head & ~above, drawing.scale) > _large(head, drawing.scale):
+        above &= x * ahead[0] + y * ahead[1] > _NAPE  # a pony tail that flies up stays on the head
     image, limbs = drawing.image.copy(), drawing.limbs.copy()
     image[above], limbs[above] = 0, 0
     return replace(drawing, image=image, limbs=limbs)
+
+
+def _large(mask: np.ndarray, scale: float) -> int:
+    """How many pieces that are more than a crumb."""
+    return int((pieces(mask)[1] > (0.02 * scale) ** 2).sum())
 
 
 def up_of(ahead: np.ndarray) -> np.ndarray:

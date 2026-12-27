@@ -1986,3 +1986,10 @@ def test_trainers_have_a_white_sole_and_no_specks() -> None:
         assert sole.sum() > 0.0008 * white.scale**2, pose
         assert white.limbs is not None and (white.limbs[sole] == PARTS.index("legs") + 1).mean() > 0.9
     assert footwear.sporty("lutador de tênis azul") and not footwear.sporty("lutador de botas")
+
+
+def test_a_pony_tail_that_flies_up_stays_on_the_head_under_a_hat() -> None:
+    before = {"spin_3": kit.paint(COLOURS, "feminino", poses=["spin_3"])["spin_3"]}
+    after = headgear.wear(before, ["chapeu_cozinheiro"], COLOURS, "feminino")["spin_3"]
+    _, sizes = pieces(after.image[..., 3] > 128)
+    assert (sizes > 200).sum() == 1
