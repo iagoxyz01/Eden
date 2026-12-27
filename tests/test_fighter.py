@@ -1596,7 +1596,7 @@ def test_chainsaw_and_umbrella_are_weapons(prompt: str, name: str) -> None:
 def test_the_colour_of_a_chainsaw_goes_on_its_case() -> None:
     assert read_colors("lenhador com moto serra verde")[0] == {"weapon": "#3f9a4a"}
     assert read_colors("palhaço com guarda-chuva vermelho")[0] == {"weapon": "#c23b3b"}
-    plain_one, green = (gear._art("motosserra", "", c)[..., :3].astype(int) for c in ("", "#3f9a4a"))
+    plain_one, green = (gear.art_of("motosserra", "", c)[..., :3].astype(int) for c in ("", "#3f9a4a"))
     changed = (plain_one != green).any(-1)
     assert 0.1 < changed.mean() < 0.5  # the case, and neither the blade nor the handles
     assert (green[changed][:, 1] >= green[changed][:, 0]).all()
