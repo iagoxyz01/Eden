@@ -367,8 +367,9 @@ def _flat(drawing: Drawing, height: float, body: str, pose: str, hood: bool = Fa
     if above.any() and _large(head & ~above, drawing.scale) > _large(head, drawing.scale):
         above &= x * ahead[0] + y * ahead[1] > _NAPE  # a pony tail that flies up stays on the head
     if hood and drawing.stuff is not None:
-        above |= (drawing.limbs == _HEAD) & (drawing.stuff == MADE_OF.index("hair")) & (
-            x * ahead[0] + y * ahead[1] < -0.1)
+        back = x * ahead[0] + y * ahead[1]  # the ink of a pony tail is not marked as hair
+        above |= (drawing.limbs == _HEAD) & (
+            (drawing.stuff == MADE_OF.index("hair")) & (back < -0.1) | (back < -0.17))
     image, limbs = drawing.image.copy(), drawing.limbs.copy()
     image[above], limbs[above] = 0, 0
     return replace(drawing, image=image, limbs=limbs)
