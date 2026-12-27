@@ -41,16 +41,19 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.creatures import CREATURES
     from spriteforge.animation.critters import CRITTERS
     from spriteforge.animation.flock import FLOCK
+    from spriteforge.animation.forest import FOREST
     from spriteforge.animation.garden import GARDEN
     from spriteforge.animation.giants import GIANTS
     from spriteforge.animation.mount import ride
+    from spriteforge.animation.myths import MYTHS
+    from spriteforge.animation.sea import SEA
     from spriteforge.animation.sidefoes import SIDE_FOES
     from spriteforge.animation.wild import WILD
 
     builder = {
         "humanoid": _humanoid, "slime": _slime, "ghost": _ghost, "bat": _bat,
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
-        **GARDEN, **WILD, **BOSSES, **GIANTS,
+        **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS,
     }[spec.appearance.rig]
     if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
         yaw -= 38 * float(np.sin(np.radians(yaw)))

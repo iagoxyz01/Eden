@@ -7,9 +7,12 @@ from spriteforge.animation.beasts import BEASTS
 from spriteforge.animation.creatures import CREATURES
 from spriteforge.animation.critters import CRITTERS
 from spriteforge.animation.flock import FLOCK
+from spriteforge.animation.forest import FOREST
 from spriteforge.animation.garden import GARDEN
+from spriteforge.animation.myths import MYTHS
 from spriteforge.animation.poses import BUILTIN, CORE, sample_pose
 from spriteforge.animation.rig import pose_character
+from spriteforge.animation.sea import SEA
 from spriteforge.animation.wild import WILD
 from spriteforge.config import Settings
 from spriteforge.domain.character_spec import CharacterSpec
@@ -37,7 +40,14 @@ WORDS = {"cow": "vaca malhada", "pig": "porco", "sheep": "ovelha", "horse": "cav
          "unicorn": "unicórnio", "gorilla": "gorila", "monkey": "macaco",
          "crocodile": "jacaré", "owl": "coruja", "eagle": "águia", "phoenix": "fênix",
          "bee": "abelha gigante", "ant": "formiga gigante", "snowman": "boneco de neve",
-         "pumpkin": "abóbora monstro"}
+         "pumpkin": "abóbora monstro",
+         "armadillo": "tatu-bola", "raccoon": "guaxinim", "skunk": "gambá", "otter": "lontra",
+         "koala": "coala", "sloth": "bicho-preguiça", "anteater": "tamanduá-bandeira",
+         "lizard": "lagarto verde", "chameleon": "camaleão", "ostrich": "avestruz", "toucan": "tucano",
+         "dragonfly": "libélula", "whale": "baleia azul", "dolphin": "golfinho",
+         "jellyfish": "água-viva", "starfish": "estrela-do-mar", "seahorse": "cavalo-marinho",
+         "seal": "leão-marinho", "griffin": "grifo", "cerberus": "cão de três cabeças",
+         "chimera": "quimera", "worm": "minhoca gigante", "genie": "gênio da lâmpada"}
 
 
 def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
@@ -50,7 +60,7 @@ def spec_of(prompt: str, size: int = 48) -> CharacterSpec:
 
 
 def test_every_creature_has_words() -> None:
-    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD}
+    assert set(WORDS) == {*CREATURES, *BEASTS, *CRITTERS, *FLOCK, *GARDEN, *WILD, *FOREST, *SEA, *MYTHS}
 
 
 @pytest.mark.parametrize("rig", WORDS)
@@ -71,9 +81,18 @@ def test_a_creature_moves_inside_its_canvas_and_looks_different_from_each_side(r
     "cavaleiro com escudo de dragão", "domador de cobras", "homem aranha", "guerreira e seu cavalo",
     "homem com fantasia de urso", "ninja com máscara de aranha", "fazendeiro com galinhas",
     "mendigo com cachorro",
-    "caçador de lobos com arco", "mago com coruja"])
+    "caçador de lobos com arco", "mago com coruja", "lagarto humanoide com lança",
+    "guerreira medusa", "pirata com tatuagem", "mulher com papagaio"])
 def test_people_stay_people(prompt: str) -> None:
     assert design_from_prompt(prompt, 1).appearance.rig == "humanoid"
+
+
+def test_words_that_share_a_beginning_name_different_animals() -> None:
+    rigs = {p: design_from_prompt(p, 1).appearance.rig for p in (
+        "cavalo", "cavalo-marinho", "leão", "leão-marinho", "lagarta", "lagartixa", "arara", "tucano")}
+    assert rigs == {"cavalo": "horse", "cavalo-marinho": "seahorse", "leão": "lion",
+                    "leão-marinho": "seal", "lagarta": "caterpillar", "lagartixa": "lizard",
+                    "arara": "eagle", "tucano": "toucan"}
 
 
 def test_an_element_colours_what_is_made_of_it() -> None:

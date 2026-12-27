@@ -459,7 +459,9 @@ avisa.
   título, caixa de seleção, interruptor, controle deslizante, cursor, direcional, joystick, tecla, minimapa, orbe,
   recarga, mira, aba, aviso e botões com sinal (jogar, pausa, fechar, som, configurações, voltar). Cada peça vem com
   os seus estados. "Ícone de poção" desenha o objeto dentro da moldura.
-- **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço.
+- **Cenários em pixel art:** floresta, noite, deserto, caverna, neve, pôr do sol, cidade, espaço,
+  praia, fundo do mar, pântano, ilhas voadoras, castelo, fazenda, selva, cemitério, vila, fábrica, mundo de doces,
+  outono e cerejeiras. O lugar aceita a hora: "praia ao entardecer", "vila à noite".
 
 No estilo **anime**, cenários, objetos, armas e plataformas saem de peças já pintadas, e os efeitos são desenhados com o
 mesmo traço dos lutadores. Tudo muda de cor, hora e clima pelo texto. A lista está em

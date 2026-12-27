@@ -17,6 +17,7 @@ from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.engine import SpriteForge
+from spriteforge.render.background import find_theme
 from spriteforge.render.character import (
     CharacterFrame,
     fit_body_scale,
@@ -89,7 +90,10 @@ def test_one_material_fills_the_whole_side_tile() -> None:
 
 
 @pytest.mark.parametrize("theme", ["floresta", "noite", "deserto", "caverna", "neve", "por do sol",
-                                   "cidade", "espaço"])
+                                   "cidade", "espaço", "praia", "fundo do mar", "pântano",
+                                   "ilhas voadoras", "castelo", "fazenda", "selva", "cemitério", "vila",
+                                   "fábrica", "mundo de doces", "outono", "cerejeiras",
+                                   "castelo à noite", "praia ao entardecer"])
 def test_backgrounds_have_layers_that_repeat(theme: str) -> None:
     result = make("background", theme, 160, 90)
     assert len(result.frames) >= 4 and not any("reconhec" in w for w in result.warnings)
@@ -98,6 +102,21 @@ def test_backgrounds_have_layers_that_repeat(theme: str) -> None:
     scene = whole[..., :3].astype(int)
     inside = np.abs(np.diff(scene, axis=1)).mean(axis=(0, 2))
     assert np.abs(scene[:, 0] - scene[:, -1]).mean() <= max(inside.max(), 12)
+
+
+@pytest.mark.parametrize("prompt, name", [
+    ("praia à noite", "beach"), ("floresta à noite", "night"), ("cidade à noite", "city"),
+    ("masmorra do castelo", "cave"), ("fazenda ao entardecer", "farm"), ("caverna à noite", "cave"),
+    ("submarino no fundo do mar", "sea"), ("noite de lua cheia", "night")])
+def test_a_background_keeps_its_place_at_any_hour(prompt: str, name: str) -> None:
+    assert find_theme(prompt)[::2] == (name, True)
+
+
+def test_night_falls_on_a_place_but_its_lamps_shine() -> None:
+    day, night = (make("background", p, 160, 90).frames[2].image for p in ("vila", "vila à noite"))
+    lamp = [(image[..., :3] == (255, 223, 140)).all(-1).sum() for image in (day, night)]
+    light = [image[image[..., 3] > 0][:, :3].mean() for image in (day, night)]
+    assert light[1] < light[0] * 0.7 and lamp[1] > 0
 
 
 @pytest.mark.parametrize("prompt", ["moeda girando", "bandeira tremulando", "tocha animada",
