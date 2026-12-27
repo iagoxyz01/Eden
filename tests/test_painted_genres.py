@@ -33,7 +33,7 @@ from spriteforge.fighter import (
 from spriteforge.fighter.assemble import MADE_OF
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
-from spriteforge.fighter.gear import GEAR, gear_of, timed
+from spriteforge.fighter.gear import GEAR, colours_of, gear_of, timed
 from spriteforge.fighter.physique import PHYSIQUES, physique_of
 from spriteforge.fighter.roles import SPECIALS, Cast, Picked
 from spriteforge.packing.exporters import adventure
@@ -354,7 +354,7 @@ def test_skaters_and_capoeira_fighters_are_read_from_the_text() -> None:
 
 
 @pytest.mark.parametrize(("text", "gear"), [
-    ("gladiador", {"espada", "escudo"}), ("gladiador com rede e tridente", {"tridente"}),
+    ("gladiador", {"espada", "escudo"}), ("gladiador com rede e tridente", {"tridente", "rede"}),
     ("cavaleiro com espadão", {"espadao"}), ("guerreiro com espada gigante", {"espadao"}),
     ("dançarina com leque", {"leque"}), ("dançarina com dois leques azuis", {"leques"}),
     ("alquimista", {"frasco"}), ("engenheira com bomba", {"bomba"}),
@@ -374,6 +374,26 @@ def test_gladiators_monks_healers_and_shamans_dress_as_such() -> None:
         assert "túnica longa" in outfit.fuller(text)
     assert headgear.gear_of("xamã com máscara de madeira") == ["mascara_tribal"]
     assert read_colors("alquimista com frasco verde")[0]["potion"]
+
+
+def test_angels_nobles_and_mages_have_clothes_of_their_own() -> None:
+    assert "túnica longa" in outfit.fuller("anja de cabelo loiro")
+    assert "saia branca" in outfit.fuller("anjo guerreiro com lança")
+    assert "calça preta" in outfit.fuller("anjo caído")
+    assert headgear.gear_of("anjo guerreiro") == ["aureola"] and not headgear.gear_of("anjo caído")
+    assert outfit.robe_of("maga do gelo") == "azul claro"
+    assert not outfit.robe_of("maga do gelo de túnica verde") and not outfit.robe_of("maga com cajado")
+    assert "avental de couro marrom" in outfit.fuller("ferreiro com avental de couro")
+    assert "vestido longo" in outfit.fuller("condessa de vestido vermelho")
+    assert "longo" not in outfit.fuller("condessa de vestido curto")
+
+
+def test_the_wings_of_a_bat_are_dark() -> None:
+    assert colours_of("vampiro com asas de morcego")["wings"] != colours_of(
+        "vampiro com asas de morcego vermelhas")["wings"]
+    assert "wings" not in colours_of("anjo com asas")
+    assert gear_of("rei com cetro") == ["cetro"] and set(gear_of("gladiador com rede e tridente")) == {
+        "rede", "tridente"}
 
 
 @pytest.mark.parametrize("pose", ["idle", "sweep", "spin_3", "crouch"])

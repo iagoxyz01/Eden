@@ -11,6 +11,7 @@ from spriteforge.domain.genres import GENRES, Genre
 from spriteforge.domain.prompt import read_colors
 from spriteforge.domain.view_spec import FOUR_DIRECTIONS, Direction
 from spriteforge.fighter.gear import gear_of
+from spriteforge.fighter.outfit import robe_of
 from spriteforge.overworld import skin
 
 SIZE = 256  # pixels of a frame, unless the request gives another size
@@ -118,7 +119,7 @@ _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|fem
                     r"\b\w+eira\b|\b(?:doma|caca|inva|vence|joga)dora\b|aventureira|"
                     r"(?<!pele )(?<!barba )\b(?:ruiva|loira)\b|elfa|"
                     r"lutadora|exploradora|dancarina|bailarina|alquimista (?:loir|ruiv|negr|moren)a|"
-                    r"\bbarda\b|\bbarbara\b")
+                    r"\bbarda\b|\bbarbara\b|\banjas?\b|vampiras?\b")
 # A skull or a lion that is only an ornament says nothing about who carries it.
 _ORNAMENT = re.compile(r"(?:cajados?|elmos?|escudos?|aneis|anel|mascaras?|colar) (?:de|com) "
                        r"(?:uma? )?(?:caveiras?|esqueletos?|demonios?|lagartos?)|caveiras? n[oa]s? \w+|"
@@ -136,13 +137,16 @@ _ARMS: dict[str, Weapon] = {
     "espada": "sword", "espadao": "greatsword", "leque": "dagger",
     "leques": "dagger", "katana": "katana", "machado": "axe", "martelo": "hammer", "lanca": "spear",
     "foice": "scythe", "cajado": "staff", "cajado_caveira": "staff", "adaga": "dagger", "arco": "bow",
-    "tridente": "trident", "clava": "club", "maca": "mace", "chicote": "club", "alaude": "lute",
+    "tridente": "trident", "clava": "club", "maca": "mace", "cetro": "scepter", "chicote": "club",
+    "alaude": "lute",
     "guitarra": "lute", "pistola": "pistol",
     "fuzil": "rifle", "escopeta": "rifle", "besta": "rifle"}
 _OFF_HAND: dict[str, OffHand] = {"livro": "book", "bandeja": "tray", "frasco": "potion",
-                                 "bomba": "grenade"}
+                                 "bomba": "grenade", "rede": "net"}
 # The clothes of some, unless the text gives them a colour: cloth and cape.
 _TONES = ((r"\bfaraos?\b|pharaohs?|cleopatra", "#ece6d6", "#e0ac35"),
+          (r"\banj[oa]s? (?:caid|negr|sombri)|(?:fallen|dark) angel", "#33303f", "#7a1f2c"),
+          (r"\banj[oa]s?\b|\bangels?\b", "#f1efe8", "#e0ac35"),
           (r"invocador|conjurador|summoner", "#5a4a9c", "#c8963a"))
 
 
@@ -225,6 +229,9 @@ def tones(prompt: str) -> dict[str, str]:
     for words, cloth, cape in _TONES:
         if re.search(words, text):
             return {k: v for k, v in (("cloth", cloth), ("cape", cape)) if k not in named}
+    if robe := robe_of(prompt):
+        colour = read_colors(f"roupa {robe}")[0].get("cloth")
+        return {"cloth": colour, "hat": colour} if colour else {}
     return {}
 
 

@@ -54,6 +54,9 @@ _PHARAOH = r"farao|faraos|pharaohs?|cleopatra"
 _SUMMONER = r"invocador[ae]?s?|conjurador[ae]?s?|summoners?"
 _BUILDER = r"pedreir[oa]s?|construtor(?:a|es)?|operari[oa]s? de obras?|construction workers?|builders?"
 _HARD_HAT = "#f0c02e"
+_ANGEL = r"anj[oa]s?|angels?|querubi(?:m|ns)|serafi(?:m|ns)"
+_FALLEN = rf"(?:{_ANGEL}) (?:caid[oa]s?|negr[oa]s?|sombri[oa]s?)|(?:fallen|dark) angels?"
+_WARRIOR = r"guerreir[oa]s?|warriors?|lutador\w*|fighters?"
 KINDS = [
     Kind("faixas de múmia", rf"(?:{bandage.WORDS})", bandage.LINEN, None, "#c2b185", None, None,
          arms=bandage.LINEN),
@@ -89,6 +92,10 @@ KINDS = [
     Kind("roupa de hospital", r"enfermeir[oa]s?|nurses?", "#cfe6ee", None, "#cfe6ee", "#eeeeee"),
     Kind("roupa de ninja", r"ninjas?|shinobi|kunoichi", None, None, None, "#26242c", None,
          arms="#4a4854"),
+    Kind("casaco de caçador", r"cacador[ae]?s? de recompensas?|bounty hunters?", "#4b4f5c", "#4a4238",
+         "#352c28", "#33292a", front=("open",)),
+    Kind("roupa de anjo caído", _FALLEN, "#33303f", None, "#7a1f2c", "#1f1b22", None),
+    Kind("roupa de anjo", _ANGEL, "#f1efe8", None, "#e0ac35", "#c8963a", None),
     Kind("roupa de aventura", r"arqueir[oa]s?|cacador[ae]?s?|aventureir[oa]s?|explorador[ae]?s?|"
          r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?|"
          r"ladin[oa]s?|assassin[oa]s?|rogues?|roupas? de aventura|adventure clothes", None, "#5a4632",
@@ -144,6 +151,13 @@ _ALSO = [
     (r"barbar[oa]s?|barbarians?", r"calcas?|shorts?|bermudas?|saias?|tangas?|vestidos?|armaduras?",
      "calça cinza escuro"),
     (r"barbar[oa]s?|barbarians?", r"botas?|descalc[oa]|sapatos?|boots|barefoot", "botas marrons"),
+    (_FALLEN, r"calcas?|shorts?|saias?|armaduras?|armou?r", "calça preta"),
+    (_ANGEL, r"vestidos?|saias?|calcas?|shorts?|armaduras?|tunicas?|dress|skirt|armou?r|"
+             rf"roupas?|sem camisa|{_WARRIOR}", "túnica longa"),
+    (_ANGEL, rf"calcas?|shorts?|saias?|armaduras?|armou?r|{_WARRIOR}|{_FALLEN}", "calça branca"),
+    (rf"(?:{_ANGEL})\b(?=.*\b(?:{_WARRIOR}))|(?:{_WARRIOR})\b(?=.*\b(?:{_ANGEL}))",
+     r"vestidos?|saias?|calcas?|shorts?|armaduras?|tunicas?|dress|skirt|armou?r|sem camisa",
+     "saia branca"),
     (r"paladin[oa]s?|paladins?|templari[oa]s?|templars?",
      r"armaduras?|armou?r|vestidos?|tunicas?|roupas?|sem camisa", "armadura"),
     (_RING, r"calcas?|shorts?|sungas?|roupas?", "calça azul"),
@@ -194,10 +208,20 @@ _TRAINED = (r"karat\w*|jud[oô]\w*|taekwondo|kung.?fu|artes marciais|martial|mes
             r"super.?hero\w*|hero(?:i|ina)s?|samurais?|cavaleir[oa]s?|knights?|gladiador\w*|viking\w*|"
             r"jiu.?jitsu|ninjas?|mumias?|astronautas?")
 _STREET = ("jaqueta aberta", "camiseta", "moletom")
-_LEATHER = r"\b(jaquetas?|casacos?|coletes?|cal[cç]as?|saias?|sobretudos?) de couro\b"
+_LEATHER = r"\b(avent(?:al|ais)|jaquetas?|casacos?|coletes?|cal[cç]as?|saias?|sobretudos?) de couro\b"
 _COUNTRY = r"cowboys?|cowgirl|vaqueir[oa]|cacador\w*|aventureir[oa]|explorador\w*|viking\w*|barbar[oa]"
 NECKLACE = r"colar|colares|cordao|correntes? (?:de ouro|n[oa] pescoco)|necklaces?"
 _CAP = "#b8343a"
+_NOBLE = r"nobres?|duques?a?|duquesas?|condes?|condessas?|baronesas?|noblewom[ae]n|duchess|countess"
+_MAGE = r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|wizards?|witch(?:es)?|mages?|sorcer\w+"
+_ELEMENTAL = (  # the element of a mage and the colour of the robe
+    (r"gelo|neve|inverno|frio|ice|frost|snow", "azul claro"), (r"fogo|chamas?|fire|flames?", "vermelha"),
+    (r"agua|mar|oceano|water", "azul"), (r"terra|pedra|earth|stone", "marrom"),
+    (r"natureza|floresta|vida|nature|forest", "verde"),
+    (r"raios?|trovao|tempestade|lightning|storm", "azul escuro"),
+    (r"luz|sol|light|sun", "branca"),
+    (r"trevas|sombras?|negr[oa]|morte|darkness|shadows?|dark", "preta"),
+    (r"veneno|poison", "verde escuro"))
 TIE = r"gravatas?|neckties?|tie"
 
 
@@ -208,6 +232,16 @@ class Worn:
     trousers: str | None = None
     necklace: bool = False
     sash: bool = True  # tied at the waist with loose ends, and not a belt
+
+
+def robe_of(prompt: str) -> str:
+    """The colour that goes with the element of a mage, when the text gives none to the clothes."""
+    text = plain(prompt)
+    if {"cloth", "hat"} & set(read_colors(text)[0]) or re.search(rf"\b(?:{_GARMENT})\b", text):
+        return ""
+    return next((colour for words, colour in _ELEMENTAL if re.search(
+        rf"\b(?:{_MAGE}) (?:(?:de|do|da|das|dos|of) )?(?:{words})\b|"
+        rf"\b(?:{words}) (?:{_MAGE})\b", text)), "")
 
 
 def fuller(prompt: str) -> str:
@@ -221,12 +255,18 @@ def fuller(prompt: str) -> str:
         "capa cinza" if found[1].lower() == "lobo" else "capa marrom"), prompt, flags=re.IGNORECASE)
     if not re.search(rf"{_LEATHER} \w*(?:{_NOT_BLUE})", prompt, re.IGNORECASE):
         hide = "marrom" if re.search(rf"\b(?:{_COUNTRY})\b", text) else "preto"
-        prompt = re.sub(_LEATHER, rf"\1 de couro {hide}", prompt, flags=re.IGNORECASE)
+        prompt = re.sub(_LEATHER, lambda found: f"{found[0]} " + (
+            "marrom" if found[1].lower().startswith("avent") else hide), prompt, flags=re.IGNORECASE)
+    if re.search(rf"\b(?:{_NOBLE})\b", text):
+        prompt = re.sub(r"\bvestido\b(?! (?:\w+ )?(?:longo|curto|comprido|de baile))", "vestido longo",
+                        prompt, flags=re.IGNORECASE)
     prompt = re.sub(r"\b(cal[cç]as?|jaquetas?|casacos?|camisas?|camisetas?|coletes?|roupas?|bermudas?) "
                     rf"(camuflad[oa]s?|de camuflagem)\b(?! (?:{_NOT_BLUE}))", r"\1 verde oliva \2",
                     prompt, flags=re.IGNORECASE)
     more = [words for who, unless, words in _ALSO
             if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
+    if robe := robe_of(prompt):
+        more.append(f"roupa {robe}, chapéu pontudo {robe}")
     return ", ".join([jeans(prompt), *more])
 
 

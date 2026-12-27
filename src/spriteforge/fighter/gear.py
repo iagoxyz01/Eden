@@ -19,6 +19,7 @@ from typing import Any, Literal
 import numpy as np
 from PIL import Image
 
+from spriteforge.domain.prompt import read_colors
 from spriteforge.fighter import bow, cloak, elements, hide, links
 from spriteforge.fighter.arms import STYLES, armed_moves
 from spriteforge.fighter.assemble import AIRBORNE, Drawing
@@ -73,6 +74,7 @@ _ROLES = re.compile(
     r"acougueir[oa]s?|butchers?|clerig[oa]s?|clerics?|bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|"
     r"minstrels?|guitarristas?|guitarists?|necromantes?|necromancers?|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
+_BAT = "#5a4a6e"
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
@@ -117,6 +119,7 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("besta", "Besta", "thrust", .5, .3,
          r"bestas? (?:de mao|medieval|pesada|leve)|(?<=com )besta|(?<=com uma )besta|(?<= e )besta|"
          r"(?<= e uma )besta|balestras?|crossbow", muzzle=.02, bolt=True),
+    Gear("cetro", "Cetro", "smash", .5, .22, r"cetros?|scept(?:er|re)s?"),
     Gear("maca", "Maça", "smash", .52, .14,
          r"macas? (?:de (?:ferro|guerra|batalha|aco|espinhos|combate)|medieval)|(?<=com )maca|"
          r"(?<=com uma )maca|(?<= e )maca|(?<= e uma )maca|morning ?star|clerig[oa]s?|clerics?"),
@@ -158,11 +161,13 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("frasco", "Frasco de poção", "shield", .15, 0,
          r"(?:frascos?|garrafas?) de (?:pocao|pocoes|veneno|acido)|frascos?|pocao|pocoes|"
          r"alquimistas?|potions?|flasks?|alchemists?"),
+    Gear("rede", "Rede", "shield", .4, 0,
+         r"redes?(?: de (?:pesca|combate|gladiador))?|(?:fishing )?nets?"),
     Gear("bomba", "Bomba", "shield", .18, 0, r"bombas?(?! de (?:gasolina|agua|ar))|bombs?|dinamites?"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
-    Gear("asa_anjo", "Asas de anjo", "wing", .62, 0, r"asas?|alad[oa]|anjo|angel|wings?|winged"),
+    Gear("asa_anjo", "Asas de anjo", "wing", .62, 0, r"asas?|alad[oa]|anj[oa]s?|angels?|wings?|winged"),
     Gear("cauda_dragao", "Cauda de dragão", "tail", .6, 0,
          r"(?:cauda|rabo) de (?:dragao|crocodilo|jacare|lagarto|dinossauro)"),
     Gear("cauda_dragao_rubra", "Cauda de dragão vermelho", "tail", .6, 0,
@@ -197,11 +202,19 @@ def gear_of(prompt: str) -> list[str]:
     names = [name for _, name in found.values()]
     if "cajado" in names and re.search(r"\bcaveiras? n[oa] cajado|\bnecroman", text):
         names[names.index("cajado")] = "cajado_caveira"
-    if "asa_anjo" in names and _DARK.search(text) and not re.search(r"\b(?:anjo|angel)\b", text):
+    if "asa_anjo" in names and _DARK.search(text) and not re.search(r"\b(?:anj[oa]|angel)\b", text):
         names[names.index("asa_anjo")] = "asa_dragao"  # a demon has no feathers
     if re.search(rf"\b(?:{_WITHOUT['shield']})\b", text) and "escudo" in names:
         names.remove("escudo")
     return names
+
+
+def colours_of(prompt: str) -> dict[str, str]:
+    """The colours that the text gives to things. The wings of a bat are dark by themselves."""
+    named = dict(read_colors(prompt)[0])
+    if re.search(r"\basas? de morcego\b|\bbat wings?\b", plain(prompt)):
+        named.setdefault("wings", _BAT)
+    return named
 
 
 def element_of(prompt: str, name: str) -> str:
@@ -236,7 +249,8 @@ _FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "g
                                       "livro": (2, 1), "skate": (0, 2),
                                       "leque": (0, 2), "frasco": (0, 1)}
 _OWN_SLOT = {"livro": "book", "frasco": "potion"}
-_HELD = ("livro", "bandeja", "frasco", "bomba")
+_HELD = ("livro", "bandeja", "frasco", "bomba", "rede")
+HANGS = {"rede": .06}  # held by its top, at this share of its height, and not by the middle
 
 
 @lru_cache(maxsize=32)
@@ -432,11 +446,14 @@ def _shield(
         art = art[:, ::-1]
     back = joints["neck"][:2] - (joints["hip_r"][:2] + joints["hip_l"][:2]) / 2
     tilt = (math.degrees(math.atan2(float(back[1]), float(back[0]))) - 90) * 0.7
-    r = round(gear.length * scale * 0.6) + 4
+    grip = HANGS.get(gear.name, .5)
+    if gear.name in HANGS:
+        tilt = 0.0
+    r = round(gear.length * scale * (0.6 if grip == .5 else 1.1)) + 4
     spot = (ground[0] + float(at[0]) * scale, ground[1] - float(at[1]) * scale)
     x, y = int(spot[0]) - r, int(spot[1]) - r
     return _cropped(_turned(
-        art, (art.shape[1] / 2, art.shape[0] / 2), (2 * r, 2 * r), (spot[0] - x, spot[1] - y), tilt,
+        art, (art.shape[1] / 2, art.shape[0] * grip), (2 * r, 2 * r), (spot[0] - x, spot[1] - y), tilt,
         gear.length * scale / art.shape[0], 0.94), x, y)
 
 
