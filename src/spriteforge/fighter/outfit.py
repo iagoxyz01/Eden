@@ -13,14 +13,16 @@ from functools import partial
 
 import numpy as np
 
-from spriteforge.domain.looks import jeans
+from spriteforge.domain.looks import _NOT_BLUE, jeans
+from spriteforge.domain.prompt import read_colors
 from spriteforge.fighter import bandage
 from spriteforge.fighter.armour import chest_frame, chest_of, waist_line
 from spriteforge.fighter.assemble import Drawing
 from spriteforge.fighter.clothes import Piece
-from spriteforge.fighter.hybrid import PARTS
+from spriteforge.fighter.hybrid import PARTS, enclosed
 from spriteforge.fighter.masks import closed, grow, shrink
 from spriteforge.fighter.physique import plain
+from spriteforge.fighter.skirt import APRON, LINEN
 from spriteforge.pixel.cleanup import Rgba
 
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
@@ -64,6 +66,8 @@ KINDS = [
     Kind("macacão", r"macac(?:ao|oes)|mecanic[oa]s?|operari[oa]s?|encanador[ae]?s?|mechanics?|jumpsuit",
          "#46658f", None, "#33292a", "#33292a"),
     Kind("roupa de cozinha", r"cozinheir[oa]s?|chefs?|padeir[oa]s?", "#eeeeea", "#3a3a46", "#eeeeea"),
+    Kind("roupa de açougueiro", r"acougueir[oa]s?|butchers?", "#8a3a3c", "#3a3a46", LINEN, "#26242a",
+         None),
     Kind("roupa de hospital", r"enfermeir[oa]s?|nurses?", "#cfe6ee", None, "#cfe6ee", "#eeeeee"),
     Kind("roupa de ninja", r"ninjas?|shinobi|kunoichi", None, None, None, "#26242c", None,
          arms="#4a4854"),
@@ -132,7 +136,20 @@ _ALSO = [
     (r"vampir[oae]s?|vampires?|dracula", r"pele|skin", "pele clara"),
     (r"vampir[oae]s?|vampires?|dracula", r"cabelos?|loir[oa]|ruiv[oa]|hair|careca", "cabelo preto"),
 ]
+_GARMENT = (r"roupas?|jaquetas?|casacos?|coletes?|camisas?|camisetas?|regatas?|blusas?|moletom|"
+            r"vestidos?|saias?|ternos?|quimonos?|kimonos?|fardas?|uniformes?|macac(?:ao|oes)|"
+            r"armaduras?|trajes?|tunicas?|robes?|capas?|mantos?|avental|sem camisa|peito nu|shirtless|"
+            r"jackets?|vests?|coats?|shirts?|hoodies?|dress|skirt|suit|armou?r|clothes|outfit|uniform|"
+            r"collant")
+_TRAINED = (r"karat\w*|jud[oô]\w*|taekwondo|kung.?fu|artes marciais|martial|mestre|sensei|monges?|"
+            r"monks?|capoeir\w*|sumo|muay ?thai|kick ?box\w*|box\w*|pugilistas?|luchador\w*|wrestlers?|"
+            r"super.?hero\w*|hero(?:i|ina)s?|samurais?|cavaleir[oa]s?|knights?|gladiador\w*|viking\w*|"
+            r"jiu.?jitsu|ninjas?|mumias?|astronautas?")
+_STREET = ("jaqueta aberta", "camiseta", "moletom")
+_LEATHER = r"\b(jaquetas?|casacos?|coletes?|cal[cç]as?|saias?|sobretudos?) de couro\b"
+_COUNTRY = r"cowboys?|cowgirl|vaqueir[oa]|cacador\w*|aventureir[oa]|explorador\w*|viking\w*|barbar[oa]"
 NECKLACE = r"colar|colares|cordao|correntes? (?:de ouro|n[oa] pescoco)|necklaces?"
+_CAP = "#b8343a"
 TIE = r"gravatas?|neckties?|tie"
 
 
@@ -151,9 +168,26 @@ def fuller(prompt: str) -> str:
     if re.search(rf"\b(?:{_ROBED})\b", text):  # the "manto" of a wizard is the robe, not a cape
         prompt = re.sub(r"\bmantos?\b", "túnica longa", prompt, flags=re.IGNORECASE)
         text = plain(prompt)
+    if not re.search(rf"{_LEATHER} \w*(?:{_NOT_BLUE})", prompt, re.IGNORECASE):
+        hide = "marrom" if re.search(rf"\b(?:{_COUNTRY})\b", text) else "preto"
+        prompt = re.sub(_LEATHER, rf"\1 de couro {hide}", prompt, flags=re.IGNORECASE)
+    prompt = re.sub(r"\b(cal[cç]as?|jaquetas?|casacos?|camisas?|camisetas?|coletes?|roupas?|bermudas?) "
+                    rf"(camuflad[oa]s?|de camuflagem)\b(?! (?:{_NOT_BLUE}))", r"\1 verde oliva \2",
+                    prompt, flags=re.IGNORECASE)
     more = [words for who, unless, words in _ALSO
             if re.search(rf"\b(?:{who})\b", text) and not re.search(rf"\b(?:{unless})\b", text)]
     return ", ".join([jeans(prompt), *more])
+
+
+def street(prompt: str, seed: int) -> str:
+    """The text with street clothes, if it names no clothes and nobody who has clothes of their own."""
+    text = plain(prompt)
+    if re.search(rf"\b(?:{_GARMENT}|{_TRAINED})\b", text) or any(
+            re.search(rf"\b(?:{kind.words})\b", text) for kind in KINDS):
+        return prompt
+    trousers = "" if re.search(r"\b(?:calcas?|shorts?|bermudas?|calcao|pants|trousers)\b", text) else (
+        ", calça jeans")
+    return f"{prompt}, {_STREET[seed % len(_STREET)]}{trousers}"
 
 
 def pack(worn: Worn, leather: str) -> str:
@@ -171,12 +205,20 @@ def asked(
         return bool(re.search(rf"\b(?:{words})\b", text)) and not re.search(rf"{_NO}(?:{words})\b", text)
 
     out = Worn(necklace=says(NECKLACE))
+    if says(APRON):
+        out.front.append("apron")
+        materials["apron"] = read_colors(text)[0].get("apron", LINEN)
     kind = next((k for k in KINDS if says(k.words)), None)
+    if "hat" not in named and says(r"chapeus?(?! (?:pontudo|de ))|fedora|bones?"):
+        cloth = kind.cloth if kind and kind.cloth and "cloth" not in named else materials["cloth"]
+        materials["hat"] = cloth if kind and kind.label == "terno" else (
+            "#6b4a35" if says(r"chapeus?|fedora") else _CAP)
     if kind is None:
         if says(TIE):
             out.front += ["shirt", "tie"]
         return out
-    out.label, out.front, out.sash = kind.label, list(kind.front), kind.belt is None
+    out.label, out.sash = kind.label, kind.belt is None
+    out.front = [*kind.front, *out.front]
     if kind.cloth and "cloth" not in named:
         materials["cloth"] = kind.cloth
     if kind.belt and "cape" not in named:
@@ -238,6 +280,7 @@ def _with(
     assert drawing.limbs is not None
     arms = np.isin(drawing.limbs, _ARMS) & (up > waist_line(drawing)) & (up < top)
     chest = closed(where | (arms & (across > -0.05) & (across < 1.05)), 9)
+    chest |= enclosed(chest)  # the far fist left a window in it
     return replace(drawing, image=paint(drawing.image, where),
                    front=(drawing.image, lambda image, whole: paint(image, whole & chest)))
 
@@ -273,6 +316,13 @@ def _front(
         lay((np.abs(off) < wide + thick) & (up > 0.48), "#221c26")
         lay((np.abs(off) < wide) & (up > 0.5), tie)
         lay((np.abs(off) < wide) & (np.abs(up - 0.88) * long < thick), "#221c26")
+    if "apron" in parts:
+        half = np.interp(up, [0.1, 0.72, 0.76], [0.085, 0.058, 0.056])
+        bib = (np.abs(off) < half) & (up < 0.76)
+        strap = (np.abs(np.abs(off) - 0.046) < 0.007) & (up >= 0.74)
+        lay((np.abs(off) < half + thick) & (up < 0.76 + thick / long), "#221c26")
+        lay((np.abs(np.abs(off) - 0.046) < 0.007 + thick) & (up >= 0.74), "#221c26")
+        lay(bib | strap, materials.get("apron", LINEN))
     if "badge" in parts:
         away = np.hypot(off - 0.045, (up - 0.7) * long)
         lay(away < 0.0165, "#3a2a12")

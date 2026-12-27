@@ -62,7 +62,7 @@ SLOTS = {
     "prancha": "board", "surfboard": "board", "bola": "ball", "ball": "ball",
     "gorro": "hat", "touca": "hat", "beanie": "hat", "quepe": "hat",
     "mascar": "mask", "mask": "mask", "luva": "gloves", "glove": "gloves",
-    "faixa": "cape", "headband": "cape",
+    "faixa": "cape", "headband": "cape", "bandana": "cape",
     "kimono": "cloth", "quimono": "cloth", "uniforme": "cloth", "uniform": "cloth",
     "escudo": "shield", "shield": "shield",
     "mochila": "leather", "backpack": "leather",
@@ -75,6 +75,7 @@ SLOTS = {
 THINGS = {
     "cachec": "scarf", "scarf": "scarf", "echarpe": "scarf",
     "visor": "visor", "gravata": "tie", "sunga": "pants",
+    "avental": "apron", "apron": "apron", "aventais": "apron",
     "asa": "wings", "wing": "wings", "chifre": "horns", "horn": "horns",
     "cauda": "tail", "rabo": "tail", "tail": "tail", "garra": "claws", "claw": "claws",
     "tatuage": "tattoo", "tattoo": "tattoo", "cicatriz": "scar", "scar": "scar",
@@ -90,6 +91,7 @@ THINGS = {
     "espada": "weapon", "sword": "weapon", "katana": "weapon", "adaga": "weapon", "dagger": "weapon",
     "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
     "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
+    "cutelo": "weapon", "cassetete": "weapon", "corrente": "weapon",
     "taco": "weapon", "cano": "weapon", "garrafa": "weapon", "bottle": "weapon",
     "motosserra": "weapon", "sombrinha": "weapon", "umbrella": "weapon",
     "foice": "weapon", "scythe": "weapon", "lamina": "weapon", "blade": "weapon",
@@ -538,6 +540,8 @@ def _color_at(word: str) -> tuple[str, bool] | None:
 
 def _shade(value: str, word: str) -> str:
     """A colour called dark or light."""
+    if value == COLORS_PT["verde"] and word in ("militar", "oliva", "musgo", "olive", "army"):
+        return "#66704a"
     dark = word.startswith("escur") or word == "dark"
     if not dark and not word.startswith("clar") and word != "light":
         return value

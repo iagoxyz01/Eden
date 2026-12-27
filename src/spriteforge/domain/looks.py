@@ -634,7 +634,8 @@ _NOT_BLUE = (r"pret|branc|cinza|clar|escur|azu|verde|vermelh|rosa|marrom|bege|"
 
 def jeans(text: str) -> str:
     """Jeans are dark blue, unless the text has another colour for them."""
-    return re.sub(r"\b(cal[cç]as?|macac[aã]o|jaquetas?|saias?|shorts?|bermudas?) (?:de )?jeans\b"
+    return re.sub(r"\b(cal[cç]as?|macac[aã]o|jaquetas?|coletes?|saias?|shorts?|bermudas?) "
+                  r"(?:de )?jeans\b"
                   rf"(?! (?:rasgad[oa]s? )?(?:{_NOT_BLUE}))", r"\1 azul escuro", text,
                   flags=re.IGNORECASE)
 
