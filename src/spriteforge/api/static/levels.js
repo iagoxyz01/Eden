@@ -18,9 +18,9 @@ async function page(url) {
 }
 
 export async function levels(view) {
-  const [{ games, scenes }, characters] = await Promise.all([api("/levels"), api("/characters")]);
+  const [{ games, scenes, flights }, characters] = await Promise.all([api("/levels"), api("/characters")]);
   const [game, gameLabel] = select("Jogo", games.map((g) => [g.genre, g.title]), last.genre);
-  const [place, placeLabel] = select("Lugar", [["", "O que o texto disser"], ...scenes.map((s) => [s.name, s.label])], last.scene);
+  const [place, placeLabel] = select("Lugar", [["", "O que o texto disser"]], "");
   const [who, whoLabel] = select("Quem joga", [["", "Pelo texto"], ...characters.map((c) => [c.character_id, c.name || "Sem nome"])], last.who);
   const hero = el("textarea", { rows: 3, maxLength: 2000, value: last.hero });
   const heroLabel = el("label", {}, "Descreva quem joga", hero);
@@ -35,10 +35,13 @@ export async function levels(view) {
 
   const fit = () => {
     const now = games.find((g) => g.genre === game.value);
-    placeLabel.hidden = whoLabel.hidden = !now.scenes;
+    const spots = now.scenes ? scenes : flights, kept = place.value || last.scene;
+    place.replaceChildren(...[["", "O que o texto disser"], ...spots.map((s) => [s.name, s.label])].map(([key, text]) => el("option", { value: key }, text)));
+    place.value = spots.some((s) => s.name === kept) ? kept : "";
+    whoLabel.hidden = !now.scenes;
     bossLabel.hidden = !now.boss;
     heroLabel.hidden = Boolean(now.scenes && who.value);
-    hero.placeholder = now.genre === "rpg_turnos" ? "mago de barba branca; ninja com katana; arqueira elfa" : now.scenes ? "raposa ninja com katana no deserto" : "nave espacial verde";
+    hero.placeholder = now.genre === "rpg_turnos" ? "mago de barba branca; ninja com katana; arqueira elfa" : now.scenes ? "raposa ninja com katana no deserto" : "submarino amarelo";
   };
   game.onchange = who.onchange = fit;
   fit();
@@ -52,7 +55,7 @@ export async function levels(view) {
     const { scenes: places, boss: bossy } = games.find((g) => g.genre === game.value);
     last = { genre: game.value, scene: place.value, who: who.value, hero: hero.value, foes: foes.value, boss: boss.value, seed: seed.value || 1 };
     const query = new URLSearchParams({ seed: last.seed });
-    if (places && last.scene) query.set("scene", last.scene);
+    if (last.scene) query.set("scene", last.scene);
     if (last.foes.trim()) query.set("foes", last.foes.trim());
     if (bossy && last.boss.trim()) query.set("boss", last.boss.trim());
     let url = `/v1/genres/${last.genre}/level.html?`;

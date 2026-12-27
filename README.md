@@ -128,7 +128,8 @@ O lugar também sai do texto: `spriteforge level plataforma "raposa ninja no des
 `pantano`, `castelo`, `cemiterio`, `selva`, `fabrica`, `nuvens` ou `outono`. Cada um troca chão, fundo,
 inimigos e, na plataforma, o chefe. `--seed` com outro número remonta o caminho com trechos feitos à mão em outra
 ordem e espelhados. `--foes "lobo, corvo"` e `--boss "dragão azul"`
-trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave não aceita lugar. No estúdio, a tela "Fases" monta tudo isso,
+trocam os inimigos e o chefe: quem voa fica no ar, quem anda fica no chão. A nave tem lugares próprios:
+`espaco`, `mar`, `ceu`, `entardecer`, `cidade` e `caverna`. "submarino amarelo" vai sozinho para o mar e "avião vermelho", para o céu. No estúdio, a tela "Fases" monta tudo isso,
 deixa jogar ali mesmo e baixa o arquivo.
 
 `rpg_turnos` tem uma batalha por turnos: um grupo de três, dois combates e um chefe, com magias, poções, defesa,

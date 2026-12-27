@@ -39,4 +39,4 @@ Na fase de plataforma o herói tem uma sequência de três golpes (`combo_1`, `c
 (`air_attack`). Se a arma dele atira, `hero.throws` diz qual desenho de `things` sai em cada golpe.
 
 Inimigos e chefe trazem também `does` (`walk` anda, `fly` voa, `still` fica parado), `life`, `shoots` e `spiked`
-(pular em cima machuca o herói).
+(pular em cima machuca o herói). `fast` marca quem voa reto e depressa, como um míssil.

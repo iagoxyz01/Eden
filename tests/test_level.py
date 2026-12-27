@@ -39,7 +39,7 @@ from spriteforge.level import (
     saved_character,
 )
 from spriteforge.playthings import LIFT, lifts
-from spriteforge.scenes import SCENES, TRIMMINGS, find_scene
+from spriteforge.scenes import FLIGHTS, SCENES, TRIMMINGS, find_flight, find_scene
 
 GENRE_NAMES = list(LEVELS)
 
@@ -143,6 +143,26 @@ def test_a_place_changes_what_one_sees_and_meets() -> None:
     for genre, place in (("plataforma", "xyzzy"), ("nave_lateral", "neve")):
         with pytest.raises(ValueError):
             plan_level(genre, place)
+
+
+@pytest.mark.parametrize(("text", "place"), [
+    ("submarino amarelo", "mar"), ("avião verde", "ceu"), ("nave espacial rosa", ""),
+    ("helicóptero no pôr do sol", "entardecer"), ("nave azul no fundo do mar", "mar")])
+def test_a_ship_goes_where_it_belongs(text: str, place: str) -> None:
+    assert find_flight(text) == place
+
+
+def test_every_flight_has_drawings_and_its_own_cast() -> None:
+    plain = plan_level("nave_lateral")
+    assert plan_level("nave_lateral", "espaco") == plain
+    for name, flight in FLIGHTS.items():
+        level = plan_level("nave_lateral", name)
+        assert level.rows == plain.rows and level.background == flight.background
+        assert [f.fast for f in level.foes] == [False] * 4 + [True] and level.boss
+        for prompt in (level.hero, level.boss.prompt, *(f.prompt for f in level.foes)):
+            if design_from_prompt(prompt, 1).unmatched:
+                assert not draw_thing("object", prompt, 36, 36).warnings, prompt
+        assert not draw_thing("background", level.background, 64, 64).warnings
 
 
 def test_the_enemies_come_from_a_list() -> None:
@@ -277,6 +297,7 @@ def test_the_api_gives_the_plan_and_the_pages(tmp_path: Path) -> None:
         menu = client.get("/v1/levels").json()
         assert [g["genre"] for g in menu["games"]] == [*GENRE_NAMES, "rpg_turnos"]
         assert [s["name"] for s in menu["scenes"]] == list(SCENES)
+        assert [s["name"] for s in menu["flights"]] == list(FLIGHTS)
         assert client.get("/v1/genres/plataforma/level?foes=xyzzy").status_code == 422
         asked = client.get("/v1/genres/plataforma/level?foes=lobo&boss=dragão").json()
         assert asked["foes"][0]["prompt"] == "lobo" and asked["boss"]["prompt"] == "dragão"
