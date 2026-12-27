@@ -75,9 +75,10 @@ def not_drawn(prompt: str) -> list[str]:
 
 def wear(
     drawings: Mapping[str, Drawing], pieces: Mapping[Piece, str], trim: str | None = None,
-    body: str = "",
+    body: str = "", rubber: bool = False,
 ) -> dict[str, Drawing]:
-    """Every pose with the pieces on. ``trim`` is the colour around the eyes of a mask."""
+    """Every pose with the pieces on. ``trim`` is the colour around the eyes of a mask, and ``rubber``
+    gives the shoes a white sole."""
     from spriteforge.fighter.kit import dye
 
     out = dict(drawings)
@@ -97,7 +98,7 @@ def wear(
                 image = dye(image, around, {"skin": trim})
         stuff, limbs = drawing.stuff, drawing.limbs
         if "shoes" in pieces:
-            image, stuff, limbs = boots(drawing, image, pieces["shoes"])
+            image, stuff, limbs = boots(drawing, image, pieces["shoes"], rubber)
         out[pose] = replace(drawing, image=image, stuff=stuff, limbs=limbs)
     return out
 

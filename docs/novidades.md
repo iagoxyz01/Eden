@@ -46,7 +46,8 @@
 - As criaturas usam a mesma fita na cintura em todos os golpes, com pontas desenhadas em código, e a calça clara delas
   não tem mais quadradinhos cinzas. Quem usa pernas de criatura também ganha essa fita.
 - Cor dos olhos no texto também nas criaturas (leão, lobo, demônio, crocodilo, robô, esqueleto e golem).
-- "Tênis vermelho" ou "chuteira verde" pintam só o calçado, e não a roupa. Linha do queixo em três cabelos de mulher e menina.
+- "Tênis vermelho" ou "chuteira verde" pintam só o calçado, e não a roupa. O traço dos calçados ficou
+  liso, e o tênis tem sola e cadarço brancos. Linha do queixo em três cabelos de mulher e menina.
 - Palhaço completo (rosto, cabelo, roupa) e guerreiro indígena com cocar de penas.
 - Atrás de um braço que se mexe, a calça sai na cor da calça e não na da jaqueta. O pulso do braço de trás não tem
   mais buraco na pose parada e no andar. Anéis e chapéu de cozinheiro nos lutadores anime.

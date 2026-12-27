@@ -27,6 +27,7 @@ from spriteforge.fighter import (
     clips,
     clothes,
     follow,
+    footwear,
     gaze,
     gear,
     headgear,
@@ -1971,3 +1972,17 @@ def test_white_trousers_show_no_blocks_in_the_shade() -> None:
 def test_the_colour_of_the_shoes_stays_on_the_shoes(text: str, colour: str) -> None:
     assert read_colors(text) == ({"boots": colour}, None)
     assert read_colors("jogador de tênis de mesa azul")[1]
+
+
+def test_trainers_have_a_white_sole_and_no_specks() -> None:
+    poses = ["idle", "jump_up", "fall_2", "axe_1", "sweep"]
+    plain = kit.paint(COLOURS, "atletico", poses=poses)
+    shod, sport = (clothes.wear(plain, {"shoes": "#c02020"}, rubber=r) for r in (False, True))
+    for pose in poses:
+        dark, white = shod[pose], sport[pose]
+        solid = (dark.image[..., 3] > 128, plain[pose].image[..., 3] > 128)
+        assert len(pieces(solid[0])[1]) <= len(pieces(solid[1])[1]), pose
+        sole = (white.image != dark.image).any(-1) & (white.image[..., :3].min(-1) > 120)
+        assert sole.sum() > 0.0008 * white.scale**2, pose
+        assert white.limbs is not None and (white.limbs[sole] == PARTS.index("legs") + 1).mean() > 0.9
+    assert footwear.sporty("lutador de tênis azul") and not footwear.sporty("lutador de botas")

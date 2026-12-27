@@ -637,7 +637,8 @@ class SpriteForge:
                 drawings = torso.bare(drawings, drawn)
             if armoured:
                 pieces.setdefault("shoes", spec.appearance.materials["armor"])
-            drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn)
+            drawings = wear(drawings, pieces, spec.appearance.materials["cape"], drawn,
+                            footwear.sporty(text))
             if boxer:
                 drawings = boxing.wear(drawings, named.get("gloves", boxing.RED), drawn)
             if physique.creature and shorts.asked(text):

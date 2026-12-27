@@ -180,7 +180,8 @@ def test_shoes_have_a_shape_and_keep_their_colour() -> None:
                 assert new.sum() > 200, (body, pose)
                 if colour == "#f0f0f4":  # white shoes are white, grey or ink, never another colour
                     spread = after[new][:, :3].max(1) - after[new][:, :3].min(1)
-                    assert spread.max() < 40, (body, pose)
+                    # only its thin rim may blend into the trousers
+                    assert (spread < 40).mean() > 0.99, (body, pose)
 
 
 def test_who_asks_for_boots_gets_the_trousers_tucked_in(tmp_path) -> None:
