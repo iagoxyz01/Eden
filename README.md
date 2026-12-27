@@ -268,7 +268,7 @@ girada ou espelhada.
 - **Demônio:** tem desenho próprio, com chifres, garras nos pés e cauda. A pele muda com o texto ("demônio azul"). "Com asas" dá
   asas, "sem cauda" tira a cauda. "Mulher demônio" ainda é o corpo feminino com chifres e a pele da cor pedida.
 - **Dragão:** cabeça de dragão, garras, asas e cauda de nascença. "Dragão verde" pinta escamas, asas e cauda de verde.
-  "Sem asas" e "sem cauda" tiram uma ou outra.
+  "Sem asas" e "sem cauda" tiram uma ou outra. O crocodilo também tem escamas.
 
 - **Roupa da profissão:** empresário, detetive ou "terno" (camisa e gravata), policial, soldado, médico ou cientista, cowboy,
   pirata, bombeiro, mecânico, cozinheiro, ninja, arqueiro, zumbi, vampiro, rei, princesa, mago, padre, "jaqueta", "colete", "moletom" e "camiseta" já vêm com mangas, calçado, cinto e cores que combinam. O que o

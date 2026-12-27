@@ -11,6 +11,9 @@
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
   magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
+- Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As
+  escamas seguem a cor pedida e vão junto quando só o braço é emprestado.
+- O rabo de cavalo que sobe no chute giratório continua preso à cabeça quando a lutadora usa chapéu.
 - Fases laterais jogáveis em pixel art: plataforma, corre e atira, corrida infinita e nave (`spriteforge level`).
 - Profissões, montarias, dez animais e armas de rua em pixel art.
 - Crianças lutadoras com pescoço e braços de criança.

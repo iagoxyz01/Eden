@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from spriteforge.animation.poses import BUILTIN
 from spriteforge.domain.character_spec import CharacterSpec
@@ -37,8 +38,10 @@ def test_the_outline_closes_the_body() -> None:
     assert image[edge][:, :3].max(1).mean() < 0x58
 
 
-def test_eyes_keep_their_size_in_every_frame() -> None:
-    spec = hero("slime verde")
+@pytest.mark.parametrize("size", [64, 96])
+@pytest.mark.parametrize("prompt", ["slime verde", "fantasma", "olho voador", "agua-viva"])
+def test_eyes_keep_their_size_in_every_frame(prompt: str, size: int) -> None:
+    spec = hero(prompt, size)
     eye = spec.appearance.materials.get("eye", "#241c33")
     sizes = {int(_colour(render_character(spec, BUILTIN["idle"], i, Direction.E).rendered.rgba, eye)
                  .sum()) for i in range(BUILTIN["idle"].frames)}

@@ -43,6 +43,12 @@ class Posed:
         self.joints = {k: rot @ v + offset for k, v in self.joints.items()}
 
 
+# Degrees that these turn to the viewer in games seen from the side: a crab walks sideways, and the
+# face of a round body would sit on its very edge. The wings of a bat need width in every view.
+SHOWS_FACE = {"crab": 64, "scorpion": 24, "spider": 26, "slime": 48, "eye": 24, "mushroom": 26,
+              "ghost": 38, "octopus": 34, "jellyfish": 26}
+
+
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
     from spriteforge.animation.beasts import BEASTS
     from spriteforge.animation.bosses import BOSSES  # these build on this module
@@ -64,8 +70,9 @@ def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
         "quadruped": _quadruped, **CREATURES, **BEASTS, **CRITTERS, **FLOCK, **SIDE_FOES,
         **GARDEN, **WILD, **FOREST, **SEA, **MYTHS, **BOSSES, **GIANTS, **MACHINES,
     }[spec.appearance.rig]
-    if spec.appearance.rig == "bat":  # its wings need width, so it never goes to full profile
-        yaw -= 38 * float(np.sin(np.radians(yaw)))
+    toward = 38 if spec.appearance.rig == "bat" else (
+        SHOWS_FACE.get(spec.appearance.rig, 0) if spec.view.kind == "side" else 0)
+    yaw -= toward * float(np.sin(np.radians(yaw)))
     yaw += pose["turn"]
     if spec.appearance.rig == "humanoid" and spec.equipment.mount != "none":
         builder = ride
@@ -554,7 +561,7 @@ def _head(
 
     for sign in (-1, 1):
         eye = _face_point(c, f, r * 0.99, sign * (24 + _profile(p)), -9)
-        if look.face == "cyclops":
+        if look.face in ("cyclops", "crocodile"):  # these have their own eyes
             break
         if p["eyes"] > 0.5 and dark:  # dark eyes need a white to show on dark skin
             s.ellipsoid(_face_point(c, f, r * 0.97, sign * (24 + _profile(p)), -8),

@@ -491,15 +491,21 @@ _ANIMALS = [
         "skin": "#d98f4a", "hair": "#a8622f", "belly": "#f2dcc0", "eye": "#3f8f4a"}),
     (r"le(?:ao|oa)|lion(?:ess)?", "lion", {
         "skin": "#d99f52", "hair": "#8a4a26", "belly": "#f3dcb4", "eye": "#241c33"}),
-    (r"tigres?|tigresa|onca|pantera|tiger|jaguar|panther", "cat", {
+    (r"tigres?|tigresa|tiger|tigress", "tiger", {
         "skin": "#e58a34", "hair": "#3a2a30", "belly": "#f7ead6", "eye": "#3f8f4a"}),
+    (r"oncas?|leopardo|guepardo|jaguar|leopard|cheetah", "jaguar", {
+        "skin": "#dfa84a", "hair": "#4a2f2a", "belly": "#f7ead6", "eye": "#3f8f4a"}),
+    (r"panteras?|panther", "cat", {
+        "skin": "#3f3a52", "hair": "#2a2638", "belly": "#6b6480", "eye": "#e8c33a"}),
     (r"urs[oa]|bear", "bear", {
         "skin": "#7a4f35", "hair": "#4d3026", "belly": "#c79a70", "eye": "#241c33"}),
     (r"coelh[oa]|lebre|rabbit|bunny|hare", "rabbit", {
         "skin": "#d8c8b6", "hair": "#8d7763", "belly": "#f6e4e0", "eye": "#3a2430"}),
     (r"rat[oa]|camundongo|rat|mouse", "mouse", {
         "skin": "#8d8494", "hair": "#5a5063", "belly": "#e8bcb8", "eye": "#241c33"}),
-    (r"lagart[oa]|jacare|crocodilo|iguana|camaleao|lizard|crocodile|alligator", "lizard", {
+    (r"jacares?|crocodilos?|crocodile|alligator", "crocodile", {
+        "skin": "#4b8a4c", "hair": "#2f5f3c", "belly": "#d9d79a", "eye": "#e8b52a"}),
+    (r"lagart[oa]|iguana|camaleao|lizard", "lizard", {
         "skin": "#4f9a5a", "hair": "#c9793a", "belly": "#d8d08e", "eye": "#e8b52a"}),
     (r"porc[oa]s?|javalis?|pig|boar", "pig", {"skin": "#dc9488", "hair": "#7a4a40", "belly": "#f0b6a8"}),
     (r"touros?|bull", "bull", {"skin": "#8a5636", "hair": "#4a2c22", "belly": "#d9b08c"}),
