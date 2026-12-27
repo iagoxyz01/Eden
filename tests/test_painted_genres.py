@@ -108,8 +108,8 @@ def test_every_kind_of_body_has_a_chain_of_its_own():
 def test_a_street_boss_charges_and_calls_the_gang():
     boss, foe = set(_plan("briga_de_rua", role="boss")), set(_plan("briga_de_rua", role="enemy"))
     assert {"charge", "call", "area_attack", "hit_back", "wall_hit"} <= boss
-    assert {"hit_back", "wall_hit"} <= foe and not {"charge", "call", "slide"} & foe
-    assert "jump_slam" not in _plan("briga_de_rua", weapon="cano")
+    assert {"hit_back", "wall_hit", "grab_hold", "toss"} <= foe and not {"charge", "call", "slide"} & foe
+    assert not {"jump_slam", "toss"} & set(_plan("briga_de_rua", weapon="cano"))
 
 
 def test_a_painted_animal_stands_on_two_legs_in_every_game(tmp_path):

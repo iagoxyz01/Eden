@@ -24,6 +24,7 @@ class Book:
     hero: tuple[str, ...]  # on top of ``always``
     boss: tuple[str, ...]
     labels: dict[str, tuple[str, str]]
+    enemy: tuple[str, ...] = ()
     # clips put together from others, or that depend on the weapon
     made: Callable[[Clips, str | None], dict[str, Clip]] = lambda clips, weapon: {}
     bare: frozenset[str] = frozenset()  # these need both hands empty
@@ -46,7 +47,7 @@ class Cast:
 
     def __call__(self, clips: Clips, weapon: str | None) -> dict[str, Clip]:
         known = {**self.book.named(clips), **self.book.made(clips, weapon)}
-        more = {"hero": self.book.hero, "boss": self.book.boss, "enemy": ()}[self.role]
+        more = {"hero": self.book.hero, "boss": self.book.boss, "enemy": self.book.enemy}[self.role]
         wanted = list(dict.fromkeys([*self.book.always, *more]))
         shown = [known[n] for n in wanted if n in known]
         wanted += [n for n in dict.fromkeys(self.special)

@@ -188,10 +188,10 @@ function brawl() {
   for (let x = 700, n = 0; names.length && x < length; x += 520, n += 1) {
     things.push({ name: names[n % names.length], x, y: horizon + 44 + (n % 2) * 14 });
   }
-  const LIGHT = ["barril", "caixa", "cone"], flying = [], found = []; // what can be lifted, what is in the air, what lies there
+  const LIGHT = ["barril", "caixa", "cone"], flying = [], found = [], shards = []; // what can be lifted, what is in the air, what lies there
   const arms = [...new Set(Object.keys(hero.c.map).map((n) => /^idle_(.+)$/.exec(n)?.[1]).filter(Boolean))];
   arms.slice(0, 3).forEach((arm, i) => found.push({ arm, x: 520 + i * 1150, y: 610 + i * 20 }));
-  let camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
+  let drops = 0, camera = 0, wave = 0, gate = 760, mana = 0, tally = 0, tallyT = 0;
   const size = (y) => 250 * (.86 + .24 * (y - horizon) / (near - horizon));
   const waves = [2, 3, 3].map((n, w) => Array.from({ length: n }, (_, i) => mobs[(w * 2 + i) % Math.max(1, mobs.length)] ?? foes()[0]));
   waves.push([bosses[0] ?? foes()[0], mobs[0]].filter(Boolean));
@@ -219,6 +219,7 @@ function brawl() {
     const back = (from.x - to.x) * to.face < 0 && to.has("hit_back"), way = Math.sign(to.x - from.x) || from.face;
     if (from.arm && (from.uses -= 1) <= 0) from.arm = null; // the pipe is bent
     let_go(to);
+    if (to.captor && !big) { to.health -= power; to.flash = .1; shake = 4; impact(to.x, to.y - size(to.y) * .62, power, "#ff8d80"); if (to.alive) return; to.health += power; }
     to.health -= power; to.flash = .1; if (!back || big) to.face = -way; stop = big ? .09 : .05; shake = big ? 9 : 4;
     impact(to.x, to.y - to.up - size(to.y) * .62, power, from === hero ? "#ffe9a8" : "#ff8d80");
     if (from === hero) { mana = Math.min(100, mana + 8); tally += 1; tallyT = 1.6; }
@@ -269,12 +270,44 @@ function brawl() {
       if (it.t) { it.x += it.vx * dt; it.rise -= 1500 * dt; it.up += it.rise * dt; it.spin += dt * 9; }
       for (const p of people) if (p.side !== it.by.side && p.alive && !it.struck.has(p) && Math.abs(p.x - who.x) < 62 && Math.abs(p.y - who.y) < 50 && who.up < 210) {
         it.struck.add(p); hurt(p, it.by, true); if (it.t) it.up = -1; }
-      if (it.t && it.up <= 0) { impact(it.x, it.y - 30, 0, "#d8a45c"); flying.splice(i, 1);
-        if (it.t.name !== "cone" && art.food) found.push({ x: it.x, y: it.y }); }
+      if (it.t && it.up <= 0) { impact(it.x, it.y - 30, 0, it.t.name === "garrafa" ? "#8fe0a0" : "#d8a45c"); flying.splice(i, 1);
+        if (it.t.name !== "garrafa") broken({ name: it.t.name, x: it.x, y: it.y }); }
       else if (it.body && it.body.up <= 0) flying.splice(i, 1);
     }
   }
+  /** Somebody holds the hero from behind: every key pressed helps to get loose. */
+  function caught(dt) {
+    const p = hero.captor, free = !p.alive || p.anim !== "grab_hold" || !hero.alive;
+    if (!free) {
+      hero.pull += [...pressed].filter((k) => k !== "d").length; p.hug -= dt;
+      p.x = hero.x - hero.face * 34; p.y = hero.y - 1; p.face = hero.face;
+      if (hero.pull < 7 && p.hug > 0) return true;
+    }
+    hero.captor = null; hero.busy = false; if (p.anim === "grab_hold") { p.busy = false; p.play("idle"); } p.wait = 2;
+    if (!hero.alive) return true;
+    if (!free && hero.pull >= 7) { hero.face = -hero.face; hero.play(["break_free", "back_attack", "attack"], true); hero.struck.add(p); hero.face = -hero.face; hurt(p, hero, true); }
+    else hero.play("idle");
+    return true;
+  }
+  /** A blow also breaks the light things that stand in its way. */
+  function smash() {
+    const f = hero.frame; if (!hero.busy || hero.load || f.s !== "active") return;
+    const reach = Math.max(70, f.hit ? (f.hit[2] - f.px) * size(hero.y) / hero.c.size : 0) + 14;
+    for (const t of things.filter((t) => LIGHT.includes(t.name) && Math.abs(t.y - hero.y) < 46 && !hero.struck.has(t))) {
+      const dx = (t.x - hero.x) * hero.face; if (dx < -20 || dx > reach) continue;
+      hero.struck.add(t); t.dents = (t.dents ?? 0) + (hero.heavy ? 2 : 1); shake = 4; stop = .04; impact(t.x, t.y - 45, 0, "#d8a45c");
+      if (t.dents >= 2) { things.splice(things.indexOf(t), 1); broken(t); }
+    }
+  }
+  function broken(t) {
+    for (let i = 0; i < 9; i += 1) shards.push({ x: t.x, y: t.y, up: 20 + Math.random() * 60, rise: 180 + Math.random() * 260, vx: (Math.random() - .5) * 420,
+      turn: Math.random() * 6, life: 1.4, w: 12 + Math.random() * 20, colour: t.name === "cone" ? "#ee7a2c" : t.name === "caixa" ? "#c08a4e" : "#a35a34" });
+    if (t.name === "cone") return;
+    drops += 1; // the same order every time: food, a pipe or a bottle, food...
+    if (drops % 2 === 0 && arms.length) found.push({ arm: arms[(drops / 2) % arms.length], x: t.x, y: t.y + 24 }); else if (art.food) found.push({ x: t.x, y: t.y + 24 });
+  }
   function control(dt) {
+    if (hero.captor) { caught(dt); return; }
     let dx = held.has("right") - held.has("left"), dy = held.has("down") - held.has("up");
     if (["knockdown", "lying"].includes(hero.anim)) hero.angry ||= pressed.has("a"); // it gets up with a kick
     if (!hero.busy && hero.up <= 0) {
@@ -328,6 +361,11 @@ function brawl() {
     }
     if (boss_ && p.has("charge") && gap > 260 && gap < 760 && Math.abs(dy) < 26 && p.wait <= 0) {
       p.heavy = true; p.play("charge", true); p.wait = 1.6; return; }
+    const back = (p.x - hero.x) * hero.face < 0;
+    if (back && gap < 86 && Math.abs(dy) < 20 && p.wait <= 0 && p.has("grab_hold") && !hero.captor && hero.up <= 0 && !hero.load && !hero.hold && hero.alive
+      && ["idle", "walk", "block", "hurt", "hit_low"].includes(hero.anim) && p.c.role !== "boss" && Math.random() < .5) {
+      p.play("grab_hold", true); p.hug = 2.6; hero.play(["grabbed", "hurt"], true); hero.captor = p; hero.pull = 0; hero.vx = 0; return; }
+    if (gap > (rank < 2 ? 330 : 180) && gap < 640 && p.x > camera + 30 && p.x < camera + W - 30 && p.has("toss") && p.wait <= 0 && hero.alive) { p.tossed = false; p.play("toss", true); p.wait = 3 + Math.random() * 3; return; }
     if (rank < 2 && gap < 125 && Math.abs(dy) < 22 && p.wait <= 0 && hero.alive) {
       const boss = p.c.role === "boss";
       p.heavy = boss ? Math.random() < .5 : Math.random() < .22;
@@ -349,6 +387,8 @@ function brawl() {
         if (p !== hero) think(p, dt);
         p.tick(dt); if (!(p === hero && hero.hold)) strike(p);
         if (p.anim === "charge" && p.frame.s === "active") p.vx = p.face * 560;
+        if (p.anim === "toss" && p.busy && !p.tossed && p.frame.s === "active") { p.tossed = true; const far = Math.abs(hero.x - p.x), time = .75;
+          flying.push({ t: { name: "garrafa" }, x: p.x + p.face * 30, y: hero.y, up: size(p.y) * .85, rise: 1500 * time / 2 - size(p.y) * .85 / time, vx: p.face * far / time, spin: 0, by: p, struck: new Set() }); }
         const wall = p.x < camera - 40 || p.x > camera + W - 50;
         if (p !== hero && wall && Math.abs(p.vx) > 260 && p.busy && p.alive && p.has("wall_hit") && p.anim !== "wall_hit" && p.anim !== "charge") {
           p.face = Math.sign(p.vx); p.x = clamp(p.x, camera - 30, camera + W - 60); p.vx = p.up = p.rise = 0; p.play("wall_hit", true); shake = 7; }
@@ -360,7 +400,9 @@ function brawl() {
           p.play([...(p.angry ? ["get_up_attack"] : []), "get_up", "idle"], true); p.heavy = true; p.angry = false; }
         if (!p.alive && p.over && p !== hero) p.gone += dt;
       }
-      carry(dt);
+      carry(dt); if (hero.alive) smash();
+      for (const s of shards) { s.x += s.vx * dt; s.rise -= 1300 * dt; s.up += s.rise * dt; s.life -= dt; if (s.up < 0) { s.up = 0; s.rise *= -.35; s.vx *= .5; } else if (s.up > 1) s.turn += dt * 9; }
+      for (let i = shards.length; i--;) if (shards[i].life <= 0) shards.splice(i, 1);
       for (let i = people.length; i--;) if (people[i].gone > 1.1) people.splice(i, 1);
       tallyT -= dt; if (tallyT < 0) tally = 0;
       if (!living().length && wave < waves.length && hero.x > gate - 300) {
@@ -379,12 +421,18 @@ function brawl() {
         for (let x = -(camera % w); x < W; x += w) pen.drawImage(art.floor, x, horizon - 4, w + 1, h);
         pen.fillStyle = "rgba(22, 26, 72, .42)"; pen.fillRect(0, horizon - 4, W, h);
       }
-      const paint = (t, x, y, turn = 0) => { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(y), w = h * image.width / image.height;
+      const paint = (t, x, y, turn = 0) => {
+        if (t.name === "garrafa") { pen.save(); pen.translate(x - camera, y); pen.rotate(turn * 1.6); pen.fillStyle = "#4fae6a"; pen.strokeStyle = "#12251a"; pen.lineWidth = 3;
+          pen.beginPath(); pen.moveTo(-8, 18); pen.lineTo(8, 18); pen.lineTo(8, -4); pen.lineTo(3.5, -12); pen.lineTo(3.5, -24); pen.lineTo(-3.5, -24); pen.lineTo(-3.5, -12); pen.lineTo(-8, -4); pen.closePath(); pen.fill(); pen.stroke();
+          pen.fillStyle = "#f0e6c8"; pen.fillRect(-7, 1, 14, 9); pen.restore(); return; }
+        const image = art[`thing_${t.name}`], h = place.things[t.name] * size(y), w = h * image.width / image.height;
         pen.save(); pen.translate(x - camera, y - h / 2); pen.rotate(turn); pen.drawImage(image, -w / 2, -h / 2, w, h); pen.restore(); };
       const order = [...things.map((t) => ({ y: t.y, t })), ...found.map((g) => ({ y: g.y - 1, g })), ...people.map((p) => ({ y: p.y, p })),
         ...flying.filter((k) => k.t).map((k) => ({ y: k.y + 1, k }))].sort((a, b) => a.y - b.y);
       for (const { t, p, g, k } of order) {
         if (p) { p.draw(p.x - camera, p.y, size(p.y), 1 - clamp(p.up / 400, 0, .7));
+          const hand = p.anim === "toss" && p.frame.s === "startup" && p.frame.p.hand_r;
+          if (hand) { const k = size(p.y) / p.c.size; paint({ name: "garrafa" }, p.x + p.face * (hand[0] - p.frame.px) * k, p.y + (hand[1] - p.frame.py) * k, -.3 * p.face); }
           if (p.load && (p.anim !== "lift" || p.i > p.list.length * .7)) paint(p.load, p.x + p.face * 6, p.y - p.up - size(p.y) * .84); }
         else if (k) paint(k.t, k.x, k.y - k.up, k.spin);
         else if (g) {
@@ -395,6 +443,9 @@ function brawl() {
         } else { const image = art[`thing_${t.name}`], h = place.things[t.name] * size(t.y), w = h * image.width / image.height;
           if (t.x - camera > -w && t.x - camera < W + w) pen.drawImage(image, t.x - camera - w / 2, t.y - h, w, h); }
       }
+      for (const s of shards) { pen.save(); pen.globalAlpha = clamp(s.life * 2, 0, 1); pen.translate(s.x - camera, s.y - s.up); pen.rotate(s.turn); pen.fillStyle = s.colour; pen.strokeStyle = "#1a1013"; pen.lineWidth = 2.5;
+        pen.beginPath(); pen.rect(-s.w / 2, -5, s.w, 10); pen.fill(); pen.stroke(); pen.restore(); }
+      if (hero.captor) { const x = clamp(hero.x - camera, 160, W - 160); named("Aperte J para se soltar!", x, hero.y - size(hero.y) * 1.16, "center", 24); bar(x - 60, hero.y - size(hero.y) * 1.12, 120, 8, hero.pull / 7); }
       loose(dt, camera);
       named(short(hero.c), 34, 46); bar(34, 60, 380, 20, hero.health / hero.full); bar(34, 90, 230, 10, mana / 100, "#5aa9e6");
       living().slice(0, 4).forEach((p, i) => { named(short(p.c), W - 34, 40 + i * 44, "right", 18); bar(W - 254, 48 + i * 44, 220, 9, p.health / p.full, "#c3202f"); });
