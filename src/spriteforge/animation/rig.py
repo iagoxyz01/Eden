@@ -45,8 +45,8 @@ class Posed:
 
 # Degrees that these turn to the viewer in games seen from the side: a crab walks sideways, and the
 # face of a round body would sit on its very edge. The wings of a bat need width in every view.
-SHOWS_FACE = {"crab": 64, "scorpion": 24, "spider": 26, "slime": 24, "eye": 24, "mushroom": 26,
-              "ghost": 24, "octopus": 34, "jellyfish": 26}
+SHOWS_FACE = {"crab": 64, "scorpion": 24, "spider": 26, "slime": 48, "eye": 24, "mushroom": 26,
+              "ghost": 38, "octopus": 34, "jellyfish": 26}
 
 
 def pose_character(spec: CharacterSpec, pose: Pose, yaw: float) -> Posed:
