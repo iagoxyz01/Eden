@@ -64,7 +64,7 @@ from spriteforge.fighter.masks import closed
 from spriteforge.fighter.matte import cut_out
 from spriteforge.fighter.painter import colour_name
 from spriteforge.fighter.physique import PHYSIQUES, physique_of, stand_in, stature_of
-from spriteforge.fighter.puppet import Layer, Puppet, _before_back, _drawn_back, _leaning
+from spriteforge.fighter.puppet import Layer, Puppet, _before_back, _drawn_back, _from_line, _leaning
 from spriteforge.fighter.talents import (
     _MOVES,
     ELEMENTS,
@@ -2092,3 +2092,45 @@ def test_a_bare_giant_who_leans_back_has_no_ribs_beside_his_arm() -> None:
         there = (up > 0.42) & (up < 0.54) & (across > 0.24) & (across < 0.34)
         ribs[pose] = float((muscles(drawings[pose]) < 0.4)[there].mean())
     assert ribs["guard"] > 0.05 and ribs["side_kick"] == 0, ribs
+
+
+def test_the_nape_does_not_move_with_the_arm():
+    """Skin behind the neck was taken for a bit of the upper arm and rose above the shoulder with it."""
+    puppet = Puppet(kit.paint(COLOURS, "pesado"), PHYSIQUES["pesado"])
+    drawing = puppet.drawings["jump_up"]
+    joints = drawing.joints
+    side = near_side(joints)
+    nape = _from_line(drawing, joints["neck"], joints["ear_r"])
+    arm = _from_line(drawing, joints[f"shoulder_{side}"], joints[f"elbow_{side}"])
+    near = puppet.pieces("jump_up").near[..., 3] > 128
+    assert (near & (drawing.stuff == MADE_OF.index("skin")) & (nape < .8 * arm)).sum() < 40
+
+
+def test_the_jacket_has_no_corner_behind_a_shoulder_that_moves():
+    drawing = kit.paint(COLOURS, "pesado", poses=["jump_up"])["jump_up"]
+    solid = without_arms(drawing, PHYSIQUES["pesado"])[..., 3] > 0
+    assert solid[95, 45]  # the shoulder is there
+    assert not solid[84:87, 38:42].any()
+
+
+def test_an_arm_raised_before_the_face_stays_whole():
+    puppet = Puppet(kit.paint(COLOURS, "pesado"), PHYSIQUES["pesado"])
+    drawing, arm = puppet.drawings["upper_2"], puppet.pieces("upper_2").near
+    side = near_side(drawing.joints)
+    for one, two in (("shoulder", "elbow"), ("elbow", "wrist")):
+        for share in (.2, .4, .6, .8):
+            start, end = (drawing.joints[f"{n}_{side}"] for n in (one, two))
+            spot = start * (1 - share) + end * share
+            x = round(drawing.ground[0] + spot[0] * drawing.scale)
+            assert arm[round(drawing.ground[1] - spot[1] * drawing.scale), x, 3] > 128, (one, share)
+
+
+@pytest.mark.parametrize("body", ["feminino", "atletico"])
+def test_the_back_behind_an_arm_has_no_step(body):
+    """Where the arm was, the back went in by a hand's width and came out again at the elbow."""
+    drawing = kit.paint(COLOURS, body, poses=["idle"])["idle"]
+    solid = without_arms(drawing, PHYSIQUES[body])[..., 3] > 0
+    shoulder, hip = (round(drawing.ground[1] - drawing.joints[n][1] * drawing.scale)
+                     for n in ("shoulder_r", "hip_r"))
+    edge = solid[shoulder:round(shoulder + (hip - shoulder) * .8)].argmax(1)
+    assert np.abs(np.diff(edge)).max() < 8
