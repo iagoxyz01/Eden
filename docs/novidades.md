@@ -30,6 +30,8 @@
 - Nos chutes de quem usa avental, túnica ou vestido, não sobram mais pedaços do cinto por cima da saia, nem um risco na
   frente do nariz, e a alça do avental passa por trás do queixo.
 - Nos chutes com arma na mão, o cotovelo do outro braço não aparece mais como um pedaço solto atrás das costas.
+- Quando o braço sai da frente do corpo, a camisa termina no cinto, e o cinto aparece inteiro. O chute alto do lutador
+  pesado separa bem a camisa da calça.
 - Roupa branca sem manchas escuras quando o braço muda de lugar, e pedidos como "espadachim loira" ou "ninja ruiva"
   geram uma mulher.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto

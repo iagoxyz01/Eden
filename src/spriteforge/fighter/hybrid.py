@@ -454,7 +454,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             above = wide & sash.above & ~_thighs(drawing) & (under == names.index("legs") + 1)
             under[above] = names.index(TORSO) + 1
             lap_ &= ~above
-    elif drawing.stuff is not None:  # the jacket ends at the sash, also behind an arm
+    elif drawing.stuff is not None and _stands(drawing):  # the jacket ends at the sash behind an arm too
         level = _sash(drawing, solid & ~wide)
         if level is not None:
             legs, trunk = names.index("legs") + 1, names.index(TORSO) + 1
@@ -599,9 +599,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if hump.sum() > 0.0015 * drawing.scale**2:  # the shoulder at the mouth goes with its arm
             out[hump] = 0
             made &= ~hump
-        at = drawing.joints
-        stands = at["hip_r"][1] - min(at["ankle_r"][1], at["ankle_l"][1]) > 0.33
-        belt = _sash(drawing, solid & ~wide) if drawing.stuff is not None and stands else None
+        belt = _sash(drawing, solid & ~wide) if drawing.stuff is not None and _stands(drawing) else None
         if belt is not None:  # the sash goes on where the arm was, between the parts that show
             band = wide & made & (out[..., 3] > 0) & belt.band
             seen = solid & ~wide & (drawing.stuff == MADE_OF.index("belt")) & belt.band
@@ -689,6 +687,12 @@ class _Sash:
     band: np.ndarray
     above: np.ndarray
     colour: Rgba
+
+
+def _stands(drawing: Drawing) -> bool:
+    """On one straight leg at least: folded thighs would lie before the sash."""
+    at = drawing.joints
+    return bool(at["hip_r"][1] - min(at["ankle_r"][1], at["ankle_l"][1]) > 0.33)
 
 
 def _thighs(drawing: Drawing) -> np.ndarray:
