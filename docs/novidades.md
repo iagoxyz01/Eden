@@ -21,6 +21,8 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- 54 objetos do dia a dia em pixel art: instrumentos (violino, sanfona, pandeiro, berimbau), comidas e bebidas, frutas,
+  cozinha, ferramentas, limpeza, costura e escritório.
 - 112 objetos e lugares novos em pixel art: parque de diversões (roda-gigante, carrossel, montanha-russa), praia, templos
   do mundo (esfinge, pagode, torii, oca), armadilhas, laboratório, obras, espaço, cassino, hospital, polícia, esportes e
   coisas da casa. Veículos grandes em todas as direções: trem, metrô, navio pirata, submarino, zepelim, canoa, carruagem,
@@ -81,6 +83,8 @@
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
 - Cintura limpa em pessoas com pernas de robô ou de bicho, e o pé de trás que sumia com calção.
 - Menina e cor de capuz e chapéu nas figuras anime vistas de cima.
+- 53 roupas e acessórios pedidos sozinhos em pixel art: camisa, vestido, kimono, tênis, chapéus, capacete de moto e viking,
+  máscaras, joias, bolsa, asas e manoplas; bota, luva e armadura também "de couro" e "de ferro".
 
 ## 0.2.0
 
