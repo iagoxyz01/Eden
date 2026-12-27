@@ -2065,3 +2065,15 @@ def test_the_far_elbow_does_not_stick_out_behind_a_back_that_leans() -> None:
     assert (shown[:5, 5:35] == 255).all()  # a fist above the shoulder
     spots["wrist_l"][0] = -0.4  # an arm that swings back stays whole
     assert (_before_back(Layer(arm, 0, 0), Layer(chest, 0, 0, True), spots, "l").pixels == arm).all()
+
+
+def test_the_jacket_ends_at_the_sash_also_behind_a_lowered_arm() -> None:
+    drawing = kit.paint(COLOURS | {"cloth": "#f0f0f0"}, "pesado", poses=["idle", "run2", "high_kick"],
+                        trousers="#3a5a90")
+    body = Puppet(drawing, PHYSIQUES["pesado"]).pieces("high_kick").body
+    pose = drawing["high_kick"]
+    assert pose.stuff is not None
+    trousers = (body[..., 3] > 200) & (body[..., 2] > body[..., 0].astype(int) + 40)
+    assert not trousers[180:235, 90:150].any()  # nothing blue on the shirt
+    white = (body[..., 3] > 200) & (body[..., :3].min(-1) > 190)
+    assert not white[258:, 100:180].any()  # nor white on the sash and below

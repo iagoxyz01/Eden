@@ -454,6 +454,18 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
             above = wide & sash.above & ~_thighs(drawing) & (under == names.index("legs") + 1)
             under[above] = names.index(TORSO) + 1
             lap_ &= ~above
+    elif drawing.stuff is not None:  # the jacket ends at the sash, also behind an arm
+        level = _sash(drawing, solid & ~wide)
+        if level is not None:
+            legs, trunk = names.index("legs") + 1, names.index(TORSO) + 1
+            jacket = shrink((labels == names.index(TORSO)) & solid & ~wide & level.above
+                            & (drawing.stuff == MADE_OF.index("cloth")), 5)
+            behind = _left(jacket)  # no thigh is before a chest that shows on both sides, nor below it
+            between = behind & _left((behind & _left(jacket[:, ::-1])[:, ::-1]).T).T
+            close = wide & grow(level.band, 2 * round(0.05 * drawing.scale) + 1) & ~_thighs(drawing)
+            under = under.copy()
+            under[wide & level.above & (between | close) & (under == legs)] = trunk
+            under[close & ~level.above & (under == trunk)] = legs
     light = drawing.image[..., :3].max(-1)
     out = drawing.image.copy()
     out[arms] = 0
@@ -591,7 +603,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         stands = at["hip_r"][1] - min(at["ankle_r"][1], at["ankle_l"][1]) > 0.33
         belt = _sash(drawing, solid & ~wide) if drawing.stuff is not None and stands else None
         if belt is not None:  # the sash goes on where the arm was, between the parts that show
-            band = arms & made & (out[..., 3] > 0) & belt.band
+            band = wide & made & (out[..., 3] > 0) & belt.band
             seen = solid & ~wide & (drawing.stuff == MADE_OF.index("belt")) & belt.band
             wide_ = np.nonzero(seen.any(0))[0]
             if not kicks:  # who leans back shows the front of it alone
