@@ -18,10 +18,12 @@ from spriteforge.api.app import create_app
 from spriteforge.cli import app
 from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
+from spriteforge.domain.looks import ENCHANTED
 from spriteforge.domain.prompt import design_from_prompt
 from spriteforge.engine import SpriteForge
 from spriteforge.level import (
     LEVELS,
+    POWERS,
     ROWS,
     SIGNS,
     TILE,
@@ -200,7 +202,8 @@ def test_every_trimming_has_a_drawing() -> None:
 
 
 @pytest.mark.parametrize(("hero", "throws"), [
-    ("elfa com arco", "arrow"), ("mago com cajado", "laser"), ("caubói com pistola", "shot"),
+    ("elfa com arco", "arrow"), ("caçador com besta", "arrow"),
+    ("mago com cajado", "laser"), ("mago com cajado de gelo", "power"), ("caubói com pistola", "shot"),
     ("cavaleiro com espada", ""), ("robô azul", "")])
 def test_the_weapon_decides_what_a_blow_throws(hero: str, throws: str) -> None:
     data = level_data("plataforma", hero)
@@ -208,6 +211,10 @@ def test_the_weapon_decides_what_a_blow_throws(hero: str, throws: str) -> None:
     assert not throws or data["things"][throws]["image"] in data["images"]
     for name in ("combo_1", "combo_2", "combo_3", "air_attack"):
         assert any(f["hit"] for f in data["hero"]["clips"][name]["frames"])
+
+
+def test_every_power_of_a_weapon_has_its_ball() -> None:
+    assert {colour for _, _, colour in ENCHANTED} == set(POWERS)
 
 
 def test_every_enemy_is_known() -> None:

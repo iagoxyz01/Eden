@@ -90,6 +90,17 @@ def _on(t: float, base: dict[str, float], **pose: float) -> Keyframe:
     return Keyframe(t=t, pose={**base, **pose})
 
 
+# Who has nothing to hold up wins with a hop and a fist in the air. The arms are short beside the head,
+# so they go ahead and back, where they do not cover the face.
+CHEER = _like(
+    "victory", _k(0, leg_out=9),
+    _k(0.28, leg_out=9, arm_r=-24, arm_l=-24, elbow_r=40, elbow_l=40, leg_r=34, leg_l=34, knee_r=66,
+       knee_l=66, lean=14, squash=0.4),
+    _k(0.57, leg_out=9, arm_r=-66, arm_l=112, elbow_r=10, elbow_l=4, lift=0.09, leg_r=-30, leg_l=36,
+       knee_r=50, knee_l=40, squash=-0.3, head=-10, sway=0),
+    _k(0.86, leg_out=9, arm_r=60, arm_l=20, elbow_r=60, elbow_l=80, leg_r=14, leg_l=14, knee_r=26,
+       knee_l=26, squash=0.25),
+    _k(1, leg_out=9, arm_r=110, arm_l=-16, elbow_r=4, elbow_l=70, twist=10, head=-10, lean=-3))
 COMBOS: dict[Way, dict[str, AnimationSpec]] = {
     "push": {
         "combo_1": _like("combo_1", _k(0), _on(0.25, _PULLED), _on(0.5, _PUSHED, sway=18),

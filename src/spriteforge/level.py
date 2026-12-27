@@ -579,6 +579,9 @@ def saved_character(spec: CharacterSpec, size: int, genre: str, clips: tuple[str
 
 
 THROWN = {"bow": "arrow", "gun": "shot", "spell": "laser"}  # what leaves the weapon with every blow
+# The ball of a staff with a power, by the colour of that power in ``looks.ENCHANTED``.
+POWERS = {"#ff8a2e": "de fogo", "#8fe0ff": "de gelo", "#ffe84a": "amarelo", "#8fdc3a": "de veneno",
+          "#a06bff": "roxo", "#e0304a": "vermelho", "#fff0a0": "amarelo", "#c9a0ff": "lilas"}
 _ARROW = ("rr...............", ".rrr.........mm..", "wwwwwwwwwwwwwwmmm", ".rrr.........mm..",
           "rr...............")
 
@@ -622,9 +625,16 @@ def level_data(
     images = dict(images)
     shown = {"title": title, **sheet(images, "hero", frames)}
     if level.mode == "jump" and "attack" in level.clips:
-        shown["throws"] = thrown = THROWN.get(WAYS.get(who.equipment.weapon, ""), "")
+        weapon, colour = who.equipment.weapon, who.appearance.materials.get("enchant", "")
+        thrown = "arrow" if weapon == "crossbow" else THROWN.get(WAYS.get(weapon, ""), "")
+        more = {}
         if thrown == "arrow":
-            stage = {**stage, "things": {**stage["things"], "arrow": sheet(images, "arrow", [_arrow()])}}
+            more = {thrown: sheet(images, thrown, [_arrow()])}
+        elif thrown == "laser" and "enchanted" in who.appearance.extras:  # a staff of fire throws fire
+            thrown = "power"
+            ball = draw_thing("vfx", f"projetil {POWERS.get(colour, 'amarelo')}", 28, 28)
+            more = {thrown: sheet(images, thrown, ball.frames)}
+        shown["throws"], stage = thrown, {**stage, "things": {**stage["things"], **more}}
     return {**stage, "hero": shown, "images": images}
 
 

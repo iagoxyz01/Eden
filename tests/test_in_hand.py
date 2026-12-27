@@ -126,3 +126,21 @@ def test_a_spear_goes_ahead_in_every_step_of_a_combo(name: str) -> None:
 def test_no_drawing_of_a_combo_is_cut_at_the_border(prompt: str) -> None:
     for frame in draw_cast(character_for(prompt, 96, "plataforma", STEPS), STEPS):
         assert clipped_pixels(frame.image) == 0
+
+
+@pytest.mark.parametrize(("prompt", "layer"), [
+    ("cavaleiro com capa azul", "cape"), ("garota de cabelo loiro longo", "hair")])
+def test_cloth_and_hair_fly_up_in_a_fall(prompt: str, layer: str) -> None:
+    def lowest(clip: str) -> float:
+        figure = posed(made(prompt), BUILTIN[clip], 2, Direction.E)
+        neck = figure.joints["shoulder_r"][1]
+        return min(float(prim.center[1]) for prim in figure.scene.prims if prim.layer == layer) - neck
+
+    assert lowest("fall") > lowest("idle") + 0.1
+
+
+def test_who_holds_nothing_hops_for_joy() -> None:
+    clip = BUILTIN["victory"]
+    poses = [posed(made("robô azul"), clip, i, Direction.E).joints for i in range(clip.frames)]
+    feet = [min(joints["ankle_r"][1], joints["ankle_l"][1]) for joints in poses]
+    assert max(feet) > feet[-1] + 0.05
