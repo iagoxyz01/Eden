@@ -21,10 +21,20 @@
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
 - Mais gente de rua em anime: bengala, charuto, máscara de gás, touca e capacete de moto; lutador mexicano com máscara, sem camisa e de botas;
   motoqueira, grafiteira e vovó dão uma mulher.
+- Mais rua em anime: guitarra elétrica (quem pede guitarra não recebe mais um alaúde), capacete e colete de obra para
+  pedreiro, jaqueta preta de roqueiro e casaco velho de mendigo. "Guitarrista ruiva" e "policial loira" dão uma mulher.
+  O elenco ganhou pedreiro e roqueira.
 - Classes de RPG em anime: alaúde, besta, maça e cajado de caveira; roupas de bardo, druida, clérigo, necromante, bárbaro,
   paladino, alquimista e ferreiro; chapéu com pena; roupa de aventura quando o pedido não diz a roupa. Nomes femininos
   como paladina, clériga e barda dão uma mulher, e uma caveira no cajado não vira mais um esqueleto. Na batalha por
   turnos, quem tem arco, besta ou arma de fogo atira do próprio lugar.
+- RPG visto de cima em anime: bárbaro, viking e gigante fortes e barbudos (antes saía um orc ou o herói comum),
+  necromante de capuz, druida de barba, monge de coque e clérigo sem chapéu de mago. Besta, alaúde, maça, cajado de
+  caveira, foice, katana, tridente, clava e outras armas usam a mesma pintura dos lutadores nas quatro direções.
+  Machado, martelo e espadão vão no ombro, o bardo ataca com notas musicais em camada separada, e cada classe já vem
+  com a sua arma. O elenco ganhou bárbaro, necromante, caçador com besta e ferreiro.
+- No RPG visto de cima todas as pessoas saem na mesma escala: uma arma comprida aumenta o quadro, e não encolhe mais o
+  corpo. Os pés de quem usa manto não se soltam mais da barra, e "cavaleiro de capa vermelha" tem a capa vermelha.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
   magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
 - Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As

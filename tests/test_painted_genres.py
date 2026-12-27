@@ -13,7 +13,7 @@ from spriteforge.api.v1.routes_models import genre_info
 from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
-from spriteforge.domain.prompt import read_colors
+from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge, Take
 from spriteforge.fighter import camouflage, follow, headgear, kit, marks, outfit, torso
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
@@ -272,3 +272,19 @@ def test_people_of_the_street_are_read_from_the_text():
     fighter = "lutador mexicano mascarado"
     assert outfit.street(fighter, 0) == fighter and torso.asked(fighter)
     assert {"calça azul", "botas brancas"} <= set(outfit.fuller(fighter).split(", "))
+
+
+def test_builders_rockers_and_beggars_dress_as_such() -> None:
+    builder = outfit.street("pedreiro com capacete amarelo e marreta", 0)
+    assert headgear.gear_of(builder) == ["capacete_obra"]
+    assert headgear.gear_of("pedreiro de elmo") == ["elmo"]
+    assert headgear.gear_of(outfit.street("entregador com capacete azul", 0)) == ["capacete_moto"]
+    assert gear_of("roqueiro com guitarra") == ["guitarra"] and gear_of("bardo com violão") == ["alaude"]
+    assert physique_of("guitarrista ruiva").name == physique_of("policial loira").name == "feminino"
+    assert physique_of("guitarrista de pele morena").name == "atletico"
+    labels = {}
+    for text in ("mendigo", "mendigo de casaco rasgado", "roqueiro", "punk de jaqueta", "pedreiro"):
+        spec = design_from_prompt(text, 1).appearance.materials
+        labels[text] = outfit.asked(text, dict(spec), {}, ()).label
+    assert list(labels.values()) == [
+        "roupa velha", "casaco velho", "jaqueta de roqueiro", "jaqueta", "colete de obra"]

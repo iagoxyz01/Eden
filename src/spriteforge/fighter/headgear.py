@@ -117,7 +117,8 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((-0.082, 0.052), (-0.084, 0.064), (-0.03, 0.054), (0.021, 0.062), (0.020, 0.050),
                (-0.03, 0.042)), "gold", 0.68, ink=False)]),
     "elmo": ("Elmo", r"elmos?|capacetes?(?! (?:de )?(?:astronauta|"
-             r"espacial|bombeir|moto))|(?<!space )(?<!fire )helmets?|cavaleir[oa]s?|knights?|viking\w*|"
+             r"espacial|bombeir|moto|obras?|construcao|pedreir|seguranca))|"
+             r"(?<!space )(?<!fire )helmets?|cavaleir[oa]s?|knights?|viking\w*|"
              r"gladiador\w*", [
         Shape(((-0.04, 0.112), (-0.072, 0.142), (-0.118, 0.138), (-0.15, 0.1), (-0.165, 0.04),
                (-0.142, 0.012), (-0.128, 0.05), (-0.1, 0.09)), "trim"),
@@ -174,6 +175,17 @@ GEAR: dict[str, tuple[str, str, list[Shape]]] = {
         Shape(((0.040, 0.046), (0.050, 0.084), (0.032, 0.112), (0.014, 0.084), (0.018, 0.048)), "gold"),
         Shape(((0.034, 0.056), (0.040, 0.080), (0.031, 0.098), (0.024, 0.080)), "gold", 0.6,
               ink=False)]),
+    "capacete_obra": ("Capacete de obra", r"capacetes? de (?:obras?|construcao|pedreir[oa]|seguranca)|"
+                      r"pedreir[oa]s?|construtor(?:a|es)?|operari[oa]s? de obras?|hard hat|"
+                      r"construction workers?|builders?", [
+        Shape(_soft((0.044, 0.036), (0.036, 0.082), (0.006, 0.116), (-0.034, 0.128), (-0.078, 0.116),
+                    (-0.108, 0.086), (-0.122, 0.036)), "hat"),
+        Shape(((-0.078, 0.116), (-0.108, 0.086), (-0.122, 0.036), (-0.096, 0.036), (-0.088, 0.084)),
+              "hat", 0.72, ink=False),
+        Shape(((0.012, 0.106), (-0.004, 0.132), (-0.044, 0.142), (-0.084, 0.124), (-0.078, 0.114),
+               (-0.036, 0.126), (-0.002, 0.116)), "hat", 1.12),
+        Shape(((0.092, 0.030), (0.044, 0.024), (-0.040, 0.026), (-0.130, 0.024), (-0.134, 0.040),
+               (-0.040, 0.046), (0.044, 0.048), (0.082, 0.042)), "hat", 0.9)]),
     "chapeu_cozinheiro": ("Chapéu de cozinheiro", r"cozinheir[oa]s?|chefs?(?: de cozinha)?|padeir[oa]s?|"
                           r"chapeu de (?:cozinheir[oa]|chef)|chef hat", [
         Shape(((0.024, 0.090), (0.052, 0.112), (0.056, 0.146), (0.030, 0.170), (0.000, 0.172),
@@ -312,11 +324,12 @@ _EYES = {"": (-0.029, 0.0155), "feminino": (-0.035, 0.015), "gigante": (-0.011, 
 _HATS = {"chapeu": 0.05, "chapeu_pena": 0.05,
          "chapeu_mago": 0.048, "capacete_moto": 0.03, "touca": 0.05, "bone": 0.046,
          "bone_virado": 0.046, "quepe": 0.046,
-         "capacete_bombeiro": 0.046, "chapeu_cozinheiro": 0.046,
+         "capacete_bombeiro": 0.046, "capacete_obra": 0.044, "chapeu_cozinheiro": 0.046,
          "capuz": 0.05}  # no hair shows above this height
 _NAPE = -0.06  # hair further back than this is behind the crown of a hat
 _ON_THE_FACE = {"oculos", "tapa_olho", "nariz_palhaco", "mascara_gas", "charuto"}
-_OF_A_TRADE = {"capacete_bombeiro", "quepe", "chapeu_cozinheiro"}  # unless the text names another
+# Unless the text names another.
+_OF_A_TRADE = {"capacete_bombeiro", "capacete_obra", "quepe", "chapeu_cozinheiro"}
 _ROOM = 0.27  # the tallest piece fits in this, around the eye
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _COLOURS = {"bone": "#e8dcc0", "gold": "#e6b43c", "glass": "#2c3a4e", "ink": "#22202a",
@@ -342,6 +355,8 @@ def gear_of(prompt: str, but: Collection[str] = ()) -> list[str]:
         found.remove("chapeu")
     if "bone_virado" in found and "bone" in found:
         found.remove("bone")
+    if {"capacete_obra", "elmo"} <= set(found) and not re.search(r"\belmos?\b", text):
+        found.remove("elmo")  # the helmet of a builder is a hard hat
     own = [name for name in found if name in _OF_A_TRADE]
     if own and {"elmo", "chapeu", "chapeu_pena", "bone", "bone_virado", "touca",
                 "capacete_espacial", "capacete_moto"} & set(found):

@@ -200,6 +200,26 @@ def shower(at: Point, ground: float, way: float, step: int, unit: float,
     return image.convert("RGBa")
 
 
+def notes(at: Point, way: Point, t: float, unit: float, size: tuple[int, int],
+          colour: str) -> Image.Image:
+    """Music that flies from an instrument to where ``way`` points. ``t`` goes from 0 to 1."""
+    image = Image.new("RGBA", size)
+    pen = ImageDraw.Draw(image)
+    for i in range(3):
+        far = (.10 + .13 * i + .20 * t) * unit
+        side = (.07 * (i - 1) + .03 * math.sin(5 * t + 2 * i)) * unit
+        x, y = at[0] + way[0] * far + way[1] * side, at[1] + way[1] * far - way[0] * side
+        r = (.030 + .006 * (i % 2)) * unit
+        for grown, tone in ((.010 * unit, INK), (0, colour)):
+            wide = max(1, round(.012 * unit + 2 * grown))
+            stem = x + r * .8, y - r * 3.4
+            pen.line([(x + r * .8, y), stem], fill=tone, width=wide)
+            pen.line([stem, (stem[0] + r * 1.1, stem[1] + r * 1.1)], fill=tone, width=wide)
+            wide_r, high_r = r + grown, r * .75 + grown
+            pen.ellipse((x - wide_r, y - high_r, x + wide_r, y + high_r), fill=tone)
+    return image.convert("RGBa")
+
+
 def seeds(at: Point, ground: float, t: float, unit: float, size: tuple[int, int]) -> Image.Image:
     """Seeds that fall from the hand."""
     image = Image.new("RGBA", size)

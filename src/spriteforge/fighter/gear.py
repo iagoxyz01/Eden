@@ -70,7 +70,7 @@ _ROLES = re.compile(
     r"arqueir[oa]s?|archer|robin hood|"
     r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
     r"acougueir[oa]s?|butchers?|clerig[oa]s?|clerics?|bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|"
-    r"minstrels?|necromantes?|necromancers?|"
+    r"minstrels?|guitarristas?|guitarists?|necromantes?|necromancers?|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
@@ -113,8 +113,10 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
          r"macas? (?:de (?:ferro|guerra|batalha|aco|espinhos|combate)|medieval)|(?<=com )maca|"
          r"(?<=com uma )maca|(?<= e )maca|(?<= e uma )maca|morning ?star|clerig[oa]s?|clerics?"),
     Gear("alaude", "Alaúde", "smash", .62, .16,
-         r"alaudes?|violao|violoes|guitarras?|lutes?|guitars?|bard[oa]s?|bards?|menestre(?:l|is)|"
+         r"alaudes?|violao|violoes|lutes?|bard[oa]s?|bards?|menestre(?:l|is)|"
          r"trovador\w*|minstrels?"),
+    Gear("guitarra", "Guitarra", "smash", .66, .16,
+         r"guitarras?(?: eletricas?)?|baixo eletrico|guitarristas?|(?:electric )?guitars?|guitarists?"),
     Gear("bengala", "Bengala", "smash", .56, .1, r"bengalas?|walking (?:cane|stick)|canes?"),
     Gear("cassetete", "Cassetete", "smash", .4, .14, r"cassetetes?|(?:police )?batons?|nightstick"),
     Gear("cutelo", "Cutelo", "slash", .34, .2, r"cutelos?|cleavers?|acougueir[oa]s?|butchers?"),
