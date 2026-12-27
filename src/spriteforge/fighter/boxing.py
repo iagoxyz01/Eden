@@ -15,6 +15,10 @@ from spriteforge.fighter.physique import plain
 
 WORDS = (r"luvas? de boxe|boxing gloves?|boxeador[ae]?s?|boxers?|pugilistas?|"
          r"(?:lutador\w*|mestre) de boxe")
+WRAPPED = (r"(?:faixas?|bandagens?|bandagem|ataduras?) (?:n[oa]s? )?(?:maos?|punhos?)|"
+           r"(?:maos?|punhos?) (?:enfaixad[oa]s?|com (?:faixas?|bandagens?|ataduras?))|"
+           r"(?:hand|fist) ?wraps?|(?:wrapped|bandaged) (?:hands?|fists?)")
+LINEN = "#e9e4d8"
 _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 RED = "#c4262b"
 _FINE = 3
@@ -23,8 +27,15 @@ _BULK = {"gigante": 1.2, "pesado": 1.12, "feminino": 0.92}
 
 def asked(prompt: str) -> bool:
     text = plain(prompt)
+    if wrapped(prompt) and not re.search(r"\b(?:luvas?|gloves?)\b", text):
+        return False
     return bool(re.search(rf"\b(?:{WORDS})\b(?! tailandes)", text)) and not re.search(
         rf"{_NO}(?:{WORDS}|luvas?|gloves?)\b", text)
+
+
+def wrapped(prompt: str) -> bool:
+    """Bandaged hands, as in training and in street fights, take the place of the gloves."""
+    return bool(re.search(rf"\b(?:{WRAPPED})\b", plain(prompt)))
 
 
 def wear(drawings: Mapping[str, Drawing], colour: str, body: str = "") -> dict[str, Drawing]:
