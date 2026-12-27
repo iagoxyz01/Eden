@@ -46,6 +46,20 @@ PALETTES: dict[str, tuple[str, str, str, str, str, str]] = {
     "carpet": ("#4c1830", "#701f38", "#92293f", "#a83244", "#c9503f", "#f0c050"),
     "metal": ("#272c3c", "#454d62", "#66708a", "#76819a", "#97a3b8", "#c8d2e0"),
     "cloud": ("#6f8fc4", "#a3bfe6", "#d2e2f6", "#e8f1fc", "#f8fbff", "#ffffff"),
+    "cracked": ("#5c3a34", "#8a5640", "#c08a5c", "#d09c68", "#e0b27e", "#f0cc9c"),
+    "ash": ("#1e1a24", "#322c38", "#484250", "#544e5c", "#6c6674", "#e8703a"),
+    "gravel": ("#4a4850", "#6a6870", "#8c8a90", "#a09ea2", "#bab8ba", "#dcdad8"),
+    "crystal": ("#2c1c54", "#4a2f86", "#6a48b4", "#8462cc", "#ac8ce8", "#f0e0ff"),
+    "candy": ("#a84a7c", "#d870a0", "#f0a0c4", "#f8b8d4", "#fcd4e4", "#fff4c0"),
+    "tatami": ("#4a4a30", "#707038", "#a8a858", "#b8b868", "#ccca80", "#e4e0a4"),
+    "hexes": ("#141a2c", "#22304c", "#2e4064", "#38507a", "#4a90c0", "#8af0f8"),
+    "bones": ("#2c2430", "#483c48", "#645660", "#74666c", "#c8bca4", "#f0e8d0"),
+    "flowers": ("#22483f", "#2f6a45", "#4a9049", "#5ca24c", "#f07a9c", "#ffe48a"),
+    "circuit": ("#0c2a28", "#124038", "#185448", "#1c6052", "#3ac08a", "#f0d85a"),
+    "gold": ("#6a3c24", "#a4662c", "#d8983a", "#ecb44a", "#f8d06c", "#fff4b8"),
+    "coral": ("#6a2f58", "#a04a74", "#d07090", "#e48aa0", "#f4b0b4", "#fff0dc"),
+    "blood": ("#38060f", "#5c0c1c", "#8c1428", "#a41c30", "#d04050", "#f8a0a0"),
+    "acid": ("#1c4420", "#2c6c24", "#50a42c", "#64bc34", "#98e04c", "#e8fc98"),
 }
 GROUND = 3
 
@@ -55,6 +69,11 @@ _BLADE: tuple[Stamp, ...] = (("4", "1"), ("2", "2"), ("4.", "24"))
 _PEBBLE: tuple[Stamp, ...] = ((".44.", "4332", ".11."), ("44", "21"), ("452", "111"))
 _GRAIN: tuple[Stamp, ...] = (("4",), ("2",), ("22",), ("44",))
 _LEAF: tuple[Stamp, ...] = (("44", "14"), ("5.", "41"), ("22", "12"), ("4.4", "141"))
+_BONE: tuple[Stamp, ...] = (
+    (".55..55.", "5444445.", ".5111.55"), (".555.", "51515", "55455", ".5.5."), ("55..", ".45.", "..55"))
+_BLOOM: tuple[Stamp, ...] = ((".4.", "454", ".4.", ".1."), ("44", "44", "1."), ("5.", "11"))
+_TUFT_LOW: tuple[Stamp, ...] = (("2.2", "121", ".1."),)
+_BLADE_LOW: tuple[Stamp, ...] = (("2", "1"),)
 _SPARK: tuple[Stamp, ...] = ((".5.", "555", ".5."), ("5",))
 
 
@@ -91,6 +110,9 @@ def _soft(kind: str) -> Callable[[int, np.random.Generator], Levels]:
         "dirt": [(_PEBBLE, 0.5, 11), (_GRAIN, 4.5, 4)],
         "sand": [(_PEBBLE[1:2], 0.25, 12), (_GRAIN, 3.0, 4)],
         "gloom": [(_TUFT, 0.9, 8), (_BLADE, 3.0, 4), (_SPARK[1:], 0.4, 11)],
+        "gravel": [(_PEBBLE, 11.0, 3.1), (_GRAIN, 9.0, 2)],
+        "bones": [(_BONE, 0.9, 8), (_GRAIN[1:3], 3.0, 4)],
+        "flowers": [(_BLOOM, 2.6, 4.6), (_TUFT_LOW, 1.6, 4), (_BLADE_LOW, 2.0, 3)],
         "snow": [(_SPARK, 0.3, 12), (_GRAIN[1:3], 2.0, 5)],
     }
     stamps = details[kind]
@@ -355,6 +377,136 @@ def _ice(size: int, rng: np.random.Generator) -> Levels:
     return level
 
 
+def _cracked(size: int, rng: np.random.Generator) -> Levels:
+    """Dry mud in plates, with the joints open."""
+    owner, edge = _cells(size, rng, 2.1)
+    level = np.where(rng.random(int(owner.max()) + 1) > 0.6, 2, GROUND)[owner]
+    level[np.roll(edge, 1, 0) & ~edge] = 4
+    level[edge] = 1
+    level[edge & np.roll(edge, 1, 0) & np.roll(edge, 1, 1)] = 0
+    _scatter(level, rng, (("2",), ("4",)), 1.6, 4, [])
+    return level
+
+
+def _ash(size: int, rng: np.random.Generator) -> Levels:
+    """Burnt ground where a few cracks still glow."""
+    owner, edge = _cells(size, rng, 1.9)
+    level = np.full((size, size), GROUND)
+    level[edge] = 1
+    level[np.roll(edge, 1, 0) & ~edge] = 2
+    hot = rng.random(int(owner.max()) + 1) > 0.72
+    level[edge & hot[owner]] = 5
+    _scatter(level, rng, (("4",), ("2",), ("22", ".2"), ("0",)), 4.5, 3, [])
+    return level
+
+
+def _facets(size: int, rng: np.random.Generator) -> Levels:
+    """Crystal cut in planes that each face the light in their own way."""
+    owner, edge = _cells(size, rng, 2.4)
+    yy, xx = np.mgrid[0:size, 0:size]
+    tone = rng.integers(1, 5, int(owner.max()) + 1)
+    level = np.asarray(tone[owner]).copy()
+    shine = ((xx + yy) % max(4, size // 4) == 0) & (level >= 3)
+    level[shine] = np.minimum(level[shine] + 1, 5)
+    level[edge] = 0
+    level[np.roll(edge, 1, 0) & np.roll(edge, 1, 1) & ~edge] = 5
+    return level
+
+
+def _sweets(size: int, rng: np.random.Generator) -> Levels:
+    """Icing with sprinkles, and drops of cream."""
+    level = np.full((size, size), GROUND)
+    _scatter(level, rng, ((".44.", "4554", "4444", ".22."), (".4.", "454", ".2.")), 0.8, 8, [])
+    _scatter(level, rng, (("1.", ".1"), ("11",), (".5", "5."), ("55",), ("2", "2")), 5.0, 3, [])
+    return level
+
+
+def _tatami(size: int, rng: np.random.Generator) -> Levels:
+    """Two mats of straw side by side, each with its dark border."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    half = size // 2
+    y = yy % half
+    level = np.where(xx % 3 == 0, 2, GROUND)
+    level[(yy % 2 == 0) & (xx % 3 == 1)] = 4
+    rim = max(1, size // 16)
+    level[y < rim] = 1
+    level[y >= half - rim] = 1
+    level[y == 0] = 0
+    return np.asarray(level)
+
+
+def _hexes(size: int, rng: np.random.Generator) -> Levels:
+    """Plates with six sides and light in some of the joints."""
+    across = max(2, round(size / 8))
+    down = max(2, round(size / 8 / 0.866 / 2) * 2)
+    yy, xx = np.mgrid[0:size, 0:size]
+    j, i = np.mgrid[0:down, 0:across]
+    px, py = ((i + 0.5 * (j % 2)) * size / across).ravel(), (j * size / down).ravel()
+    gap = np.stack([np.hypot((xx - a + size / 2) % size - size / 2,
+                             (yy - b + size / 2) % size - size / 2)
+                    for a, b in zip(px, py, strict=True)])
+    owner = gap.argmin(0)
+    edge = (owner != np.roll(owner, -1, 0)) | (owner != np.roll(owner, -1, 1))
+    lit = rng.random(across * down) > 0.75
+    level = np.where(rng.random(across * down) > 0.6, 2, GROUND)[owner]
+    level[np.roll(edge, 1, 0) & ~edge] = np.where(lit[owner], 4, GROUND)[np.roll(edge, 1, 0) & ~edge]
+    level[edge] = np.where(lit[owner], 5, 0)[edge]
+    return np.asarray(level)
+
+
+def _circuit(size: int, rng: np.random.Generator) -> Levels:
+    """A printed board: tracks that turn, with a pad where each one ends."""
+    level = np.full((size, size), GROUND)
+    for _ in range(max(3, size * size // 64)):
+        y, x = (int(v) for v in rng.integers(0, size // 4, 2) * 4 + 1)
+        ends = [(y, x)]
+        for leg in range(int(rng.integers(1, 4))):
+            sign = 1 if rng.random() < 0.5 else -1
+            for _ in range(4 * int(rng.integers(1, 3))):
+                y, x = (y + sign * (leg % 2), x + sign * (1 - leg % 2))
+                level[y % size, x % size] = 4
+        for a, b in [*ends, (y, x)]:
+            for dy, dx in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                level[(a + dy) % size, (b + dx) % size] = 5
+    dark = (level == GROUND) & (np.roll(level, 1, 0) >= 4)
+    level[dark] = 1
+    return level
+
+
+def _treasure(size: int, rng: np.random.Generator) -> Levels:
+    """Coins, one over the other."""
+    level = np.full((size, size), 1)
+    yy, xx = np.mgrid[0:size, 0:size]
+    for _ in range(max(16, size * size // 16)):
+        b, a = (int(v) for v in rng.integers(0, size, 2))
+        dx, dy = (xx - a + size / 2) % size - size / 2, (yy - b + size / 2) % size - size / 2
+        far = np.hypot(dx, dy * 1.35)
+        level[(far < 4.2) & (dy > 0)] = 0
+        level[(far < 4.2) & (dy <= 1)] = 2
+        level[far < 3.2] = GROUND
+        level[(far < 3.2) & (dx + dy < -1.8)] = 4
+        level[(np.abs(dx) < 1) & (np.abs(dy) < 2)] = 2
+        level[(dx == -2) & (dy == -1)] = 5
+    return level
+
+
+def _reef(size: int, rng: np.random.Generator) -> Levels:
+    """The bed of the sea with coral: round heads with pores."""
+    level = np.full((size, size), 2)
+    yy, xx = np.mgrid[0:size, 0:size]
+    for _ in range(max(5, size * size // 60)):
+        b, a = (int(v) for v in rng.integers(0, size, 2))
+        dx, dy = (xx - a + size / 2) % size - size / 2, (yy - b + size / 2) % size - size / 2
+        radius = rng.uniform(2.2, 4.4)
+        far = np.hypot(dx, dy)
+        level[far < radius + 0.9] = 1
+        level[far < radius] = GROUND
+        level[(far < radius) & (dx + dy < -radius * 0.4)] = 4
+        level[(far < radius - 1) & (xx % 2 == 0) & (yy % 2 == 0)] = 2
+        level[(np.abs(dx + 1) < 0.6) & (np.abs(dy + 1) < 0.6)] = 5
+    return level
+
+
 def _liquid(kind: str, phase: float = 0.0) -> Callable[[int, np.random.Generator], Levels]:
     """Short crests that drift; ``phase`` from 0 to 1 closes a loop."""
 
@@ -389,7 +541,11 @@ def _liquid(kind: str, phase: float = 0.0) -> Callable[[int, np.random.Generator
 
 
 DRAW: dict[str, Callable[[int, np.random.Generator], Levels]] = {
-    **{k: _soft(k) for k in ("grass", "leaves", "dirt", "sand", "snow", "gloom")},
+    **{k: _soft(k) for k in ("grass", "leaves", "dirt", "sand", "snow", "gloom", "gravel", "bones",
+                              "flowers")},
+    "cracked": _cracked, "ash": _ash, "crystal": _facets, "candy": _sweets, "tatami": _tatami,
+    "hexes": _hexes, "circuit": _circuit, "gold": _treasure, "coral": _reef,
+    "blood": _liquid("blood"), "acid": _liquid("acid"),
     "lawn": _lawn, "soil": _soil, "stone": _stones(2.6), "path": _stones(1.7), "floor": _slabs,
     "brick": _blocks(4, 2, True), "wood": _boards, "asphalt": _asphalt, "ice": _ice,
     "water": _liquid("water"), "lava": _liquid("lava"), "swamp": _liquid("swamp"),
@@ -397,11 +553,11 @@ DRAW: dict[str, Callable[[int, np.random.Generator], Levels]] = {
     "metal": _plates,
     "cloud": _puffs,
 }
-LIQUIDS = frozenset({"water", "lava", "swamp"})
+LIQUIDS = frozenset({"water", "lava", "swamp", "blood", "acid"})
 HARD = frozenset({"stone", "path", "floor", "brick", "wood", "asphalt", "ice", "moss", "marble",
                   "tiles", "carpet",
-                  "metal"})
-BLADES = frozenset({"grass", "lawn", "leaves", "gloom"})
+                  "metal", "crystal", "tatami", "hexes", "circuit"})
+BLADES = frozenset({"grass", "lawn", "leaves", "gloom", "flowers"})
 
 
 def tones(material: str) -> Rgb:

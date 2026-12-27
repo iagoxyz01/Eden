@@ -2,6 +2,19 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 39 efeitos novos em pixel art. Sinais: exclamação, interrogação, raiva, ideia, suor e mira. Golpes: garra, mordida,
+  estilhaços, rachadura, sangue, gosma, tinta, erupção e explosão nuclear. Magia: portal, luz sagrada, cúpula, runas,
+  maldição, drenar vida, trevas, teia, raízes, cristais, relógio, onda sonora, anel e parede de fogo. No ar: penas,
+  moedas, brasas, neblina, tempestade de areia, granizo, arco-íris, aurora, estrela cadente, fogos de artifício, chuva
+  de flechas, morcegos, borboletas e linhas de velocidade.
+- 37 cenários novos em pixel art, em camadas que se repetem: Egito, velho oeste, Japão, savana, favela, sertão,
+  ruínas, coliseu, cidade destruída, cyberpunk, synthwave, mar aberto, porto, cachoeira, cânion, geleira com aurora,
+  mina, esgoto, floresta encantada, floresta sombria, Lua, Marte, planeta alienígena, circo, festa junina, natal,
+  estádio, escola, biblioteca, taverna, sala do trono, laboratório, interior de nave, estrada, mercado, montanhas e
+  campo florido. Os lugares ao ar livre também aceitam "à noite" e "ao entardecer".
+- 14 pisos novos para tilesets: terra rachada, cinzas com brasa, cascalho, cristal, doces, tatame, placas
+  hexagonais, circuito, ossos, flores, moedas de ouro, coral, sangue e ácido (os dois últimos se movem).
+- Nos jogos vistos de cima, a lança e a alabarda aparecem à frente do corpo em quem está parado ou andando de lado.
 - 56 bichos e monstros novos com corpo próprio em pixel art. Animais: pantera, lince, texugo, castor, ornitorrinco,
   furão, anta, lêmure, bisão, antílope, axolote, cisne, cegonha, beija-flor, bem-te-vi, pelicano, dodô, mosca,
   mosquito, vaga-lume, barata, gafanhoto, arraia, baiacu, narval, lula e peixe-palhaço. Dinossauros: estegossauro,

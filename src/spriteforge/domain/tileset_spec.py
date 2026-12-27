@@ -11,6 +11,8 @@ Material = Literal[
     "asphalt", "lawn", "leaves", "ice", "mud", "swamp", "moss", "gloom", "marble", "tiles", "carpet",
     "metal",
     "cloud",
+    "cracked", "ash", "gravel", "crystal", "candy", "tatami", "hexes", "circuit", "bones", "flowers",
+    "gold", "coral", "blood", "acid",
 ]
 TileLayout = Literal["seamless", "wang16", "blob47"]
 

@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from spriteforge.domain.prompt import normalise, read_colors
 from spriteforge.pixel.color import parse_hex, ramp
+from spriteforge.render.charms import CHARMS, OWN_TONES
 from spriteforge.render.noise import fractal
 from spriteforge.render.spells import PAPER, SPELLS, Grid
 
@@ -23,9 +24,9 @@ EFFECTS: list[tuple[str, str, str, bool]] = [
     ("lightning", r"\braio|relampago|eletric|lightning|electric|thunder", "#6fb8ff", True),
     ("slash", r"\bcorte|golpe|slash", "#bfe6ff", False),
     ("heal", r"\bcura|\bheal|bencao|buff", "#5fd67a", True),
-    ("impact", r"impacto|\bhit\b|impact|faisca|spark", "#ffd75a", False),
-    ("fire", r"\bfogo|chama|\bfire|flame|labareda", "#e8702a", True),
-    ("magic", r"magi[ac]|magico|magic|portal|arcan|feitico|spell|energia|energy", "#9a5ce0", True),
+    ("impact", r"impacto|\bsoco|\bchute|\bpunch|\bkick|\bhit\b|impact|faisca|spark", "#ffd75a", False),
+    ("fire", r"\bfogo|chama|\bfire|flame|labareda|queimando|incendio|burning", "#e8702a", True),
+    ("magic", r"magi[ac]|magico|magic|arcan|feitico|spell|energia|energy", "#9a5ce0", True),
 ]
 
 
@@ -43,7 +44,8 @@ def find_effect(prompt: str) -> tuple[str, str, bool, bool]:
     bound, free = read_colors(re.sub(r"buraco negro|black hole", "", text))
     named = free or next(iter(bound.values()), None)
     found = sorted((m.start(), i, *rule) for i, rule in enumerate(
-        [*EFFECTS, *((name, words, colour, loop) for name, words, colour, loop, _ in SPELLS)])
+        [*((name, words, colour, loop) for name, words, colour, loop, _ in CHARMS), *EFFECTS,
+         *((name, words, colour, loop) for name, words, colour, loop, _ in SPELLS)])
         if rule[0] != "magic" and (m := re.search(rule[1], text)))
     if found:
         # The first one named gives the shape: "explosão de gelo" is an explosion in the colour of ice.
@@ -76,9 +78,12 @@ def effect_frames(
         tones = [*ramp(colour, 4, 1.1), "#ffffff" if kind != "smoke" else ramp(colour, 4)[3]]
     if kind == "confetti" and colour == PAPER:
         tones = ["#e8483f", "#3f8fe0", "#4fc060", "#ffd34a", "#f8f4ff"]
+    own = OWN_TONES.get(kind)
+    if own and colour == own[0]:
+        tones = own[1]
     table = np.array([parse_hex(c) for c in tones])
     parts = rng.random((26, 4))
-    spell = next((draw for name, *_, draw in SPELLS if name == kind), None)
+    spell = next((draw for name, *_, draw in [*SPELLS, *CHARMS] if name == kind), None)
     grid = Grid(x, y, r, a, noise, parts)
     frames = []
     for i in range(count):
