@@ -55,6 +55,7 @@
 - Ombro coberto quando o braço armado vai para trás, e menos sobras soltas onde um braço estava.
 - A faixa da cintura tem as mesmas pontas, no mesmo tamanho, em todas as poses dos sete corpos humanos; antes elas
   apareciam e sumiam entre um quadro e outro.
+- A barra da calça da mulher e do gigante é a mesma na pose parada, na corrida e nos golpes.
 - Quem tem um braço de bicho ou de robô segura a arma com o outro braço inteiro, e o rosto não ganha mais um
   pedaço do braço levantado.
 - A arma da cor da faixa ou do cabelo não entorta mais nos golpes rápidos.
