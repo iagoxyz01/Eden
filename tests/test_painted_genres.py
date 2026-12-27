@@ -371,7 +371,7 @@ def test_a_sumo_wrestler_wears_a_belt_and_no_trousers(pose: str) -> None:
         assert solid[max(row - 20, 0):row + 20, max(col - 20, 0):col + 20].any()
     assert pieces(solid)[1].max() > 0.97 * solid.sum()
     if pose == "idle":  # cloth hangs before the hips, not cords alone
-        row = round(worn.ground[1] - (worn.joints["hip_r"][1] - .03) * worn.scale)
+        row = round(worn.ground[1] - (worn.joints["hip_r"][1] - .06) * worn.scale)
         assert max(len(run) for run in "".join("x" if v else " " for v in np.asarray(
             worn.stuff[row] == MADE_OF.index("belt"))).split()) > 0.05 * worn.scale
 
