@@ -398,7 +398,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
     if drawing.front:  # the shirt is laid on once the jacket is whole
         before, lay = drawing.front
         plain_ = without_arms(replace(drawing, image=before, front=None), physique, face)
-        return lay(plain_, plain_[..., 3] > 200)
+        worn = lay(plain_, plain_[..., 3] > 200)
+        if face is not None:  # but it does not go over a chin that an arm was hiding
+            chin = (face[..., 3] > 200) & (plain_ == face).all(-1) & np.isin(
+                part_map(drawing, physique), [names.index("arm_near"), names.index("arm_far")])
+            worn[chin] = plain_[chin]
+        return worn
     labels = part_map(drawing, physique)
     arms = (labels == names.index("arm_near")) | (labels == names.index("arm_far"))
     y, x = np.mgrid[: arms.shape[0], : arms.shape[1]]
@@ -636,10 +641,12 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         else:
             out[chest, :3] = (out[chest, :3] * light[chest, None]).clip(0, 255).astype(np.uint8)
     if face is not None:
-        seen = wide & (face[..., 3] > 0) & (arms | (labels == names.index("head")))
+        clear = drawing.image[..., 3] < 100
+        slit = closed(~clear, 2 * round(0.02 * drawing.scale) + 1) & clear  # between chin and shoulder
+        seen = (wide & (arms | (labels == names.index("head"))) | slit) & (face[..., 3] > 0)
         out[seen] = face[seen]
         made &= ~seen
-        extra = _ahead_of(face, drawing, wide | (labels == names.index("head")))
+        extra = _ahead_of(face, drawing, wide | clear | (labels == names.index("head")))
         out[extra] = 0
         made &= ~extra
     out[~largest(out[..., 3] > 0, 0.06)] = 0  # what is left of an arm behind the back

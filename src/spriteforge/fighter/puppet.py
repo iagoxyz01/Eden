@@ -28,7 +28,7 @@ from spriteforge.fighter.hybrid import (
     without_arms,
 )
 from spriteforge.fighter.keyposes import TURNED
-from spriteforge.fighter.masks import grow, shrink
+from spriteforge.fighter.masks import closed, grow, shrink
 from spriteforge.fighter.pairs import LowerPair, lower_pair
 from spriteforge.fighter.physique import PHYSIQUES, Physique
 from spriteforge.render.raster import Vec
@@ -137,7 +137,10 @@ class Puppet:
                 below.alpha_composite(Image.fromarray(cloth), (
                     round(stood.ground[0] - x), round(stood.ground[1] - y)))
                 body = np.array(below)
-            head = _without_crumbs(cut_part(body, labels == HEAD), _CRUMBS * drawing.scale**2)
+            skull = labels == HEAD
+            if not self.physique.creature:  # a slit that a fist left beside the chin is painted now
+                skull |= closed(skull, 11) & (drawing.image[..., 3] < 100) & (body[..., 3] > 200)
+            head = _without_crumbs(cut_part(body, skull), _CRUMBS * drawing.scale**2)
             if pack:
                 body = layered(pack.under, body, pack.over)
             solid = drawing.image[..., 3] > 0  # the parts go on over the empty background
