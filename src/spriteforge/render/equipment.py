@@ -14,7 +14,7 @@ GUNS = frozenset({"pistol", "rifle", "flamethrower", "bazooka", "arm_cannon", "h
                   "crossbow"})
 ONE_HANDED_GUNS = frozenset({"pistol", "arm_cannon"})
 BOWS = frozenset({"bow", "slingshot"})  # held up by the left hand and pulled by the right one
-WEAPON_REACH = {"whip": 0.64, "rolling_pin": 0.40,
+WEAPON_REACH = {"whip": 0.53, "rolling_pin": 0.40,
                 "arm_cannon": 0.13, "crossbow": 0.34, "arm_blade": 0.42,
                 "nunchaku": 0.40, "frying_pan": 0.38,
                 "hose": 0.26, "hockey_stick": 0.52,
@@ -263,7 +263,7 @@ def add_weapon(
         shaft(-0.07, 0.11, 0.021, "leather")
         out = float(np.clip((draw - 0.3) / 0.7, 0, 1))
         if out > 0:  # it flies out, with a wave that dies at the hand
-            line = [at(0, 0.11 + 0.53 * out * t, 0.055 * np.sin(6.5 * t + 0.6) * t * (1.6 - out))
+            line = [at(0, 0.11 + 0.42 * out * t, 0.055 * np.sin(6.5 * t + 0.6) * t * (1.6 - out))
                     for t in np.linspace(0, 1, 15)]
         else:  # rolled up under the fist
             low = hand + vec(0.02, -0.095, 0)
