@@ -117,7 +117,8 @@ _COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", 
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
                     r"\b\w+eira\b|\b(?:doma|caca|inva|vence|joga)dora\b|aventureira|"
                     r"(?<!pele )(?<!barba )\b(?:ruiva|loira)\b|elfa|"
-                    r"lutadora|exploradora|\bbarda\b|\bbarbara\b")
+                    r"lutadora|exploradora|dancarina|bailarina|alquimista (?:loir|ruiv|negr|moren)a|"
+                    r"\bbarda\b|\bbarbara\b")
 # A skull or a lion that is only an ornament says nothing about who carries it.
 _ORNAMENT = re.compile(r"(?:cajados?|elmos?|escudos?|aneis|anel|mascaras?|colar) (?:de|com) "
                        r"(?:uma? )?(?:caveiras?|esqueletos?|demonios?|lagartos?)|caveiras? n[oa]s? \w+|"
@@ -132,12 +133,14 @@ _USUAL = (("barbaro", r"", "anao"),
           ("mago", r"anci(?:ao|aos)|velhos?|elder", "anao"))
 # What a class carries when the text names no weapon, and which weapons of the painted kit these are.
 _ARMS: dict[str, Weapon] = {
-    "espada": "sword", "katana": "katana", "machado": "axe", "martelo": "hammer", "lanca": "spear",
+    "espada": "sword", "espadao": "greatsword", "leque": "dagger",
+    "leques": "dagger", "katana": "katana", "machado": "axe", "martelo": "hammer", "lanca": "spear",
     "foice": "scythe", "cajado": "staff", "cajado_caveira": "staff", "adaga": "dagger", "arco": "bow",
     "tridente": "trident", "clava": "club", "maca": "mace", "chicote": "club", "alaude": "lute",
     "guitarra": "lute", "pistola": "pistol",
     "fuzil": "rifle", "escopeta": "rifle", "besta": "rifle"}
-_OFF_HAND: dict[str, OffHand] = {"livro": "book", "bandeja": "tray"}
+_OFF_HAND: dict[str, OffHand] = {"livro": "book", "bandeja": "tray", "frasco": "potion",
+                                 "bomba": "grenade"}
 # The clothes of some, unless the text gives them a colour: cloth and cape.
 _TONES = ((r"\bfaraos?\b|pharaohs?|cleopatra", "#ece6d6", "#e0ac35"),
           (r"invocador|conjurador|summoner", "#5a4a9c", "#c8963a"))

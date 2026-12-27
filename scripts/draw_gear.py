@@ -125,6 +125,68 @@ def espada() -> Sheet:
     return s
 
 
+def espadao() -> Sheet:
+    """A sword for two hands: a long grip and a blade as wide as a hand."""
+    s = Sheet(190, 6)
+    s.bar(22, 152, 95, 11, LEATHER, 9)
+    s.ball(18, 95, 16, GOLD)
+    s.shape([(176, 46), (610, 50), (692, 95), (610, 140), (176, 144)], STEEL, 0,
+            marks=[([(176, 95), (692, 95), (610, 140), (176, 144)], (142, 156, 186)),
+                   ([(176, 84), (520, 87), (540, 95), (520, 103), (176, 106)], (104, 118, 156))])
+    s.shape(curve([(148, 14), (168, 10), (184, 52), (184, 138), (168, 180), (148, 176), (158, 136),
+                   (158, 54)]), GOLD, 10, 5)
+    s.ball(170, 95, 14, (210, 40, 60))
+    return s
+
+
+def leque() -> Sheet:
+    """An open war fan: red paper between ribs of steel, with a gold hem."""
+    s = Sheet(920, 13)
+    root, turn = (44.0, 460.0), math.radians(43)
+
+    def at(far: float, angle: float) -> Point:
+        return root[0] + far * math.cos(angle), root[1] + far * math.sin(angle)
+
+    steps = np.linspace(-turn, turn, 15)
+    for start, stop, tone in ((250, 600, (196, 44, 52)), (560, 632, GOLD)):
+        s.shape([at(stop - 14 * (i % 2), a) for i, a in enumerate(steps)]
+                + [at(start, a) for a in steps[::-1]], tone, 16, 0)
+    for a in steps[::2]:
+        s.shape(ribbon([at(0, a), at(300, a), at(616, a)], [13, 9, 5]), STEEL, 5, 0)
+    s.ball(root[0] + 6, root[1], 26, GOLD)
+    return s
+
+
+def frasco() -> Sheet:
+    """A round flask with a red potion."""
+    s = Sheet(960, 22)
+    glass = (214, 232, 240)
+    s.shape([(270, 150), (430, 150), (430, 400), (270, 400)], glass, 0, 24)
+    s.shape(oval(350, 620, 310, 310, 0), glass, 30, 24)
+    s.shape([(350 + 262 * math.cos(a), 620 + 262 * math.sin(a)) for a in np.linspace(-0.28, 3.42, 40)],
+            (214, 48, 62), 46, 14)
+    for x, y, r in ((260, 640, 26), (400, 720, 34), (450, 610, 20)):
+        s.shape(oval(x, y, r, r, 0), (246, 150, 150), 0, 0)
+    s.shape([(232, 130), (468, 130), (468, 186), (232, 186)], glass, 14, 10)
+    s.shape([(284, 30), (416, 30), (404, 132), (296, 132)], (168, 138, 98), 18, 8)
+    return s
+
+
+def bomba() -> Sheet:
+    """A round black bomb with a burning fuse."""
+    s = Sheet(960, 22)
+    s.shape(ribbon([(420, 330), (470, 220), (560, 190), (600, 110)], [16, 14, 13, 11]),
+            (206, 178, 128), 8, 4)
+    s.shape(oval(338, 620, 296, 296, 0), (58, 60, 78), 60, 26)
+    s.shape([(330, 292), (440, 330), (412, 404), (300, 366)], (112, 118, 140), 16, 8)
+    s.shape(oval(214, 510, 66, 40, -0.8), (176, 186, 210), 0, 0)
+    star = [(600 + r * math.cos(k * math.pi / 8), 104 + r * math.sin(k * math.pi / 8))
+            for k, r in enumerate([96, 44] * 8)]
+    s.shape(star, (246, 158, 44), 0, 0)
+    s.shape(oval(600, 104, 34, 34, 0), (255, 240, 170), 0, 0)
+    return s
+
+
 def machado() -> Sheet:
     s = Sheet(300, 6)
     s.bar(12, 672, 120, 11, WOOD)

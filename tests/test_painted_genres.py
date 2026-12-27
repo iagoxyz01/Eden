@@ -353,6 +353,29 @@ def test_skaters_and_capoeira_fighters_are_read_from_the_text() -> None:
     assert physique_of("capoeirista negra").name == physique_of("skatista loira").name == "feminino"
 
 
+@pytest.mark.parametrize(("text", "gear"), [
+    ("gladiador", {"espada", "escudo"}), ("gladiador com rede e tridente", {"tridente"}),
+    ("cavaleiro com espadão", {"espadao"}), ("guerreiro com espada gigante", {"espadao"}),
+    ("dançarina com leque", {"leque"}), ("dançarina com dois leques azuis", {"leques"}),
+    ("alquimista", {"frasco"}), ("engenheira com bomba", {"bomba"}),
+    ("bruxa com poção verde", {"frasco"})])
+def test_things_of_adventurers_are_read_from_the_text(text: str, gear: set[str]) -> None:
+    assert set(gear_of(text)) == gear and all(GEAR[name].ready for name in gear)
+
+
+def test_gladiators_monks_healers_and_shamans_dress_as_such() -> None:
+    fighter = outfit.fuller("gladiador")
+    assert torso.asked(fighter) and "saia marrom" in fighter and "elmo" in headgear.gear_of(fighter)
+    assert not torso.asked("gladiador de armadura")
+    assert "saia" not in outfit.fuller("gladiador de armadura")
+    assert "careca" in outfit.fuller("monge com bastão")
+    assert "careca" not in outfit.fuller("monge de cabelo branco")
+    for text in ("curandeira", "xamã"):
+        assert "túnica longa" in outfit.fuller(text)
+    assert headgear.gear_of("xamã com máscara de madeira") == ["mascara_tribal"]
+    assert read_colors("alquimista com frasco verde")[0]["potion"]
+
+
 @pytest.mark.parametrize("pose", ["idle", "sweep", "spin_3", "crouch"])
 def test_a_sumo_wrestler_wears_a_belt_and_no_trousers(pose: str) -> None:
     assert mawashi.asked("lutador de sumô") and mawashi.asked("lutador gordo de mawashi vermelho")

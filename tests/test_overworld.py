@@ -275,6 +275,15 @@ def test_a_book_lies_in_the_other_hand_in_its_colour(forge: SpriteForge) -> None
     assert red > 1.8 * max(green, blue)
 
 
+def test_a_weapon_has_the_colour_of_the_text(forge: SpriteForge) -> None:
+    spec, _ = forge.create_character("dançarina com leque azul", character_id="x", backend="kit",
+                                     seed=1, genre="rpg")
+    assert spec.equipment.weapon == "dagger"
+    made = draw.draw(spec, get_animation("idle"), 0, Direction.S).rendered
+    red, _, blue = np.median(made.rgba[made.masks["weapon"]][:, :3], 0)
+    assert blue > 1.2 * red
+
+
 def test_some_have_clothes_that_go_without_saying() -> None:
     assert cast.tones("faraó")["cloth"] == "#ece6d6" and not cast.tones("herói")
     assert "cloth" not in cast.tones("invocador de túnica verde")

@@ -89,6 +89,10 @@
 - Mais rua em anime: lutador de sumô com mawashi na cor pedida e pernas nuas (antes usava calça e faixa), capoeirista sem
   camisa e de calça branca, e skatista que luta com o skate. O elenco ganhou capoeirista e o chefe lutador de sumô. Quem
   luta sem camisa não fica mais com um resto claro de gola no pescoço.
+- Mais RPG em anime: espadão de duas mãos, leque de combate (um ou dois), frasco de poção e bomba na outra mão, nas cores
+  pedidas, e máscara tribal de madeira. Gladiador luta sem camisa, de saia de couro, com espada e escudo; monge é careca;
+  curandeira e xamã usam túnica.
+  Visto de cima, as armas também saem na cor pedida ("espada dourada"). O elenco ganhou gladiador, xamã, dançarina de leques, alquimista e o chefe cavaleiro negro.
 - RPG visto de cima em anime: chicote enrolado na mão que estica no golpe, livro de magia e bandeja na outra mão (o livro
   na cor pedida), invocador de capuz, faraó e cleópatra de branco e dourado, e bandoleiro de capuz. "Domadora",
   "caçadora" e "ruiva" dão uma mulher.

@@ -65,7 +65,7 @@ class Gear:
 
 
 _ROLES = re.compile(
-    r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|paladin[oa]?s?|templari[oa]s?|templars?|"
+    r"samurai|ninja\w*|kunoichi|gladiador\w*|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|paladin[oa]?s?|templari[oa]s?|templars?|"
     r"viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
     r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|invocador[ae]?s?|conjurador[ae]?s?|"
@@ -77,8 +77,10 @@ _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("katana", "Katana", "slash", .66, .07, r"katana|samurai|ninja\w*|ronin"),
-    Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight|"
+    Gear("espada", "Espada", "slash", .66, .07, r"espadas?|sword|sabre|cavaleir[oa]|knight|gladiador\w*|"
          r"paladin[oa]?s?|templari[oa]s?|templars?"),
+    Gear("espadao", "Espadão", "smash", .92, .1,
+         r"espad(?:ao|oes)|montantes?|espadas? (?:gigantes?|enormes?|de duas maos)|great ?swords?"),
     Gear("machado", "Machado", "smash", .62, .16, r"machad(?:o|os|inho)|axe|viking|lenhador"),
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
     Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]|espartan[oa]s?|spartans?"),
@@ -90,6 +92,10 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("cajado_caveira", "Cajado de caveira", "thrust", 1.05, .34,
          r"cajados? (?:de|com) (?:uma )?caveiras?|skull staff|necromantes?|necromancers?"),
     Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
+    Gear("leque", "Leque de combate", "slash", .3, .1,
+         r"leques?(?: de (?:combate|guerra|aco))?|war fans?"),
+    Gear("leques", "Dois leques", "slash", .3, .1, rf"(?:{_TWO} )?leques(?: de (?:combate|guerra|aco))?",
+         "leque"),
     Gear("adagas", "Duas adagas", "slash", .32, .16,
          rf"(?:{_TWO} )?(?:adagas|facas|punhais|daggers|knives)", "adaga"),
     Gear("kunai", "Kunai", "slash", .27, .2, r"kunai|kunoichi"),
@@ -142,12 +148,17 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("arco", "Arco e flecha", "thrust", bow.ARROW, 0,
          r"arcos?(?![- ]iris)(?: e flechas?)?|flechas?|bow|arqueir[oa]s?|archer|robin hood"),
     Gear("escudo", "Escudo", "shield", .4, 0,
-         r"escudos?|broquel|shield|buckler|espartan[oa]s?|spartans?"),
+         r"escudos?|broquel|shield|buckler|espartan[oa]s?|spartans?|"
+         r"gladiador\w*(?!.*\brede\b)"),
     Gear("livro", "Livro de magia", "shield", .25, 0,
          r"livros?(?: (?:de )?(?:magias?|feiticos?|magicos?))?|grimorios?|(?:spell ?)?books?|"
          r"grimoires?"),
     Gear("bandeja", "Bandeja", "shield", .24, 0, r"bandejas?|garcom|garcons|garconetes?|waiters?|"
          r"waitress(?:es)?|serving trays?"),
+    Gear("frasco", "Frasco de poção", "shield", .15, 0,
+         r"(?:frascos?|garrafas?) de (?:pocao|pocoes|veneno|acido)|frascos?|pocao|pocoes|"
+         r"alquimistas?|potions?|flasks?|alchemists?"),
+    Gear("bomba", "Bomba", "shield", .18, 0, r"bombas?(?! de (?:gasolina|agua|ar))|bombs?|dinamites?"),
     Gear("quatro_bracos", "Quatro braços", "arms", .4, 0,
          r"(?:quatro|4|varios|seis|6|muitos) bracos|(?:four|4) arms|bracos extras?"),
     Gear("asa_dragao", "Asas de dragão", "wing", .62, 0, r"asas? de (?:dragao|demonio|morcego)"),
@@ -222,7 +233,10 @@ def born_with(body: str, prompt: str, asked: Sequence[str]) -> list[str]:
 # The part of a thing that takes the colour of the text, where that is not its metal: the painted
 # field of a shield, the case of a chainsaw, the cloth of an umbrella.
 _FIELD: dict[str, tuple[int, int]] = {"escudo": (2, 0), "motosserra": (0, 2), "guarda_chuva": (2, 0),
-                                      "livro": (2, 1), "skate": (0, 2)}
+                                      "livro": (2, 1), "skate": (0, 2),
+                                      "leque": (0, 2), "frasco": (0, 1)}
+_OWN_SLOT = {"livro": "book", "frasco": "potion"}
+_HELD = ("livro", "bandeja", "frasco", "bomba")
 
 
 @lru_cache(maxsize=32)
@@ -317,7 +331,7 @@ def dress(
     own = colours or {}
     of_kind = {"wing": "wings", "tail": "tail", "shield": "shield"}
     gears = [replace(g, colour=own.get(
-        "weapon" if g.weapon else "book" if g.name == "livro" else of_kind.get(g.kind, ""), ""),
+        "weapon" if g.weapon else _OWN_SLOT.get(g.name) or of_kind.get(g.kind, ""), ""),
                      element=element if g.weapon else "") for g in gears]
     weapon = next((g for g in gears if g.weapon), None)
     behind = [g for g in gears if g.kind in ("wing", "tail")]
@@ -411,7 +425,7 @@ def _shield(
 ) -> Layer:
     """A shield strapped to the far forearm, which leans with the back."""
     far = "l" if near_side(joints) == "r" else "r"
-    out = 1.05 if gear.name in ("livro", "bandeja") else 0.7  # these lie in the hand
+    out = 1.05 if gear.name in _HELD else 0.7  # these lie in the hand
     at = joints[f"elbow_{far}"][:2] * (1 - out) + joints[f"wrist_{far}"][:2] * out
     art = art_of(gear.art, "", gear.colour)
     if joints["nose"][0] < joints["neck"][0]:
