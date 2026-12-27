@@ -92,6 +92,7 @@ THINGS = {
     "espada": "weapon", "sword": "weapon", "katana": "weapon", "adaga": "weapon", "dagger": "weapon",
     "machado": "weapon", "axe": "weapon", "lanca": "weapon", "spear": "weapon", "arco": "weapon",
     "bow": "weapon", "cajado": "weapon", "staff": "weapon", "martelo": "weapon", "hammer": "weapon",
+    "alaude": "weapon", "maca": "weapon", "besta": "weapon",
     "cutelo": "weapon", "cassetete": "weapon", "corrente": "weapon",
     "taco": "weapon", "cano": "weapon", "garrafa": "weapon", "bottle": "weapon",
     "motosserra": "weapon", "sombrinha": "weapon", "umbrella": "weapon",

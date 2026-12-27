@@ -12,6 +12,10 @@
   O elenco ganhou skatista, policial corrupto, açougueiro e lutadora de rua.
 - Capuz desenhado para os lutadores ("ladina de capuz roxo"), roupa de aventura para ladinos e assassinos, e o "manto
   vermelho" de um mago agora é a túnica dele, na cor pedida. "Elfa com arco" não dá mais erro.
+- Classes de RPG em anime: alaúde, besta, maça e cajado de caveira; roupas de bardo, druida, clérigo, necromante, bárbaro,
+  paladino, alquimista e ferreiro; chapéu com pena; roupa de aventura quando o pedido não diz a roupa. Nomes femininos
+  como paladina, clériga e barda dão uma mulher, e uma caveira no cajado não vira mais um esqueleto. Na batalha por
+  turnos, quem tem arco, besta ou arma de fogo atira do próprio lugar.
 - Batalha por turnos em anime: magias que congelam, paralisam, queimam ou envenenam conforme o poder do personagem,
   magia em todos, cura, força, poção, antídoto, pena de fênix e fuga. Apertar na hora do golpe bate mais forte ou defende.
 - Dragão e crocodilo lutadores com escamas nos braços, nas costas e no pescoço, no mesmo tom em todas as poses. As

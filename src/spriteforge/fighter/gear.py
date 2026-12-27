@@ -46,6 +46,7 @@ class Gear:
     asked_by: str
     twin_of: str = ""  # one in each hand, with the drawing of the single one
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
+    bolt: bool = False  # what flies off is an arrow, without fire
     tint: str = ""  # the colour of the hide, for the red wings and tail of a dragon that is not red
     colour: str = ""  # the one that the text gives to this thing: "espada dourada", "asas negras"
     element: str = ""  # what a weapon burns, freezes or sparks with: "espada flamejante"
@@ -64,16 +65,19 @@ class Gear:
 
 
 _ROLES = re.compile(
-    r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|viking|lenhador|lanceir[oa]|ceifador\w*|"
+    r"samurai|ninja\w*|kunoichi|espartan[oa]s?|spartans?|ronin|cavaleir[oa]|knight|paladin[oa]?s?|templari[oa]s?|templars?|"
+    r"viking|lenhador|lanceir[oa]|ceifador\w*|"
     r"arqueir[oa]s?|archer|robin hood|"
     r"mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage|"
-    r"acougueir[oa]s?|butchers?|"
+    r"acougueir[oa]s?|butchers?|clerig[oa]s?|clerics?|bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|"
+    r"minstrels?|necromantes?|necromancers?|"
     r"pistoleir[oa]|cowboy|vaqueir[oa]|gunslinger|soldad[oa]|soldier|sniper|atirador\w*|cacador\w*")
 _DARK = re.compile(r"\b(?:demoni\w*|diab[oa]|demon|devil|vampir\w+|dragao|dragon|gargula\w*)\b")
 _TWO = r"(?:duas|dois|2|two|dual|twin|par de|pair of)"
 GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("katana", "Katana", "slash", .66, .07, r"katana|samurai|ninja\w*|ronin"),
-    Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight"),
+    Gear("espada", "Espada", "slash", .66, .07, r"espad(?:a|as|ao|oes)|sword|sabre|cavaleir[oa]|knight|"
+         r"paladin[oa]?s?|templari[oa]s?|templars?"),
     Gear("machado", "Machado", "smash", .62, .16, r"machad(?:o|os|inho)|axe|viking|lenhador"),
     Gear("martelo", "Martelo", "smash", .7, .16, r"martelos?|marreta|hammer"),
     Gear("lanca", "Lança", "thrust", 1.15, .34, r"lancas?|spear|lanceir[oa]|espartan[oa]s?|spartans?"),
@@ -81,6 +85,8 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("bastao", "Bastão", "thrust", 1.05, .36, r"bast(?:ao|oes)|staff|bo"),
     Gear("cajado", "Cajado mágico", "thrust", 1.05, .34,
          r"cajados?|mag[oa]s?|feiticeir[oa]s?|wizard|sorcer(?:er|ess)|mage"),
+    Gear("cajado_caveira", "Cajado de caveira", "thrust", 1.05, .34,
+         r"cajados? (?:de|com) (?:uma )?caveiras?|skull staff|necromantes?|necromancers?"),
     Gear("adaga", "Adaga", "slash", .32, .16, r"adaga|faca|punhal|dagger|knife"),
     Gear("adagas", "Duas adagas", "slash", .32, .16,
          rf"(?:{_TWO} )?(?:adagas|facas|punhais|daggers|knives)", "adaga"),
@@ -100,6 +106,15 @@ GEAR: dict[str, Gear] = {g.name: g for g in (
     Gear("guarda_chuva", "Guarda-chuva", "slash", .54, .1,
          r"guarda.?chuvas?|sombrinhas?|umbrellas?"),
     Gear("garrafa", "Garrafa quebrada", "slash", .28, .16, r"garrafas?(?: quebradas?)?|broken bottle"),
+    Gear("besta", "Besta", "thrust", .5, .3,
+         r"bestas? (?:de mao|medieval|pesada|leve)|(?<=com )besta|(?<=com uma )besta|(?<= e )besta|"
+         r"(?<= e uma )besta|balestras?|crossbow", muzzle=.02, bolt=True),
+    Gear("maca", "Maça", "smash", .52, .14,
+         r"macas? (?:de (?:ferro|guerra|batalha|aco|espinhos|combate)|medieval)|(?<=com )maca|"
+         r"(?<=com uma )maca|(?<= e )maca|(?<= e uma )maca|morning ?star|clerig[oa]s?|clerics?"),
+    Gear("alaude", "Alaúde", "smash", .62, .16,
+         r"alaudes?|violao|violoes|guitarras?|lutes?|guitars?|bard[oa]s?|bards?|menestre(?:l|is)|"
+         r"trovador\w*|minstrels?"),
     Gear("cassetete", "Cassetete", "smash", .4, .14, r"cassetetes?|(?:police )?batons?|nightstick"),
     Gear("cutelo", "Cutelo", "slash", .34, .2, r"cutelos?|cleavers?|acougueir[oa]s?|butchers?"),
     Gear("corrente", "Corrente", "smash", .56, .09,
@@ -155,6 +170,8 @@ def gear_of(prompt: str) -> list[str]:
             if slot not in found or sure > found[slot][0]:
                 found[slot] = (sure, gear.name)
     names = [name for _, name in found.values()]
+    if "cajado" in names and re.search(r"\bcaveiras? n[oa] cajado|\bnecroman", text):
+        names[names.index("cajado")] = "cajado_caveira"
     if "asa_anjo" in names and _DARK.search(text) and not re.search(r"\b(?:anjo|angel)\b", text):
         names[names.index("asa_anjo")] = "asa_dragao"  # a demon has no feathers
     if re.search(rf"\b(?:{_WITHOUT['shield']})\b", text) and "escudo" in names:
@@ -294,7 +311,7 @@ def dress(
     puppet.shield = partial(_shield, shield) if shield else None
     held = Weapon(weapon.length, 1 - weapon.hold, partial(_blade, weapon),
                   bool(weapon.twin_of), weapon.muzzle,
-                  _bow if weapon.name == "arco" else None) if weapon else None
+                  _bow if weapon.name == "arco" else None, weapon.bolt) if weapon else None
     jobs: dict[str, tuple[Step, int]] = {}
     known: dict[tuple[Any, ...], str] = {}
     out = {}

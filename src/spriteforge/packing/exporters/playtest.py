@@ -249,11 +249,11 @@ def playtest_page(items: list[tuple[AssetMetadata, CharacterSpec, bytes, dict[st
 
 def ranged(gear: list[str]) -> str | None:
     """What leaves the hand of somebody who carries this: an arrow, a bullet or a spell."""
-    if "arco" in gear:
+    if any(g in GEAR and (g == "arco" or GEAR[g].bolt) for g in gear):
         return "arrow"
     if any(GEAR[g].muzzle is not None for g in gear if g in GEAR):
         return "bullet"
-    return "spell" if "cajado" in gear else None
+    return "spell" if {"cajado", "cajado_caveira"} & set(gear) else None
 
 
 @lru_cache(maxsize=1)

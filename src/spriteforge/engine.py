@@ -485,9 +485,10 @@ class SpriteForge:
             raise BackendUnavailable(f"{backend.name}: {reason}")
         ident = request.character_id or slugify(f"{slugify(request.prompt)[:36]}_{request.seed or 0}")
         wished = request.prompt
-        if request.genre == "briga_de_rua" and not (
+        if request.genre in ("briga_de_rua", "rpg_turnos") and not (
                 PHYSIQUES[request.physique] if request.physique else physique_of(wished)).creature:
-            wished = outfit.street(wished, request.seed or 0)
+            wished = (outfit.adventure(wished) if request.genre == "rpg_turnos"
+                      else outfit.street(wished, request.seed or 0))
         # A wolf that fights stands on two legs, though the word alone means the animal elsewhere.
         # Wolves in the plural are what the fighter hunts or leads, and "chamada Loba" is a name.
         text = re.sub(r"\s+(?:de|of)\s+(?:lobos|wolves)\b", "",

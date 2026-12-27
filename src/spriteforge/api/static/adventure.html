@@ -162,6 +162,15 @@ function named(text, x, y, align = "left", size = 24) {
   pen.font = `700 ${size}px system-ui`; pen.textAlign = align; pen.lineWidth = 5; pen.strokeStyle = "#120c10"; pen.fillStyle = "#ece4d6";
   pen.strokeText(text, x, y); pen.fillText(text, x, y);
 }
+function dart(kind, x, y, turn, size = 1) { // an arrow or a bullet on its way
+  pen.save(); pen.translate(x, y); pen.rotate(turn); pen.scale(size, size);
+  if (kind === "arrow") {
+    pen.lineWidth = 1.6; pen.strokeStyle = "#1d1210"; pen.lineJoin = "round";
+    for (const [colour, ...points] of [["#d9b27a", -32, -1, 2, -1, 2, 1, -32, 1], ["#c8293a", -36, -4, -28, -4, -23, 0, -28, 4, -36, 4, -32, 0], ["#d8dee8", 0, -4, 10, 0, 0, 4]]) {
+      pen.fillStyle = colour; pen.beginPath(); for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i], points[i + 1]); pen.closePath(); pen.stroke(); pen.fill(); }
+  } else for (const [left, top, w, h, colour] of [[-20, -2, 22, 4, "#ff8a1e"], [-9, -1.2, 12, 2.4, "#fff6cf"]]) { pen.fillStyle = colour; pen.fillRect(left, top, w, h); }
+  pen.restore();
+}
 const short = (c) => (c.name || c.title.split(/ (?:de|do|da|com|e) |,/)[0]).replace(/^./, (l) => l.toUpperCase());
 function finish(text) { game.done = true; $("#verdict").textContent = text; $("#end").hidden = false; }
 function backdrop(camera, top, ground) { // the painted layers, with their ground line at ``ground``
@@ -506,10 +515,10 @@ function battle() {
     if (!to.alive || to.ail || Math.random() > (to.c.role === "boss" ? .25 : .5)) return;
     const kind = AIL_OF[element(p)] ?? "asleep"; to.ail = { kind, turns: AILS[kind][2] }; float(to, AILS[kind][0], AILS[kind][3]);
   }
-  async function fly(p, to) {
-    const shot = { x: p.x + p.face * 90, y: p.y - tall(p) * .6, to, c: p.c }, sx = shot.x, sy = shot.y, start = game.time;
-    shots.push(shot);
-    await until(() => { const u = clamp((game.time - start) / .45, 0, 1); shot.x = sx + (to.x - sx) * u; shot.y = sy + (to.y - tall(to) * .55 - sy) * u; return u >= 1; });
+  async function fly(p, to, kind = "spell", time = .45) {
+    const shot = { x: p.x + p.face * (kind === "spell" ? 90 : 160), y: p.y - tall(p) * (kind === "spell" ? .6 : .4), to, c: p.c, kind }, sx = shot.x, sy = shot.y, start = game.time;
+    shot.turn = Math.atan2(to.y - tall(to) * .55 - sy, to.x - sx); shots.push(shot);
+    await until(() => { const u = clamp((game.time - start) / time, 0, 1); shot.x = sx + (to.x - sx) * u; shot.y = sy + (to.y - tall(to) * .55 - sy) * u; return u >= 1; });
     shots = shots.filter((s) => s !== shot);
   }
   const glow = (p, colour) => { for (let i = 0; i < 3; i += 1) impact(p.x, p.y - tall(p) * (.25 + i * .25), 0, colour); };
@@ -552,6 +561,16 @@ function battle() {
       const strong = what === "limit";
       if (strong) p.mana -= 40;
       const clip = [strong ? "limit" : pickOne(["attack", "combo_3", "thrust"]), "critical", "attack"].find((n) => p.has(n)) ?? p.anim;
+      if (["arrow", "bullet"].includes(p.c.ranged)) { // from its own place, and the ring closes when the shot arrives
+        aim(p, to, .3 + windup(p, clip) + .24); await pause(.3); p.play(clip, true);
+        let gone = 0, inside = false; const flights = [];
+        await until(() => { const on = p.frame.s === "active" && p.busy;
+          if (on && !inside && gone < (strong ? 4 : 1)) { gone += 1; const first = gone === 1; flights.push(fly(p, to, p.c.ranged, .24).then(() => hit(p, to, strong ? .8 : 1.15, "#ffe9a8", first))); }
+          inside = on; return p.over || !p.busy; });
+        if (!gone) hit(p, to, 1, "#ffe9a8");
+        await Promise.all(flights); if (p.boost > 0) p.boost -= 1;
+        rest(p); await ended(to); rest(to); return;
+      }
       aim(p, to, .5 + windup(p, clip));
       await move(p, to.x - p.face * 120, to.y + 1, ["step_in", "run", "walk"], .5);
       p.play(clip, true);
@@ -626,7 +645,7 @@ function battle() {
   }
   return {
     keys: [["Enter", "confirmar"], ["Tab", "trocar de comando"], ["Clique", "escolher o inimigo"], ["Espaço", "na hora do golpe: bater mais forte ou defender"]], hits: [], people, bag, run,
-    get hero() { return people[0]; }, get ring() { return ring; }, left,
+    get hero() { return people[0]; }, get ring() { return ring; }, get shots() { return shots; }, left,
     click(x, y) { const found = alive("enemy").find((p) => Math.abs(p.x - x) < 70 && y < p.y + 10 && y > p.y - tall(p)); if (found) target = found; if (ring) { tapAt = game.time; taps += 1; } },
     step(dt) { if (ring && pressed.size) { tapAt = game.time; taps += 1; } for (const p of people) p.tick(dt); },
     draw(dt) {
@@ -650,6 +669,7 @@ function battle() {
         pen.strokeStyle = "rgba(255, 255, 255, .55)"; pen.beginPath(); pen.arc(ring.to.x, y, 40, 0, 7); pen.stroke();
         pen.strokeStyle = near ? "#ffd23e" : ring.side === "hero" ? "#ffffff" : "#9fe0ff"; pen.beginPath(); pen.arc(ring.to.x, y, 40 + 90 * clamp(wait / ring.whole, 0, 1), 0, 7); pen.stroke(); }
       for (const s of shots) {
+        if (s.kind !== "spell") { dart(s.kind, s.x, s.y, s.turn, 1.4); continue; }
         const image = s.c.shot.length && art[s.c.shot[Math.floor(performance.now() / 70) % s.c.shot.length]];
         if (image) pen.drawImage(image, s.x - 48, s.y - 48, 96, 96);
         else { pen.fillStyle = "#ffe9a8"; pen.beginPath(); pen.arc(s.x, s.y, 20, 0, 7); pen.fill(); }
@@ -844,11 +864,7 @@ function village() {
         } else stand(t, hero, ox, oy);
       }
       for (const s of shots) {
-        if (s.kind !== "spell") { pen.save(); pen.translate(s.x - ox, s.y - oy); pen.rotate(Math.atan2(s.wy, s.wx));
-          for (const [x, y, w, h, colour] of s.kind === "arrow"
-            ? [[-34, -2, 36, 4, "#1d1210"], [-33, -1, 34, 2, "#d9b27a"], [-36, -4, 9, 8, "#c8293a"], [0, -3, 8, 6, "#d8dee8"]]
-            : [[-20, -2, 22, 4, "#ff8a1e"], [-9, -1.2, 12, 2.4, "#fff6cf"]]) { pen.fillStyle = colour; pen.fillRect(x, y, w, h); }
-          pen.restore(); continue; }
+        if (s.kind !== "spell") { dart(s.kind, s.x - ox, s.y - oy, Math.atan2(s.wy, s.wx)); continue; }
         const image = s.by.c.shot.length && art[s.by.c.shot[Math.floor(performance.now() / 70) % s.by.c.shot.length]];
         if (image) pen.drawImage(image, s.x - ox - 32, s.y - oy - 32, 64, 64);
         else { const glow = pen.createRadialGradient(s.x - ox, s.y - oy, 3, s.x - ox, s.y - oy, 26); glow.addColorStop(0, "#ffffff"); glow.addColorStop(.4, "#8fd8ff"); glow.addColorStop(1, "rgba(80, 160, 255, 0)");

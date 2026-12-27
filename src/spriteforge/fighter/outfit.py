@@ -29,6 +29,7 @@ _NO = r"\b(?:sem|without|no) (?:\w+ )?"
 _BARE_FEET = r"muay ?thai|kickboxers?|surfistas?|judocas?|karatecas?|descalc[oa]s?|barefoot"
 _WHITE = "#e9e6df"
 _ARMS = [PARTS.index("arm_near") + 1, PARTS.index("arm_far") + 1]
+_CRAFT = r"alquimistas?|alchemists?|taverneir[oa]s?|innkeepers?"
 _CLOWN = r"palhac[oa]s?|clowns?|bob[oa] da corte|jesters?"
 _SPACE = r"astronautas?|cosmonautas?|astronauts?|cosmonauts?|(?:traje|roupa) espacial|space ?suit"
 BACKS = {"spin_2", "spin_3"}  # but the woman turns one step later
@@ -47,6 +48,7 @@ class Kind:
     arms: str | None = None  # the bandages of bare arms: a colour, or None for skin
 
 
+_BARD = r"bard[oa]s?|bards?|menestre(?:l|is)|trovador\w*|minstrels?"
 KINDS = [
     Kind("faixas de múmia", rf"(?:{bandage.WORDS})", bandage.LINEN, None, "#c2b185", None, None,
          arms=bandage.LINEN),
@@ -59,7 +61,12 @@ KINDS = [
          "#26242a"),
     Kind("roupa de princesa", r"princesas?|princess(?:es)?|rainhas?|queens?", None, None, "#e0ac35",
          "#7a4a6a", None),
-    Kind("roupa de mago", r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|"
+    Kind("roupa de necromante", r"necromantes?|necromancers?", "#2f2a3a", None, "#6b7a4a", "#1f1b22"),
+    Kind("roupa de druida", r"druidas?|druides\w*|druids?|xam(?:a|as)|shamans?", "#5d7a48", None,
+         "#6e4c32", "#4a3020"),
+    Kind("vestes de clérigo", r"clerig[oa]s?|clerics?", "#e9e6df", None, "#d8a93a", "#6e4c32"),
+    Kind("roupa de bardo", rf"{_BARD}", None, "#3f3548", "#4a3020", "#5e3f2c", _WHITE, ("shirt",)),
+    Kind("roupa de mago", r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|wizards?|witch(?:es)?|"
          r"mages?|sorcer\w+", None, None, "#c8963a", "#3a2c3c"),
     Kind("batina", r"padres?|sacerdotes?|bispos?|priests?|batinas?", "#26242e", None, "#7a1f2c",
          "#1f1b22"),
@@ -73,7 +80,7 @@ KINDS = [
          arms="#4a4854"),
     Kind("roupa de aventura", r"arqueir[oa]s?|cacador[ae]?s?|aventureir[oa]s?|explorador[ae]?s?|"
          r"archers?|hunters?|rangers?|adventurers?|viajantes?|fazendeir[oa]s?|farmers?|"
-         r"ladin[oa]s?|assassin[oa]s?|rogues?", None, "#5a4632",
+         r"ladin[oa]s?|assassin[oa]s?|rogues?|roupas? de aventura|adventure clothes", None, "#5a4632",
          "#4a3020", "#5e3f2c", None, arms="#6e4c32"),
     Kind("roupa de palhaço", _CLOWN, "#e6b93a", "#3f6fc0",
          "#c8382f", "#c8382f", "#c8382f"),
@@ -99,10 +106,14 @@ KINDS = [
          r"athletes?", None, "#e8e8ec", boots="#2a2830", sleeves=None),
     Kind("camiseta", r"camisetas?|camisas?|regatas?|blusas?|t.?shirts?|shirts?|tank tops?", None,
          "#465a86", boots="#33292a", sleeves=None),
+    Kind("roupa de ferreiro", r"ferreir[oa]s?|blacksmiths?|carpinteir[oa]s?|carpenters?", "#d3cab4",
+         "#4a4238", None, "#3a2a24"),
+    Kind("roupa de trabalho", rf"{_CRAFT}|{APRON}", None, "#4a4238", None, "#4a3020"),
 ]
 _NATIVE = r"indi[oa]s?(?! de)|indigenas?|caciques?|pajes?|native chief"
 _ROBED = (r"mag[oa]s?|brux[oa]s?|feiticeir[oa]s?|necromantes?|wizards?|witch(?:es)?|mages?|sorcer\w+|"
-          r"padres?|sacerdotes?|bispos?|priests?")
+          r"padres?|sacerdotes?|bispos?|priests?|necromancers?|druidas?|druides\w*|druids?|"
+          r"clerig[oa]s?|clerics?")
 # Who, unless the text has one of these, wears what else, in the words that the other readers know.
 _ALSO = [
     (r"princesas?|rainhas?|princess(?:es)?|queens?",
@@ -111,6 +122,16 @@ _ALSO = [
     (_ROBED,
      r"vestidos?|saias?|calcas?|armaduras?|shorts?|dress|armou?r|sem camisa|robes?|batinas?|"
      r"tunicas? (?:longas?|curtas?)", "túnica longa"),
+    (r"barbar[oa]s?|barbarians?", r"calcas?|shorts?|bermudas?|saias?|tangas?|vestidos?|armaduras?",
+     "calça cinza escuro"),
+    (r"barbar[oa]s?|barbarians?", r"botas?|descalc[oa]|sapatos?|boots|barefoot", "botas marrons"),
+    (r"paladin[oa]s?|paladins?|templari[oa]s?|templars?",
+     r"armaduras?|armou?r|vestidos?|tunicas?|roupas?|sem camisa", "armadura"),
+    (_BARD, r"chapeus?|capuz|elmo|coroa|bones?|hats?|hood", "chapéu com pena"),
+    (r"ferreir[oa]s?|blacksmiths?|carpinteir[oa]s?|carpenters?", r"avental|apron|armaduras?|armou?r",
+     "avental marrom"),
+    (r"alquimistas?|alchemists?|taverneir[oa]s?|innkeepers?", r"avental|apron|armaduras?|armou?r",
+     "avental"),
     (r"reis?|kings?|imperador|emperor", r"capas?|mantos?|cape|cloak", "capa vermelha"),
     (r"principes?|princes?", r"capas?|mantos?|cape|cloak", "capa azul"),
     (r"(?<!roupa )(?<!roupas )velh[oa]s?|velhinh[oa]|idos[oa]s?|anciao|ancia|vovo|old|elderly",
@@ -168,6 +189,9 @@ def fuller(prompt: str) -> str:
     if re.search(rf"\b(?:{_ROBED})\b", text):  # the "manto" of a wizard is the robe, not a cape
         prompt = re.sub(r"\bmantos?\b", "túnica longa", prompt, flags=re.IGNORECASE)
         text = plain(prompt)
+    prompt = re.sub(r"\bponchos?\b", "capa", prompt, flags=re.IGNORECASE)
+    prompt = re.sub(r"\b(?:manto |capa )?(?:de )?peles? de (urso|lobo|le[aã]o)\b", lambda found: (
+        "capa cinza" if found[1].lower() == "lobo" else "capa marrom"), prompt, flags=re.IGNORECASE)
     if not re.search(rf"{_LEATHER} \w*(?:{_NOT_BLUE})", prompt, re.IGNORECASE):
         hide = "marrom" if re.search(rf"\b(?:{_COUNTRY})\b", text) else "preto"
         prompt = re.sub(_LEATHER, rf"\1 de couro {hide}", prompt, flags=re.IGNORECASE)
@@ -188,6 +212,21 @@ def street(prompt: str, seed: int) -> str:
     trousers = "" if re.search(r"\b(?:calcas?|shorts?|bermudas?|calcao|pants|trousers)\b", text) else (
         ", calça jeans")
     return f"{prompt}, {_STREET[seed % len(_STREET)]}{trousers}"
+
+
+def adventure(prompt: str) -> str:
+    """The text with the clothes of a traveller, under the same conditions as the street clothes."""
+    text = plain(prompt)
+    if re.search(rf"\b(?:{_GARMENT}|{_NATIVE}|espartan[oa]s?|spartans?|barbar[oa]s?|barbarians?|"
+                 r"paladin[oa]?s?|templari[oa]s?|templars?)\b",
+                 text):
+        return prompt
+    # A hero of these games is no fighter in training clothes, nor a mercenary a soldier of today.
+    rest = re.sub(r"(?<!super )(?<!super-)\b(?:hero(?:i|ina|es)?s?|mercenari[oa]s?)\b", "", text)
+    if re.search(rf"\b(?:{_TRAINED})\b", rest) or any(
+            re.search(rf"\b(?:{kind.words})\b", rest) for kind in KINDS):
+        return prompt
+    return f"{prompt}, roupa de aventura"
 
 
 def pack(worn: Worn, leather: str) -> str:
