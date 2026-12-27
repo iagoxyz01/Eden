@@ -29,6 +29,7 @@ from spriteforge.level import (
     character_for,
     draw_ground,
     draw_thing,
+    level_data,
     level_pack,
     level_page,
     plan_level,
@@ -196,6 +197,17 @@ def test_every_trimming_has_a_drawing() -> None:
     for background, things in TRIMMINGS.items():
         for prompt, w, h in (*things, *(s.decor for s in SCENES.values() if s.background == background)):
             assert not draw_thing("object", prompt, w, h).warnings, prompt
+
+
+@pytest.mark.parametrize(("hero", "throws"), [
+    ("elfa com arco", "arrow"), ("mago com cajado", "laser"), ("caubói com pistola", "shot"),
+    ("cavaleiro com espada", ""), ("robô azul", "")])
+def test_the_weapon_decides_what_a_blow_throws(hero: str, throws: str) -> None:
+    data = level_data("plataforma", hero)
+    assert data["hero"]["throws"] == throws
+    assert not throws or data["things"][throws]["image"] in data["images"]
+    for name in ("combo_1", "combo_2", "combo_3", "air_attack"):
+        assert any(f["hit"] for f in data["hero"]["clips"][name]["frames"])
 
 
 def test_every_enemy_is_known() -> None:

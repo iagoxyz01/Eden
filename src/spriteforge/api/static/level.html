@@ -62,6 +62,7 @@ const DATA = JSON.parse(document.getElementById("data").textContent);
 const { level: LEVEL, hero: HERO, things: THINGS, foes: FOES, boss: BOSS } = DATA;
 const T = LEVEL.tile, COLS = LEVEL.columns, WIDE = COLS * T, [W, H] = DATA.view, MODE = LEVEL.mode;
 const GUN = "shoot" in HERO.clips, STEP = 1 / 60, GRAVITY = 1000, JUMP = 390;
+const COMBO = ["combo_1", "combo_2", "combo_3"], THROWS = HERO.throws || "";
 const find = id => document.getElementById(id);
 const canvas = find("view"), ctx = canvas.getContext("2d");
 canvas.width = W; canvas.height = H;
@@ -144,7 +145,7 @@ function begin() {
   if (MODE !== "fly") { const half = Math.round(HERO.w * (GUN ? .1 : .13)); s.l = -half; s.r = half; s.b = 0; }
   g.hero = { x: LEVEL.cells[start].indexOf("@") * T + T / 2, y: (start + 1) * T, vx: 0, vy: 0, way: 1, s, tall: s.t,
     clip: new Clip(HERO), life: MODE === "jump" && !GUN ? 4 : 5, most: MODE === "jump" && !GUN ? 4 : 5,
-    safe: 0, coyote: 0, wish: 0, jumps: 0, air: false, hit: 0, struck: new Set(), swing: false, wait: 0, low: false, dead: false };
+    safe: 0, coyote: 0, wish: 0, jumps: 0, air: false, hit: 0, struck: new Set(), swing: false, next: false, chain: 0, since: 9, thrown: false, wait: 0, low: false, dead: false };
   g.hero.safe = g.hero.x;
   for (const row of LEVEL.cells) for (const c of row) if (c === "o" || c === "g") g.total++;
   wake();
@@ -168,8 +169,8 @@ const foe = (kind, x, y) => ({ kind, x, y, home: y, vy: 0, way: -1, s: shape(kin
   age: (x % 97) / 30, wait: 1.2, flash: 0, dying: false });
 
 function spark(name, x, y) { g.sparks.push({ x, y, way: 1, clip: new Clip(THINGS[name]) }); }
-function shoot(name, x, y, vx, vy, mine) {
-  g.shots.push({ x, y, vx, vy, way: vx < 0 ? -1 : 1, mine, s: shape(THINGS[name], .1), clip: new Clip(THINGS[name]), left: 2.4 });
+function shoot(name, x, y, vx, vy, mine, harm = 1) {
+  g.shots.push({ x, y, vx, vy, way: vx < 0 ? -1 : 1, mine, harm, s: shape(THINGS[name], .1), clip: new Clip(THINGS[name]), left: 2.4 });
 }
 
 /* Moves a body with gravity against the cells. */
@@ -204,7 +205,7 @@ function hurt(harm = 1) {
   const h = g.hero;
   if (h.hit > 0 || h.dead || g.state !== "play") return;
   h.life -= harm; h.hit = 1.3; g.shake = .2; SOUND.hurt(); spark("spark", h.x, h.y + h.s.t / 2);
-  h.swing = false;
+  h.swing = h.next = false;
   if (h.life <= 0) {
     h.dead = true; h.vx = 0; h.clip.play("death", true); g.end = 1.4;
     if (!h.clip.has("death")) spark("burst", h.x, h.y - 10);
@@ -239,7 +240,7 @@ function heroRun(h, dt) {
   const pace = run ? Math.min(250, 135 + g.time * 1.1) : GUN ? 118 : 132;
   h.low = held.has("down") && !h.air && (run || GUN);
   h.s.t = h.low ? h.tall * .55 : h.tall;
-  const goal = h.low && !run ? 0 : want * pace;
+  const goal = h.low && !run ? 0 : want * pace * (h.swing && !h.air ? .45 : 1);
   h.vx += Math.max(-900 * dt, Math.min(900 * dt, goal - h.vx));
   if (want && !h.swing) h.way = want;
   h.coyote = h.air ? h.coyote - dt : .09;
@@ -263,9 +264,11 @@ function heroRun(h, dt) {
 
   /* What it looks like now. */
   if (h.clip.name === "hurt" && !h.clip.done && h.hit > .95) return;
-  if (h.swing && h.clip.done) h.swing = false;
-  if (!GUN && h.clip.has("attack") && fresh.has("hit") && !h.swing) {
-    h.swing = true; h.struck.clear(); h.clip.play("attack", true); SOUND.swing();
+  if (h.swing && h.clip.done) { h.swing = false; h.since = 0; }
+  h.since += dt;
+  if (!GUN && h.clip.has("attack")) {
+    if (fresh.has("hit")) h.next = true; // a press during a blow asks for the one after it
+    if (h.next && !h.swing) blow(h);
   }
   if (h.swing) return strike(h);
   const busy = GUN && held.has("hit"), moving = Math.abs(h.vx) > 12;
@@ -277,13 +280,28 @@ function heroRun(h, dt) {
   if (GUN && h.clip.done && busy) h.clip.play(h.clip.name, true);
   if (GUN) fire(h, dt);
 }
+/* One blow after another makes the combo; after a pause it starts again. In the air there is only one kind. */
+function blow(h) {
+  h.next = false; h.swing = true; h.thrown = false; h.struck.clear();
+  h.chain = h.since < .3 && !h.air ? (h.chain + 1) % COMBO.length : 0;
+  const name = h.air ? "air_attack" : COMBO[h.chain];
+  h.clip.play(h.clip.has(name) ? name : "attack", true);
+  SOUND.swing();
+}
 function strike(h) {
-  const f = h.clip.frame;
+  const f = h.clip.frame, harm = h.clip.name === "combo_3" ? 3 : 2;
   if (!f.hit) return;
+  if (THROWS && !h.thrown) {
+    h.thrown = true;
+    const x = f.tip ? h.way * (f.tip[0] - HERO.px) : h.way * 16;
+    /* It leaves at the height of the chest, wherever the weapon points. */
+    shoot(THROWS, h.x + x, h.y + h.tall * .62, h.way * 330, h.air ? 90 : 0, true, harm);
+    SOUND.shot();
+  }
   const reach = Math.max(30, f.tip ? Math.abs(f.tip[0] - HERO.px) + 6 : 0);
   const area = { l: h.way > 0 ? h.x : h.x - reach, r: h.way > 0 ? h.x + reach : h.x, t: h.y + h.tall - 8, b: h.y };
   for (const e of [...g.foes, g.boss]) {
-    if (e && !e.asleep && !e.dying && !h.struck.has(e) && meet(area, box(e))) { h.struck.add(e); damage(e, 2); }
+    if (e && !e.asleep && !e.dying && !h.struck.has(e) && meet(area, box(e))) { h.struck.add(e); damage(e, harm); }
   }
   for (const x of [area.l, area.r]) smash(Math.floor(x / T), Math.floor((h.y - 8) / T));
 }
@@ -298,7 +316,7 @@ function smash(c, r) {
 /* ---- enemies ---- */
 function damage(e, harm) {
   if (e.dying || (e.boss && e.flash > .05 && !GUN && MODE !== "fly")) return;
-  e.life -= harm; e.flash = e.boss && !GUN && MODE !== "fly" ? .5 : .12;
+  e.life -= harm; e.flash = e.boss && !GUN && MODE !== "fly" ? .3 : .12;
   spark("spark", e.x, e.y + (e.s.t + e.s.b) / 2); SOUND.hit();
   if (e.life > 0) return;
   e.dying = true; g.down++; SOUND.boom();
@@ -314,7 +332,7 @@ function aim(e, speed, spread = 0) {
 /* Standing shots leave at chest height, so what crawls on the floor counts as that tall for them. */
 function target(e) {
   const b = box(e);
-  return GUN && e.kind.does === "walk" ? { ...b, t: Math.min(b.t, e.y - 52) } : b;
+  return (GUN || THROWS) && e.kind.does === "walk" ? { ...b, t: Math.min(b.t, e.y - (GUN ? 52 : 34)) } : b;
 }
 function think(e, dt) {
   const h = g.hero, k = e.kind, far = Math.abs(h.x - e.x), space = MODE === "fly";
@@ -409,7 +427,7 @@ function step(dt) {
     if (s.left <= 0) continue;
     const b = box(s);
     if (!s.mine) { if (!h.dead && h.hit <= 0 && meet(b, box(h))) { s.left = 0; hurt(); } continue; }
-    for (const e of [...g.foes, g.boss]) if (e && !e.asleep && !e.dying && meet(b, target(e))) { s.left = 0; damage(e, 1); break; }
+    for (const e of [...g.foes, g.boss]) if (e && !e.asleep && !e.dying && meet(b, target(e))) { s.left = 0; damage(e, s.harm); break; }
   }
   g.shots = g.shots.filter(s => s.left > 0);
 
@@ -495,7 +513,7 @@ const GOAL = { jump: "Atravesse a fase, vença o chefe e toque a bandeira.", run
   fly: "Atravesse o campo inimigo e destrua o chefe." }[MODE];
 const HELP = MODE === "fly" ? [["Setas ou WASD", "voar"], ["J ou Espaço", "atirar"]]
   : MODE === "run" ? [["Espaço ou W", "pular, duas vezes no ar"], ["S", "deslizar ou cair rápido"]]
-  : [["A D", "andar"], ["Espaço", GUN ? "pular" : "pular, duas vezes no ar"], ["J", GUN ? "atirar" : "atacar"],
+  : [["A D", "andar"], ["Espaço", GUN ? "pular" : "pular, duas vezes no ar"], ["J", GUN ? "atirar" : THROWS ? "atirar, três vezes em sequência" : "atacar, três vezes em sequência"],
     ...(GUN ? [["W", "mirar para cima"], ["S", "abaixar"]] : [["S", "descer da plataforma"]])];
 HELP.push(["P", "pausar"], ["M", "som"]);
 for (const [key, does] of HELP) {

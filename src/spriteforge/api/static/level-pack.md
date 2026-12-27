@@ -25,5 +25,8 @@ direita; espelhe para a esquerda.
 `clips` traz as animações. Em cada quadro, `x` e `y` são o canto do recorte na imagem, `ms` é a duração, `hit` diz se
 o golpe acerta naquele quadro e `tip` é a ponta da arma, quando há uma. `loop` diz se a animação se repete.
 
+Na fase de plataforma o herói tem uma sequência de três golpes (`combo_1`, `combo_2`, `combo_3`) e um golpe no ar
+(`air_attack`). Se a arma dele atira, `hero.throws` diz qual desenho de `things` sai em cada golpe.
+
 Inimigos e chefe trazem também `does` (`walk` anda, `fly` voa, `still` fica parado), `life`, `shoots` e `spiked`
 (pular em cima machuca o herói).
