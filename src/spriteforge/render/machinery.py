@@ -519,7 +519,7 @@ MACHINERY: list[tuple[str, str, float, Builder]] = [
     ("fire_truck", r"(?:caminhao|carro) d[eo]s? bombeir|fire ?(?:truck|engine)", 56, fire_truck),
     ("locomotive", r"(?<!de )\btrem\b|\btrens\b|locomotiva|maria fumaca|\btrain\b|locomotive", 58,
      locomotive),
-    ("subway", r"\bmetro\b|trem bala|\bvlt\b|\bbonde\b|\bsubway|bullet train", 58, subway),
+    ("subway", r"\bmetro\b|trem bala|\bvlt\b|\bsubway|bullet train", 58, subway),
     ("hot_air_balloon", r"bal(?:ao|oes) de ar quente|hot.?air balloon", 20, hot_air_balloon),
     ("zeppelin", r"zepelim|zepelins|dirigivel|zeppelin|airship|\bblimp", 66, zeppelin),
     ("submarine", r"submarino|submarine", 60, submarine),

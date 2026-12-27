@@ -15,7 +15,7 @@ from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
 from spriteforge.domain.prompt import design_from_prompt, read_colors
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import camouflage, follow, headgear, kit, marks, outfit, torso
+from spriteforge.fighter import camouflage, clothes, follow, headgear, kit, links, marks, outfit, torso
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
@@ -288,3 +288,26 @@ def test_builders_rockers_and_beggars_dress_as_such() -> None:
         labels[text] = outfit.asked(text, dict(spec), {}, ()).label
     assert list(labels.values()) == [
         "roupa velha", "casaco velho", "jaqueta de roqueiro", "jaqueta", "colete de obra"]
+
+
+def test_tamers_summoners_and_pharaohs_are_read_from_the_text() -> None:
+    assert gear_of("domadora com chicote") == ["chicote"] and gear_of("domador de feras") == ["chicote"]
+    assert set(gear_of("invocador com grimório vermelho")) == {"cajado", "livro"}
+    assert GEAR["chicote"].ready and GEAR["livro"].ready
+    named = read_colors("mago de grimório vermelho")[0]
+    assert named["book"] and not named.get("cloth")
+    for text in ("faraó", "cleópatra com adaga"):
+        dressed = outfit.fuller(text)
+        assert headgear.gear_of(dressed) == ["nemes"] and "saia branca" in dressed
+    assert headgear.gear_of("faraó com coroa") != ["nemes"]
+    bandit = "bandoleiro mascarado com pistola"
+    worn = clothes.pieces_of(bandit, dict(design_from_prompt(bandit, 1).appearance.materials))
+    assert "eyemask" in worn and "mask" not in worn
+    assert physique_of("cleópatra").name == "feminino" != physique_of("faraó").name
+
+
+def test_a_whip_never_goes_through_the_floor() -> None:
+    for angle in range(-180, 180, 30):
+        for taut in (0.0, 0.5, 1.0):
+            line = links.lash((200.0, 200.0), angle, 260.0, taut, 300.0)
+            assert np.isfinite(line).all() and line[:, 1].max() <= 300.5

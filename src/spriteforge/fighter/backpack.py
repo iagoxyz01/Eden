@@ -10,7 +10,7 @@ import numpy as np
 
 from spriteforge.fighter.armour import chest_frame
 from spriteforge.fighter.assemble import MADE_OF, Drawing, Pack, layered
-from spriteforge.fighter.hybrid import PARTS
+from spriteforge.fighter.hybrid import PARTS, largest
 from spriteforge.fighter.masks import grow, odd, shrink
 from spriteforge.fighter.physique import plain
 from spriteforge.parallel import spread
@@ -102,7 +102,9 @@ def _packed(drawing: Drawing, colour: str, behind: bool, quiver: bool = False) -
     else:
         line = _strap(share, side, rear, front, long)
         chest = solid & (limbs == 0) & (stuff == _CLOTH) & (share > 0.3) & (share < 0.97)
-        band = chest & (np.abs(line) < _STRAP)
+        band = largest(chest & (np.abs(line) < _STRAP), 0.35)
+        if band.sum() < 0.0012 * drawing.scale**2:
+            band[:] = False  # the shreds between two arms are no strap
         thick = odd(0.004 * drawing.scale)
         over[band] = (*(base * 0.85).round(), 255)
         over[grow(band, thick) & chest & ~shrink(band, thick)] = (*(base * 0.2).round(), 255)

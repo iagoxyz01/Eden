@@ -6,12 +6,13 @@ Each builder faces +z. ``TOWN`` turns it to the angle at which it is shown.
 from __future__ import annotations
 
 import random
+from itertools import pairwise
 
 import numpy as np
 
 from spriteforge.render.goods import round_wall
 from spriteforge.render.landmarks import Builder, Colours, cone, spin
-from spriteforge.render.raster import Scene, rot_x, rot_y, rot_z, vec
+from spriteforge.render.raster import Scene, Vec, rot_x, rot_y, rot_z, vec
 
 GLASS = "#9fd4ec"
 
@@ -1679,6 +1680,38 @@ def tesla_tower(s: Scene, r: random.Random) -> Colours:
     return {"main": "#c87a3e", "light": "#7fe8ff"}
 
 
+def radio_tower(s: Scene, r: random.Random) -> Colours:
+    """A lattice mast in bands of red and white, with dishes and a light on top."""
+    tall, foot = 0.92, 0.150
+    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+
+    def at(corner: tuple[int, int], y: float) -> Vec:
+        k = foot * (1 - 0.86 * y / tall)
+        return vec(corner[0] * k, y, corner[1] * k)
+
+    levels = [0.0, 0.17, 0.33, 0.47, 0.60, 0.71, 0.81, tall]
+    for i, (low, high) in enumerate(pairwise(levels)):
+        mat = "main" if i % 2 == 0 else "eye_white"
+        for k, corner in enumerate(corners):
+            after = corners[(k + 1) % 4]
+            s.tube(at(corner, low), at(corner, high), 0.015, 0.014, mat, "body", f"leg{k}")
+            s.tube(at(corner, high), at(after, high), 0.010, 0.010, mat, "body", f"ring{i}{k}")
+            s.tube(at(corner, low), at(after, high), 0.008, 0.008, mat, "body", f"cross{i}{k}")
+    s.tube(vec(0, tall, 0), vec(0, 1.08, 0), 0.012, 0.008, "metal", "body", "mast")
+    s.ellipsoid(vec(0, 1.095, 0), (0.026, 0.026, 0.026), "alarm", "body", group="light")
+    for y, turn in ((0.62, 20), (0.74, -50)):
+        f = rot_y(turn)
+        middle = vec(0, y, 0) + f @ vec(0, 0, 0.095)
+        s.tube(vec(0, y, 0), middle, 0.012, 0.012, "metal", "body", f"arm{y}")
+        s.ellipsoid(middle, (0.066, 0.066, 0.022), "sky", "dish", f, f"dish{y}")
+        s.ellipsoid(middle + f @ vec(0, 0, 0.026), (0.014, 0.014, 0.018), "metal", "dish",
+                    group=f"tip{y}")
+    s.box(vec(0.20, 0.060, 0.10), (0.075, 0.060, 0.065), "metal", "hut", group="hut")
+    s.box(vec(0.20, 0.126, 0.10), (0.085, 0.010, 0.075), "main", "hut", group="roof")
+    s.box(vec(0.20, 0.048, 0.167), (0.024, 0.044, 0.004), "gunmetal", "hut", group="door")
+    return {"main": "#d8402f", "alarm": "#ff5a4a", "sky": "#dfe6f0"}
+
+
 TOWN: list[tuple[str, str, float, Builder]] = [
     ("greenhouse", r"\bestufas?\b|green ?house", 32, greenhouse),
     ("coop", r"galinheiro|chicken (?:coop|house)|hen ?house", 28, coop),
@@ -1759,6 +1792,13 @@ TOWN: list[tuple[str, str, float, Builder]] = [
         watchtower,
     ),
     ("scaffold", r"andaimes?|scaffold", 24, scaffold),
+    (
+        "radio_tower",
+        r"(?:torres?|antenas?) (?:de )?(?:radio|tv|televisao|celular|telefonia|transmissao|comunicacao)|"
+        r"(?:radio|tv|cell|transmission) (?:tower|mast)",
+        24,
+        radio_tower,
+    ),
     (
         "tesla_tower",
         r"(?:torres?|bobinas?) (?:de )?(?:tesla|raios?|eletricas?|choque)|tesla (?:tower|coil)",

@@ -1144,6 +1144,7 @@ STYLES = {
     "besta": replace(_RIFLE, clips=_long_gun(1, 1.0), tempo=1.05),
     "cutelo": _DAGGER,
     "corrente": _DAGGER,
+    "chicote": _DAGGER,
     "kunai": _DAGGER,
     "kunais": _TWINS,
     "arco": _ARCHER,

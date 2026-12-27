@@ -340,6 +340,7 @@ class Puppet:
             layers = [self._joined(joints, far, False, ground, scale, not self.matched, body)]
         else:
             layers = [self._limb(pose, joints, far, body)]
+        layers[0] = _before_back(layers[0], body, joints, far)
         if second:
             layers.insert(0, second)
         if helper and not both and self.matched:
@@ -752,6 +753,28 @@ def _wrist(arm: float, blade: float) -> float:
 
 
 # --- bones -------------------------------------------------------------------------------------
+def _before_back(arm: Layer, body: Layer, joints: Mapping[str, Vec], side: str) -> Layer:
+    """The far arm without what shows behind the back, when it reaches forwards from its shoulder."""
+    neck, hips = joints["neck"][:2], _hips(joints)[:2]
+    up = (neck - hips) / max(float(np.hypot(*(neck - hips))), 1e-6)
+    way = 1 if joints["nose"][0] >= joints["neck"][0] else -1
+    ahead = np.array([up[1], -up[0]]) * way
+    bones = ("wrist",) if up[0] * way < -0.3 else ("elbow", "wrist")  # leaning back, the chest hides it
+    if min(float((joints[f"{n}_{side}"][:2] - hips) @ ahead) for n in bones) < 0:
+        return arm
+    h, w = arm.pixels.shape[:2]
+    rows, first = np.arange(h) + arm.y - body.y, arm.x - body.x
+    there = (rows >= 0) & (rows < body.pixels.shape[0])
+    solid = np.zeros((h, body.pixels.shape[1]), np.float32)
+    solid[there] = body.pixels[rows[there], :, 3] / 255
+    line = solid if way > 0 else solid[:, ::-1]
+    behind = np.maximum.accumulate(line, 1)  # how much of the body there is up to here, from the back
+    behind[line.max(1) < 0.5] = 1  # beside no body, such as a raised fist
+    behind = behind if way > 0 else behind[:, ::-1]
+    keep = behind[:, np.clip(np.arange(w) + first, 0, solid.shape[1] - 1)]
+    return replace(arm, pixels=arm.pixels * keep[..., None])
+
+
 def _hips(joints: Mapping[str, Vec]) -> Vec:
     return np.asarray((joints["hip_r"] + joints["hip_l"]) / 2)
 

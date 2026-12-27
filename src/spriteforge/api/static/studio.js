@@ -5,7 +5,7 @@ const state = { asset: null, images: new Map(), frames: [], playing: true, index
 const TYPES = { character_animation: "Personagem animado", character_sprite: "Personagem", model_sheet: "Model sheet", fighter: "Lutador", object: "Objeto / arma", vfx: "Efeito", ui: "Interface", tileset: "Tileset", background: "Cenário" };
 const VIEWS = { side: "Lateral", topdown: "Superior", isometric: "Isométrica", overhead: "Aérea" };
 // The vehicles that the race track takes (SIZES in race.py).
-const RIDES = /(?<!\p{L})(carros?|viaturas?|t[aá]xis?|karts?|motos?|motocicletas?|[oô]nibus|caminh(ão|ao|ões|oes)|ambul[aâ]ncias?|trator(es)?|tanques?)(?!\p{L})/iu;
+const RIDES = /(?<!\p{L})(carros?|viaturas?|t[aá]xis?|karts?|motos?|motocicletas?|[oô]nibus|caminh(ão|ao|ões|oes)|ambul[aâ]ncias?|trator(es)?|tanques?|jipes?|kombis?|vans?|furg(ão|ões|ao|oes)|picapes?|limusines?|convers[ií]ve(l|is)|bug(gy|ies|ue)|monster truck|jeeps?|guinchos?|blindados?|rolo compressor|carrinho de golfe)(?!\p{L})/iu;
 const isCharacter = (task) => ["character_animation", "character_sprite", "model_sheet", "fighter"].includes(task);
 const fighterBackend = (backend) => ["anime", "kit"].includes(backend);
 

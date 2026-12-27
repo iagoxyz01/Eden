@@ -344,6 +344,32 @@ def corrente() -> Sheet:
     return s
 
 
+def chicote() -> Sheet:
+    """A whip with its end rolled up, for the lists. In the hand `links.whip` draws it."""
+    s = Sheet(330, 7)
+    s.shape(ribbon([(170, 190), (300, 232), (430, 214), (560, 130), (640, 180), (600, 270), (500, 250),
+                    (520, 170), (590, 190)], [13, 12, 11, 10, 9, 8, 7, 5, 3]), (122, 72, 44), 6, 4)
+    s.shape(ribbon([(20, 120), (100, 158), (180, 194)], [20, 18, 18]), (92, 54, 40), 10, 5)
+    s.ball(24, 122, 24, GOLD)
+    s.ball(180, 194, 22, GOLD)
+    return s
+
+
+def livro() -> Sheet:
+    """A thick book of spells, seen from its cover."""
+    s = Sheet(860, 14)
+    s.shape([(96, 60), (640, 36), (664, 800), (120, 828)], (240, 228, 196), 20, 12,
+            lines=[[(650, 60 + 24 * i), (664, 780)] for i in range(3)])
+    s.shape([(40, 60), (70, 36), (570, 20), (600, 44), (612, 780), (588, 810), (80, 836), (54, 812)],
+            (92, 62, 150), 34, 14)
+    s.shape([(48, 60), (124, 48), (138, 826), (66, 822)], (66, 42, 112), 14, 6)
+    for x, y in ((560, 74), (566, 756)):
+        s.shape(oval(x, y, 46, 46, 0), GOLD, 10, 6)
+    s.shape(oval(350, 420, 150, 170, 0), GOLD, 22, 12)
+    s.shape([(350, 300), (440, 420), (350, 540), (260, 420)], (86, 196, 232), 20, 16)
+    return s
+
+
 def cajado_caveira() -> Sheet:
     """A staff of dark wood with a skull at its end."""
     s = Sheet(190, 6)
