@@ -127,14 +127,6 @@ CORE: dict[str, AnimationSpec] = {
     ]
 }
 
-_AIM = {"leg_r": -14.0, "leg_l": 16.0, "knee_r": 6.0, "knee_l": 10.0}
-# What "attack" is for somebody with a bow, on the same six frames: pull, hold and let go.
-BOW_SHOT = AnimationSpec(
-    name="attack", frames=6, loop=False, durations_ms=[90, 120, 50, 50, 110, 110],
-    strike="weapon", active=(0.35, 0.65), keyframes=[
-        _k(0.0), _k(0.2, **_AIM, draw=0.6), _k(0.4, **_AIM, draw=1.0, lean=-3, twist=-6),
-        _k(0.6, **_AIM, draw=1.0, lean=-4, twist=-8), _k(0.8, **_AIM, draw=0.25, lean=2), _k(1.0)])
-
 CORE_LABELS = {"idle": "Parado", "walk": "Andar", "run": "Correr", "attack": "Atacar",
                "hurt": "Ferido", "death": "Morrer"}
 BUILTIN: dict[str, AnimationSpec] = {**CORE, **{k: m.spec for k, m in MOVES.items()}}

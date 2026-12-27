@@ -8,7 +8,8 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from numpy.typing import NDArray
 
-from spriteforge.animation.poses import BOW_SHOT, BUILTIN, CORE, sample_pose
+from spriteforge.animation.armed import armed
+from spriteforge.animation.poses import BUILTIN, CORE, fluid, sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
 from spriteforge.domain.character_spec import Anchor, CharacterSpec, Style, Weapon
@@ -18,7 +19,6 @@ from spriteforge.domain.view_spec import Direction
 from spriteforge.packing.atlas import Overlay
 from spriteforge.pixel.color import ramp
 from spriteforge.pixel.palette import reduce_palette
-from spriteforge.render.equipment import GUNS
 from spriteforge.render.raster import Camera, Rendered, Scene, _extent, material_ramps, render
 from spriteforge.render.slash import add_slash, leaves_trail
 
@@ -105,22 +105,20 @@ _BARE_HANDS = {"attack": "heavy_punch", "combo_1": "medium_punch", "combo_2": "h
                "combo_3": "heavy_punch"}
 
 
-def _in_hand(weapon: Weapon, clip: AnimationSpec) -> AnimationSpec:
+def _in_hand(spec: CharacterSpec, clip: AnimationSpec) -> AnimationSpec:
     """The same attack as somebody with this weapon would do it, or with none: a punch."""
+    if spec.appearance.rig != "humanoid":
+        return clip
+    weapon = spec.equipment.weapon
     if weapon == "none":
         return BUILTIN[_BARE_HANDS[clip.name]] if clip.name in _BARE_HANDS else clip
-    if clip.name == "attack" and weapon in GUNS:
-        return BUILTIN["shoot"]  # nobody swings a rifle like a sword
-    if clip.name == "attack" and weapon == "bow":
-        return BOW_SHOT
-    return clip
+    return armed(weapon, clip, mounted=spec.equipment.mount != "none")
 
 
 def posed(spec: CharacterSpec, animation: AnimationSpec, index: int, direction: Direction) -> Posed:
     spec = with_tool(spec, animation.name)
     t = animation.time(index)
-    if spec.appearance.rig == "humanoid":
-        animation = _in_hand(spec.equipment.weapon, animation)
+    animation = _in_hand(spec, animation)
     return pose_character(spec, sample_pose(animation, t), spec.view.yaw(direction))
 
 
@@ -135,7 +133,7 @@ def render_character(
     figure = posed(spec, animation, index, direction)
     camera = camera_for(spec)
     if (style or spec.style) == "pixel_art" and animation.name not in TOOLS:
-        add_slash(figure, spec, animation, index, direction, camera)
+        add_slash(figure, spec, animation, index, direction, camera, _in_hand(spec, animation))
     big = camera.scaled(zoom)
     image = render(figure.scene, big, character_materials(spec), style or spec.style,
                    light=spec.view.light)
@@ -203,6 +201,8 @@ def palette_for(spec: CharacterSpec) -> list[str]:
     pose = sample_pose(BUILTIN["idle"], 0)
     if spec.genre:  # special moves and shots add colours that the idle pose does not show
         pose = {**pose, "charge": 1.0, "flash": 1.0}
+    elif spec.equipment.weapon in ("staff", "scepter"):  # its attack is a spell
+        pose = {**pose, "charge": 1.0}
     used = {p.material for p in pose_character(spec, pose, 0).scene.prims}
     if spec.appearance.rig != "humanoid":  # an open mouth, a tongue, a breath of fire
         used |= {p.material for p in pose_character(spec, {**pose, "draw": 1.0}, 0).scene.prims}
@@ -212,6 +212,8 @@ def palette_for(spec: CharacterSpec) -> list[str]:
             used |= {p.material for p in tooled.scene.prims}
     if spec.style == "pixel_art" and leaves_trail(spec):
         used |= {"slash", "slash_edge"}
+    if spec.style == "pixel_art" and "eye" in used:
+        used.add("eye_white")  # the spark in an eye that is large enough
     ramps = material_ramps({
         k: v for k, v in character_materials(spec).items() if k in used or k == "outline"})
     colors = [c for name in sorted(ramps, key=lambda n: (n != "outline", n)) for c in ramps[name]]
@@ -291,6 +293,8 @@ def _limits(
     clips = animations or list(CORE.values())
     if spec.genre and not animations:
         clips = clips + [BUILTIN[n] for n in genre_clips(spec, spec.genre) if n not in CORE]
+        if get_genre(spec.genre).fluid and spec.style == "pixel_art":
+            clips = [fluid(c) for c in clips]  # the drawings in between have to fit as well
     limits = {}
     for animation in clips:
         for direction in spec.view.directions:

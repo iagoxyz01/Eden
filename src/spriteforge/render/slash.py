@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from spriteforge.animation.armed import way_of
 from spriteforge.animation.poses import sample_pose
 from spriteforge.animation.rig import Posed, pose_character
 from spriteforge.domain.animation_spec import AnimationSpec
@@ -27,14 +28,31 @@ def leaves_trail(spec: CharacterSpec) -> bool:
 
 def add_slash(
     figure: Posed, spec: CharacterSpec, clip: AnimationSpec, index: int, direction: Direction,
-    camera: Camera,
+    camera: Camera, moves: AnimationSpec | None = None,
 ) -> None:
-    """Add the trail to the scene, if this frame is a blow with a held blade."""
+    """Add the trail to the scene, if this frame is a blow with a held blade.
+
+    ``clip`` has the timing; ``moves`` are the poses, where this weapon has its own.
+    """
+    moves = moves or clip
     if index == 0 or clip.strike != "weapon" or clip.phase(index) != "active" or not leaves_trail(spec):
+        return
+    way = way_of(spec.equipment.weapon, moves)
+    if way == "spell":
+        return
+    if way == "push":  # the point goes straight ahead: two thin lines beside the shaft
+        if "weapon_tip" in figure.anchors:
+            hand, tip = figure.anchors["hand_r"], figure.anchors["weapon_tip"]
+            aside = np.cross((tip - hand) / max(float(np.linalg.norm(tip - hand)), 1e-6),
+                             camera.view_matrix()[2])
+            for sign in (-1, 1):
+                start = hand + (tip - hand) * 0.15 + aside * 0.062 * sign
+                stop = hand + (tip - hand) * 0.92 + aside * 0.040 * sign
+                figure.scene.tube(start, stop, 0.002, 0.013, "slash", "trail", f"trail{sign}")
         return
     path: list[tuple[Vec, Vec]] = []
     for t in np.linspace(clip.time(index - 1), clip.time(index), STEPS):
-        then = pose_character(spec, sample_pose(clip, float(t)), spec.view.yaw(direction)).anchors
+        then = pose_character(spec, sample_pose(moves, float(t)), spec.view.yaw(direction)).anchors
         if "weapon_tip" in then:
             path.append((then["hand_r"], then["weapon_tip"]))
     hands, tips = np.array([hand for hand, _ in path]), np.array([tip for _, tip in path])

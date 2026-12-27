@@ -368,7 +368,8 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
 
 
 FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee", "toucan",
-          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse", "helicopter"}
+          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse", "helicopter",
+          "banshee", "wraith", "grimoire", "living_blade", "eel"}
 _GUNNERS = {"drone", "helicopter", "tank", "spiderbot"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
 MAX_FOES = 6
@@ -517,7 +518,7 @@ def character_for(
         id=slugify(prompt, "character"), prompt=prompt, seed=seed, backend="procedural",
         model_id="spriteforge/procedural-v1", width=size, height=size, view=view,
         appearance=design.appearance, equipment=design.equipment, body=design.body)
-    spec.body_scale = fit_body_scale(spec, [BUILTIN[c] for c in clips])
+    spec.body_scale = fit_body_scale(spec, [fluid(BUILTIN[c]) for c in clips])
     return spec
 
 

@@ -567,7 +567,7 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         nose = _spot(drawing, drawing.joints["nose"])
         kicks = max(drawing.joints[f"ankle_{s}"][1] for s in "rl") > drawing.joints["nose"][1] - 0.12
         kicks &= drawing.joints["neck"][1] - drawing.joints["hip_r"][1] > 0.3  # and does not lie down
-        hump = kicks & made & (under == names.index(TORSO) + 1) & (
+        hump = kicks & made & (under != names.index("legs") + 1) & (
             y < nose[1] + 0.055 * drawing.scale) & (
             np.hypot(x - nose[0], y - nose[1]) < 0.12 * drawing.scale)
         if hump.sum() > 0.0015 * drawing.scale**2:  # the shoulder at the mouth goes with its arm

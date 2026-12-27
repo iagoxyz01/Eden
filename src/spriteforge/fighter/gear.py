@@ -25,7 +25,7 @@ from spriteforge.fighter.assemble import AIRBORNE, Drawing
 from spriteforge.fighter.clips import APART, Clip, Step, fluid, in_stance, stance_of, with_stand_ins
 from spriteforge.fighter.hybrid import Part, near_side
 from spriteforge.fighter.physique import Physique, plain
-from spriteforge.fighter.puppet import LENDERS, Layer, Pieces, Puppet, Weapon
+from spriteforge.fighter.puppet import LENDERS, OPEN_FACE, Layer, Pieces, Puppet, Weapon
 from spriteforge.fighter.talents import ELEMENTS
 from spriteforge.parallel import spread
 from spriteforge.pixel.color import parse_hex
@@ -276,7 +276,8 @@ def timed(
 def poses_for(clips: Iterable[Clip]) -> set[str]:
     """The painted poses behind these ``timed`` clips, and those that lend them a face or an arm."""
     steps = [step for clip in clips for step in clip.steps]
-    return {*LENDERS, *(pose for step in steps for pose in (step.pose, step.into) if pose)}
+    return {*LENDERS, *OPEN_FACE.values(),
+            *(pose for step in steps for pose in (step.pose, step.into) if pose)}
 
 
 def dress(

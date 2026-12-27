@@ -2,6 +2,10 @@
 
 ## Em andamento, depois da 0.2.0
 
+- Monstros e bichos em pixel art: pégaso, manticora, basilisco, banshee, espectro com corrente, cacto monstro, livro
+  voador, espada possuída, cubo gelatinoso, lhama, alce, hiena, hamster, morsa, enguia, lagosta, louva-a-deus,
+  sanguessuga e centopeia têm corpo próprio. Lich, armadura viva, oni, kappa, kitsune, gnomo, diabrete, wendigo e troll
+  de pedra têm aparência própria.
 - Fazenda em anime: quem trabalha segura a ferramenta certa (enxada, regador, vara, machado, picareta, martelo, caixa,
   caneca), com água, terra, lascas, sementes e linha de pesca em camadas separadas. O jogo de teste do tipo `fazenda`
   virou uma fazenda jogável: capinar, plantar, regar, colher, pescar, cortar, minerar, vender e construir um celeiro.
