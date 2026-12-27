@@ -2,6 +2,11 @@
 
 ## Em andamento, depois da 0.2.0
 
+- 31 comidas em pixel art: coxinha, brigadeiro, açaí, feijoada, tapioca, pastel, pão de queijo, cachorro-quente, taco,
+  macarrão, panqueca, cupcake, torta, mel, chá, refrigerante, manga, melão, berinjela, brócolis e outras.
+- 42 materiais e itens de aventura em pixel art: carvão, tábua, couro, tecido, lã, dente, escama, garra, pérola, erva,
+  semente, veneno, runa, orbe, círculo mágico, fragmento de alma, ovo de dragão, ídolo, cadeado, corrente, munição,
+  bandagem, cantil, binóculo, poças e outros.
 - 51 veículos em pixel art, que viram para oito direções: caminhão de lixo, betoneira, guincho, kombi, jipe, conversível,
   limusine, monster truck, carro voador, bicicleta, lambreta, blindado, bonde e teleférico; navio de guerra,
   porta-aviões, cargueiro, cruzeiro, caravela, barco de pesca, lancha, jet ski e gôndola; avião comercial, caça,
