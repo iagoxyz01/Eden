@@ -22,16 +22,17 @@ RigKind = Literal[
     "armadillo", "raccoon", "skunk", "otter", "koala", "sloth", "anteater", "lizard", "chameleon",
     "ostrich", "toucan", "dragonfly", "whale", "dolphin", "jellyfish", "starfish", "seahorse", "seal",
     "griffin", "cerberus", "chimera", "worm", "genie",
+    "tank", "helicopter", "catapult", "ballista", "beetle", "ladybug", "spiderbot",
 ]
 Hair = Literal[
     "none", "short", "long", "spiky", "ponytail", "topknot", "mohawk", "afro", "bun", "twintails",
     "braid", "snakes",
 ]
 Outfit = Literal["tunic", "armor", "robe", "bare", "gi", "shirt", "dress", "coat", "overalls", "skirt",
-                 "fishtail"]
+                 "fishtail", "swimsuit"]
 Face = Literal["human", "bull", "lizard", "wolf", "cat", "pig", "bird", "robot", "alien", "cyclops"]
 Extra = Literal["glasses", "eyepatch", "mask", "scarf", "gas_mask", "tie", "apron", "stripes",
-                "parrot", "headless", "headphones"]
+                "parrot", "headless", "headphones", "peg_leg", "one_arm"]
 Headgear = Literal[
     "none", "helmet", "wizard_hat", "hood", "crown", "horns", "straw_hat", "headband", "cap",
     "cowboy_hat", "pirate_hat", "bandana", "kabuto", "viking_helmet", "chef_hat", "goggles",
@@ -51,7 +52,8 @@ OffHand = Literal[
     "paintbrush", "bread", "syringe", "harp", "microphone", "phone", "ice_cream", "drum", "gift", "hen",
     "gourd", "volleyball", "fish",
 ]
-Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair"]
+Mount = Literal["none", "horse", "wolf", "centaur", "broom", "bicycle", "motorcycle", "wheelchair",
+                "skateboard"]
 
 
 class BodyProportions(SpecModel):

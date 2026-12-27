@@ -188,6 +188,22 @@ ARCHETYPES: list[tuple[str, Preset]] = [
 
 # Animals and monsters with a body of their own: words, rig, size, and the colours that they need.
 CREATURES: list[tuple[str, str, float, dict[str, str]]] = [
+    (r"robos? aranhas?|aranhas? (?:robos?|roboticas?|mecanicas?|ciborgues?)|"
+     r"(?:robot|mechanical) spiders?|spider ?(?:ro)?bots?", "spiderbot", 1.05, {
+        "armor": "#7d8aa3", "cape": "#c8463a", "eye": "#ff4a3a", "flame": "#ff7a3a"}),
+    (r"tanques?(?: de guerra)?(?! de (?:agua|combustivel|gasolina|oleo))|blindados?|tanks?", "tank",
+     1.1, {
+        "armor": "#6b8050", "cape": "#e9e4d8", "gunmetal": "#464b56"}),
+    (r"helicopteros?|helicopters?|choppers?", "helicopter", 1.1, {
+        "armor": "#5c7a56", "cape": "#e0b23a", "visor": "#6ec3e8"}),
+    (r"catapultas?|catapults?|trebuchets?", "catapult", 1.1, {
+        "armor": "#a87042", "wood": "#7a4a2e", "metal": "#8d8f9e"}),
+    (r"balistas?|ballistas?", "ballista", 1.1, {
+        "armor": "#a87042", "wood": "#7a4a2e", "metal": "#a9b4c4", "cape": "#c8463a"}),
+    (r"joaninhas?|lady ?(?:bug|bird)s?", "ladybug", 0.8, {
+        "skin": "#d8382e", "hair": "#2a2636", "eye": "#f4f1ea"}),
+    (r"besouros?|escaravelhos?|beetles?|scarabs?", "beetle", 1.0, {
+        "skin": "#3f6f9a", "hair": "#2f2b42", "belly": "#a9dcec", "eye": "#ffc83a"}),
     (r"cavalos?.marinhos?|sea.?horses?", "seahorse", 0.95, {
         "skin": "#f0a03c", "hair": "#d9742c", "belly": "#fbe2a4", "gold": "#e8584a", "glow": "#d6f0fa"}),
     (r"le(?:ao|oes).marinhos?|focas?|seals?|sea lions?", "seal", 0.9, {
@@ -742,7 +758,8 @@ def design_from_prompt(
     if free:
         if rig == "shell":
             materials["cloth"] = free
-        elif rig in ("turret", "drone", "mecha", "battleship"):
+        elif rig in ("turret", "drone", "mecha", "battleship", "tank", "helicopter", "catapult",
+                     "ballista", "spiderbot"):
             materials["armor"] = free
         elif rig == "hedgehog":  # the colour of its spines, not of its face
             materials["hair"] = free
@@ -835,8 +852,12 @@ def design_from_prompt(
         materials["mount"] = coat[0]
     if mount == "centaur":
         materials.setdefault("mount", "#8f5a36")
-    if mount in ("bicycle", "motorcycle", "wheelchair") and free and "cape" not in materials:
+    if mount in ("bicycle", "motorcycle", "wheelchair", "skateboard") and free \
+            and "cape" not in materials:
         materials["frame"] = free
+    if weapon in ("greatsword", "scythe", "halberd") and off_hand == "shield" and not re.search(
+            r"escudo|shield", text):
+        off_hand = "none"  # it takes both hands
     if mount != "none" and weapon in ("greatsword", "scythe", "halberd"):
         weapon = "sword"
     known_person = person and bool(re.search(

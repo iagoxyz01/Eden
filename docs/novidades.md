@@ -16,6 +16,9 @@
 - Mais 23 bichos e criaturas em pixel art: tatu, guaxinim, gambá, lontra, coala, preguiça, tamanduá, lagarto, camaleão,
   avestruz, tucano, libélula, baleia, golfinho (e orca), água-viva, estrela-do-mar, cavalo-marinho, foca, grifo,
   cérbero, quimera, minhoca gigante e gênio da lâmpada.
+- Máquinas de guerra em pixel art com animação própria: tanque com esteiras, helicóptero, catapulta e balista, que
+  andam, atiram e pegam fogo ao quebrar. Também robô aranha, besouro, joaninha, skatista no skate, roupa de banho,
+  perna de pau, quem não tem um braço, cavaleiro da morte, harpia, rainha do gelo e soldado futurista.
 - Mais 21 coisas na mão das pessoas em pixel art (guarda-chuva, balão, pipa, bandeira, bandeja, lupa, câmera, pincel,
   pão, seringa, harpa, microfone, celular, sorvete, tambor, presente, galinha, chimarrão, bola de vôlei, peixe e taco
   de golfe) e pessoas novas: pintor, fotógrafo, DJ, baterista, cantora, cangaceiro, gaúcho, baiana, sambista, juiz de

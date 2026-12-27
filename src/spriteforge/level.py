@@ -368,7 +368,8 @@ def _another_way(level: Level, seed: int) -> tuple[tuple[str, ...], ...]:
 
 
 FLYERS = {"ghost", "bat", "eye", "drone", "fish", "owl", "eagle", "phoenix", "bee", "toucan",
-          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse"}
+          "dragonfly", "jellyfish", "dolphin", "whale", "seahorse", "helicopter"}
+_GUNNERS = {"drone", "helicopter", "tank", "spiderbot"}
 _SPIKED = r"ourico|porco.espinho|espinh|tartaruga|hedgehog|turtle|spik"
 MAX_FOES = 6
 
@@ -397,8 +398,9 @@ def _foe_from(prompt: str, level: Level) -> Foe:
     if look.rig == "turret":
         return Foe(prompt, "still", 56, 3, shoots=True)
     if look.rig in FLYERS or look.wings != "none":
-        armed = armed or (shooter and look.rig == "drone")
+        armed = armed or (shooter and look.rig in _GUNNERS)
         return Foe(prompt, "fly", 56, 2 if shooter else 1, shoots=armed)
+    armed = armed or (shooter and look.rig in _GUNNERS)
     spiked = bool(re.search(_SPIKED, normalise(prompt)))
     size = 56 if look.rig != "humanoid" else 80 if shooter else 64
     return Foe(prompt, "walk", size, 3 if shooter else 2 if spiked else 1, shoots=armed, spiked=spiked)

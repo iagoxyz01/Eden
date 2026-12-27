@@ -23,12 +23,27 @@ FACES: list[tuple[str, str, Changes, dict[str, str]]] = [
     (rf"{_WHO}(?:porco|javali|pig)|pigm[ae]n", "pig",
      {"outfit": "bare", "weapon": "club", "bulk": 1.35, "belly": 0.8},
      {"skin": "#dc9488", "hair": "#7a4a40", "belly": "#f0b6a8", "pants": "#6a4a34"}),
-    (rf"{_WHO}(?:passaro|aguia|falcao|corvo|bird|eagle)|harpias?|harpy|tengu", "bird",
+    (rf"{_WHO}(?:passaro|aguia|falcao|corvo|bird|eagle)|tengu", "bird",
      {"wings": "feather", "weapon": "none"},
      {"skin": "#8a5f3f", "hair": "#e9e2d4", "belly": "#e9dcc2", "wing": "#8a5f3f", "eye": "#241c33"}),
 ]
 # What one pictures for a kind of person, unless the text says something else.
 PEOPLE: list[tuple[str, Changes]] = [
+    (r"\bharpias?\b|\bharpy|\bharpies", {
+        "wings": "feather", "wing": "#8a5f3f", "outfit": "dress", "cloth": "#a87848", "hair": "spiky",
+        "hair_color": "#5a3a2a", "boots": "#e0a93a", "weapon": "none"}),
+    (r"cavaleir[oa] (?:da morte|das trevas|negro morto|esqueleto)|death knight|skeleton knight", {
+        "outfit": "armor", "headgear": "helmet", "armor": "#4a4660", "eye": "#6fe8ff", "skin": "#e2ddc8",
+        "cape": True, "cape_color": "#7a2446", "hair": "none", "weapon": "greatsword"}),
+    (r"soldad[oa] (?:futurista|do futuro|espacial)|space marine|future soldier", {
+        "outfit": "armor", "headgear": "space_helmet", "armor": "#5f7398", "visor": "#ffb23a",
+        "weapon": "rifle"}),
+    (r"(?:rainha|princesa|bruxa) (?:do gelo|da neve)|(?:ice|snow) queen", {
+        "outfit": "dress", "headgear": "crown", "hair": "long", "hair_color": "#e4f2fa",
+        "skin": "#e8e4f0", "cape": True, "cape_color": "#dff0fa", "weapon": "scepter"}),
+    (r"mineir[oa] com picareta|\bminer\b", {
+        "outfit": "overalls", "headgear": "helmet", "armor": "#e0b52e", "cloth": "#4a68a8",
+        "inner": "#b5533c", "weapon": "pickaxe"}),
     (r"\bbebes?\b|\bbaby\b|nenem", {
         "outfit": "overalls", "cloth": "#8fc4e8", "inner": "#f4f1ea", "boots": "#f4f1ea",
         "weapon": "none"}),
@@ -255,6 +270,9 @@ PEOPLE: list[tuple[str, Changes]] = [
     (r"goleir|goalkeeper", {"gloves": "#e9e4d8"}),
     (r"\btenista|tennis player", {"outfit": "skirt", "cloth": "#eeeaf0", "pants": "#eeeaf0",
                                   "headgear": "cap", "hat": "#eeeaf0", "weapon": "racket"}),
+    (r"nadadora|surfista (?:mulher|menina)|(?:mulher|menina|moca|garota) surfista|"
+     r"female (?:swimmer|surfer)", {
+        "outfit": "swimsuit", "cloth": "#c23b3b", "weapon": "none", "hair": "bun"}),
     (r"nadador|swimmer|surfista|surfer|salva.vidas|lifeguard", {
         "outfit": "bare", "pants": "#c23b3b", "weapon": "none", "hair": "short"}),
     (r"\bjuiz|arbitr[oa]|referee", {
@@ -347,7 +365,8 @@ WEAPONS = [
 ]
 OUTFITS = [
     (r"vestido|\bdress\b", "dress"), (r"\bsaia|\bskirt", "skirt"),
-    (r"\bsunga|\bbiquini|sem camisa|shirtless", "bare"),
+    (r"\bsunga|sem camisa|shirtless", "bare"),
+    (r"\bbiquini|\bmaio\b|roupa de banho|swimsuit", "swimsuit"),
     (r"jaleco|casaco|sobretudo|\bterno|smoking|\bpalet|blazer|jaqueta|\bcoat\b|jacket|lab coat", "coat"),
     (r"macacao|jardineira|overalls", "overalls"),
 ]
@@ -383,6 +402,8 @@ HELD = [
 ]
 EXTRAS = [
     (r"papagaio(?! de papel)|\barara\b|parrot", "parrot"),
+    (r"perna de pau|peg.?leg|wooden leg", "peg_leg"),
+    (r"sem (?:um )?braco|de um braco so|maneta\b|one.armed", "one_arm"),
     (r"\bfones?\b|head ?phones?|headset", "headphones"),
     (r"mascara (?:de )?gas|gas mask", "gas_mask"), (r"\bgravata|\btie\b", "tie"),
     (r"\bavental|\bapron", "apron"), (r"\blistr|\bstriped?", "stripes"),
@@ -491,6 +512,8 @@ def mount(text: str) -> str:
     if re.search(r"ciclista|de bicicleta|andando de bike|na bicicleta|cyclist|on a (?:bike|bicycle)",
                  text):
         return "bicycle"
+    if re.search(r"skatista|skater|(?:de|no|num|em um) skate\b|skateboard", text):
+        return "skateboard"
     if re.search(r"motoqueir|motociclista|\b(?:de|na|numa) moto(?:cicleta)?\b|biker|on a motorcycle",
                  text):
         return "motorcycle"
