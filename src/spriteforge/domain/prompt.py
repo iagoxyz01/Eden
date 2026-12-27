@@ -126,7 +126,7 @@ ARCHETYPES: list[tuple[str, Preset]] = [
         "outfit": "armor", "headgear": "helmet", "weapon": "rifle", "armor": "#d5dae3"}),
     (r"\brobo\b|\brobot|ciborgue|cyborg|androide|android", {
         "outfit": "armor", "headgear": "helmet", "bulk": 1.15, "hair": "none"}),
-    (r"cowboy|pistoleir|gunslinger|xerife|sheriff", {
+    (r"cowboy|cauboi|pistoleir|gunslinger|xerife|sheriff", {
         "outfit": "shirt", "headgear": "straw_hat", "weapon": "pistol", "hat": "#7a5230",
         "cloth": "#a8623c"}),
     (r"pirata|pirate", {
@@ -815,7 +815,10 @@ def design_from_prompt(
                 looks.feminine(text)):
             hair = ("long", "ponytail", "long", "bun", "braid")[seed % 5]
     if person and re.search(r"\bluvas?\b|\bgloves?\b", text):
-        materials.setdefault("gloves", "#e9e4d8")
+        boxing = re.search(r"luvas? de box|boxing glove", text)
+        materials.setdefault("gloves", "#c23b3b" if boxing else "#e9e4d8")
+    if person and headgear == "pirate_hat" and "hat" not in {*bound, *colours}:
+        materials["hat"] = "#2f2d3d"
     if person and headgear == "straw_hat" and "hat" not in {*bound, *preset, *colours}:
         materials["hat"] = "#d9b45c"
     if not person:
