@@ -34,6 +34,16 @@ FIGURES = (
            creature=True),
     Figure("goblin", "Goblin", r"goblins?|duendes?|gnomos?|kobolds?|imp\b", .82, creature=True),
     Figure("orc", "Orc", r"\borcs?\b|ogros?|ogres?|trolls?|barbar[oa]s?", 1.12, 1.3, creature=True),
+    Figure("demonio", "Demônio", r"demonios?|demons?\b|diab(?:o|inho)s?|devils?|capeta|satanas",
+           1.08, creature=True),
+    Figure("lagarto", "Homem-lagarto", r"lagartos?|lizard\w*|crocodilos?|jacares?|repti(?:l|s|le)\b|"
+           r"homem.dragao|draconatos?|dragonborn", 1.05, creature=True),
+    Figure("anao", "Anão", r"\banao\b|\banoes\b|\bdwar(?:f|ves)\b", .84, 1.15),
+    Figure("pirata", "Pirata", r"piratas?|corsarios?|capitao|bucaneiros?|pirates?"),
+    Figure("samurai", "Samurai", r"samurais?|ronin|espadachim japones|kimono|quimono|shogun"),
+    Figure("princesa", "Princesa", r"princesas?|rainhas?|imperatriz|princess(?:es)?|queens?"),
+    Figure("sacerdotisa", "Sacerdotisa", r"sacerdotisas?|clerigas?|freiras?|curandeiras?|priestess|"
+           r"santas?\b|healer"),
     Figure("rei", "Rei", r"\brei\b|\bking\b|principes?|imperador|monarca|nobre"),
     Figure("mercador", "Mercador", r"mercador\w*|comerciante|vendedor|merchant|lojista|taverneiro|gordo",
            .96, 1.3),
@@ -44,6 +54,7 @@ FIGURES = (
     Figure("cavaleira", "Cavaleira", r"cavaleiras?|paladinas?|guerreira de armadura"),
     Figure("cavaleiro", "Cavaleiro", r"cavaleiros?|knights?|paladin\w*|templari\w*|"
            r"armadura|armor|guardas?"),
+    Figure("elfa", "Elfa", r"\belf[ao]s?\b|\belf\b|\belves\b|elfic[ao]"),
     Figure("ladino", "Ladino", r"ladin[oa]s?|ladr\w+|ninjas?|assassin\w*|rogue|thief|capuz|hood|"
            r"arqueir[oa]s?|archer|ranger|cacador\w*|hunter"),
     Figure("menina", "Menina", r"meninas?|garotinhas?|garotas?|little girl|\bgirls?\b|"
@@ -70,6 +81,11 @@ class Head:
 
 
 HEADS = (
+    Head("elfa", "Orelhas de elfo", r"\belf[ao]s?\b|\belf\b|\belves\b|elfic[ao]|orelhas? pontudas?"),
+    Head("princesa", "Tiara", r"tiaras?|diademas?"),
+    Head("pirata", "Chapéu de pirata", r"chapeus? de pirata|tricornios?|pirate hat", beard=True),
+    Head("anao", "Barba comprida", r"barbas? (?:longas?|compridas?|trancadas?|enormes?)", beard=True),
+    Head("samurai", "Coque samurai", r"coques? (?:de )?samurai|topknot|man bun"),
     Head("cavaleiro", "Elmo fechado", r"elmos?|capacetes?|helmets?"),
     Head("ladino", "Capuz", r"capuz(?:es)?|encapuzad[oa]s?|hood(?:ed)?"),
     Head("mercador", "Turbante", r"turbantes?|turbans?", beard=True),
@@ -87,8 +103,9 @@ HEADS = (
 )
 _BARE = re.compile(r"\b(?:sem|without)\s+(?:a |o |seu |sua )?(?:elmo|capacete|chapeu|capuz|turbante|"
                    r"coroa|helmet|hat|hood|turban|crown)")
-_WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina"})
-_COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei"})
+_WOMEN = frozenset({"heroina", "cavaleira", "maga", "aldea", "menina", "elfa",
+                    "princesa", "sacerdotisa"})
+_COVERED = frozenset({"cavaleiro", "ladino", "mercador", "maga", "mago", "rei", "pirata"})
 _WOMAN = re.compile(r"\bmulher|menina|heroina|guerreira|garota|\bela\b|woman|female|\bgirl|heroine|"
                     r"\b\w+eira\b|aventureira|elfa|lutadora|exploradora")
 

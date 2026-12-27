@@ -79,11 +79,12 @@ def materials(rgb: np.ndarray, note: dict[str, object]) -> np.ndarray:
             out == STUFF.index("skin"), iterations=3)
         out[white] = 0
         out[glint] = STUFF.index("skin")
-    if "pale" in note:  # a face as white as the clothes, told apart by its warmth
-        out[(light > .8) & (rich > .015) & (rich < .16) & (hue < 44)] = STUFF.index("skin")
         out[seen & (hue > 38) & (hue < 69)] = 0  # gold and khaki
         out[grey] = 0
         out[(light > .5) & (rich > .1) & (hue > 172) & (hue < 230)] = STUFF.index("cloth")
+    if "pale" in note:  # a face as white as the clothes, told apart by its warmth
+        out[(light > float(note["pale"])) & (rich > .015) & (rich < .16) & (  # type: ignore[arg-type]
+            hue < 44)] = STUFF.index("skin")
     return np.asarray(ndimage.median_filter(out, 5))
 
 
