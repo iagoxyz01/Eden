@@ -534,6 +534,10 @@ def without_arms(drawing: Drawing, physique: Physique, face: Rgba | None = None)
         if shown.sum() >= 200:  # only its folds: the jacket may have been dyed
             level = folds[shown][:, :3].max(-1).astype(np.float32)
             level = (level / max(float(np.quantile(level, 0.7)), 1.0)).clip(0.1, 1.2) ** 0.8
+            # On white, the deep shade of a dark uniform looks like dirt.
+            pale = float(np.clip((jacket_tone @ (0.299, 0.587, 0.114) / 255 - 0.5) / 0.3, 0, 1))
+            soft = np.interp(level, (0.1, 0.3, 0.6, 0.85, 1.2), (0.25, 0.7, 0.86, 0.96, 1.05))
+            level = level * (1 - pale) + soft * pale
             out[shown, :3] = (jacket_tone * level[:, None]).clip(0, 255).astype(np.uint8)
     if physique.creature:
         pin = _pinholes(out[..., 3] > 0, 2 * round(0.02 * drawing.scale) + 1)
