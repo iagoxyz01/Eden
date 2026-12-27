@@ -22,20 +22,18 @@ from spriteforge.domain.prompt import design_from_prompt, normalise
 from spriteforge.level import (
     FLYERS,
     MAX_FOES,
-    SCENES,
     VIEW,
     character_for,
     data_url,
     draw_cast,
     draw_thing,
-    find_place,
-    find_scene,
     listed,
     saved_character,
     sheet,
     zipped,
 )
 from spriteforge.render.equipment import GUNS
+from spriteforge.scenes import SCENES, find_place, find_scene
 from spriteforge.storage.images import Rgba
 from spriteforge.tiles.seamless import material_texture
 
@@ -107,9 +105,12 @@ _CLIPS = ("idle", "walk", "attack", "combo_3", "cast", "block", "drink", "hurt",
 _FOE_CLIPS = ("idle", "walk", "attack", "hurt", "death")
 _EFFECTS = ("fogo", "gelo", "raio", "cura", "corte", "impacto")
 _FLOORS = {"floresta": "grass", "deserto": "sand", "neve": "snow", "caverna": "gloom", "vulcao": "mud",
-           "noite": "grass", "cidade": "asphalt"}
+           "noite": "grass", "cidade": "asphalt", "praia": "sand", "pantano": "mud", "castelo": "stone",
+           "cemiterio": "grass", "selva": "grass", "fabrica": "metal", "nuvens": "cloud",
+           "outono": "leaves"}
 _LIGHT = {"noite": (0.42, 0.50, 0.85), "caverna": (0.8, 0.8, 0.9), "vulcao": (0.95, 0.62, 0.62),
-          "cidade": (0.85, 0.75, 1.0)}
+          "cidade": (0.85, 0.75, 1.0), "cemiterio": (0.52, 0.48, 0.85), "pantano": (0.85, 0.92, 0.85),
+          "fabrica": (0.95, 0.85, 0.85)}
 
 
 @dataclass(frozen=True)

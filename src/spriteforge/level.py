@@ -31,6 +31,7 @@ from spriteforge.domain.view_spec import Direction, ViewSpec
 from spriteforge.packing.atlas import SpriteFrame
 from spriteforge.render.character import fit_body_scale, render_character
 from spriteforge.render.equipment import GUNS
+from spriteforge.scenes import LIGHT, SCENES, TRIMMINGS, find_place, find_scene
 from spriteforge.standalone import StandaloneResult, render_standalone
 from spriteforge.storage.images import Rgba, png_bytes
 from spriteforge.tiles.autotile import MASK_TO_TILE, neighbour_mask
@@ -87,7 +88,30 @@ class Level:
             "schema": "eden/level@1", "genre": self.genre, "title": self.title, "mode": self.mode,
             "tile": TILE, "columns": len(self.rows[0]), "rows": ROWS, "cells": self.rows, "signs": SIGNS,
             "hero": self.hero, "foes": [vars(f) for f in self.foes],
-            "boss": vars(self.boss) if self.boss else None}
+            "boss": vars(self.boss) if self.boss else None, "scenery": self.scenery()}
+
+    def scenery(self) -> list[dict[str, Any]]:
+        """Where the trimmings of the place lie: on free ground, never at the edge of a hole."""
+        things = TRIMMINGS.get(self.background, ())
+        if not things:
+            return []
+        rows, out = self.rows, []
+        rng = random.Random(f"{self.background} {len(rows[0])}")
+        bag: list[int] = []
+        taken = [-9] * ROWS
+        for x in range(1, len(rows[0]) - 1):
+            for y in range(1, ROWS):
+                free = all(rows[y][i] == "#" and rows[y - 1][i] not in "#^tcFB@"
+                           for i in (x - 1, x, x + 1))
+                hidden = any(rows[i][x] in "ogh" for i in range(max(y - 2, 0), y))  # behind a coin
+                if not free or hidden or x - taken[y] < 3 or rng.random() > 0.5:
+                    continue
+                if not bag:
+                    bag = rng.sample(range(len(things)), len(things))
+                out.append({"thing": f"trim{bag.pop()}", "x": x * TILE + rng.randrange(8, TILE - 7),
+                            "y": y * TILE})
+                taken[y] = x
+        return out
 
 
 _MEADOW = (
@@ -258,60 +282,6 @@ LEVELS: dict[str, Level] = {level.genre: level for level in (
 )}
 
 
-@dataclass(frozen=True)
-class Scene:
-    """A place: what one sees, walks on and meets there."""
-
-    name: str
-    words: str
-    title: str  # as in "Reino da neve"
-    background: str
-    ground: str
-    decor: tuple[str, int, int]
-    walker: str
-    spiked: str
-    slow: str
-    flyer: str
-    boss: str
-    soldier: str  # the one on foot in the shooter
-
-    @property
-    def label(self) -> str:
-        return {"vulcao": "Vulcão"}.get(self.name, self.name.capitalize())
-
-
-SCENES = {s.name: s for s in (
-    Scene("floresta", r"florestas?|bosques?|forest|campos?",
-          "da floresta", "floresta", "grama sobre terra",
-          ("arvore", 72, 80), "cogumelo", "tartaruga", "slime verde", "morcego", "rei cogumelo",
-          "goblin"),
-    Scene("deserto", r"desertos?|desert|dunas?|praias?",
-          "do deserto", "deserto", "areia sobre terra",
-          ("cacto", 56, 64), "escorpião", "ouriço", "cobra", "olho voador", "escorpião gigante",
-          "múmia"),
-    Scene("neve", r"neves?|nevad[oa]|gelo|inverno|snow|ice|winter",
-          "da neve", "neve", "neve sobre terra",
-          ("pinheiro", 60, 80), "pinguim", "ouriço azul", "slime azul", "morcego branco",
-          "golem de gelo", "esqueleto sem arma"),
-    Scene("caverna", r"cavernas?|masmorras?|cave|dungeon",
-          "da caverna", "caverna", "pedra",
-          ("tocha", 32, 56), "aranha", "tartaruga cinza", "slime roxo", "morcego", "golem de pedra",
-          "esqueleto sem arma"),
-    Scene("vulcao", r"vulc(?:ao|oes)|lava|magma|inferno|volcano|hell",
-          "do vulcão", "vulcão", "pedra escura",
-          ("arvore seca", 72, 80), "caranguejo", "ouriço vermelho", "slime vermelho", "morcego vermelho",
-          "dragão vermelho", "demônio sem arma"),
-    Scene("noite", r"noites?|night|cemiterios?|graveyard",
-          "da noite", "noite", "grama sobre terra",
-          ("arvore seca", 72, 80), "zumbi sem arma", "tartaruga roxa", "aranha", "fantasma",
-          "fantasma gigante", "zumbi sem arma"),
-    Scene("cidade", r"cidades?|city|metropole",
-          "da cidade", "cidade", "tijolo",
-          ("barril", 36, 40), "zumbi sem arma", "ouriço cinza", "slime roxo", "drone vermelho",
-          "robô gigante", "zumbi sem arma"),
-)}
-
-
 def catalogue() -> dict[str, list[dict[str, Any]]]:
     """What a menu offers: the games with a level, and the places for those that have ground."""
     return {"games": [{"genre": n, "title": GENRES[n].title, "scenes": v.mode != "fly",
@@ -320,25 +290,6 @@ def catalogue() -> dict[str, list[dict[str, Any]]]:
                 {"genre": "rpg_turnos", "title": GENRES["rpg_turnos"].title, "scenes": True,
                  "boss": True}],
             "scenes": [{"name": s.name, "label": s.label} for s in SCENES.values()]}
-
-
-def find_scene(text: str) -> str:
-    """The place that a text names after "no", "na", "em"...: "raposa ninja na neve"."""
-    for scene in SCENES.values():
-        if re.search(rf"\b(?:no|na|nos|nas|em|numa?|in|on|at)(?: the| an?| uma?)? (?:{scene.words})\b",
-                     normalise(text)):
-            return scene.name
-    return ""
-
-
-def find_place(name: str) -> Scene:
-    """The place with this name, or one of its other names."""
-    text = normalise(name)
-    place = SCENES.get(text) or next(
-        (s for s in SCENES.values() if re.search(rf"\b(?:{s.words})\b", text)), None)
-    if place is None:
-        raise ValueError(f"não conheço o cenário {name!r}; há: {', '.join(SCENES)}")
-    return place
 
 
 def _mirrored(section: tuple[str, ...]) -> tuple[str, ...]:
@@ -485,11 +436,6 @@ def draw_thing(
         backend="procedural", seed=1, directions=[facing] if facing else None), 1, None)
 
 
-# The light of a place falls on its ground too (red, green, blue); by day it stays as drawn.
-LIGHT = {"noite": (0.52, 0.62, 0.92), "caverna": (0.58, 0.55, 0.78), "vulcão": (0.62, 0.40, 0.42),
-         "cidade": (0.74, 0.62, 0.86), "por do sol": (1.0, 0.82, 0.78)}
-
-
 def draw_ground(level: Level) -> Rgba | None:
     """All the ground of the level in one picture, with the right tile for every edge."""
     solid = level.cells("#")
@@ -561,6 +507,15 @@ def sheet(images: dict[str, str], name: str, frames: list[SpriteFrame]) -> dict[
             "body": [int(x.min()), int(y.min()), int(x.max()) + 1, int(y.max()) + 1]}
 
 
+def _set_back(image: Rgba, behind: Rgba) -> Rgba:
+    """A little of the colour of the background, so that enemies stand out from what is for show."""
+    air = behind[behind[..., 3] > 0][:, :3].mean(axis=0)
+    out = image.copy()
+    out[..., :3] = np.rint(image[..., :3] * 0.74 + air * 0.26)
+    out[image[..., 3] == 0] = 0
+    return out
+
+
 def _foe_frames(foe: Foe, genre: str) -> list[SpriteFrame]:
     thing = foe.does == "fly" and genre == "nave_lateral" and design_from_prompt(foe.prompt, 1).unmatched
     if thing:
@@ -595,6 +550,10 @@ def _stage(level: Level) -> tuple[dict[str, str], dict[str, Any]]:
             ("decor", "t", *level.decor), ("flag", "F", "bandeira vermelha tremulando", 48, 72)):
         if sign in signs:
             things[name] = draw_thing("object", prompt, w, h)
+    for n, (prompt, w, h) in enumerate(TRIMMINGS.get(level.background, ())):
+        things[f"trim{n}"] = draw_thing("object", prompt, w, h)
+        for frame in things[f"trim{n}"].frames:
+            frame.image = _set_back(frame.image, layers[-1].image)
     foes = [{**vars(f), **sheet(images, f"foe{n}", _foe_frames(f, genre))}
             for n, f in enumerate(level.foes)]
     boss = None

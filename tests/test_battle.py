@@ -27,7 +27,8 @@ from spriteforge.battle import (
 from spriteforge.cli import app
 from spriteforge.config import Settings
 from spriteforge.domain.prompt import design_from_prompt
-from spriteforge.level import SCENES, VIEW, character_for
+from spriteforge.level import VIEW, character_for
+from spriteforge.scenes import SCENES
 
 
 def _skills(hero: str) -> set[str]:
