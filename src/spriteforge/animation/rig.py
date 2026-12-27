@@ -411,8 +411,9 @@ def _humanoid(spec: CharacterSpec, p: Pose) -> Posed:
         orb = middle + chest_frame @ vec(0, 0, reach * 0.9)
         if gear.weapon in ("staff", "scepter") and p["draw"] and not stowed:  # at the end of the staff
             orb = hand_r - grip @ vec(0, WEAPON_REACH.get(gear.weapon, 0.4) * b.weapon_length, 0)
-        s.ellipsoid(orb, (reach,) * 3, "glow", "energy")
-        s.ellipsoid(orb, (reach * 1.25, reach * 0.3, reach * 1.25), "glow", "energy",
+        light = "enchant" if "enchanted" in look.extras and gear.weapon != "none" else "glow"
+        s.ellipsoid(orb, (reach,) * 3, light, "energy")
+        s.ellipsoid(orb, (reach * 1.25, reach * 0.3, reach * 1.25), light, "energy",
                     rot_x(p["charge"] * 300), "ring")
 
     # head
