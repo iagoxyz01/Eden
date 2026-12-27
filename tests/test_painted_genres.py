@@ -5,20 +5,24 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image, ImageDraw
 
 from spriteforge.api.v1.routes_models import genre_info
 from spriteforge.config import Settings
 from spriteforge.domain.genres import GENRES
 from spriteforge.domain.metadata import GenerationRequest
+from spriteforge.domain.prompt import read_colors
 from spriteforge.engine import SpriteForge, Take
-from spriteforge.fighter import camouflage, headgear, kit, marks, outfit
+from spriteforge.fighter import camouflage, follow, headgear, kit, marks, outfit, torso
 from spriteforge.fighter.books import BOOKS, LABELS, item_of
 from spriteforge.fighter.clips import moves_of
 from spriteforge.fighter.gear import GEAR, gear_of, timed
-from spriteforge.fighter.physique import PHYSIQUES
+from spriteforge.fighter.physique import PHYSIQUES, physique_of
 from spriteforge.fighter.roles import SPECIALS, Cast, Picked
 from spriteforge.packing.exporters import adventure
+from spriteforge.packing.exporters.playtest import ranged
 
 
 def _plan(genre: str, weapon: str | None = None, role: str = "hero", body: str = "atletico"):
@@ -152,7 +156,7 @@ def test_a_street_gang_wears_the_clothes_of_the_street():
     for seed in range(3):
         text = outfit.street("capanga careca", seed)
         assert "calça jeans" in text and text != "capanga careca"
-    for text in ("karateca de cabelo curto", "punk de moicano", "mulher de vestido vermelho",
+    for text in ("karateca de cabelo curto", "punk de moicano", "mulher de vestido vermelho e botas",
                  "lutador sem camisa", "ninja", "boxeador forte"):
         assert outfit.street(text, 0) == text
     assert "jeans" not in outfit.street("capanga de calça preta", 0)
@@ -194,3 +198,77 @@ def test_a_cap_can_be_turned_and_a_hat_goes_with_the_suit(tmp_path):
 def test_a_butcher_has_an_apron_over_his_trousers(tmp_path):
     take = _take(tmp_path, ["idle", "attack"], prompt="açougueiro gordo", genre="briga_de_rua")
     assert any("avental" in w and "roupa de açougueiro" in w for w in take.warnings)
+
+
+@pytest.mark.parametrize(("text", "weapons"), [
+    ("barda ruiva", ["alaude"]), ("menestrel com espada", ["espada"]), ("clériga com maça e escudo",
+     ["maca", "escudo"]), ("caçadora com besta", ["besta"]), ("mestre das bestas", []),
+    ("necromante", ["cajado_caveira"]), ("necromante com caveira no cajado", ["cajado_caveira"]),
+    ("paladina com martelo", ["martelo"]), ("templário", ["espada"])])
+def test_the_classes_of_an_rpg_carry_their_weapon(text, weapons):
+    assert gear_of(text) == weapons
+    assert all(GEAR[name].ready for name in weapons)
+
+
+@pytest.mark.parametrize(("text", "body"), [
+    ("paladina", "feminino"), ("clériga com maça", "feminino"), ("bárbara com machado", "feminino"),
+    ("necromante com caveira no cajado", "atletico"), ("cavaleiro com leão no escudo", "atletico"),
+    ("esqueleto com espada", "esqueleto"), ("leão com espada", "leao")])
+def test_a_figure_on_a_shield_or_staff_is_not_the_body(text, body):
+    assert physique_of(text).name == body
+
+
+def test_an_adventurer_without_named_clothes_gets_those_of_a_traveller():
+    for text in ("herói com espada", "guerreira elfa", "mercenário de cabelo preto"):
+        assert outfit.adventure(text).endswith("roupa de aventura")
+    for text in ("samurai", "mago", "super-herói", "paladino", "guerreiro de armadura azul", "índio",
+                 "bardo", "bárbaro com machado", "karateca"):
+        assert outfit.adventure(text) == text
+    assert "túnica longa" in outfit.fuller("druida com cajado")
+    assert "capa marrom" in outfit.fuller("bárbaro com pele de urso")
+    assert "capa cinza" in outfit.fuller("caçador com pele de lobo")
+    assert headgear.gear_of(outfit.fuller("bardo com alaúde")) == ["chapeu_pena"]
+
+
+@pytest.mark.parametrize("weapon", ["arco", "besta", "pistola", "fuzil"])
+def test_who_carries_a_bow_or_a_gun_shoots_in_a_battle_of_turns(weapon):
+    assert any(step.shot for step in _plan("rpg_turnos", weapon)["attack"].steps)
+    assert not any(step.shot for step in _plan("rpg_turnos", "espada")["attack"].steps)
+
+
+def test_a_crossbow_lets_an_arrow_go_without_fire(tmp_path):
+    take = _take(tmp_path, ["attack"], prompt="caçadora com besta", genre="rpg_turnos")
+    shots = [e.image for f in take.frames for e in f.effects if e.kind == "muzzle"]
+    pixels = np.asarray(shots[0]).reshape(-1, 4)
+    red, _, blue = pixels[pixels[:, 3] > 200][:, :3].astype(int).T
+    assert shots and not ((red > 230) & (blue < 90)).any()
+    assert ranged(["besta"]) == "arrow" and ranged(["fuzil"]) == "bullet"
+
+
+def test_a_waving_strand_never_smears_the_light_of_a_weapon():
+    image = Image.new("RGBA", (400, 400))
+    pen = ImageDraw.Draw(image)
+    pen.rectangle([120, 100, 220, 330], fill=(60, 40, 40, 255))  # a wide strand
+    pen.line([(60, 280), (340, 280)], fill=(255, 255, 255, 255), width=4)  # a shaft across it
+    strand = follow.Strand("nose", (60, 40, 40), 3.2, .35, .06, .05, .5)
+    follow.bend(image, (170, 100), 400, np.array([0.0, -.06]), strand, [((60, 280), (340, 280))])
+    assert (np.asarray(image)[:, 120:220, :3].min(-1) > 150).sum(0).max() <= 5
+
+
+def test_people_of_the_street_are_read_from_the_text():
+    for text in ("motoqueira com taco", "grafiteira", "vovó com guarda-chuva", "avó brava"):
+        assert physique_of(text).name == "feminino"
+    for text in ("motoqueiro com taco", "vovô com bengala", "avô bravo"):
+        assert physique_of(text).name != "feminino"
+    assert gear_of("vovô com bengala") == ["bengala"] and GEAR["bengala"].ready
+    assert headgear.gear_of("mafioso com charuto") == ["charuto"]
+    assert headgear.gear_of("punk com máscara de gás") == ["mascara_gas"]
+    assert headgear.gear_of("ladrão de máscara e touca") == ["touca"]
+    rider = outfit.street("entregador com capacete azul", 0)
+    assert headgear.gear_of(rider) == ["capacete_moto"] and read_colors(rider)[0]["hat"]
+    assert headgear.gear_of(outfit.street("capanga com capacete viking", 0)) == ["elmo"]
+    assert outfit.street("vovó de vestido roxo", 0).endswith("sapatos pretos")
+    assert read_colors("vovô de suéter verde")[0].get("cloth")
+    fighter = "lutador mexicano mascarado"
+    assert outfit.street(fighter, 0) == fighter and torso.asked(fighter)
+    assert {"calça azul", "botas brancas"} <= set(outfit.fuller(fighter).split(", "))

@@ -360,6 +360,8 @@ class Puppet:
                 over = np.array([-way[1], way[0]]) * (1 if way[0] >= 0 else -1)  # it is mirrored
                 tip = tip + over * weapon.muzzle
                 joints["aim_r"] = np.array([*(tip + way * 0.1), 0.0])
+                if weapon.bolt:
+                    joints["bow_r"] = np.array([*tip, 0.0])
             joints["blade_r"] = np.array([*tip, 0.0])
             if not hold.behind and way[0] < -0.17 and way[1] > 0:  # carried on the shoulder
                 layers.append(self._body(pose, joints, head=True))  # the face stays in sight
@@ -626,6 +628,7 @@ class Weapon(NamedTuple):
     muzzle: float | None = None  # of a gun: how far its barrel lies above the hand, in body heights
     # a bow has another shape in every hold: hand on the string, direction, scale, pull, arrow on it
     bow: Callable[[tuple[float, float], float, float, float, bool], Layer] | None = None
+    bolt: bool = False  # a crossbow: what leaves the muzzle is an arrow, without fire
 
 
 def _lay_shaft(joints: dict[str, Vec], side: str, held: Vec, angle: float, weapon: Weapon) -> None:

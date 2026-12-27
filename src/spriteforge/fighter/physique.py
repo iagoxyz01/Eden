@@ -112,8 +112,12 @@ PHYSIQUES = {p.name: p for p in (
              r"(?:^|(?<=uma ))(?:velha|ancia|loira|ruiva|morena|negra)|"
              r"kunoichi|bailarina|dancarina|sacerdotisa|assassina|soldada|"
              r"(?:arqu|aventur|caval|mosquet|pistol|curand|ferr|marinh|guerrilh|bomb|enferm|cozinh|pad|"
-             r"vaqu|engenh|fazend|garimp|roqu)eira|(?:policial|soldado|pirata|ninja|astronauta|zumbi|"
+             r"vaqu|engenh|fazend|garimp|roqu|"
+             r"motoqu|grafit|faxin)eira|garconete|chefona|empresaria|mafiosa|"
+             r"(?:policial|soldado|pirata|ninja|astronauta|zumbi|motociclista|"
              r"cientista|mercenari[oa]) feminina|(?<!clinica )medica|"
+             r"paladina|cleriga|barda|barbara|templaria|camponesa|duquesa|baronesa|druidesa|"
+             r"sorceress|priestess|huntress|enchantress|"
              r"professora|imperatriz|noiva|freira|"
              r"(?!voadora|metralhadora|motosserradora|furadora)\w{2,}[aei]dora|woman|heroine|princess|queen|witch|female|girl",
              avoid="1boy, cleavage, bare legs, navel, midriff, very muscular"),
@@ -141,12 +145,17 @@ PHYSIQUES = {p.name: p for p in (
     *_CREATURES,
 )}
 DEFAULT = "atletico"
+# A skull on a staff or a lion on a shield is a decoration.
+_WORN = (r"cajado|escudo|camis\w+|peito|roupa|capa|chapeu|elmo|capacete|cinto|jaqueta|costas|"
+         r"ombro|braco|espada|martelo|machado|anel|colar|manto|tunica|bone")
 LOWEST, HIGHEST = 0.6, 1.5
 
 
 def plain(text: str) -> str:
     """Lower case without accents."""
-    text = unicodedata.normalize("NFD", text.lower())
+    text = unicodedata.normalize("NFC", text.lower())
+    text = re.sub(r"\b(?:vov|av)ó(?=s?\b)", "velhinha", text)  # only the accent tells her from "vovô"
+    text = unicodedata.normalize("NFD", text)
     return "".join(c for c in text if not unicodedata.combining(c))
 
 
@@ -177,8 +186,10 @@ def physique_of(prompt: str) -> Physique:
     for physique in asked:
         for match in re.finditer(rf"\b(?:{physique.asked_by})\b", text):
             owner = re.search(r"(\w+) (?:de|do|da) $", text[:match.start()])
-            thing = ((owner and not re.fullmatch(_BEING, owner[1]))
-                     or re.match(r" (?:wings?|tail|tattoo|hammer|sword)\b", text[match.end():]))
+            thing = bool((owner and not re.fullmatch(_BEING, owner[1]))
+                         or re.match(r" (?:wings?|tail|tattoo|hammer|sword)\b", text[match.end():])
+                         or re.match(rf" n[oa]s? (?:{_WORN})\b", text[match.end():])) or (
+                physique.name == "esqueleto" and text[:match.start()].endswith(("com ", "com uma ")))
             if not (physique.creature and thing):
                 return _her_build(text) if physique.name == "feminino" else physique
     return PHYSIQUES[DEFAULT]
